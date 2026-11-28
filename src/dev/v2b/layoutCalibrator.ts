@@ -264,6 +264,19 @@ function writeDraftStore(store: Record<string, [number, number][]>): void {
   }
 }
 
+/** localStorage 真係寫得入？（私隱模式／配額滿／企業政策封鎖時回 false）。 */
+export function storageHealthy(): boolean {
+  try {
+    const probe = "mogong.calibrator.probe"
+    window.localStorage.setItem(probe, "1")
+    const ok = window.localStorage.getItem(probe) === "1"
+    window.localStorage.removeItem(probe)
+    return ok
+  } catch {
+    return false
+  }
+}
+
 export function loadDraft(zoneId: string): [number, number][] {
   const points = readDraftStore()[zoneId]
   return points ? copyPoly(points) : []
