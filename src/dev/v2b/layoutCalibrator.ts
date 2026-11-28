@@ -157,6 +157,7 @@ export function readCalibrator(): Snapshot {
 export function resetCalibrator(): void {
   const style = { ...DEFAULT_STYLE }
   commit(freshZones(), style)
+  writeDraftStore({})
   try {
     window.localStorage.removeItem(STORE_KEY)
   } catch {
@@ -168,7 +169,10 @@ export function resetCalibrator(): void {
 export function setPolygon(zoneId: string, points: readonly (readonly [number, number])[]): boolean {
   const zone = snapshot.zones.find((item) => item.id === zoneId)
   if (!zone || points.length < 3) return false
-  return replace(zoneId, { ...zone, polygon: points.map((point) => artPoint(point[0], point[1])) })
+  const polygon = points.map((point) => artPoint(point[0], point[1]))
+  if (!replace(zoneId, { ...zone, polygon })) return false
+  clearDraft(zoneId)
+  return true
 }
 
 export function setStyle(kind: "fillOpacity" | "strokeOpacity", value: number): boolean {
@@ -191,12 +195,90 @@ export function moveVertex(zoneId: string, index: number, x: number, y: number):
   return replace(zoneId, { ...zone, polygon })
 }
 
+/** 名牌在原圖上的絕對座標（原點＋偏移）。 */
+export function badgeAt(zone: CalZone): [number, number] {
+  return [zone.badge[0] + zone.badgeOffset[0], zone.badge[1] + zone.badgeOffset[1]]
+}
+
 /** x、y 是名牌在原圖上的絕對座標，偏移相對 badge 原點。 */
-export function moveBadge(zoneId: string, x: number, y: number): boolean {
+export function setBadge(zoneId: string, x: number, y: number): boolean {
   const zone = snapshot.zones.find((item) => item.id === zoneId)
   if (!zone || !Number.isFinite(x) || !Number.isFinite(y)) return false
   const [ax, ay] = artPoint(x, y)
-  return replace(zoneId, { ...zone, badgeOffset: [ax - zone.badge[0], ay - zone.badge[1]] })
+  const offset: [number, number] = [ax - zone.badge[0], ay - zone.badge[1]]
+  if (zone.badgeOffset[0] === offset[0] && zone.badgeOffset[1] === offset[1]) return true
+  return replace(zoneId, { ...zone, badgeOffset: offset })
+}
+
+/** 同 moveBadge 一樣寫入，但名字講明係「拖名牌」。 */
+export function moveBadge(zoneId: string, x: number, y: number): boolean {
+  return setBadge(zoneId, x, y)
+}
+
+/** 名牌回原點。 */
+export function resetBadge(zoneId: string): boolean {
+  const zone = snapshot.zones.find((item) => item.id === zoneId)
+  if (!zone) return false
+  if (zone.badgeOffset[0] === 0 && zone.badgeOffset[1] === 0) return true
+  return replace(zoneId, { ...zone, badgeOffset: [0, 0] })
+}
+
+/** 此區實際寫入嘅點數（畫緊草稿另計）。 */
+export function polygonCount(zoneId: string): number {
+  return snapshot.zones.find((item) => item.id === zoneId)?.polygon.length ?? 0
+}
+
+/** 草稿（未按完成寫入嘅點）逐區存 localStorage，刷新都唔會唔見。 */
+const DRAFT_KEY = "mogong.calibrator.draft.v1"
+
+function readDraftStore(): Record<string, [number, number][]> {
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY)
+    if (!raw) return {}
+    const data = JSON.parse(raw) as Record<string, unknown>
+    const out: Record<string, [number, number][]> = {}
+    for (const [id, value] of Object.entries(data)) {
+      if (!Array.isArray(value)) continue
+      const points = value.filter(
+        (point): point is [number, number] =>
+          Array.isArray(point) && point.length >= 2 && Number.isFinite(Number(point[0])) && Number.isFinite(Number(point[1])),
+      )
+      if (points.length > 0) out[id] = points.map((point) => [Math.round(Number(point[0])), Math.round(Number(point[1]))])
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+function writeDraftStore(store: Record<string, [number, number][]>): void {
+  try {
+    const keys = Object.keys(store).filter((key) => (store[key]?.length ?? 0) > 0)
+    if (keys.length === 0) {
+      window.localStorage.removeItem(DRAFT_KEY)
+      return
+    }
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(store))
+  } catch {
+    // 私隱模式／配額滿：草稿只留在記憶體，唔影響寫入。
+  }
+}
+
+export function loadDraft(zoneId: string): [number, number][] {
+  const points = readDraftStore()[zoneId]
+  return points ? copyPoly(points) : []
+}
+
+export function saveDraft(zoneId: string, points: readonly (readonly [number, number])[]): void {
+  const store = readDraftStore()
+  store[zoneId] = copyPoly(points.map((point) => artPoint(point[0], point[1])))
+  writeDraftStore(store)
+}
+
+export function clearDraft(zoneId: string): void {
+  const store = readDraftStore()
+  delete store[zoneId]
+  writeDraftStore(store)
 }
 
 export function batchBuildingLevel(level: LevelPreset): string[] {
@@ -223,6 +305,7 @@ export function setAllBuilding(building: boolean): void {
 export function resetZone(zoneId: string): boolean {
   const source = freshZones().find((zone) => zone.id === zoneId)
   if (!source) return false
+  clearDraft(zoneId)
   return replace(zoneId, source)
 }
 

@@ -8,6 +8,13 @@ import {
   layoutV3Diff,
   layoutV3DiffJson,
   layoutV3Json,
+  badgeAt,
+  clearDraft,
+  loadDraft,
+  polygonCount,
+  resetBadge,
+  saveDraft,
+  setBadge,
   setPolygon,
   setStyle,
   moveBadge,
@@ -41,8 +48,16 @@ export function CalibratorView() {
   const [overlay, setOverlay] = useState(true)
   const [draw, setDraw] = useState(false)
   const [draft, setDraft] = useState<[number, number][]>([])
+  const [note, setNote] = useState("")
   const zone = snap.zones.find((item) => item.id === selected) ?? snap.zones[0]
   const changed = layoutV3Diff().zones.length
+  const selectedId = zone?.id ?? ""
+
+  useEffect(() => {
+    if (!selectedId) return
+    setDraft(loadDraft(selectedId))
+    setNote("")
+  }, [selectedId])
 
   function level(preset: LevelPreset) {
     const ids = batchBuildingLevel(preset)
@@ -79,9 +94,18 @@ export function CalibratorView() {
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
           <button type="button" style={chip(draw)} onClick={() => setDraw((value) => !value)}>
-            {draw ? "手繪中（點底圖加點）" : "開手繪模式"}
+            {draw ? "手繪中（點底圖加點，名牌暫停拖動）" : "開手繪模式"}
           </button>
-          <button type="button" style={chip(false)} onClick={() => setDraft((points) => points.slice(0, -1))}>
+          <button
+            type="button"
+            style={chip(false)}
+            onClick={() => {
+              if (!selectedId) return
+              const next = draft.slice(0, -1)
+              setDraft(next)
+              saveDraft(selectedId, next)
+            }}
+          >
             撤銷上一點
           </button>
           <button
@@ -89,18 +113,43 @@ export function CalibratorView() {
             style={chip(false)}
             onClick={() => {
               if (!zone) return
+              if (draft.length < 3) {
+                setNote(`至少要 3 點先寫得入（現有 ${draft.length} 點）`)
+                return
+              }
+              const count = draft.length
               if (setPolygon(zone.id, draft)) {
-                pushDevEvent("calibrator.polygon", { zoneId: zone.id, points: draft.length })
+                pushDevEvent("calibrator.polygon", { zoneId: zone.id, points: count })
                 setDraft([])
+                setNote(`已寫入 ${zone.label} ${count} 點，已存 localStorage，刷新都仲喺度`)
+              } else {
+                setNote("寫入失敗：區唔存在，請重新揀區")
               }
             }}
           >
-            完成寫入（{draft.length} 點）
+            完成寫入（草稿 {draft.length} 點）
           </button>
-          <button type="button" style={chip(false)} onClick={() => setDraft([])}>
+          <button
+            type="button"
+            style={chip(false)}
+            onClick={() => {
+              if (selectedId) clearDraft(selectedId)
+              setDraft([])
+              setNote("草稿已清")
+            }}
+          >
             重繪（清草稿）
           </button>
         </div>
+        <p data-ui-id="dev_v2b_draft_count" style={{ margin: "6px 0 0", color: draft.length >= 3 ? STYLE.gold : STYLE.textMuted }}>
+          草稿 {draft.length} 點{draw ? "（點底圖加點）" : ""}｜此區已寫入 {zone ? polygonCount(zone.id) : 0} 點
+          {zone && zone.polygon.length > 0 ? "（刷新後仍在）" : ""}
+        </p>
+        {note ? (
+          <p data-ui-id="dev_v2b_write_note" style={{ margin: "4px 0 0", color: STYLE.gold }}>
+            {note}
+          </p>
+        ) : null}
         <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
           <span>填充半透明 {snap.style.fillOpacity.toFixed(2)}</span>
           <input
@@ -137,10 +186,47 @@ export function CalibratorView() {
       {zone ? (
         <div style={{ marginTop: 8 }}>
           <p style={{ margin: "0 0 4px" }}>
-            {zone.label}　名牌偏移 {zone.badgeOffset[0]}, {zone.badgeOffset[1]}
+            {zone.label}　名牌 ({badgeAt(zone)[0]}, {badgeAt(zone)[1]})　偏移 {zone.badgeOffset[0]}, {zone.badgeOffset[1]}
             {zone.level !== null ? `　臨時 Lv.${zone.level}` : ""}
             {zone.building ? "　建造中" : ""}
           </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginBottom: 6 }}>
+            <span style={{ color: STYLE.textMuted }}>名牌可拖：手繪關閉時直接拖底圖上嘅名字／Lv.X，即時更新並存 localStorage、一併入匯出。</span>
+            <button
+              type="button"
+              style={chip(false)}
+              onClick={() => {
+                if (resetBadge(zone.id)) {
+                  pushDevEvent("calibrator.badge", { zoneId: zone.id, badgeX: badgeAt(zone)[0], badgeY: badgeAt(zone)[1] })
+                  setNote(`名牌已回原點（${zone.label}）`)
+                }
+              }}
+            >
+              還原名牌
+            </button>
+            <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
+              <span>名牌 x</span>
+              <input
+                type="number"
+                value={badgeAt(zone)[0]}
+                onChange={(event) => {
+                  setBadge(zone.id, Number(event.target.value), badgeAt(zone)[1])
+                  setNote(`名牌 ${event.target.value}, ${badgeAt(zone)[1]} 已存`)
+                }}
+                style={{ ...fieldStyle(), width: 84 }}
+              />
+              <span>y</span>
+              <input
+                type="number"
+                value={badgeAt(zone)[1]}
+                onChange={(event) => {
+                  setBadge(zone.id, badgeAt(zone)[0], Number(event.target.value))
+                  setNote(`名牌 ${badgeAt(zone)[0]}, ${event.target.value} 已存`)
+                }}
+                style={{ ...fieldStyle(), width: 84 }}
+              />
+            </label>
+          </div>
           {zone.polygon.map((point, index) => (
             <p key={`${zone.id}-${index}`} style={{ margin: 0, color: STYLE.textMuted }}>
               頂點 {index}　{point[0]}, {point[1]}
@@ -214,7 +300,11 @@ export function CalibratorView() {
           onSelect={setSelected}
           draw={draw}
           draft={draft}
-          onAdd={(point) => setDraft((points) => [...points, point])}
+          onAdd={(point) => {
+            const next = [...draft, point]
+            setDraft(next)
+            if (selectedId) saveDraft(selectedId, next)
+          }}
         />
       ) : null}
     </div>
@@ -315,6 +405,7 @@ function CalibratorOverlay({
         ) : null}
         {draw ? (
           <rect
+            data-ui-id="dev_v2b_art_rect"
             x={0}
             y={0}
             width={artW}
@@ -322,7 +413,8 @@ function CalibratorOverlay({
             fill={STYLE.border}
             fillOpacity={0}
             style={{ pointerEvents: "all", cursor: "crosshair" }}
-            onClick={(event) => {
+            onPointerDown={(event) => {
+              if (event.button !== 0) return
               const svg = svgRef.current
               if (!svg) return
               const rect = svg.getBoundingClientRect()
@@ -344,7 +436,7 @@ function CalibratorOverlay({
               cy={point[1]}
               r={zone.id === selected ? 18 : 12}
               fill={zone.id === selected ? STYLE.cinnabar : STYLE.gold}
-              style={{ pointerEvents: "all", cursor: "grab" }}
+              style={{ pointerEvents: draw ? "none" : "all", cursor: draw ? "crosshair" : "grab" }}
               onPointerDown={(event) => {
                 onSelect(zone.id)
                 drag(
@@ -365,6 +457,7 @@ function CalibratorOverlay({
           return (
             <div key={zone.id}>
               <div
+                data-badge-id={zone.id}
                 style={{
                   position: "absolute",
                   left: `${(x / artW) * 100}%`,
@@ -376,8 +469,9 @@ function CalibratorOverlay({
                   fontSize: 11,
                   padding: "2px 6px",
                   whiteSpace: "nowrap",
-                  pointerEvents: "auto",
-                  cursor: "grab",
+                  pointerEvents: draw ? "none" : "auto",
+                  cursor: draw ? "crosshair" : "grab",
+                  userSelect: "none",
                 }}
                 onPointerDown={(event) => {
                   onSelect(zone.id)
