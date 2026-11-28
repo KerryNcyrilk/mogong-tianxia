@@ -49,18 +49,16 @@ export function GeneralPanel({
 
   return (
     <div
+      data-ui-id="general_panel"
       style={{
-        position: "absolute",
-        left: 300,
-        top: 120,
         width: 620,
-        height: 470,
+        maxWidth: "100%",
+        maxHeight: "100%",
         ...box,
-        zIndex: 40,
         fontFamily: STYLE.fontTitle,
         color: STYLE.text,
         fontSize: 12,
-        overflow: "hidden",
+        overflow: "auto",
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>

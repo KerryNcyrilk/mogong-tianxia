@@ -103,7 +103,12 @@ export const COMPACT_BREAKPOINT = 900
 
 export function cityFrame(vw: number, vh: number): CityFrame {
   const compact = vw < COMPACT_BREAKPOINT
-  const fit = Math.min(vh / 720, vw / 1280)
+  /**
+   * 橫向版按高度等比縮放：276×720 的左欄與 70 高的底欄要剛剛貼滿 viewport 底邊，
+   * 否則寬高比一偏（1440×900）左欄底部就會露出背景、武將卡被截。寬度唔再參與取小，
+   * 因為底圖會自己鋪滿 mapW，HUD 只跟高度。
+   */
+  const fit = vh / 720
   const scale = compact ? Math.max(0.6, Math.min(vw / 720, vh / 1000, 1.2)) : Math.max(0.65, Math.min(fit, 1.9))
   const leftW = compact ? 0 : 276 * scale
   const barH = compact ? Math.round(Math.min(112, Math.max(86, vh * 0.135))) : 70 * scale

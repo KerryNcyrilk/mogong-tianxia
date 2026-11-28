@@ -7,6 +7,7 @@ import { GeneralPanel } from "./GeneralPanel.tsx"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
+import { CityModal } from "./CityModal.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
@@ -87,7 +88,6 @@ export function CityScreen() {
   const [skin, setSkin] = useState<"v3" | "box">(initialSkin)
   const [focusId] = useState<string | null>(param("focus"))
   const [debug, setDebug] = useState<boolean>(param("debug") === "1")
-  const [tab, setTab] = useState<"general" | "troops">("general")
   const [chatTab, setChatTab] = useState<ChatId>("chat_all")
   const [drafts, setDrafts] = useState<Record<ChatId, string>>({ chat_all: "", chat_world: "", chat_party: "", chat_alliance: "", chat_dm: "" })
   const [chats, setChats] = useState(emptyChats)
@@ -317,7 +317,7 @@ export function CityScreen() {
     const drift = (Date.now() - entry.at) / 1000
     return {
       id: `queue_${["farm", "storage", "wait"][index] ?? index}`,
-      name: slot.kind ? slot.label : "待建",
+      name: slot.kind ? slot.label : "空位",
       level: slot.kind ? slot.levelAtStart + 1 : 0,
       seconds: slot.status === "queued" ? Math.floor(slot.remaining) : Math.max(0, Math.ceil(slot.remaining - drift)),
       status: (slot.status === "queued" ? "queued" : "building") as "building" | "queued",
@@ -341,9 +341,19 @@ export function CityScreen() {
   const troopView = troopRows(roster, GENERAL_CONFIG)
   const wallet = { coin: internal.resources.coin, jade: internal.resources.jade }
 
+  /** 主彈窗一次只開一個：開新的先收起舊的，唔會左上／中上／偏右疊三層。 */
+  function closeModals() {
+    setPanel(false)
+    setRecruitUnit(null)
+    setUpgradeKind(null)
+    setUpgradePreview(null)
+    setUpgradeForce(null)
+  }
+
   function openUpgrade(kind: string) {
     const building = INTERNAL_CONFIG.buildings.find((item) => item.kind === kind)
     if (!building) return
+    closeModals()
     setUpgradePreview(null)
     setUpgradeForce(null)
     setUpgradeKind(kind)
@@ -376,11 +386,13 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_列陣" || message === "MOCK_酒館") {
+      closeModals()
       setPanel(true)
       notify(message === "MOCK_酒館" ? "酒館 招募與編隊" : "校場 列陣編隊")
       return
     }
     if (message === "MOCK_技能" || message === "MOCK_裝備") {
+      closeModals()
       setPanel(true)
       notify(`武將面板 ${message.replace("MOCK_", "")}`)
       return
@@ -391,12 +403,14 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_點兵場" || message === "MOCK_徵兵") {
+      closeModals()
       setRecruitUnit("")
       setRecruitNotice("")
       notify("點兵場 徵兵")
       return
     }
     if (message.startsWith("MOCK_徵兵:")) {
+      closeModals()
       setRecruitUnit(message.slice("MOCK_徵兵:".length))
       setRecruitNotice("")
       return
@@ -421,7 +435,12 @@ export function CityScreen() {
 
   // 版面：寬 ≥ 900 用橫向版（左欄 276＋底欄 70）；窄屏地圖鋪滿、左欄收抽屜、底欄兩排。
   const { compact, scale, leftW, barH, mapW, mapH, drawerScale } = cityFrame(vw, vh)
-  const profile = profileOf(vh > 950 ? 1920 : 1280)
+  /**
+   * HUD 內層永遠用 1280 座標再靠 transform:scale 放大。
+   * 之前 vh>950 揀 1920 檔（本身已 ×1.5），落入 276×720 的縮放框就變 2.25 倍，
+   * 左欄武將卡被截、底欄待建格擠疊——這就係 Kerry 見到嘅「底圖拉大後 HUD 偏差」。
+   */
+  const profile = profileOf(1280)
   const v3frame = v3CoverFrame(0.4, { ...profile, screenW: mapW, screenH: mapH, safe: { x: 0, y: 0, w: mapW, h: mapH } })
 
   const upgradeBuilding = upgradeKind ? INTERNAL_CONFIG.buildings.find((item) => item.kind === upgradeKind) : undefined
@@ -433,9 +452,7 @@ export function CityScreen() {
           <div style={{ position: "absolute", left: 0, top: 0, width: 276, height: 720, transform: `scale(${scale})`, transformOrigin: "0 0" }}>
             <LeftPanel
               profile={profile}
-              tab={tab}
               log={log}
-              onTab={setTab}
               onAction={leftAction}
               resources={resourceView}
               morale={Math.round(internal.morale)}
@@ -473,9 +490,7 @@ export function CityScreen() {
               <div style={{ position: "absolute", left: 0, top: 0, width: 276, height: 720, transform: `scale(${drawerScale})`, transformOrigin: "0 0" }}>
                 <LeftPanel
                   profile={profile}
-                  tab={tab}
                   log={log}
-                  onTab={setTab}
                   onAction={leftAction}
                   resources={resourceView}
                   morale={Math.round(internal.morale)}
@@ -568,88 +583,6 @@ export function CityScreen() {
                 notify("出征結束 回城")
               }}
               onLog={setLog}
-            />
-          ) : null}
-          {panel ? (
-            <GeneralPanel
-              roster={roster}
-              config={GENERAL_CONFIG}
-              wallet={wallet}
-              onClose={() => setPanel(false)}
-              onActive={(id) => setRoster((current) => setActive(current, id).state)}
-              onRecruit={(id) => {
-                const result = recruit(roster, GENERAL_CONFIG, id, wallet)
-                if (!result.ok) {
-                  notify(`酒館招募失敗：${result.reason ?? "unknown"}`)
-                  return
-                }
-                setRoster(result.state ?? roster)
-                saveRoster(result.state)
-                const cost = result.cost ?? { coin: 0, jade: 0 }
-                setInternal((current) => {
-                  const next = { ...current, resources: { ...current.resources } }
-                  next.resources.coin -= cost.coin
-                  next.resources.jade -= cost.jade
-                  save(next)
-                  return next
-                })
-                notify("酒館 新武將入麾下")
-              }}
-              onEquip={(itemId) => {
-                if (!activeGeneral) return
-                const result = equipItem(roster, activeGeneral.id, itemId, GENERAL_CONFIG)
-                if (result.ok) {
-                  setRoster(result.state)
-                  saveRoster(result.state)
-                  notify("裝備已換")
-                }
-              }}
-              onSlot={(index, id, unit, count) => {
-                const result = setFormation(roster, GENERAL_CONFIG, index, id, unit, count)
-                if (!result.ok) {
-                  notify(`編隊不成立：${result.reason ?? "unknown"}`)
-                  return
-                }
-                setRoster(result.state)
-                saveRoster(result.state)
-                notify("校場編隊已更新")
-              }}
-            />
-          ) : null}
-          {recruitUnit !== null ? (
-            <RecruitPanel
-              roster={roster}
-              internal={internal}
-              notice={recruitNotice}
-              onRecruit={(unit, amount) => {
-                const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount)
-                if (!result.ok) {
-                  const ironNote = result.cost?.iron ? `／生鐵 ${result.cost.iron}` : ""
-                  setRecruitNotice(`徵兵失敗：${result.reason === "no-resource" ? "資源不足" : result.reason === "pop-cap" ? "人口上限" : "未知兵種"}（需刀幣 ${result.cost?.coin ?? 0}／糧 ${result.cost?.food ?? 0}／人口 ${result.cost?.pop ?? 0}${ironNote}）`)
-                  notify("徵兵失敗：資源或人口不足")
-                  return
-                }
-                applySettlement({ roster: result.roster, internal: result.internal })
-                sfxHorn()
-                markSaved()
-                setRecruitNotice(`已徵 ${result.added} 兵，扣刀幣 ${result.cost?.coin}／糧 ${result.cost?.food}／人口 ${result.cost?.pop}`)
-                notify(`徵兵 ${unit} +${result.added ?? 0}`)
-              }}
-              onClose={() => setRecruitUnit(null)}
-            />
-          ) : null}
-          {upgradeBuilding ? (
-            <UpgradeDialog
-              building={upgradeBuilding}
-              internal={upgradePreview ?? internal}
-              scale={scale}
-              forceReason={upgradeForce}
-              onConfirm={confirmUpgrade}
-              onClose={() => {
-                setUpgradeKind(null)
-                setUpgradePreview(null)
-                setUpgradeForce(null)
-              }}
             />
           ) : null}
           {saveOpen ? (
@@ -759,6 +692,7 @@ export function CityScreen() {
                 return
               }
               if (message === "MOCK_技能" || message === "MOCK_裝備") {
+                closeModals()
                 setPanel(true)
                 return
               }
@@ -791,6 +725,7 @@ export function CityScreen() {
               return
             }
             if (message === "MOCK_技能" || message === "MOCK_裝備") {
+              closeModals()
               setPanel(true)
               notify(`武將面板 ${message.replace("MOCK_", "")}`)
               return
@@ -804,6 +739,98 @@ export function CityScreen() {
         />
         )}
       </div>
+          {panel ? (
+          <CityModal label="general" onClose={() => setPanel(false)}>
+            <GeneralPanel
+              roster={roster}
+              config={GENERAL_CONFIG}
+              wallet={wallet}
+              onClose={() => setPanel(false)}
+              onActive={(id) => setRoster((current) => setActive(current, id).state)}
+              onRecruit={(id) => {
+                const result = recruit(roster, GENERAL_CONFIG, id, wallet)
+                if (!result.ok) {
+                  notify(`酒館招募失敗：${result.reason ?? "unknown"}`)
+                  return
+                }
+                setRoster(result.state ?? roster)
+                saveRoster(result.state)
+                const cost = result.cost ?? { coin: 0, jade: 0 }
+                setInternal((current) => {
+                  const next = { ...current, resources: { ...current.resources } }
+                  next.resources.coin -= cost.coin
+                  next.resources.jade -= cost.jade
+                  save(next)
+                  return next
+                })
+                notify("酒館 新武將入麾下")
+              }}
+              onEquip={(itemId) => {
+                if (!activeGeneral) return
+                const result = equipItem(roster, activeGeneral.id, itemId, GENERAL_CONFIG)
+                if (result.ok) {
+                  setRoster(result.state)
+                  saveRoster(result.state)
+                  notify("裝備已換")
+                }
+              }}
+              onSlot={(index, id, unit, count) => {
+                const result = setFormation(roster, GENERAL_CONFIG, index, id, unit, count)
+                if (!result.ok) {
+                  notify(`編隊不成立：${result.reason ?? "unknown"}`)
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify("校場編隊已更新")
+              }}
+            />
+          </CityModal>
+          ) : null}
+          {recruitUnit !== null ? (
+          <CityModal label="recruit" onClose={() => setRecruitUnit(null)}>
+            <RecruitPanel
+              roster={roster}
+              internal={internal}
+              notice={recruitNotice}
+              onRecruit={(unit, amount) => {
+                const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount)
+                if (!result.ok) {
+                  const ironNote = result.cost?.iron ? `／生鐵 ${result.cost.iron}` : ""
+                  setRecruitNotice(`徵兵失敗：${result.reason === "no-resource" ? "資源不足" : result.reason === "pop-cap" ? "人口上限" : "未知兵種"}（需刀幣 ${result.cost?.coin ?? 0}／糧 ${result.cost?.food ?? 0}／人口 ${result.cost?.pop ?? 0}${ironNote}）`)
+                  notify("徵兵失敗：資源或人口不足")
+                  return
+                }
+                applySettlement({ roster: result.roster, internal: result.internal })
+                sfxHorn()
+                markSaved()
+                setRecruitNotice(`已徵 ${result.added} 兵，扣刀幣 ${result.cost?.coin}／糧 ${result.cost?.food}／人口 ${result.cost?.pop}`)
+                notify(`徵兵 ${unit} +${result.added ?? 0}`)
+              }}
+              onClose={() => setRecruitUnit(null)}
+            />
+          </CityModal>
+          ) : null}
+          {upgradeBuilding ? (
+          <CityModal label="upgrade" onClose={() => {
+            setUpgradeKind(null)
+            setUpgradePreview(null)
+            setUpgradeForce(null)
+          }}>
+            <UpgradeDialog
+              building={upgradeBuilding}
+              internal={upgradePreview ?? internal}
+              scale={scale}
+              forceReason={upgradeForce}
+              onConfirm={confirmUpgrade}
+              onClose={() => {
+                setUpgradeKind(null)
+                setUpgradePreview(null)
+                setUpgradeForce(null)
+              }}
+            />
+          </CityModal>
+          ) : null}
       {debug ? (
         <div style={{ position: "fixed", left: 8, top: 8, display: "flex", gap: 6, zIndex: 20, fontFamily: STYLE.fontTitle, fontSize: 12 }}>
           <button type="button" onClick={() => setSkin((current) => (current === "v3" ? "box" : "v3"))} style={chromeButton(false)}>

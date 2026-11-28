@@ -48,26 +48,13 @@ export function UpgradeDialog({
   const reason = forceReason ? forceReason : computed
 
   return (
-    <div
-      style={{
-        position: "absolute",
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-        backdropFilter: "brightness(0.62)",
-        display: "grid",
-        placeItems: "center",
-        zIndex: 9,
-      }}
-    >
       <section
         data-ui-id="upgrade_dialog"
         style={{
           width: Math.round(420 * scale),
+          maxWidth: "100%",
           background: STYLE.panel,
           color: STYLE.text,
-          boxShadow: `inset 0 0 0 2px ${STYLE.gold}, inset 0 0 0 4px ${STYLE.border}`,
           fontFamily: STYLE.fontTitle,
           padding: Math.round(14 * scale),
           boxSizing: "border-box",
@@ -139,6 +126,5 @@ export function UpgradeDialog({
           資源曲線：{INTERNAL_CONFIG.buildings.length} 類建築共用 B5 曲線；每次升級 +15% 工期。
         </p>
       </section>
-    </div>
   )
 }

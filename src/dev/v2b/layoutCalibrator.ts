@@ -35,9 +35,18 @@ export interface LayoutV3Diff {
   zones: LayoutDiffZone[]
 }
 
+export interface CalStyle {
+  fillOpacity: number
+  strokeOpacity: number
+}
+
 interface Snapshot {
   zones: CalZone[]
+  style: CalStyle
 }
+
+const STORE_KEY = "mogong.calibrator.v1"
+const DEFAULT_STYLE: CalStyle = { fillOpacity: 0.18, strokeOpacity: 1 }
 
 const listeners = new Set<() => void>()
 
@@ -73,10 +82,57 @@ function freshZones(): CalZone[] {
   }))
 }
 
-let snapshot: Snapshot = { zones: freshZones() }
+function loadStored(): Snapshot {
+  const fresh = { zones: freshZones(), style: { ...DEFAULT_STYLE } }
+  try {
+    const raw = window.localStorage.getItem(STORE_KEY)
+    if (!raw) return fresh
+    const saved = JSON.parse(raw) as { zones?: CalZone[]; style?: Partial<CalStyle> }
+    if (!Array.isArray(saved.zones)) return fresh
+    const zones = freshZones().map((zone) => {
+      const hit = saved.zones?.find((item) => item.id === zone.id)
+      if (!hit || !Array.isArray(hit.polygon) || hit.polygon.length < 3) return zone
+      return {
+        ...zone,
+        polygon: copyPoly(hit.polygon),
+        badgeOffset: offsetOf(hit.badgeOffset),
+        level: hit.level ?? null,
+        building: Boolean(hit.building),
+      }
+    })
+    const style = {
+      fillOpacity: clampUnit(saved.style?.fillOpacity ?? DEFAULT_STYLE.fillOpacity),
+      strokeOpacity: clampUnit(saved.style?.strokeOpacity ?? DEFAULT_STYLE.strokeOpacity),
+    }
+    return { zones, style }
+  } catch {
+    return fresh
+  }
+}
 
-function commit(zones: CalZone[]): void {
-  snapshot = { zones }
+function offsetOf(value: unknown): [number, number] {
+  if (!Array.isArray(value) || value.length < 2) return [0, 0]
+  return [Number(value[0]) || 0, Number(value[1]) || 0]
+}
+
+function clampUnit(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  return Math.min(1, Math.max(0, value))
+}
+
+function persist(next: Snapshot): void {
+  try {
+    window.localStorage.setItem(STORE_KEY, JSON.stringify(next))
+  } catch {
+    // 私隱模式／配額滿：唔影響今次校準，只係刷新之後要重畫。
+  }
+}
+
+let snapshot: Snapshot = loadStored()
+
+function commit(zones: CalZone[], style: CalStyle = snapshot.style): void {
+  snapshot = { zones, style }
+  persist(snapshot)
   for (const listener of listeners) listener()
 }
 
@@ -99,7 +155,26 @@ export function readCalibrator(): Snapshot {
 }
 
 export function resetCalibrator(): void {
-  commit(freshZones())
+  const style = { ...DEFAULT_STYLE }
+  commit(freshZones(), style)
+  try {
+    window.localStorage.removeItem(STORE_KEY)
+  } catch {
+    // 同上：清唔到就當下次照舊讀舊值。
+  }
+}
+
+/** 手繪：整區多邊形直接換成使用者點出嚟嘅點（≥3 點，按原圖像素）。 */
+export function setPolygon(zoneId: string, points: readonly (readonly [number, number])[]): boolean {
+  const zone = snapshot.zones.find((item) => item.id === zoneId)
+  if (!zone || points.length < 3) return false
+  return replace(zoneId, { ...zone, polygon: points.map((point) => artPoint(point[0], point[1])) })
+}
+
+export function setStyle(kind: "fillOpacity" | "strokeOpacity", value: number): boolean {
+  const style = { ...snapshot.style, [kind]: clampUnit(value) }
+  commit(snapshot.zones, style)
+  return true
 }
 
 export function artPoint(x: number, y: number): [number, number] {
@@ -181,6 +256,28 @@ export function layoutV3Diff(): LayoutV3Diff {
 
 export function layoutV3DiffJson(): string {
   return JSON.stringify(layoutV3Diff(), null, 2)
+}
+
+/**
+ * 手繪完匯出一整份 cityLayoutV3.json：沿用原檔的 schema／id／note／art，
+ * polygon 換成校準後的座標，badge 為原點＋偏移。可直接覆蓋 data/cityLayoutV3.json。
+ */
+export function layoutV3Json(): string {
+  const file = {
+    schema: V3_LAYOUT.schema,
+    id: V3_LAYOUT.id,
+    note: V3_LAYOUT.note,
+    art: V3_LAYOUT.art,
+    zones: V3_LAYOUT.zones.map((zone) => {
+      const cal = snapshot.zones.find((item) => item.id === zone.id)
+      return {
+        ...zone,
+        polygon: cal ? copyPoly(cal.polygon) : copyPoly(zone.polygon),
+        badge: cal ? [zone.badge[0] + cal.badgeOffset[0], zone.badge[1] + cal.badgeOffset[1]] : [zone.badge[0], zone.badge[1]],
+      }
+    }),
+  }
+  return JSON.stringify(file, null, 2)
 }
 
 export function shownLevel(zone: CalZone): number | null {
