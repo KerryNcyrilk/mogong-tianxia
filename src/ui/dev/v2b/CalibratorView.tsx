@@ -16,6 +16,7 @@ import {
   saveDraft,
   setBadge,
   setPolygon,
+  storageHealthy,
   setStyle,
   moveBadge,
   moveVertex,
@@ -52,6 +53,8 @@ export function CalibratorView() {
   const zone = snap.zones.find((item) => item.id === selected) ?? snap.zones[0]
   const changed = layoutV3Diff().zones.length
   const selectedId = zone?.id ?? ""
+  const viewport = useViewport()
+  const frames = mapFrames(viewport.w, viewport.h)
 
   useEffect(() => {
     if (!selectedId) return
@@ -63,6 +66,47 @@ export function CalibratorView() {
     const ids = batchBuildingLevel(preset)
     pushDevEvent("calibrator.level", { level: preset, count: ids.length })
   }
+
+  function undoPoint() {
+    if (!selectedId) return
+    const next = draft.slice(0, -1)
+    setDraft(next)
+    saveDraft(selectedId, next)
+  }
+
+  function commitDraft() {
+    if (!zone) return
+    if (draft.length < 3) {
+      setNote(`至少要 3 點先寫得入（現有 ${draft.length} 點）`)
+      return
+    }
+    const count = draft.length
+    if (!setPolygon(zone.id, draft)) {
+      setNote("寫入失敗：區唔存在，請重新揀區")
+      return
+    }
+    pushDevEvent("calibrator.polygon", { zoneId: zone.id, points: count })
+    setDraft([])
+    setNote(
+      storageHealthy()
+        ? `已寫入 ${zone.label} ${count} 點，已存 localStorage，刷新都仲喺度`
+        : `已寫入 ${zone.label} ${count} 點，但瀏覽器封鎖 localStorage，今次只留記憶體`,
+    )
+  }
+
+  function clearPoints() {
+    if (selectedId) clearDraft(selectedId)
+    setDraft([])
+    setNote("草稿已清（手繪仲開住，可以即刻再點）")
+  }
+
+  // 手繪時收起右邊控制台，否則它會壓住底圖右半邊，點落去變按面板、加唔到點。
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("mogong:calibrator-draw", { detail: { on: draw } }))
+    return () => {
+      window.dispatchEvent(new CustomEvent("mogong:calibrator-draw", { detail: { on: false } }))
+    }
+  }, [draw])
 
   return (
     <div data-ui-id="dev_v2b_calibrator">
@@ -96,48 +140,13 @@ export function CalibratorView() {
           <button type="button" style={chip(draw)} onClick={() => setDraw((value) => !value)}>
             {draw ? "手繪中（點底圖加點，名牌暫停拖動）" : "開手繪模式"}
           </button>
-          <button
-            type="button"
-            style={chip(false)}
-            onClick={() => {
-              if (!selectedId) return
-              const next = draft.slice(0, -1)
-              setDraft(next)
-              saveDraft(selectedId, next)
-            }}
-          >
+          <button type="button" style={chip(false)} onClick={undoPoint}>
             撤銷上一點
           </button>
-          <button
-            type="button"
-            style={chip(false)}
-            onClick={() => {
-              if (!zone) return
-              if (draft.length < 3) {
-                setNote(`至少要 3 點先寫得入（現有 ${draft.length} 點）`)
-                return
-              }
-              const count = draft.length
-              if (setPolygon(zone.id, draft)) {
-                pushDevEvent("calibrator.polygon", { zoneId: zone.id, points: count })
-                setDraft([])
-                setNote(`已寫入 ${zone.label} ${count} 點，已存 localStorage，刷新都仲喺度`)
-              } else {
-                setNote("寫入失敗：區唔存在，請重新揀區")
-              }
-            }}
-          >
+          <button type="button" style={chip(false)} onClick={commitDraft}>
             完成寫入（草稿 {draft.length} 點）
           </button>
-          <button
-            type="button"
-            style={chip(false)}
-            onClick={() => {
-              if (selectedId) clearDraft(selectedId)
-              setDraft([])
-              setNote("草稿已清")
-            }}
-          >
+          <button type="button" style={chip(false)} onClick={clearPoints}>
             重繪（清草稿）
           </button>
         </div>
@@ -294,6 +303,64 @@ export function CalibratorView() {
       >
         匯出整份 cityLayoutV3.json（可直接覆蓋）
       </button>
+      {draw
+        ? createPortal(
+            <div
+              data-ui-id="dev_v2b_draw_toolbar"
+              style={{
+                position: "fixed",
+                left: frames.leftW + 10,
+                top: 10,
+                width: Math.min(560, Math.max(320, frames.mapW - 20)),
+                zIndex: 95,
+                background: STYLE.panel,
+                border: `2px solid ${STYLE.gold}`,
+                padding: 8,
+                fontFamily: STYLE.fontValue,
+                fontSize: 12,
+                color: STYLE.text,
+                pointerEvents: "auto",
+                boxSizing: "border-box",
+              }}
+            >
+              <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                <strong style={{ color: STYLE.gold }}>手繪中</strong>
+                <select
+                  value={selectedId}
+                  onChange={(event) => setSelected(event.target.value)}
+                  style={{ ...fieldStyle(), width: "auto" }}
+                >
+                  {snap.zones.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" style={chip(false)} onClick={undoPoint}>
+                  撤銷
+                </button>
+                <button type="button" style={chip(false)} onClick={commitDraft}>
+                  完成寫入（{draft.length} 點）
+                </button>
+                <button type="button" style={chip(false)} onClick={clearPoints}>
+                  重繪
+                </button>
+                <button type="button" style={chip(false)} onClick={() => setDraw(false)}>
+                  退出（右側面板返嚟）
+                </button>
+              </div>
+              <p data-ui-id="dev_v2b_toolbar_count" style={{ margin: "6px 0 0", color: draft.length >= 3 ? STYLE.gold : STYLE.textMuted }}>
+                草稿 {draft.length} 點｜此區已寫入 {zone ? polygonCount(zone.id) : 0} 點｜右側面板已暫時收起，唔會再遮住底圖
+              </p>
+              {note ? (
+                <p data-ui-id="dev_v2b_toolbar_note" style={{ margin: "4px 0 0", color: STYLE.gold }}>
+                  {note}
+                </p>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
       {overlay ? (
         <CalibratorOverlay
           selected={zone?.id ?? ""}

@@ -114,8 +114,17 @@ function DevConsole({ onClose }: { onClose: () => void }) {
   const cityRev = useSyncExternalStore(subscribeCity, readCityRev, readCityRev)
   const [tab, setTab] = useState<Tab>(initialTab)
   const [collapsed, setCollapsed] = useState(false)
+  const [drawFocus, setDrawFocus] = useState(false)
   const [note, setNote] = useState("")
   const [fallback, setFallback] = useState("")
+  useEffect(() => {
+    const onDraw = (event: Event) => {
+      const detail = (event as CustomEvent<{ on?: boolean }>).detail
+      setDrawFocus(Boolean(detail?.on))
+    }
+    window.addEventListener("mogong:calibrator-draw", onDraw)
+    return () => window.removeEventListener("mogong:calibrator-draw", onDraw)
+  }, [])
   const bridge = cityBridge()
   void cityRev
 
@@ -143,7 +152,7 @@ function DevConsole({ onClose }: { onClose: () => void }) {
     setNote("已下載 balance-override.json")
   }
 
-  if (collapsed) {
+  if (collapsed && !drawFocus) {
     return (
       <button
         type="button"
@@ -187,12 +196,14 @@ function DevConsole({ onClose }: { onClose: () => void }) {
         top: 0,
         right: 0,
         bottom: 0,
-        width: tab === "sandbox" || isV2B(tab) ? 460 : 380,
+        width: drawFocus ? 0 : tab === "sandbox" || isV2B(tab) ? 460 : 380,
         zIndex: 80,
         overflowY: "auto",
+        pointerEvents: drawFocus ? "none" : "auto",
+        borderLeft: drawFocus ? "none" : `2px solid ${STYLE.gold}`,
+        visibility: drawFocus ? "hidden" : "visible",
         background: STYLE.panel,
         color: STYLE.text,
-        borderLeft: `2px solid ${STYLE.gold}`,
         boxSizing: "border-box",
         fontFamily: STYLE.fontValue,
         fontSize: 12,
