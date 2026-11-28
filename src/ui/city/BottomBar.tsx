@@ -142,50 +142,61 @@ export function BottomBar({
           )
         })}
       </div>
-      <div style={{ width: 158 * scale, height: "100%", position: "relative", overflow: "hidden", boxShadow: `inset 1px 0 0 ${STYLE.border}` }}>
-        <div style={{ position: "absolute", left: 0, top: 0, width: 158, height: 70, transform: `scale(${scale})`, transformOrigin: "0 0" }}>
-          {queueSlots.slice(0, 3).map((slot, index) => (
-            <div
-              key={slot.id}
-              data-ui-id={slot.id}
-              data-queue-status={slot.seconds === 0 && slot.status === "building" ? "complete" : slot.status}
-              style={{ position: "absolute", left: 0, top: index * 23 + 1, width: 158, height: 22 }}
+      <div
+        data-ui-id="queue_live"
+        style={{
+          width: 158 * scale,
+          height: "100%",
+          display: "grid",
+          gridTemplateRows: "repeat(3, minmax(0, 1fr))",
+          background: STYLE.panel,
+          boxShadow: `inset 1px 0 0 ${STYLE.border}`,
+        }}
+      >
+        {queueSlots.slice(0, 3).map((slot, index) => (
+          <div
+            key={slot.id}
+            data-ui-id={slot.id}
+            data-queue-status={slot.seconds === 0 && slot.status === "building" ? "complete" : slot.status}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: Math.max(3, Math.round(5 * scale)),
+              paddingLeft: Math.max(5, Math.round(7 * scale)),
+              paddingRight: Math.max(4, Math.round(6 * scale)),
+              boxShadow: index > 0 ? `inset 0 1px 0 ${STYLE.border}` : "none",
+              overflow: "hidden",
+            }}
+          >
+            <span style={{ width: Math.max(3, Math.round(4 * scale)), alignSelf: "stretch", background: barColor(slot), flex: "0 0 auto" }} />
+            <span
+              title={queueTitle(slot)}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontFamily: STYLE.fontTitle,
+                fontSize: Math.max(10, Math.round(11 * scale)),
+                color: slot.status === "queued" ? STYLE.textMuted : STYLE.text,
+              }}
             >
-              {index > 0 ? <div style={{ position: "absolute", left: 0, top: -1, width: 158, height: 1, background: STYLE.border }} /> : null}
-              <div style={{ position: "absolute", left: 0, top: 0, width: 4, height: 22, background: barColor(slot) }} />
-              <p
-                style={{
-                  position: "absolute",
-                  left: 6,
-                  top: 1,
-                  width: 146,
-                  height: 10,
-                  ...textFace({ fontSize: 10 } as UiNode, "title"),
-                  display: "flex",
-                  alignItems: "center",
-                  overflow: "hidden",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {queueTitle(slot)}
-              </p>
-              <p
-                style={{
-                  position: "absolute",
-                  left: 6,
-                  top: 11,
-                  width: 146,
-                  height: 11,
-                  ...textFace({ fontSize: 11 } as UiNode, "value"),
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                {slot.status === "queued" ? "待建" : formatHMS(slot.seconds)}
-              </p>
-            </div>
-          ))}
-        </div>
+              {queueTitle(slot)}
+            </span>
+            <span
+              style={{
+                fontFamily: STYLE.fontValue,
+                fontSize: Math.max(10, Math.round(10 * scale)),
+                fontVariantNumeric: "tabular-nums",
+                color: slot.status === "queued" ? STYLE.textMuted : STYLE.text,
+                flex: "0 0 auto",
+              }}
+            >
+              {slot.status === "queued" ? "待建" : formatHMS(slot.seconds)}
+            </span>
+          </div>
+        ))}
       </div>
     </div>
   )

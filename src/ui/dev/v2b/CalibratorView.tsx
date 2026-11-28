@@ -7,6 +7,9 @@ import {
   batchBuildingLevel,
   layoutV3Diff,
   layoutV3DiffJson,
+  layoutV3Json,
+  setPolygon,
+  setStyle,
   moveBadge,
   moveVertex,
   readCalibrator,
@@ -36,6 +39,8 @@ export function CalibratorView() {
   const snap = useSyncExternalStore(subscribeCalibrator, readCalibrator, readCalibrator)
   const [selected, setSelected] = useState(snap.zones[0]?.id ?? "")
   const [overlay, setOverlay] = useState(true)
+  const [draw, setDraw] = useState(false)
+  const [draft, setDraft] = useState<[number, number][]>([])
   const zone = snap.zones.find((item) => item.id === selected) ?? snap.zones[0]
   const changed = layoutV3Diff().zones.length
 
@@ -67,6 +72,58 @@ export function CalibratorView() {
         </button>
       </div>
       <p style={{ margin: "6px 0", color: STYLE.textMuted }}>滿級暫映射為 Lv.{PROVISIONAL_MAX_LEVEL}，不是官方滿級。只套在有 levelKind 的六種建築。</p>
+      <div style={{ borderTop: `1px solid ${STYLE.border}`, margin: "8px 0", paddingTop: 8 }}>
+        <p style={{ margin: "0 0 6px", color: STYLE.gold }}>手繪熱區 Outline</p>
+        <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
+          揀好區再開手繪，直接在底圖點落去加點；拖圓點改頂點。草稿只存記憶體，按「完成寫入」才入 polygon，並自動存 localStorage。
+        </p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          <button type="button" style={chip(draw)} onClick={() => setDraw((value) => !value)}>
+            {draw ? "手繪中（點底圖加點）" : "開手繪模式"}
+          </button>
+          <button type="button" style={chip(false)} onClick={() => setDraft((points) => points.slice(0, -1))}>
+            撤銷上一點
+          </button>
+          <button
+            type="button"
+            style={chip(false)}
+            onClick={() => {
+              if (!zone) return
+              if (setPolygon(zone.id, draft)) {
+                pushDevEvent("calibrator.polygon", { zoneId: zone.id, points: draft.length })
+                setDraft([])
+              }
+            }}
+          >
+            完成寫入（{draft.length} 點）
+          </button>
+          <button type="button" style={chip(false)} onClick={() => setDraft([])}>
+            重繪（清草稿）
+          </button>
+        </div>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
+          <span>填充半透明 {snap.style.fillOpacity.toFixed(2)}</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.02}
+            value={snap.style.fillOpacity}
+            onChange={(event) => setStyle("fillOpacity", Number(event.target.value))}
+          />
+        </label>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
+          <span>描邊半透明 {snap.style.strokeOpacity.toFixed(2)}</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.02}
+            value={snap.style.strokeOpacity}
+            onChange={(event) => setStyle("strokeOpacity", Number(event.target.value))}
+          />
+        </label>
+      </div>
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <span>區</span>
         <select value={zone?.id ?? ""} onChange={(event) => setSelected(event.target.value)} style={{ ...fieldStyle(), width: "auto" }}>
@@ -141,12 +198,42 @@ export function CalibratorView() {
       >
         匯出 layout-v3-diff.json
       </button>
-      {overlay ? <CalibratorOverlay selected={zone?.id ?? ""} onSelect={setSelected} /> : null}
+      <button
+        type="button"
+        style={{ ...chip(false), marginTop: 6 }}
+        onClick={() => {
+          pushDevEvent("calibrator.export.full", { zones: snap.zones.length })
+          downloadJson("cityLayoutV3.json", layoutV3Json())
+        }}
+      >
+        匯出整份 cityLayoutV3.json（可直接覆蓋）
+      </button>
+      {overlay ? (
+        <CalibratorOverlay
+          selected={zone?.id ?? ""}
+          onSelect={setSelected}
+          draw={draw}
+          draft={draft}
+          onAdd={(point) => setDraft((points) => [...points, point])}
+        />
+      ) : null}
     </div>
   )
 }
 
-function CalibratorOverlay({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) {
+function CalibratorOverlay({
+  selected,
+  onSelect,
+  draw,
+  draft,
+  onAdd,
+}: {
+  selected: string
+  onSelect: (id: string) => void
+  draw: boolean
+  draft: [number, number][]
+  onAdd: (point: [number, number]) => void
+}) {
   const snap = useSyncExternalStore(subscribeCalibrator, readCalibrator, readCalibrator)
   const viewport = useViewport()
   const frames = mapFrames(viewport.w, viewport.h)
@@ -208,10 +295,46 @@ function CalibratorOverlay({ selected, onSelect }: { selected: string; onSelect:
           <polygon
             key={zone.id}
             points={zone.polygon.map((point) => point.join(",")).join(" ")}
-            fill="none"
+            fill={zone.id === selected ? STYLE.gold : "none"}
+            fillOpacity={zone.id === selected ? snap.style.fillOpacity : 0}
             stroke={zone.id === selected ? STYLE.cinnabar : STYLE.gold}
+            strokeOpacity={snap.style.strokeOpacity}
             strokeWidth={zone.id === selected ? 10 : 6}
           />
+        ))}
+        {draft.length > 0 ? (
+          <polygon
+            points={draft.map((point) => point.join(",")).join(" ")}
+            fill={STYLE.gold}
+            fillOpacity={snap.style.fillOpacity}
+            stroke={STYLE.cinnabar}
+            strokeOpacity={snap.style.strokeOpacity}
+            strokeWidth={8}
+            strokeDasharray="18 10"
+          />
+        ) : null}
+        {draw ? (
+          <rect
+            x={0}
+            y={0}
+            width={artW}
+            height={artH}
+            fill={STYLE.border}
+            fillOpacity={0}
+            style={{ pointerEvents: "all", cursor: "crosshair" }}
+            onClick={(event) => {
+              const svg = svgRef.current
+              if (!svg) return
+              const rect = svg.getBoundingClientRect()
+              if (rect.width <= 0 || rect.height <= 0) return
+              const x = Math.round(((event.clientX - rect.left) / rect.width) * artW)
+              const y = Math.round(((event.clientY - rect.top) / rect.height) * artH)
+              onAdd([Math.min(artW, Math.max(0, x)), Math.min(artH, Math.max(0, y))])
+            }}
+          />
+        ) : null}
+        {draft.map((point, index) => (
+          <circle key={`draft-${index}`} cx={point[0]} cy={point[1]} r={16} fill={STYLE.cinnabar} style={{ pointerEvents: "none" }} />
         ))}
         {snap.zones.map((zone) =>
           zone.polygon.map((point, index) => (

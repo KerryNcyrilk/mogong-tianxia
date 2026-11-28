@@ -1,4 +1,4 @@
-import { artboardFrame, profileOf, v3CoverFrame, type ScreenBox } from "../../ui/city/rects.ts"
+import { artboardFrame, cityFrame, profileOf, v3CoverFrame, type ScreenBox } from "../../ui/city/rects.ts"
 
 export interface MapFrames {
   scale: number
@@ -13,23 +13,20 @@ export interface MapFrames {
 }
 
 /**
- * 與 CityScreen 同一組版面：左欄 276、底欄 70、vh>950 用 1920 檔、v3 固定 zoom 0.4。
+ * 與 CityScreen 同一組版面：直接吃 cityFrame（左欄 276×scale、底欄 70×scale、按高度貼滿）。
+ * 內層固定用 1280 檔——1920 只是 1.5 倍，外層 transform 已經做咗，再揀 1920 會雙重放大。
  * 多邊形疊在 cover 上；zoom=0.4 邊界畫 zoom04。
  */
 export function mapFrames(vw: number, vh: number): MapFrames {
-  const scale = Math.max(0.72, Math.min(vh / 720, 1.9))
-  const leftW = 276 * scale
-  const barH = 70 * scale
-  const mapW = Math.max(320, vw - leftW)
-  const mapH = Math.max(240, vh - barH)
-  const profile = profileOf(vh > 950 ? 1920 : 1280)
-  const fitted = { ...profile, screenW: mapW, screenH: mapH, safe: { x: 0, y: 0, w: mapW, h: mapH } }
+  const frame = cityFrame(vw, vh)
+  const profile = profileOf(1280)
+  const fitted = { ...profile, screenW: frame.mapW, screenH: frame.mapH, safe: { x: 0, y: 0, w: frame.mapW, h: frame.mapH } }
   return {
-    scale,
-    leftW,
-    barH,
-    mapW,
-    mapH,
+    scale: frame.scale,
+    leftW: frame.leftW,
+    barH: frame.barH,
+    mapW: frame.mapW,
+    mapH: frame.mapH,
     cover: v3CoverFrame(0.4, fitted),
     zoom04: artboardFrame(0.4, fitted),
   }

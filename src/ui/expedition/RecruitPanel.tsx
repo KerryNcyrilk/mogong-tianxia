@@ -24,20 +24,16 @@ export function RecruitPanel({
     <div
       data-ui-id="recruit_panel"
       style={{
-        position: "absolute",
-        left: 12,
-        top: 12,
-        width: 520,
-        maxHeight: "calc(100% - 24px)",
+        width: 560,
+        maxWidth: "100%",
+        maxHeight: "100%",
         overflow: "auto",
         background: STYLE.panel,
-        boxShadow: `inset 0 0 0 2px ${STYLE.border}, inset 0 0 0 3px ${STYLE.gold}`,
         color: STYLE.text,
         fontFamily: STYLE.fontTitle,
         fontSize: 12,
         padding: 12,
         boxSizing: "border-box",
-        zIndex: 7,
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>

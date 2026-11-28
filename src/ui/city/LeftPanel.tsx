@@ -16,9 +16,7 @@ function Glyph({ name }: { name: string }) {
 
 export function LeftPanel({
   profile,
-  tab,
   log,
-  onTab,
   onAction,
   resources,
   morale,
@@ -27,9 +25,7 @@ export function LeftPanel({
   troops,
 }: {
   profile: UiProfile
-  tab: "general" | "troops"
   log: string
-  onTab: (next: "general" | "troops") => void
   onAction: (message: string) => void
   resources?: Record<string, { value: string; yieldText: string }>
   morale?: number
@@ -55,8 +51,6 @@ export function LeftPanel({
   const generalStatus = uiNode(profile, "general_status")
   const generalSkill = uiNode(profile, "general_skill")
   const generalEquip = uiNode(profile, "general_equip")
-  const tabGeneral = uiNode(profile, "tab_general")
-  const tabTroops = uiNode(profile, "tab_troops")
 
   return (
     <Panel node={panel} profile={profile}>
@@ -178,31 +172,11 @@ export function LeftPanel({
           </div>
         )
       })}
-      <FaceButton
-        origin={panel}
-        face={tabGeneral}
-        hit={controlNode(profile, "tab_general")}
-        background={tab === "general" ? STYLE.gold : STYLE.panelRaise}
-        color={tab === "general" ? STYLE.border : STYLE.text}
-        onClick={() => onTab("general")}
-      >
-        武將
-      </FaceButton>
-      <FaceButton
-        origin={panel}
-        face={tabTroops}
-        hit={controlNode(profile, "tab_troops")}
-        background={tab === "troops" ? STYLE.gold : STYLE.panelRaise}
-        color={tab === "troops" ? STYLE.border : STYLE.text}
-        onClick={() => onTab("troops")}
-      >
-        兵力
-      </FaceButton>
       <div
         style={{
           ...place(card, panel),
           background: STYLE.panel,
-          boxShadow: tab === "general" ? `inset 0 0 0 1px ${STYLE.gold}` : `inset 0 0 0 1px ${STYLE.border}`,
+          boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
         }}
       >
         <p style={{ ...place(generalName, card), ...textFace(generalName, "title") }}>{generalView.name}</p>
@@ -254,7 +228,7 @@ export function LeftPanel({
             }}
             style={{
               ...place(row, panel),
-              background: tab === "troops" ? STYLE.panelRaise : STYLE.panel,
+              background: STYLE.panel,
               boxShadow: `inset 0 -1px 0 ${STYLE.border}`,
               cursor: "pointer",
             }}
