@@ -32,11 +32,13 @@ export const BEAST_CAP = 20
 /** 校場列陣經驗：每小時（3600 實秒）+12，對齊 B6 規格。 */
 export const DRILL_EXP_PER_HOUR = 12
 
-/** S1–S3 勝場每人經驗。data/stages.json 的 0.6 係紅線，喺呢度按關卡覆寫。 */
+/** S1–S3 勝場每人經驗。data/stages.json 的 0.6 係紅線，喺呢度按關卡覆寫（WP-25 加 S4／S5）。 */
 export const WIN_EXP_PER_ENEMY_BY_STAGE: Readonly<Record<string, number>> = {
   s_yecun: 4,
   s_shankou: 4,
   s_qinying: 4,
+  s_hangu: 5,
+  s_xianyang: 6,
 }
 
 /** 建築第 2 次起嘅生鐵出口：該次刀幣成本嘅 5%。 */

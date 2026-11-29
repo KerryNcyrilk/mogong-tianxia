@@ -125,39 +125,28 @@ export const foeSprites = Object.fromEntries(
   ]),
 ) as Record<UnitType, ArtSprite>
 
-export type FieldId = "yecun" | "shankou" | "qinying"
+/** 五關（S1–S5）：野村、山口、秦營、函谷關、咸陽宮。 */
+export type FieldId = "yecun" | "shankou" | "qinying" | "hangu" | "xianyang"
 
-/** 三關戰場地貌（1536×1024，45 度緩透視，格線由程式疊）。 */
+/** 五關戰場地貌（1536×1024，45 度緩透視，格線由程式疊）。 */
 export const fieldSprites: Record<FieldId, ArtSprite> = {
   yecun: sprite("field.yecun", "/art/fields/yecun_bg.jpg", 1536, 1024, "jpg", "野村"),
   shankou: sprite("field.shankou", "/art/fields/shankou_bg.jpg", 1536, 1024, "jpg", "山口"),
   qinying: sprite("field.qinying", "/art/fields/qinying_bg.jpg", 1536, 1024, "jpg", "秦營"),
+  hangu: sprite("field.hangu", "/art/fields/hangu_bg.jpg", 1536, 1024, "jpg", "函谷關隘"),
+  xianyang: sprite("field.xianyang", "/art/fields/xianyang_bg.jpg", 1536, 1024, "jpg", "咸陽宮庭"),
 }
 
-/** 三關敵將立繪（768×1024，供關卡演出／Boss 條用）。 */
+/** 五關敵將立繪（768×1024，供關卡演出／Boss 條用）。 */
 export const bossSprites: Record<FieldId, ArtSprite> = {
   yecun: sprite("boss.yecun", "/art/sprites/boss_yecun.webp", 768, 1024, "webp", "野村守將"),
   shankou: sprite("boss.shankou", "/art/sprites/boss_shankou.webp", 768, 1024, "webp", "山口守將"),
   qinying: sprite("boss.qinying", "/art/sprites/boss_qinying.webp", 768, 1024, "webp", "秦營主帥"),
-}
-
-/**
- * S4／S5 預留（DEC-03 拍板前的素材存貨）：函谷關、咸陽宮。
- * 不併入 `FieldId`、不入 `allSpriteSlots()`／`combatSpriteSlots()`，
- * 因三關主線尚未擴到 S4–S5；日後開關時把 key 加進 FieldId 即可直接接線。
- */
-export const reserveFieldSprites = {
-  hangu: sprite("field.hangu", "/art/fields/hangu_bg.jpg", 1536, 1024, "jpg", "函谷關隘"),
-  xianyang: sprite("field.xianyang", "/art/fields/xianyang_bg.jpg", 1536, 1024, "jpg", "咸陽宮庭"),
-} as const
-
-/** S4／S5 預留 Boss 立繪（768×1024，透明 webp，與三關 Boss 同構圖）。 */
-export const reserveBossSprites = {
   hangu: sprite("boss.hangu", "/art/sprites/boss_hangu.webp", 768, 1024, "webp", "函谷關守"),
   xianyang: sprite("boss.xianyang", "/art/sprites/boss_xianyang.webp", 768, 1024, "webp", "咸陽宮衛"),
-} as const
+}
 
-/** 棋盤實際要載入的精靈（不預載 Boss，避免首屏多拉 400KB）。 */
+/** 棋盤實際要載入的精靈（不預載 Boss，避免首屏多拉 400KB）；只按當前關卡載入該張地貌。 */
 export function combatSpriteSlots(field: FieldId = "yecun"): ArtSprite[] {
   return [
     ...UNIT_KEYS.flatMap((type) => [allySprites[type].idle, allySprites[type].attack]),
@@ -167,7 +156,14 @@ export function combatSpriteSlots(field: FieldId = "yecun"): ArtSprite[] {
 }
 
 export function allSpriteSlots(): ArtSprite[] {
-  return [...combatSpriteSlots("yecun"), fieldSprites.shankou, fieldSprites.qinying, ...Object.values(bossSprites)]
+  return [
+    ...combatSpriteSlots("yecun"),
+    fieldSprites.shankou,
+    fieldSprites.qinying,
+    fieldSprites.hangu,
+    fieldSprites.xianyang,
+    ...Object.values(bossSprites),
+  ]
 }
 
 /** 棋盤地面 tile：64×64（與 CELL=64 對齊，一格一 tile），半透明紙紋＋左上墨線，平鋪即成格網。 */

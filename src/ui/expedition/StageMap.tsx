@@ -1,6 +1,7 @@
 import { STYLE } from "../city/tokens.ts"
 import { HUD } from "../city/hudAssets.ts"
 import { WIN_EXP_PER_ENEMY_BY_STAGE } from "../../balance/wp13.ts"
+import { bossSprites, type FieldId } from "../../art/manifest.ts"
 import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
 import type { Stage, StageFile } from "../../demo/types.ts"
 
@@ -9,6 +10,15 @@ import type { Stage, StageFile } from "../../demo/types.ts"
  * 由 CityScreen 包在 CityModal 內置中顯示（大地圖 40×40 ｜ 關卡），
  * 每關列出敵兵、建議等級、獎勵經驗與「立即出戰」，點即帶校場陣容入 12×8 棋盤。
  */
+/** 關卡→戰場地貌（與 ExpeditionView 同口徑）；S4／S5 已接 Boss 立繪。 */
+const FIELD_OF_STAGE: Record<string, FieldId> = {
+  s_yecun: "yecun",
+  s_shankou: "shankou",
+  s_qinying: "qinying",
+  s_hangu: "hangu",
+  s_xianyang: "xianyang",
+}
+
 export function StageMap({
   file,
   formation,
@@ -96,14 +106,16 @@ export function StageMap({
           >
             前往校場編隊（有「一鍵自動編隊」）
           </button>
-          <span style={{ color: STYLE.textMuted, fontSize: 11 }}>編好即刻回到此頁，三關「立即出戰」會自動解鎖</span>
+          <span style={{ color: STYLE.textMuted, fontSize: 11 }}>編好即刻回到此頁，各關「立即出戰」會自動解鎖</span>
         </div>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-        {file.stages.slice(0, 3).map((stage) => {
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 8 }}>
+        {file.stages.map((stage) => {
           const total = stage.enemy.reduce((sum, draft) => sum + draft.count, 0)
           const kinds = stage.enemy.map((draft) => `${UNIT_NAME[draft.type]}${draft.count}`).join("　")
           const per = stageWinExp(stage)
+          // WP-25：每關卡片顯示自家敵將立繪，Boss 圖不再只做素材存貨。
+          const boss = bossSprites[FIELD_OF_STAGE[stage.id] ?? "yecun"]
           return (
             <div
               key={stage.id}
@@ -118,6 +130,22 @@ export function StageMap({
                 boxSizing: "border-box",
               }}
             >
+              <img
+                src={boss.src}
+                width={46}
+                height={61}
+                alt={boss.label}
+                title={`敵將：${boss.label}`}
+                data-ui-id={`stage_boss_${stage.id}`}
+                loading="lazy"
+                style={{
+                  display: "block",
+                  alignSelf: "flex-start",
+                  objectFit: "cover",
+                  background: STYLE.panel,
+                  boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+                }}
+              />
               <span
                 style={{
                   display: "block",

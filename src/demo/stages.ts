@@ -1,10 +1,26 @@
 import stagesJson from "../../data/stages.json"
+import stagesS45Json from "../../data/stagesS45.json"
 import { inBounds } from "../combat/grid.ts"
 import { isUnitType } from "../combat/catalog.ts"
 import type { Stage, StageFile } from "./types.ts"
 
-/** data/stages.json 是 B7 唯一可調真源；這裡只做載入與自檢。 */
-export const STAGE_FILE = stagesJson as unknown as StageFile
+/**
+ * WP-25：S1–S3 仍以 `data/stages.json`（紅線，零改動）為真源；
+ * S4／S5 另立 `data/stagesS45.json`（新檔、同 schema），載入時合併成 5 關。
+ * 分檔的好處：不觸碰紅線檔，關卡擴充與舊三關的平衡參數互不干擾。
+ */
+const base = stagesJson as unknown as StageFile
+const extra = stagesS45Json as unknown as StageFile
+
+export const STAGE_FILE: StageFile = {
+  ...base,
+  stages: [...base.stages, ...extra.stages],
+}
+
+// 兩檔共用同一組出陣位置；一旦分岔，S4／S5 的列陣會與 S1–S3 不一致，直接擋在建置期。
+if (JSON.stringify(base.attacker.positions) !== JSON.stringify(extra.attacker.positions)) {
+  throw new Error("stagesS45.json attacker positions must match stages.json")
+}
 
 export function stageById(id: string, file: StageFile = STAGE_FILE): Stage | null {
   return file.stages.find((stage) => stage.id === id) ?? null
