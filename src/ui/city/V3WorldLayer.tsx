@@ -1,7 +1,9 @@
-import { useState } from "react"
+import { useMemo, useState, useSyncExternalStore } from "react"
 import { asset } from "../../lib/asset.ts"
 import { STYLE } from "./tokens.ts"
 import { V3_LAYOUT, type V3Zone } from "../../demo/cityV3.ts"
+import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibrator.ts"
+import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
 import type { InternalState } from "../../internal/types.ts"
 
 /** v3 世界層：底圖鋪滿 frame，名牌常駐，hover 以同圖裁切提亮做光暈，不再畫方框。 */
@@ -29,9 +31,12 @@ const CHIP = {
 
 export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = null }: Props) {
   const [hoverId, setHoverId] = useState<string | null>(null)
+  // 校準器（含 localStorage 覆寫）即時接管多邊形與名牌偏移，主城點擊／hover／提亮都跟住走。
+  const cal = useSyncExternalStore(subscribeCalibrator, readCalibrator, readCalibrator)
+  const zones = useMemo<readonly V3Zone[]>(() => zonesWithCalibration(V3_LAYOUT.zones, cal), [cal])
   const art = V3_LAYOUT.art
   const activeId = hoverId ?? focusId
-  const hovered: V3Zone | null = V3_LAYOUT.zones.find((zone) => zone.id === activeId) ?? null
+  const hovered: V3Zone | null = zones.find((zone) => zone.id === activeId) ?? null
   const chipFont = Math.round(11 * scale)
 
   return (
@@ -47,6 +52,7 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
       }}
     >
       <img
+        data-ui-id="v3_world_img"
         src={asset(art.src)}
         alt=""
         draggable={false}
@@ -74,9 +80,10 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
             style={{ filter: `brightness(1.28) drop-shadow(0 0 10px ${STYLE.gold})` }}
           />
         ) : null}
-        {V3_LAYOUT.zones.map((zone) => (
+        {zones.map((zone) => (
           <polygon
             key={zone.id}
+            data-zone-id={zone.id}
             points={zone.polygon.map((point) => point.join(",")).join(" ")}
             fill="none"
             stroke="none"
@@ -87,7 +94,7 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
           />
         ))}
       </svg>
-      {V3_LAYOUT.zones.map((zone) => {
+      {zones.map((zone) => {
         const [bx, by] = zone.badge
         const level = zone.levelKind ? (internal.levels[zone.levelKind] ?? 1) : zone.fixedLevel
         const slot = zone.levelKind
