@@ -4,7 +4,8 @@ import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, statsOf } from "../../general/engine.ts"
 import { stats2009, type GeneralTier } from "../../config/generals2009.ts"
 import { FEAST_COIN, TAVERN_LEVEL_REQUIRED, hireRoom, oddsFor, spiritMax, spiritOf } from "../../general/camp.ts"
-import { GENERALS75, TIERS75, pool75ForTavern } from "../../config/generals75.ts"
+import { GENERALS75, TIER75_META, TIERS75, general75Of, pool75ForTavern, stats75Of } from "../../config/generals75.ts"
+import { recruited75, recruited75Count } from "../../general/tavern75.ts"
 
 const box: CSSProperties = {
   background: STYLE.panel,
@@ -25,6 +26,19 @@ const btn: CSSProperties = {
 
 const TIER_ORDER: GeneralTier[] = ["white", "red", "gold", "darkgold"]
 const TIER_LABEL: Record<GeneralTier, string> = { white: "白", red: "紅", gold: "金", darkgold: "暗金" }
+
+/** WP-27C：品階色框——只用 ui-check 11 色白名單（純 hex、不透明）。 */
+const FRAME_COLOR: Record<GeneralTier, string> = {
+  white: "#E8DCC0",
+  red: "#A5342A",
+  gold: "#C8A96B",
+  darkgold: "#C9A227",
+}
+
+function frame75Of(tier: "darkgold" | "gold" | "red" | "red2" | "white"): { color: string; label: string } {
+  const base: GeneralTier = tier === "darkgold" ? "darkgold" : tier === "gold" ? "gold" : tier === "white" ? "white" : "red"
+  return { color: FRAME_COLOR[base], label: TIER75_META[tier].label }
+}
 
 /** WP-20b 酒館（Lv.15）：尋訪／刷新／招募（受爵位上限）／解僱／設宴回精神力，並顯示品階機率。 */
 export function TavernPanel({
@@ -97,12 +111,26 @@ export function TavernPanel({
         ) : (
           roster.tavern.offers.map((id) => {
             const entry = config.pool.find((item) => item.id === id)
-            if (!entry) return null
-            const six = stats2009({ id: entry.id, name: entry.name, archetype: entry.archetype, level: 1, exp: 0, equip: { weapon: null, armor: null, horse: null }, skills: entry.skills, recruitedAt: 0 }, config)
+            const named = entry ? null : general75Of(id)
+            if (!entry && !named) return null
+            // WP-27C：名冊武將用五檔六維（含成長倍率）與品階色框；紅線原型沿用 2009 換算。
+            const six = entry
+              ? stats2009({ id: entry.id, name: entry.name, archetype: entry.archetype, level: 1, exp: 0, equip: { weapon: null, armor: null, horse: null }, skills: entry.skills, recruitedAt: 0 }, config)
+              : null
+            const name = entry?.name ?? named!.name
+            const system = entry?.archetype ?? named!.system
+            const label = six ? six.tier.label : frame75Of(named!.tier).label
+            const color = six ? FRAME_COLOR[six.tier.id] : frame75Of(named!.tier).color
+            const stats = six ?? stats75Of(named!, 1)
             return (
-              <div key={id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <div
+                key={id}
+                data-ui-id={`tavern_offer_${id}`}
+                style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4, paddingLeft: 6, borderLeft: `3px solid ${color}` }}
+              >
                 <span>
-                  {entry.name}　{six.tier.label}階　{six.system === "brawler" ? "猛將" : "智將"}　攻{six.atk} 防{six.def} 智{six.int} 精{six.spi} 速{six.spd} 統{six.cmd}
+                  {name}　<span style={{ color }}>{label}</span>　{system === "brawler" || system === "commander" ? "猛將" : "智將"}　攻{stats.atk} 防{stats.def} 智{stats.int} 精{stats.spi} 速{stats.spd} 統{stats.cmd}
+                  {named ? <span style={{ color: STYLE.textMuted }}>　（{named.state}·{named.title}）</span> : null}
                 </span>
                 <button type="button" onClick={() => onRecruit(id)} disabled={room.room <= 0} style={btn}>
                   {room.room <= 0 ? "僱用已滿" : "招募"}
@@ -122,11 +150,15 @@ export function TavernPanel({
             .map((meta) => `${meta.label} ${meta.tavernLevel}+`)
             .join("　") || "（未達 Lv.1）"}
         </p>
-        <p style={{ margin: 0, color: STYLE.textMuted }}>
+        <p style={{ margin: "0 0 4px", color: STYLE.textMuted }}>
           下一檔：
           {TIERS75.filter((meta) => tavernLevel < meta.tavernLevel)
             .map((meta) => `${meta.label}（Lv.${meta.tavernLevel}）`)
             .join("　") || "全數已解鎖"}
+        </p>
+        <p data-ui-id="tavern_roster75_owned" style={{ margin: 0, color: STYLE.textMuted }}>
+          已招募 {recruited75Count(roster).used}/{recruited75Count(roster).total}
+          {recruited75(roster).length > 0 ? `：${recruited75(roster).map((item) => item.name).join("、")}` : "（候選按酒館等級逐檔解鎖）"}
         </p>
       </div>
 

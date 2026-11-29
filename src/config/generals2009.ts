@@ -57,8 +57,13 @@ export function systemOf(archetype: string): GeneralSystem {
   return archetype === "strategist" || archetype === "scholar" ? "strategist" : "brawler"
 }
 
-/** 品階：由 id 種子決定（同 id 永遠同品階，方便截圖與測試）。 */
-export function tierOf(record: Pick<GeneralRecord, "id">): TierRow {
+/** 品階：75 名冊武將按 `tier75` 直讀（WP-27C）；其餘由 id 種子決定（同 id 永遠同品階）。 */
+export function tierOf(record: Pick<GeneralRecord, "id"> & Partial<Pick<GeneralRecord, "tier75">>): TierRow {
+  const preset = record.tier75
+  if (preset === "darkgold") return TIERS[3]
+  if (preset === "gold") return TIERS[2]
+  if (preset === "red" || preset === "red2") return TIERS[1]
+  if (preset === "white") return TIERS[0]
   let hash = 0
   for (let index = 0; index < record.id.length; index += 1) hash = (hash * 31 + record.id.charCodeAt(index)) % 1_000_003
   const roll = hash % 100
@@ -80,7 +85,9 @@ export function stats2009(
   const growth = DARKGOLD_GROWTH[system]
   const level = Math.max(1, Math.min(config.level.max || 60, Math.round(record.level)))
   const steps = level - 1
-  const scale = (value: number) => Math.round(value * tier.ratio)
+  // WP-27C：名冊五檔自帶 growth（0.50／0.65／0.72／0.85／1.00），優先於品階哈希倍率。
+  const growthScale = typeof record.growth === "number" && Number.isFinite(record.growth) ? Math.max(0, record.growth) : tier.ratio
+  const scale = (value: number) => Math.round(value * growthScale)
   const add = (key: keyof SixStats) => Math.round(gear?.[key] ?? 0)
   return {
     atk: Math.max(0, BASE_STATS.atk + scale(growth.atk) * steps + add("atk")),

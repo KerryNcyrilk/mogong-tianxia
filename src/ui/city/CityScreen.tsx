@@ -134,7 +134,7 @@ export function CityScreen() {
   const [upgradeForce, setUpgradeForce] = useState<string | null>(null)
   const offlineDone = useRef(false)
   const [internal, setInternal] = useState<InternalState>(() => load(INTERNAL_CONFIG) ?? createState(INTERNAL_CONFIG))
-  const [roster, setRoster] = useState<RosterState>(() => refreshTavern(loadRoster(GENERAL_CONFIG) ?? createRoster(GENERAL_CONFIG), GENERAL_CONFIG))
+  const [roster, setRoster] = useState<RosterState>(() => refreshTavern(loadRoster(GENERAL_CONFIG) ?? createRoster(GENERAL_CONFIG), GENERAL_CONFIG, Date.now(), facilityLevel(internal.levels, "tavern")))
   const [panel, setPanel] = useState(false)
   const [tavernOpen, setTavernOpen] = useState(false)
   const [drillOpen, setDrillOpen] = useState(false)
@@ -312,7 +312,7 @@ export function CityScreen() {
       },
       newGame: () => {
         const fresh = applyStartResources(createState(INTERNAL_CONFIG))
-        const nextRoster = refreshTavern(createRoster(GENERAL_CONFIG), GENERAL_CONFIG)
+        const nextRoster = refreshTavern(createRoster(GENERAL_CONFIG), GENERAL_CONFIG, Date.now(), facilityLevel(fresh.levels, "tavern"))
         setInternal(fresh)
         setRoster(nextRoster)
         save(fresh)
@@ -1238,7 +1238,7 @@ export function CityScreen() {
               tavernLevel={facilityLevel(internal.levels, "tavern")}
               onClose={() => setTavernOpen(false)}
               onRefresh={() => {
-                const next = refreshTavern(roster, GENERAL_CONFIG)
+                const next = refreshTavern(roster, GENERAL_CONFIG, Date.now(), facilityLevel(internal.levels, "tavern"))
                 setRoster(next)
                 saveRoster(next)
                 notify("酒館已尋訪新候選")
@@ -1248,7 +1248,7 @@ export function CityScreen() {
                   notify("刀幣不足，無法即刷")
                   return
                 }
-                const next = { ...refreshTavern({ ...roster, tavern: { day: "", offers: [] } }, GENERAL_CONFIG) }
+                const next = { ...refreshTavern({ ...roster, tavern: { day: "", offers: [] } }, GENERAL_CONFIG, Date.now(), facilityLevel(internal.levels, "tavern")) }
                 setRoster(next)
                 saveRoster(next)
                 notify(`花 ${GENERAL_CONFIG.tavern.cost.coin} 刀幣刷新（刀幣以家庫結算）`)
