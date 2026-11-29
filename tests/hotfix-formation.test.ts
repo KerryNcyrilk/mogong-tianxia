@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, test } from "vitest"
 import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { assignTroops, autoFormation, formationBlocker } from "../src/general/camp.ts"
@@ -146,5 +147,41 @@ describe("HOTFIX-FORMATION-EXPEDITION：編隊→出征全鏈路", () => {
     expect(formationBlocker(noGeneral, GENERAL_CONFIG)).toContain("酒館")
     const auto = autoFormation(fresh, GENERAL_CONFIG)
     expect(formationBlocker(auto.state, GENERAL_CONFIG)).toBe("")
+  })
+})
+
+/** 源碼級防再犯：這次真正的「點唔到」元兇係圖層遮罩，唔係狀態。 */
+describe("HOTFIX-FORMATION-SYMPTOM：校場點擊鏈路", () => {
+  const modal = readFileSync(new URL("../src/ui/city/CityModal.tsx", import.meta.url), "utf8")
+  const screen = readFileSync(new URL("../src/ui/city/CityScreen.tsx", import.meta.url), "utf8")
+  const drill = readFileSync(new URL("../src/ui/city/DrillPanel.tsx", import.meta.url), "utf8")
+
+  test("彈窗層級要壓過左欄遮罩（z 28）", () => {
+    expect(modal).toContain("zIndex: 50")
+    expect(modal).not.toContain("zIndex: 9,")
+    // 左欄透明遮罩存在時，任何彈窗開啟都唔可以渲染它
+    expect(screen).toContain("leftOpen && !drillOpen && !tavernOpen && !mapOpen")
+  })
+
+  test("開彈窗前一定收左欄（遮罩先消失）", () => {
+    const closeFn = screen.slice(screen.indexOf("function closeModals()"), screen.indexOf("function openUpgrade"))
+    expect(closeFn).toContain("setLeftOpen(false)")
+    expect(closeFn).toContain("setDrillOpen(false)")
+  })
+
+  test("入校場自動選中首名武將、首個有庫存兵種、兵數自動預設", () => {
+    expect(drill).toContain("const [pickId, setPickId]")
+    expect(drill).toContain("roster.generals.find((item) => item.id === pickId)")
+    expect(drill).toContain("firstStockUnit")
+    expect(drill).toContain("const autoCount")
+  })
+
+  test("格仔有可放高亮與撤回語意、必要按鈕帶 data-ui-id 方便實測", () => {
+    expect(drill).toContain("drill_cell_")
+    expect(drill).toContain("1px dashed")
+    expect(drill).toContain("data-ui-id=\"drill_auto\"")
+    expect(drill).toContain("data-ui-id=\"drill_assign\"")
+    expect(drill).toContain("drill_unit_")
+    expect(drill).toContain("點一下撤回")
   })
 })
