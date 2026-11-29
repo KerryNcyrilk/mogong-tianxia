@@ -77,6 +77,12 @@ export interface RosterState {
   troops: Record<string, number>
   formation: FormationSlot[]
   clock: number
+  /** WP-20b：精神力（武將 id → 當前值）；缺項即視為滿值。 */
+  spirit?: Record<string, number>
+  /** WP-20b：掛機修煉（武將 id → 開始時間戳）。 */
+  training?: Record<string, number>
+  /** WP-20b：校場 12×8 開局站位（96 格，武將 id 或 null）。 */
+  grid?: (string | null)[]
 }
 
 export interface GeneralStats {
