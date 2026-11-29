@@ -8,7 +8,7 @@ import type { BoardLog } from "../../combat/board.ts"
  * 不碰 Pixi、不碰 DOM，故可在 node 環境直接單元測試；渲染由 `BattleCanvas` 的 ticker 消費。
  */
 
-export type VfxKind = "hit" | "crit" | "skill" | "heal"
+export type VfxKind = "hit" | "crit" | "skill" | "heal" | "move"
 
 export type VfxColor = "white" | "red" | "gold" | "green"
 
@@ -26,6 +26,8 @@ export interface VfxEvent {
   color: VfxColor
   /** 受擊方是否我方（決定紅字與震動基準）。 */
   onAlly: boolean
+  /** 移動軌跡起點（僅 kind="move" 用；終點在 `cell`）。 */
+  from?: { x: number; y: number }
   bornMs: number
   lifeMs: number
   shakeMs: number
@@ -43,6 +45,8 @@ export const VFX_TIMING = {
   critShakeAmp: 7,
   risePx: 34,
   popMs: 120,
+  /** 移動軌跡：650ms 內由亮到暗，讓人睇得清棋子由邊行去邊。 */
+  trailMs: 650,
 } as const
 
 /** 事件存活上限：飄字、震動、閃光三者取其長。 */
@@ -120,6 +124,39 @@ export function eventFromLog(entry: BoardLog, options: VfxQueueOptions): VfxEven
     shakeAmp: crit ? VFX_TIMING.critShakeAmp : VFX_TIMING.shakeAmp,
     flashMs: VFX_TIMING.flashMs,
   }
+}
+
+/** 移動軌跡事件：起點 `from` → 終點 `to`，路線由畫布按曼哈頓折線補。 */
+export function moveEvent(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  id: number,
+  bornMs: number,
+): VfxEvent {
+  return {
+    id,
+    kind: "move",
+    unitId: "",
+    cell: to,
+    from,
+    amount: 0,
+    text: "",
+    color: "gold",
+    onAlly: true,
+    bornMs,
+    lifeMs: VFX_TIMING.trailMs,
+    shakeMs: 0,
+    shakeAmp: 0,
+    flashMs: 0,
+  }
+}
+
+/** 軌跡透明度：前 60% 保持 0.9，之後線性淡出。 */
+export function trailAlpha(event: VfxEvent, nowMs: number): number {
+  const t = (nowMs - event.bornMs) / Math.max(1, event.lifeMs)
+  if (t <= 0) return 0.9
+  if (t >= 1) return 0
+  return t < 0.6 ? 0.9 : 0.9 * (1 - (t - 0.6) / 0.4)
 }
 
 /** 只取日誌新增部分（`log.length` 比對），逐條轉事件並自動遞增 id。 */

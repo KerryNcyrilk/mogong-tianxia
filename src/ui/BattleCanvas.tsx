@@ -5,7 +5,7 @@ import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS } from "../combat/grid.ts"
 import type { Squad } from "../combat/types.ts"
 import { formatDamage } from "../sandbox/format.ts"
-import { VFX_HEX, flashAlpha, floatAlpha, floatY, isVfxAlive, popScale, shakeOffset, type VfxEvent } from "./battle/vfx.ts"
+import { VFX_HEX, flashAlpha, floatAlpha, floatY, isVfxAlive, popScale, shakeOffset, trailAlpha, type VfxEvent } from "./battle/vfx.ts"
 
 const EMPTY_VFX: readonly VfxEvent[] = []
 
@@ -146,6 +146,24 @@ export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, atta
       }
       const flash = flashRef.current
       if (flash) flash.clear()
+
+      // 2b) 移動軌跡（P0 追加）：由起點畫曼哈頓折線到終點，650ms 淡出，
+      //     令「棋子由邊行去邊」一眼睇得出（手動與託管共用同一條出路）。
+      if (flash) {
+        for (const event of events) {
+          if (event.kind !== "move" || !event.from) continue
+          const alpha = trailAlpha(event, now)
+          if (alpha <= 0) continue
+          const sx = PAD + event.from.x * CELL + CELL / 2
+          const sy = PAD + (event.from.y + 1) * CELL - CELL * 0.32
+          const ex = PAD + event.cell.x * CELL + CELL / 2
+          const ey = PAD + (event.cell.y + 1) * CELL - CELL * 0.32
+          flash.moveTo(sx, sy).lineTo(ex, sy).lineTo(ex, ey).stroke({ width: 2.5, color: 0xe8dcc0, alpha })
+          flash.circle(sx, sy, CELL * 0.15).fill({ color: 0xe8dcc0, alpha: alpha * 0.8 })
+          flash.circle(ex, ey, CELL * 0.34).stroke({ width: 2, color: 0xc9a227, alpha })
+          flash.circle(ex, ey, CELL * 0.9).stroke({ width: 1, color: 0xc9a227, alpha: alpha * 0.45 })
+        }
+      }
 
       // 3) 暴擊／技能命中：目標腳前亮閃 150ms。
       for (const event of events) {

@@ -21,7 +21,7 @@ import type { Squad } from "../combat/types.ts"
 import { GENERAL_CONFIG } from "../general/config.ts"
 import { makeGeneral, statsOf } from "../general/engine.ts"
 import { BattleCanvas } from "./BattleCanvas.tsx"
-import { pruneVfx, queueFromLog, type VfxEvent } from "./battle/vfx.ts"
+import { moveEvent, pruneVfx, queueFromLog, type VfxEvent } from "./battle/vfx.ts"
 import { sfxClash, sfxDrum } from "./city/sfx.ts"
 import { adjustBoardHit, stepAutoBoard } from "../dev/boardTune.ts"
 import { PRESET_EVENT, loadPreset, presetToCss, type Board3DPreset } from "../dev/board3dPreset.ts"
@@ -237,6 +237,11 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
       setBoard((current) => {
         if (current.over) return current
         const next = stepAutoBoard(current)
+        for (const entry of next.log.slice(current.log.length)) {
+          if (entry.kind !== "move" || !entry.to) continue
+          const before = current.units.find((item) => item.id === entry.unitId)
+          if (before) window.setTimeout(() => boardTrail({ x: before.x, y: before.y }, entry.to!), 0)
+        }
         const fresh = next.log.slice(current.log.length).filter((entry) => entry.kind === "attack" || entry.kind === "skill")
         const last = fresh[fresh.length - 1]
         if (last) window.setTimeout(() => flashActing(last.unitId), 0)
@@ -261,6 +266,10 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
         if (!command) return settleSides(current)
         const result = applyCommand(current, command)
         if (!result.ok) return settleSides(current)
+        if (command.type === "move") {
+          const before = current.units.find((item) => item.id === command.unitId)
+          if (before) window.setTimeout(() => boardTrail({ x: before.x, y: before.y }, command.to), 0)
+        }
         const fresh = result.state.log.slice(current.log.length)
         const hit = fresh.find((entry) => entry.kind === "attack" || entry.kind === "skill")
         if (hit) {
@@ -312,6 +321,10 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
       setNotice(REASON_TEXT[result.reason ?? ""] ?? "這一步不成立。")
       return
     }
+    if (command.type === "move") {
+      const from = board.units.find((unit) => unit.id === command.unitId)
+      if (from) boardTrail({ x: from.x, y: from.y }, command.to)
+    }
     setBoard(adjustBoardHit(board, result))
     if (command.type === "attack" || command.type === "skill") {
       sfxClash()
@@ -361,14 +374,35 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
     run({ type: "move", unitId: moverId, to: cell })
   }
 
-  /** 結束回合：把我方未動的部隊逐一「待機」，即刻交棒秦軍（不用逐支點）。 */
+  /** 戰畢即結算：只依賴 `over` 布林，timer 存 ref。
+   * 舊版依賴 [board, onFinish]——父層每秒 re-render 就換 `onFinish` 引用，
+   * cleanup 會清走 timer，而 settledRef 已 true，結果「自動結算中」永遠卡住。 */
+  const boardRef = useRef(board)
+  boardRef.current = board
+  const settleTimerRef = useRef<number | null>(null)
   useEffect(() => {
-    if (!onFinish || !board.over || settledRef.current) return
+    if (!board.over || settledRef.current) return
     settledRef.current = true
     // 留 460ms 讓最後一擊的震動／飄字播完，再推結算畫面。
-    const timer = setTimeout(() => finishRef.current?.(board), 460)
-    return () => clearTimeout(timer)
-  }, [board, onFinish])
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null
+      finishRef.current?.(boardRef.current)
+    }, 460)
+  }, [board.over])
+  useEffect(
+    () => () => {
+      if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current)
+    },
+    [],
+  )
+
+  /** 撤退：唔等 effect，即刻排 460ms 後結算（避免任何 effect 依賴抖動令玩家卡在空盤）。 */
+  const boardTrail = (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    const now = performance.now()
+    const event = moveEvent(from, to, vfxIdRef.current, now)
+    vfxIdRef.current += 1
+    setVfx((previous) => [...pruneVfx(previous, now), event])
+  }
 
   const endMyTurn = () => {
     setBoard((current) => {
@@ -505,9 +539,16 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
           <ToolButton
             id="board-retreat"
             onClick={() => {
-              setBoard((current) => retreat(current))
+              const withdrawn = retreat(board)
+              settledRef.current = true
+              setBoard(withdrawn)
               setSelected(null)
               setSkillMode(null)
+              if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current)
+              settleTimerRef.current = window.setTimeout(() => {
+                settleTimerRef.current = null
+                finishRef.current?.(withdrawn)
+              }, 460)
             }}
             disabled={board.auto || Boolean(board.over)}
             label="撤退"
