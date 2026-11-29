@@ -1,5 +1,6 @@
 import { Component, useMemo, useState, type ReactNode } from "react"
 import { STYLE } from "../city/tokens.ts"
+import { PaneBoundary } from "../PaneBoundary.tsx"
 import { ExpeditionBoard } from "../BattleView.tsx"
 import type { FieldId } from "../../art/manifest.ts"
 import { fieldSprites } from "../../art/manifest.ts"
@@ -165,6 +166,12 @@ export function ExpeditionView({
   }
 
   return (
+    <PaneBoundary
+      title="戰鬥畫面異常"
+      hint="這局的人力與戰果已寫入存檔，返回主城即可繼續；如重複出現，請把下面那行訊息回報。"
+      actionText="返 回 主 城"
+      onAction={onClose}
+    >
     <div
       data-ui-id="expedition_view"
       data-battle-fullscreen="1"
@@ -346,6 +353,7 @@ export function ExpeditionView({
         </>
       )}
     </div>
+    </PaneBoundary>
   )
 }
 
@@ -433,12 +441,24 @@ function SettlementPanel({
 
   return (
     <div
+      data-ui-id="settle_screen"
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: 130,
+        background: "#1A120C",
+        overflow: "auto",
+        padding: "10px 0",
+        boxSizing: "border-box",
+      }}
+    >
+    <div
       data-ui-id="settle_panel"
       style={{
-        margin: "10px auto 0",
+        margin: "0 auto",
         width: "min(780px, 96%)",
-        maxHeight: "calc(100% - 20px)",
-        overflow: "auto",
+        minHeight: 320,
+        overflow: "visible",
         padding: "16px 18px",
         background: "#1A120C",
         boxShadow: `inset 0 0 0 2px ${STYLE.gold}, inset 0 0 0 3px ${STYLE.border}`,
@@ -574,6 +594,7 @@ function SettlementPanel({
           </button>
         ) : null}
       </div>
+    </div>
     </div>
   )
 }
