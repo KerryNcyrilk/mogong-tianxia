@@ -1,9 +1,15 @@
 import type { GeneralConfig, GeneralRecord, GeneralStats, RosterState, SkillDef } from "./types.ts"
 
+
 const SAVE_KEY = "mogong.general.v1"
 const SAVE_VERSION = 1
 
 export const EMPTY_SLOT = { generalId: null, unit: null, count: 0 } as const
+
+/** WP-20b：校場開局站位 12×8。 */
+export const GRID_COLS = 12
+export const GRID_ROWS = 8
+export const GRID_CELLS = GRID_COLS * GRID_ROWS
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
@@ -71,6 +77,7 @@ export function statsOf(record: GeneralRecord, config: GeneralConfig): GeneralSt
     atk,
     def,
     lead,
+    // WP-20b：兵力數量級仍沿用 lead×capPer（統帥換算見 generals2009，數量級與現有兵制不兼容，等 20c 拍板）
     troopCap: Math.round((config.lead.capBase + lead * config.lead.capPer) * (1 + troopPct)),
   }
 }
@@ -102,6 +109,9 @@ export function createRoster(config: GeneralConfig, now = Date.now()): RosterSta
     troops,
     formation: Array.from({ length: config.formation.slots }, () => ({ ...EMPTY_SLOT })),
     clock: now,
+    spirit: {},
+    training: {},
+    grid: Array.from({ length: GRID_CELLS }, () => null),
   }
 }
 

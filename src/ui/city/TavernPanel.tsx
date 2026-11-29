@@ -1,0 +1,140 @@
+import { useState, type CSSProperties } from "react"
+import { STYLE } from "./tokens.ts"
+import type { GeneralConfig, RosterState } from "../../general/types.ts"
+import { expPct, statsOf } from "../../general/engine.ts"
+import { stats2009, type GeneralTier } from "../../config/generals2009.ts"
+import { FEAST_COIN, TAVERN_LEVEL_REQUIRED, hireRoom, oddsFor, spiritMax, spiritOf } from "../../general/camp.ts"
+
+const box: CSSProperties = {
+  background: STYLE.panel,
+  boxShadow: `inset 0 0 0 2px ${STYLE.border}, inset 0 0 0 3px ${STYLE.gold}`,
+  padding: 10,
+}
+
+const btn: CSSProperties = {
+  background: STYLE.panelRaise,
+  color: STYLE.text,
+  border: `1px solid ${STYLE.gold}`,
+  fontFamily: STYLE.fontTitle,
+  fontSize: 12,
+  lineHeight: 1.2,
+  padding: "5px 8px",
+  cursor: "pointer",
+}
+
+const TIER_ORDER: GeneralTier[] = ["white", "red", "gold", "darkgold"]
+const TIER_LABEL: Record<GeneralTier, string> = { white: "白", red: "紅", gold: "金", darkgold: "暗金" }
+
+/** WP-20b 酒館（Lv.15）：尋訪／刷新／招募（受爵位上限）／解僱／設宴回精神力，並顯示品階機率。 */
+export function TavernPanel({
+  roster,
+  config,
+  wallet,
+  rank,
+  tavernLevel,
+  onClose,
+  onRefresh,
+  onRefreshPaid,
+  onRecruit,
+  onDismiss,
+  onFeast,
+}: {
+  roster: RosterState
+  config: GeneralConfig
+  wallet: { coin: number; jade: number }
+  rank: number
+  tavernLevel: number
+  onClose: () => void
+  onRefresh: () => void
+  onRefreshPaid: () => void
+  onRecruit: (id: string) => void
+  onDismiss: (id: string) => void
+  onFeast: (id: string) => void
+}) {
+  const [selected, setSelected] = useState<string | null>(null)
+  const room = hireRoom(roster, rank)
+  const odds = oddsFor(tavernLevel)
+  const locked = tavernLevel < TAVERN_LEVEL_REQUIRED
+  const owned = roster.generals
+  const picked = owned.find((item) => item.id === selected) ?? owned[0] ?? null
+
+  return (
+    <div
+      data-ui-id="tavern_panel"
+      style={{ width: 660, maxWidth: "100%", maxHeight: "100%", overflow: "auto", ...box, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
+        <p style={{ margin: 0, fontSize: 16, color: STYLE.gold }}>
+          酒館　Lv.{tavernLevel}
+          {locked ? <span style={{ color: STYLE.textMuted, fontSize: 12 }}>（需 Lv.{TAVERN_LEVEL_REQUIRED} 才可尋訪）</span> : null}
+        </p>
+        <button type="button" onClick={onClose} style={btn}>關閉</button>
+      </div>
+
+      <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
+        僱用 {room.used}/{room.cap}（爵位限制）　刀幣 {wallet.coin}　玉 {wallet.jade}
+      </p>
+
+      <p data-ui-id="tavern_odds" style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
+        品階機率：
+        {TIER_ORDER.map((tier) => `${TIER_LABEL[tier]} ${odds[tier]}%`).join("　")}
+      </p>
+
+      <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap" }}>
+        <button type="button" onClick={onRefresh} disabled={locked} style={{ ...btn, background: locked ? STYLE.panel : STYLE.gold, color: locked ? STYLE.textMuted : STYLE.border }}>
+          免費尋訪（4 小時一次）
+        </button>
+        <button type="button" onClick={onRefreshPaid} disabled={locked} style={btn}>
+          花刀幣即刷（{config.tavern.cost.coin} 幣）
+        </button>
+      </div>
+
+      <div style={{ ...box, background: STYLE.panelRaise, marginBottom: 8 }}>
+        <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>今日候選 {roster.tavern.offers.length} 人</p>
+        {roster.tavern.offers.length === 0 ? (
+          <p style={{ margin: 0, color: STYLE.textMuted }}>已無候選——請尋訪刷新。</p>
+        ) : (
+          roster.tavern.offers.map((id) => {
+            const entry = config.pool.find((item) => item.id === id)
+            if (!entry) return null
+            const six = stats2009({ id: entry.id, name: entry.name, archetype: entry.archetype, level: 1, exp: 0, equip: { weapon: null, armor: null, horse: null }, skills: entry.skills, recruitedAt: 0 }, config)
+            return (
+              <div key={id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                <span>
+                  {entry.name}　{six.tier.label}階　{six.system === "brawler" ? "猛將" : "智將"}　攻{six.atk} 防{six.def} 智{six.int} 精{six.spi} 速{six.spd} 統{six.cmd}
+                </span>
+                <button type="button" onClick={() => onRecruit(id)} disabled={room.room <= 0} style={btn}>
+                  {room.room <= 0 ? "僱用已滿" : "招募"}
+                </button>
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      <div style={box}>
+        <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>麾下 {owned.length} 人</p>
+        {owned.map((item) => {
+          const six = stats2009(item, config)
+          const spirit = spiritOf(roster, item, config)
+          const max = spiritMax(item, config)
+          const stat = statsOf(item, config)
+          return (
+            <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <button
+                type="button"
+                onClick={() => setSelected(item.id)}
+                style={{ ...btn, flex: 1, textAlign: "left", background: item.id === picked?.id ? STYLE.gold : STYLE.panelRaise, color: item.id === picked?.id ? STYLE.border : STYLE.text }}
+              >
+                {item.name}　Lv.{item.level}（{expPct(item, config)}%）　{six.tier.label}階　精神 {spirit}/{max}　帶兵 {stat.troopCap}
+              </button>
+              <button type="button" onClick={() => onFeast(item.id)} style={btn}>設宴（{FEAST_COIN}）</button>
+              <button type="button" onClick={() => onDismiss(item.id)} style={btn}>解僱</button>
+            </div>
+          )
+        })}
+        <p style={{ margin: "6px 0 0", color: STYLE.textMuted }}>設宴回滿精神力；解僱會先收回其在陣兵馬。</p>
+      </div>
+    </div>
+  )
+}

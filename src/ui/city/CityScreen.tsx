@@ -4,6 +4,9 @@ import { BottomBar } from "./BottomBar.tsx"
 import { CornerButtons } from "./CornerButtons.tsx"
 import { LeftPanel } from "./LeftPanel.tsx"
 import { GeneralPanel } from "./GeneralPanel.tsx"
+import { TavernPanel } from "./TavernPanel.tsx"
+import { DrillPanel } from "./DrillPanel.tsx"
+import { assignTroops, dismiss, feast, hireRoom, placeOnGrid, trainCollect, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
@@ -39,7 +42,6 @@ import {
   setActive,
   setFormation,
   statsOf,
-  troopRows,
 } from "../../general/engine.ts"
 import type { RosterState } from "../../general/types.ts"
 import { STAGE_FILE, stageById } from "../../demo/stages.ts"
@@ -115,6 +117,8 @@ export function CityScreen() {
   const [internal, setInternal] = useState<InternalState>(() => load(INTERNAL_CONFIG) ?? createState(INTERNAL_CONFIG))
   const [roster, setRoster] = useState<RosterState>(() => refreshTavern(loadRoster(GENERAL_CONFIG) ?? createRoster(GENERAL_CONFIG), GENERAL_CONFIG))
   const [panel, setPanel] = useState(false)
+  const [tavernOpen, setTavernOpen] = useState(false)
+  const [drillOpen, setDrillOpen] = useState(false)
   const [leftOpen, setLeftOpen] = useState(false)
   const [now, setNow] = useState(Date.now())
   const deadlines = useRef<Map<string, { remaining: number; at: number }>>(new Map())
@@ -438,10 +442,7 @@ export function CityScreen() {
         troopLine: `統 ${activeSix.cmd}　帶兵上限 步 ${commandCaps?.blade ?? 0}／騎 ${commandCaps?.cavalry ?? 0}／學 ${commandCaps?.scholar ?? 0}／獸 ${commandCaps?.beast ?? 0}`,
       }
     : null
-  const troopView = troopRows(roster, GENERAL_CONFIG).map((row, index) => {
-    const id = GENERAL_CONFIG.troops[index]?.id ?? ""
-    return { ...row, id, cap: commandCaps?.[id] ?? 0 }
-  })
+  const troopView = troopLinesWithCap(roster, GENERAL_CONFIG)
   const wallet = { coin: internal.resources.coin, jade: internal.resources.jade }
 
   /** 主彈窗一次只開一個：開新的先收起舊的，唔會左上／中上／偏右疊三層。 */
@@ -505,10 +506,16 @@ export function CityScreen() {
       notify(underDevOf(message))
       return
     }
-    if (message === "MOCK_列陣" || message === "MOCK_酒館") {
+    if (message === "MOCK_酒館") {
       closeModals()
-      setPanel(true)
-      notify(message === "MOCK_酒館" ? "酒館 招募與編隊" : "校場 列陣編隊")
+      setTavernOpen(true)
+      notify("酒館 · 尋訪／招募／設宴")
+      return
+    }
+    if (message === "MOCK_列陣" || message === "MOCK_校場") {
+      closeModals()
+      setDrillOpen(true)
+      notify("校場 · 主將／調兵／站位／修煉")
       return
     }
     if (message === "MOCK_技能" || message === "MOCK_裝備") {
@@ -517,11 +524,11 @@ export function CityScreen() {
       notify(`武將面板 ${message.replace("MOCK_", "")}`)
       return
     }
-    if (message === "MOCK_校場" || message === "MOCK_出城") {
+    if (message === "MOCK_出城") {
       closeModals()
-      setGateTab(message === "MOCK_出城" ? "expedition" : "wall")
+      setGateTab("expedition")
       setMapOpen(true)
-      notify(message === "MOCK_出城" ? "北門塔 · 出征選關" : "北門塔 · 城牆防禦")
+      notify("北門塔 · 出征選關")
       return
     }
     if (message === "MOCK_徵兵") {
@@ -990,6 +997,142 @@ export function CityScreen() {
                 setRoster(result.state)
                 saveRoster(result.state)
                 notify("校場編隊已更新")
+              }}
+            />
+          </CityModal>
+          ) : null}
+          {tavernOpen ? (
+          <CityModal label="tavern" onClose={() => setTavernOpen(false)}>
+            <TavernPanel
+              roster={roster}
+              config={GENERAL_CONFIG}
+              wallet={wallet}
+              rank={peerageOf(prestige).rank}
+              tavernLevel={facilityLevel(internal.levels, "tavern")}
+              onClose={() => setTavernOpen(false)}
+              onRefresh={() => {
+                const next = refreshTavern(roster, GENERAL_CONFIG)
+                setRoster(next)
+                saveRoster(next)
+                notify("酒館已尋訪新候選")
+              }}
+              onRefreshPaid={() => {
+                if (wallet.coin < GENERAL_CONFIG.tavern.cost.coin) {
+                  notify("刀幣不足，無法即刷")
+                  return
+                }
+                const next = { ...refreshTavern({ ...roster, tavern: { day: "", offers: [] } }, GENERAL_CONFIG) }
+                setRoster(next)
+                saveRoster(next)
+                notify(`花 ${GENERAL_CONFIG.tavern.cost.coin} 刀幣刷新（刀幣以家庫結算）`)
+              }}
+              onRecruit={(id) => {
+                const room = hireRoom(roster, peerageOf(prestige).rank)
+                if (room.room <= 0) {
+                  notify(`僱用已滿（${room.used}/${room.cap}），需升爵位`)
+                  return
+                }
+                const result = recruit(roster, GENERAL_CONFIG, id, wallet)
+                if (!result.ok) {
+                  notify(`酒館招募失敗：${result.reason ?? "unknown"}`)
+                  return
+                }
+                setRoster(result.state ?? roster)
+                saveRoster(result.state)
+                notify("成功招募武將")
+              }}
+              onDismiss={(id) => {
+                const result = dismiss(roster, id, GENERAL_CONFIG)
+                if (!result.ok) {
+                  notify(result.reason === "last-general" ? "至少保留一名武將" : `解僱失敗：${result.reason}`)
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify("已解僱武將")
+              }}
+              onFeast={(id) => {
+                const record = roster.generals.find((item) => item.id === id)
+                const result = feast(roster, id, GENERAL_CONFIG, wallet)
+                if (!result.ok) {
+                  notify(result.reason === "spirit-full" ? `${record?.name ?? "武將"} 精神力已滿` : result.reason === "not-enough-coin" ? "刀幣不足" : `設宴失敗：${result.reason}`)
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify(`${record?.name ?? "武將"} 設宴回滿精神力（+${result.filled}）`)
+              }}
+            />
+          </CityModal>
+          ) : null}
+          {drillOpen ? (
+          <CityModal label="drill" onClose={() => setDrillOpen(false)}>
+            <DrillPanel
+              roster={roster}
+              config={GENERAL_CONFIG}
+              drillLevel={facilityLevel(internal.levels, "drill")}
+              onClose={() => setDrillOpen(false)}
+              onActive={(id) => {
+                const result = setActive(roster, id)
+                if (!result.ok) {
+                  notify("指派失敗：武將不存在")
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify("已指派出戰主將")
+              }}
+              onAssign={(slotIndex, id, unit, count) => {
+                const record = roster.generals.find((item) => item.id === id)
+                const result = assignTroops(roster, GENERAL_CONFIG, id, unit, count, slotIndex)
+                if (!result.ok) {
+                  const reason =
+                    result.reason === "over-cap"
+                      ? `帶兵上限不足：${record?.name ?? "武將"} 上限 ${result.cap ?? 0}`
+                      : result.reason === "not-enough-troops"
+                        ? "兵營存量不足"
+                        : result.reason === "general-busy"
+                          ? "該武將已在其他格"
+                          : result.reason === "bad-count"
+                            ? `兵數需 ≥ ${GENERAL_CONFIG.formation.minCount}`
+                            : `派兵失敗：${result.reason}`
+                  notify(reason)
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify("調兵完成")
+              }}
+              onTrainStart={(id) => {
+                const result = trainStart(roster, id)
+                if (!result.ok) {
+                  const label = result.reason === "is-active" ? "主將不可修煉" : result.reason === "in-formation" ? "在陣武將不可修煉" : result.reason === "already-training" ? "已在修煉" : "派遣失敗"
+                  notify(label)
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify("已派遣修煉")
+              }}
+              onTrainCollect={(id) => {
+                const record = roster.generals.find((item) => item.id === id)
+                const result = trainCollect(roster, id, GENERAL_CONFIG, facilityLevel(internal.levels, "drill"), Date.now())
+                if (!result.ok) {
+                  notify(result.reason === "too-short" ? "修煉未滿 1 小時" : `結算失敗：${result.reason}`)
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify(`${record?.name ?? "武將"} 修煉 ${result.hours} 小時，+${result.exp} 經驗`)
+              }}
+              onPlace={(index, id) => {
+                const result = placeOnGrid(roster, index, id)
+                if (!result.ok) {
+                  notify(`站位失敗：${result.reason}`)
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
               }}
             />
           </CityModal>
