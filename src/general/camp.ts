@@ -4,8 +4,8 @@
  * 全部以不可變更新（clone → 改 → 回傳新 state），同 engine 既有函式風格一致。
  */
 import type { GeneralConfig, GeneralRecord, RosterState } from "./types.ts"
-import { commandCapByUnit, hireCapByRank, stats2009, skillsFor, tavernOdds, type GeneralTier } from "../config/generals2009.ts"
-import { expToNext, statsOf } from "./engine.ts"
+import { commandCapByUnit, hireCapByRank, spiritMax2009, stats2009, skillsFor, tavernOdds, type GeneralTier } from "../config/generals2009.ts"
+import { expToNext } from "./engine.ts"
 
 export const FEAST_COIN = 300
 export const TRAIN_EXP_PER_HOUR = 12
@@ -21,10 +21,10 @@ function recordOf(state: RosterState, id: string): GeneralRecord | null {
   return state.generals.find((item) => item.id === id) ?? null
 }
 
-/** 精神力上限＝60 + 精神 ×3 + 等級 ×2；下限 120。 */
+/** 精神力上限＝60 + 精神 ×3 + 等級 ×2；下限 120（公式住 generals2009，camp 只做包裝）。 */
 export function spiritMax(record: GeneralRecord, config: GeneralConfig): number {
   const six = stats2009(record, config)
-  return Math.max(120, 60 + six.spi * 3 + six.level * 2)
+  return spiritMax2009(six.spi, six.level)
 }
 
 export function spiritOf(state: RosterState, record: GeneralRecord, config: GeneralConfig): number {
@@ -146,8 +146,8 @@ export function assignTroops(
 ): { state: RosterState; ok: boolean; reason?: string; cap?: number } {
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
-  const cmdCap = commandCapByUnit(stats2009(record, config).cmd)[unit] ?? 0
-  const cap = Math.min(statsOf(record, config).troopCap, cmdCap > 0 ? Number.POSITIVE_INFINITY : 0)
+  // WP-20c：統帥 ×16 換算係唯一上限，唔再同舊 lead 上限取細。
+  const cap = commandCapByUnit(stats2009(record, config).cmd)[unit] ?? 0
   const wanted = Math.max(0, Math.floor(count))
   if (wanted > cap) return { state, ok: false, reason: "over-cap", cap }
   if (wanted > 0 && wanted < config.formation.minCount) return { state, ok: false, reason: "bad-count", cap }
@@ -189,11 +189,12 @@ export function troopLinesWithCap(
   config: GeneralConfig,
 ): { id: string; name: string; count: number; cap: number }[] {
   const active = state.activeId ? recordOf(state, state.activeId) : null
-  const cap = active ? statsOf(active, config).troopCap : 0
+  // WP-20c：逐兵種讀統帥上限（每 4 統＝240 步／80 騎／80 學／40 獸），同校場調兵同一真相。
+  const caps = active ? commandCapByUnit(stats2009(active, config).cmd) : null
   return config.troops.map((row) => ({
     id: row.id,
     name: row.name,
     count: Math.floor(state.troops[row.id] ?? 0),
-    cap,
+    cap: caps ? (caps[row.id] ?? 0) : 0,
   }))
 }

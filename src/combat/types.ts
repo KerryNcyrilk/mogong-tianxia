@@ -15,14 +15,33 @@ export interface SkillRef {
   range: number
   power: number
   cooldown: number
+  /** WP-20c：主動／被動；缺省視為主動。 */
+  kind?: "active" | "passive"
+  /** 精神力消耗。 */
+  mp?: number
+  /** 2009 技能效果代號。 */
+  effect?: string
+  desc?: string
 }
 
+/** WP-20c：2009 武將檔（六維＋品階＋系別＋精神力）。 */
 export interface General {
   id: string
   name: string
   atk: number
   def: number
   skills?: SkillRef[]
+  int?: number
+  spi?: number
+  spd?: number
+  cmd?: number
+  sys?: "brawler" | "strategist"
+  tier?: string
+  tierLabel?: string
+  tierColor?: string
+  level?: number
+  spirit?: number
+  spiritMax?: number
 }
 
 export interface Squad {

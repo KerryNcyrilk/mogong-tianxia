@@ -43,8 +43,21 @@ export interface IronOverride {
   ratio: number
 }
 
+/** WP-20c：出戰武將六維／品階／精神力即時注入（只影響出征隊伍，不改 data/generals.json）。 */
+export interface GeneralOverride {
+  tier?: "white" | "red" | "gold" | "darkgold"
+  atk?: number
+  def?: number
+  int?: number
+  spi?: number
+  spd?: number
+  cmd?: number
+  spirit?: number
+}
+
 export interface DevOverrideBag {
   v: 1
+  general?: GeneralOverride
   timescale?: number
   start?: Partial<Record<ResourceKey, number>>
   iron?: IronOverride
@@ -161,9 +174,27 @@ function sanitizePhase3(raw: unknown): Phase3Reserve | undefined {
   return next
 }
 
+function sanitizeGeneral(raw: unknown): GeneralOverride | undefined {
+  if (!raw || typeof raw !== "object") return undefined
+  const source = raw as Partial<GeneralOverride>
+  const next: GeneralOverride = {}
+  const stat = (value: unknown, max: number) =>
+    typeof value === "number" && Number.isFinite(value) ? Math.round(Math.min(max, Math.max(0, value))) : undefined
+  if (source.tier === "white" || source.tier === "red" || source.tier === "gold" || source.tier === "darkgold") next.tier = source.tier
+  for (const key of ["atk", "def", "int", "spi", "spd", "cmd"] as const) {
+    const value = stat(source[key], 999)
+    if (value !== undefined) next[key] = value
+  }
+  const spirit = stat(source.spirit, 9999)
+  if (spirit !== undefined) next.spirit = spirit
+  return Object.keys(next).length > 0 ? next : undefined
+}
+
 function normalize(raw: Partial<DevOverrideBag> | null | undefined): DevOverrideBag {
   const bag: DevOverrideBag = { v: 1 }
   if (!raw || typeof raw !== "object") return bag
+  const general = sanitizeGeneral(raw.general)
+  if (general) bag.general = general
   if (raw.timescale !== undefined) bag.timescale = Math.round(clampNum(raw.timescale, 1, 100, DEFAULT_TIMESCALE))
   if (raw.drillExp !== undefined) bag.drillExp = clampNum(raw.drillExp, 0, 1_000_000, DEFAULT_DRILL_EXP)
   if (raw.winExpMultiplier !== undefined) {
@@ -250,6 +281,10 @@ function strip(bag: DevOverrideBag): DevOverrideBag | null {
       any = true
     }
     if (Object.keys(unitCost).length > 0) next.unitCost = unitCost
+  }
+  if (bag.general) {
+    next.general = bag.general
+    any = true
   }
   if (bag.phase3) {
     next.phase3 = bag.phase3
@@ -387,6 +422,13 @@ export function phase3Copper(): number | null {
 export function phase3EquipAffixes(): readonly string[] {
   if (fast) return EMPTY_AFFIXES
   return touch()?.phase3?.equipAffixes ?? EMPTY_AFFIXES
+}
+
+/** WP-20c：出征武將覆寫（未設回 null）。 */
+export function generalOverride(): GeneralOverride | null {
+  if (fast) return null
+  const value = touch()?.general
+  return value === undefined ? null : value
 }
 
 export function resetOverrides(): void {
@@ -538,6 +580,7 @@ export function overrideDiff(): Record<string, DiffEntry> {
   if (bag.phase3?.techLevel !== undefined) diff["phase3.techLevel"] = { from: 0, to: bag.phase3.techLevel }
   if (bag.phase3?.copper !== undefined) diff["phase3.copper"] = { from: 0, to: bag.phase3.copper }
   if (bag.phase3?.equipAffixes) diff["phase3.equipAffixes"] = { from: 0, to: bag.phase3.equipAffixes.length }
+  if (bag.general?.tier) diff["general.tier"] = { from: 0, to: 1 }
   return diff
 }
 

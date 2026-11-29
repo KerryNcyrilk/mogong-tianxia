@@ -57,8 +57,14 @@ export function ExpeditionView({
       file,
       deployed: built.deployed,
     })
-    setSettled(result)
-    onApply(result)
+    // WP-20c：戰後回寫武將精神力（技能消耗／戰魂光環每回合回 2 都記在棋盤上的 general）。
+    const spirits: Record<string, number> = {}
+    for (const unit of board.units) {
+      if (unit.general) spirits[unit.general.id] = Math.max(0, Math.round(unit.general.spirit ?? 0))
+    }
+    const patched = { ...result, roster: { ...result.roster, spirit: { ...(result.roster.spirit ?? {}), ...spirits } } }
+    setSettled(patched)
+    onApply(patched)
     // WP-18 聲望底座：勝場 +30；該關首通再 +60（存 localStorage，唔改存檔格式）。
     if (result.report.outcome === "win") {
       let first = false

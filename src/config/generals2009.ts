@@ -89,12 +89,17 @@ export function stats2009(record: GeneralRecord, config: GeneralConfig): SixStat
 
 /**
  * 統帥帶兵換算（2009 比例）：每 4 點統帥 = 15 步（刀／戟／弓／盾）｜5 騎｜5 學者｜2.5 神獸。
- * 回傳每兵種的帶兵上限（整數，向下取整）。
+ * WP-20c 起加 `CMD_SCALE = 16` 統一倍率（選項 C）：每 4 統＝240 步／80 騎／80 學者／40 神獸，
+ * Lv.1 統 8 → 步兵上限 480，與開局 3,961 兵／千兵級戰場同一數量級。
+ * 此後 `commandCapByUnit` 係帶兵上限唯一準則，舊 `lead{capBase, capPer}` 只留作顯示參考。
  */
 export const COMMAND_UNITS_PER_4 = { infantry: 15, cavalry: 5, scholar: 5, beast: 2.5 } as const
 
+/** WP-20c 選項 C：統帥換算統一倍率。 */
+export const CMD_SCALE = 16
+
 export function commandCapByUnit(cmd: number): Record<string, number> {
-  const base = Math.max(0, Math.round(cmd)) / 4
+  const base = (Math.max(0, Math.round(cmd)) / 4) * CMD_SCALE
   return {
     blade: Math.floor(base * COMMAND_UNITS_PER_4.infantry),
     halberd: Math.floor(base * COMMAND_UNITS_PER_4.infantry),
@@ -133,23 +138,40 @@ export interface Skill2009 {
   kind: "active" | "passive"
   mp: number
   desc: string
+  /** 戰場結算效果代號（WP-20c）；被動不設。 */
+  effect?: "fenxun" | "tiebi" | "xianzhen" | "huogong" | "yibing" | "lianhuan" | "zhanhun" | "mouyi"
+  /** 冷卻回合數。 */
+  cooldown?: number
+  /** 施放距離（曼哈頓）。 */
+  range?: number
 }
 
 export const SKILLS_2009: Readonly<Record<GeneralSystem, readonly Skill2009[]>> = {
   brawler: [
-    { id: "sk_fenxun", name: "奮迅強擊", kind: "active", mp: 30, desc: "對前方一列造成 1.6 倍攻擊傷害，士氣 +10" },
-    { id: "sk_tiebi", name: "鐵壁固守", kind: "active", mp: 25, desc: "本回合防禦 ×1.5，反擊傷害 +30%" },
-    { id: "sk_xianzhen", name: "陷陣衝鋒", kind: "active", mp: 45, desc: "直線衝鋒 2 格，撞擊傷害 1.3 倍並擊退 1 格" },
-    { id: "sk_zhanhun", name: "戰魂光環", kind: "passive", mp: 0, desc: "全軍攻擊 +8%，武將精神力回復 +2/回合" },
+    { id: "sk_fenxun", name: "奮迅強擊", kind: "active", mp: 30, effect: "fenxun", cooldown: 2, range: 1, desc: "對前方一列造成 1.6 倍攻擊傷害，士氣 +10" },
+    { id: "sk_tiebi", name: "鐵壁固守", kind: "active", mp: 25, effect: "tiebi", cooldown: 2, range: 0, desc: "本回合防禦 ×1.5，反擊傷害 +30%" },
+    { id: "sk_xianzhen", name: "陷陣衝鋒", kind: "active", mp: 45, effect: "xianzhen", cooldown: 3, range: 3, desc: "直線衝鋒 2 格，撞擊傷害 1.3 倍並擊退 1 格" },
+    { id: "sk_zhanhun", name: "戰魂光環", kind: "passive", mp: 0, effect: "zhanhun", desc: "全軍攻擊 +8%，武將精神力回復 +2/回合" },
   ],
   strategist: [
-    { id: "sk_huogong", name: "火攻焚營", kind: "active", mp: 40, desc: "3×3 範圍火傷，傷害 = 智力 ×1.4，持續 1 回合" },
-    { id: "sk_yibing", name: "疑兵惑敵", kind: "active", mp: 20, desc: "令目標 2 回合混亂，無法行動" },
-    { id: "sk_lianhuan", name: "連環妙計", kind: "active", mp: 35, desc: "對 3 個目標各 0.7 倍智力傷害，並降防 20%" },
-    { id: "sk_mouyi", name: "墨家謀略", kind: "passive", mp: 0, desc: "我軍精神力上限 +15%，計策傷害 +10%" },
+    { id: "sk_huogong", name: "火攻焚營", kind: "active", mp: 40, effect: "huogong", cooldown: 3, range: 3, desc: "3×3 範圍火傷，傷害 = 智力 ×1.4，持續 1 回合" },
+    { id: "sk_yibing", name: "疑兵惑敵", kind: "active", mp: 20, effect: "yibing", cooldown: 3, range: 3, desc: "令目標 2 回合混亂，無法行動" },
+    { id: "sk_lianhuan", name: "連環妙計", kind: "active", mp: 35, effect: "lianhuan", cooldown: 2, range: 3, desc: "對 3 個目標各 0.7 倍智力傷害，並降防 20%" },
+    { id: "sk_mouyi", name: "墨家謀略", kind: "passive", mp: 0, effect: "mouyi", desc: "我軍精神力上限 +15%，計策傷害 +10%" },
   ],
 }
 
 export function skillsFor(record: GeneralRecord): readonly Skill2009[] {
   return SKILLS_2009[systemOf(record.archetype)]
+}
+
+/** 精神力上限＝60 + 精神 ×3 + 等級 ×2；下限 120。WP-20c 起由 generals2009 提供，camp 只做包裝。 */
+export function spiritMax2009(spi: number, level: number): number {
+  return Math.max(120, 60 + Math.max(0, Math.round(spi)) * 3 + Math.max(1, Math.round(level)) * 2)
+}
+
+/** 2009 武將完整檔：品階、系別、六維、精神力上限、技能。 */
+export function general2009Of(record: GeneralRecord, config: GeneralConfig) {
+  const six = stats2009(record, config)
+  return { ...six, spiritMax: spiritMax2009(six.spi, six.level), skills: SKILLS_2009[six.system] }
 }

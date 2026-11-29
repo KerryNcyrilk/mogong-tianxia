@@ -29,8 +29,11 @@ import {
   type SnapshotName,
 } from "../../dev/timeMachine.ts"
 import type { Side, UnitType } from "../../combat/types.ts"
+import { generalOverride, updateOverrides, type GeneralOverride } from "../../dev/devOverrides.ts"
 
 const UNIT_TYPES: UnitType[] = ["blade", "cavalry", "bow", "shield", "halberd", "scholar", "beast"]
+
+const GEN_LABEL = { atk: "攻", def: "防", int: "智", spi: "精", spd: "速", cmd: "統" } as const
 
 const CHEAT_LABEL: { key: keyof CheatFlags; label: string }[] = [
   { key: "invincible", label: "無敵" },
@@ -75,6 +78,7 @@ export function DevSandbox({ initialStage }: { initialStage?: string }) {
   const [machine] = useState(() => new TimeMachine(10))
   const [undoDepth, setUndoDepth] = useState(0)
   const [cheats, setCheats] = useState<CheatFlags>(CHEATS_OFF)
+  const [gen, setGen] = useState<GeneralOverride>(() => ({ ...(generalOverride() ?? {}) }))
   const [speed, setSpeed] = useState<Speed>(1)
   const [playing, setPlaying] = useState(false)
   const [side, setSide] = useState<Side>("attacker")
@@ -386,6 +390,79 @@ export function DevSandbox({ initialStage }: { initialStage?: string }) {
         <button type="button" onClick={() => download("damage-log.json", JSON.stringify(ring.json(), null, 2))} style={{ ...chip(true), marginTop: 4 }}>
           匯出 damage-log
         </button>
+      </section>
+
+      <section data-ui-id="dev-general-inject" style={{ marginTop: 10, borderTop: "1px solid #3A2A1C", paddingTop: 8 }}>
+        <strong style={{ color: "#C9A227" }}>武將六維注入（WP-20c）</strong>
+        <p style={{ margin: "2px 0 4px", color: "#9C8F78" }}>只覆寫出征隊伍嘅武將 copy，唔改 data/generals.json。</p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+          {(["atk", "def", "int", "spi", "spd", "cmd"] as const).map((key) => (
+            <label key={key} style={{ display: "flex", alignItems: "center", gap: 3 }}>
+              <span style={{ color: "#C8A96B", fontSize: 11 }}>{GEN_LABEL[key]}</span>
+              <input
+                type="number"
+                min={0}
+                max={999}
+                value={gen[key] ?? ""}
+                placeholder="—"
+                onChange={(event) => {
+                  const raw = event.target.value
+                  setGen({ ...gen, [key]: raw === "" ? undefined : Math.max(0, Math.min(999, Number(raw))) })
+                }}
+                style={{ ...selectStyle, width: 48 }}
+              />
+            </label>
+          ))}
+          <label style={{ display: "flex", alignItems: "center", gap: 3 }}>
+            <span style={{ color: "#C8A96B", fontSize: 11 }}>品階</span>
+            <select
+              value={gen.tier ?? ""}
+              onChange={(event) => setGen({ ...gen, tier: (event.target.value || undefined) as GeneralOverride["tier"] })}
+              style={selectStyle}
+            >
+              <option value="">—</option>
+              <option value="white">白</option>
+              <option value="red">紅</option>
+              <option value="gold">金</option>
+              <option value="darkgold">暗金</option>
+            </select>
+          </label>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+          <button
+            type="button"
+            onClick={() => {
+              updateOverrides({ general: gen })
+              setNotice("已注入六維／品階到出征武將")
+            }}
+            style={chip(true)}
+          >
+            套用
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const next = { ...gen, spirit: 9999 }
+              setGen(next)
+              updateOverrides({ general: next })
+              setNotice("精神力已回滿（9999 → 上限夾住）")
+            }}
+            style={chip(false)}
+          >
+            精神回滿
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setGen({})
+              updateOverrides({ general: undefined })
+              setNotice("已清除武將注入")
+            }}
+            style={chip(false)}
+          >
+            清除
+          </button>
+        </div>
       </section>
 
       <section style={{ marginTop: 10, borderTop: "1px solid #3A2A1C", paddingTop: 8 }}>

@@ -19,7 +19,7 @@ import {
   trainStart,
   troopLinesWithCap,
 } from "../src/general/camp.ts"
-import { statsOf } from "../src/general/engine.ts"
+import { commandCapByUnit, stats2009 } from "../src/config/generals2009.ts"
 
 const T0 = Date.UTC(2026, 10, 29, 9, 0, 0)
 
@@ -83,10 +83,11 @@ describe("WP-20b camp", () => {
     expect(hireRoom(roster(), 8).cap).toBe(4)
   })
 
-  it("統帥調兵：超帶兵上限回 over-cap，正常派兵扣兵池", () => {
+  it("統帥調兵：超統帥上限（弓 480）回 over-cap，正常派兵扣兵池", () => {
     const state = roster()
     const record = state.generals[0]
-    const cap = statsOf(record, GENERAL_CONFIG).troopCap
+    // WP-20c：逐兵種統帥上限（弓＝每 4 統 240 步對應值），唔再用總帶兵數。
+    const cap = commandCapByUnit(stats2009(record, GENERAL_CONFIG).cmd).bow
     const over = assignTroops(state, GENERAL_CONFIG, record.id, "bow", cap + 1, 0)
     expect(over.reason).toBe("over-cap")
     expect(over.cap).toBe(cap)
@@ -98,7 +99,8 @@ describe("WP-20b camp", () => {
   it("setFormation 與統帥調兵同一上限（超限 bad-count）", () => {
     const state = roster()
     const record = state.generals[0]
-    const cap = statsOf(record, GENERAL_CONFIG).troopCap
+    // WP-20c：逐兵種統帥上限（弓＝每 4 統 240 步對應值），唔再用總帶兵數。
+    const cap = commandCapByUnit(stats2009(record, GENERAL_CONFIG).cmd).bow
     expect(setFormation(state, GENERAL_CONFIG, 0, record.id, "blade", cap + 50).ok).toBe(false)
     expect(setFormation(state, GENERAL_CONFIG, 0, record.id, "blade", Math.min(cap, 300)).ok).toBe(true)
   })

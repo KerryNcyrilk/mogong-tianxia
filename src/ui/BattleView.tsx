@@ -125,7 +125,7 @@ function ManualBoard({ squads, onFinish }: { squads?: readonly Squad[]; onFinish
     for (const unit of board.units) {
       if (unit.hp <= 0 || unit.side === mine.side) continue
       const dist = Math.abs(unit.x - mine.x) + Math.abs(unit.y - mine.y)
-      const skill = mine.skills.find((item) => item.id === skillMode)
+      const skill = mine.skills.find((item) => item.id === skillMode && (item.kind ?? "active") === "active")
       if (dist <= (skill?.range ?? mine.range)) set.add(cellKey(unit.x, unit.y))
     }
     return set
@@ -176,6 +176,12 @@ function ManualBoard({ squads, onFinish }: { squads?: readonly Squad[]; onFinish
     run({ type: "move", unitId: selected, to: cell })
   }
 
+  const shown = mine ?? actor
+  const general = shown?.general ?? null
+  const spirit = general?.spirit ?? 0
+  const spiritMax = general?.spiritMax ?? 1
+  const spiritPct = Math.max(0, Math.min(100, Math.round((spirit / Math.max(1, spiritMax)) * 100)))
+
   const status = board.over
     ? `戰畢：${board.retreated ? "已撤退" : board.over === "attacker" ? "墨方勝" : "秦方勝"}`
     : `第 ${board.turn} 回合　${board.side === "attacker" ? "墨方" : "秦方"}行動　${board.auto ? "託管中" : "手動"}`
@@ -190,6 +196,59 @@ function ManualBoard({ squads, onFinish }: { squads?: readonly Squad[]; onFinish
           </div>
           <p className="text-sm text-[#3d3832]">{status}</p>
         </div>
+        {general ? (
+          <div
+            data-ui-id="battle_general"
+            style={{
+              display: "flex",
+              gap: 10,
+              alignItems: "center",
+              border: `1px solid ${general.tierColor ?? "#C8A96B"}`,
+              background: "#F3EADB",
+              padding: "6px 10px",
+            }}
+          >
+            <span
+              style={{
+                width: 40,
+                height: 40,
+                display: "grid",
+                placeItems: "center",
+                border: `2px solid ${general.tierColor ?? "#C8A96B"}`,
+                color: "#3D3832",
+                fontFamily: "serif",
+                fontSize: 16,
+              }}
+              title={`${general.name}（${general.tierLabel ?? ""}）`}
+            >
+              {general.name.slice(0, 1)}
+            </span>
+            <div style={{ minWidth: 150 }}>
+              <p style={{ margin: 0, fontSize: 13 }}>
+                {general.name}　<span style={{ color: general.tierColor ?? "#7C312C" }}>{general.tierLabel ?? ""}階</span>　
+                {general.sys === "strategist" ? "智將" : "猛將"}　Lv.{general.level ?? 1}
+              </p>
+              <p style={{ margin: "2px 0 3px", fontSize: 11, color: "#5C5348" }}>
+                攻{general.atk} 防{general.def} 智{general.int} 精{general.spi} 速{general.spd} 統{general.cmd}
+              </p>
+              <div data-ui-id="general_spirit" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ fontSize: 11, color: "#5C5348" }}>精神力 {spirit}/{spiritMax}</span>
+                <span style={{ display: "inline-block", width: 90, height: 6, background: "#D8CFBC" }}>
+                  <span style={{ display: "block", width: `${spiritPct}%`, height: 6, background: "#7C312C" }} />
+                </span>
+              </div>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginLeft: "auto" }}>
+              {(general.skills ?? [])
+                .filter((skill) => (skill.kind ?? "active") === "passive")
+                .map((skill) => (
+                  <span key={skill.id} style={{ fontSize: 11, color: "#5C5348", border: "1px solid #C8A96B", padding: "1px 4px" }}>
+                    被動 {skill.name}
+                  </span>
+                ))}
+            </div>
+          </div>
+        ) : null}
         <Board3D>
         <CanvasBoundary>
           <BattleCanvas
@@ -213,26 +272,38 @@ function ManualBoard({ squads, onFinish }: { squads?: readonly Squad[]; onFinish
           >
             {board.auto ? "手動接回" : "託管"}
           </button>
-          {actor?.skills.map((skill) => {
-            const cooling = (actor.cd[skill.id] ?? 0) > 0
-            return (
-              <button
-                key={skill.id}
-                type="button"
-                onClick={() => {
-                  if (actor) setSelected(actor.id)
-                  setSkillMode(skill.id)
-                  setNotice(`${skill.name}：點射程內的敵軍`)
-                }}
-                className="h-8 rounded-sm border border-border px-3"
-                disabled={board.auto || cooling || Boolean(board.over)}
-                title={skill.name}
-              >
-                {skill.name}
-                {cooling ? `（冷卻 ${actor.cd[skill.id]}）` : ""}
-              </button>
-            )
-          })}
+          {actor?.skills
+            .filter((skill) => (skill.kind ?? "active") === "active")
+            .map((skill) => {
+              const cooling = (actor.cd[skill.id] ?? 0) > 0
+              const noMp = (skill.mp ?? 0) > (actor.general?.spirit ?? 0)
+              const selfCast = skill.effect === "tiebi"
+              return (
+                <button
+                  key={skill.id}
+                  type="button"
+                  data-ui-id={`skill_${skill.id}`}
+                  onClick={() => {
+                    if (actor) setSelected(actor.id)
+                    if (selfCast) {
+                      setBoard((current) =>
+                        adjustBoardHit(current, applyCommand(current, { type: "skill", unitId: actor.id, skillId: skill.id, targetId: actor.id })),
+                      )
+                      setSkillMode(null)
+                      return
+                    }
+                    setSkillMode(skill.id)
+                    setNotice(`${skill.name}（精神 ${skill.mp ?? 0}）：點射程 ${skill.range} 內的敵軍`)
+                  }}
+                  className="h-8 rounded-sm border border-border px-3"
+                  disabled={board.auto || cooling || noMp || Boolean(board.over)}
+                  title={skill.desc ?? skill.name}
+                >
+                  {skill.name}
+                  {cooling ? `（冷卻 ${actor.cd[skill.id]}）` : noMp ? `（精神不足 ${skill.mp}）` : ` · ${skill.mp ?? 0}MP`}
+                </button>
+              )
+            })}
           <button
             type="button"
             onClick={() => run({ type: "wait", unitId: selected ?? "" })}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { stats2009, totalCommandCap } from "../src/config/generals2009.ts"
 import { applyCommand, createBoard } from "../src/combat/board.ts"
 import type { Side, Squad, UnitType } from "../src/combat/types.ts"
 import { GENERAL_CONFIG, assertGeneralConfig } from "../src/general/config.ts"
@@ -95,12 +96,14 @@ describe("GB6-1 配置與曲線", () => {
 })
 
 describe("GB6-2 屬性、裝備、被動", () => {
-  it("墨翟 Lv.1：攻10 防18（死守 +15%）統14，帶兵 2508（兵法 +10%）", () => {
+  it("墨翟 Lv.1：攻10 防18（死守 +15%）統14，帶兵上限＝統帥 ×16 換算（WP-20c 選項 C）", () => {
     const stats = statsOf(roster().generals[0]!, GENERAL_CONFIG)
     expect(stats.atk).toBe(10)
     expect(stats.def).toBe(18)
     expect(stats.lead).toBe(14)
-    expect(stats.troopCap).toBe(2508)
+    // 統 8 → 刀／戟／弓／盾 各 480、騎／學 各 160，合計 2240（舊 2508 已由統帥換算唯一準則取代）
+    expect(stats.troopCap).toBe(2240)
+    expect(stats.troopCap).toBe(totalCommandCap(stats2009(roster().generals[0]!, GENERAL_CONFIG).cmd))
   })
 
   it("升級後每級 +3 攻 / +2 防 / +1 統", () => {
@@ -108,7 +111,9 @@ describe("GB6-2 屬性、裝備、被動", () => {
     const stats = statsOf(state.generals[0]!, GENERAL_CONFIG)
     expect(stats.atk).toBe(13)
     expect(stats.lead).toBe(15)
-    expect(stats.troopCap).toBe(Math.round((600 + 15 * 120) * 1.1))
+    // Lv.2 統 9（BASE 8＋成長 4×？按品階倍率取整）→ 統帥換算隨六維上升
+    expect(stats.troopCap).toBe(totalCommandCap(stats2009(state.generals[0]!, GENERAL_CONFIG).cmd))
+    expect(stats.troopCap).toBeGreaterThan(2240)
   })
 
   it("裝備加成：青龍刀 +12 攻、鐵甲 +14 防", () => {

@@ -2,6 +2,8 @@ import type { Squad, UnitType } from "../combat/types.ts"
 import type { GeneralConfig, RosterState } from "../general/types.ts"
 import { battleGeneral } from "../general/engine.ts"
 import { SANDBOX_UNITS } from "../sandbox/scenario.ts"
+import { TIERS } from "../config/generals2009.ts"
+import { generalOverride } from "../dev/devOverrides.ts"
 import type { DeployedSlot, ExpeditionReason, Stage, StageFile } from "./types.ts"
 
 /**
@@ -26,7 +28,7 @@ export function buildSquads(
     const unit = slot.unit as UnitType
     const row = SANDBOX_UNITS[unit]
     if (!row) return { ok: false, reason: "unknown-unit", squads: [], deployed: [] }
-    const record = battleGeneral(roster, slot.generalId, config)
+    const record = withGeneralOverride(battleGeneral(roster, slot.generalId, config))
     const hp = slot.count * row.hpPer
     const squadId = `mo-${index}-${unit}`
     squads.push({
@@ -44,7 +46,7 @@ export function buildSquads(
       x: position.x,
       y: position.y,
       seq,
-      general: record ? { id: record.id, name: record.name, atk: record.atk, def: record.def, skills: record.skills } : null,
+      general: record ? { ...record } : null,
     })
     deployed.push({ slotIndex: index, generalId: slot.generalId, unit, count: slot.count, squadId, hpPer: row.hpPer })
     seq += 1
@@ -77,4 +79,26 @@ export function buildSquads(
   }
 
   return { ok: true, squads, deployed }
+}
+
+/** WP-20c：`?dev=1` 控制台注入——六維／品階／精神力即時覆寫出戰武將（只改本場 copy）。 */
+function withGeneralOverride(record: ReturnType<typeof battleGeneral>): ReturnType<typeof battleGeneral> {
+  if (!record) return record
+  const ov = generalOverride()
+  if (!ov) return record
+  const tier = ov.tier ? TIERS.find((row) => row.id === ov.tier) : null
+  const spiritMax = record.spiritMax
+  return {
+    ...record,
+    atk: ov.atk ?? record.atk,
+    def: ov.def ?? record.def,
+    int: ov.int ?? record.int,
+    spi: ov.spi ?? record.spi,
+    spd: ov.spd ?? record.spd,
+    cmd: ov.cmd ?? record.cmd,
+    tier: tier?.id ?? record.tier,
+    tierLabel: tier?.label ?? record.tierLabel,
+    tierColor: tier?.color ?? record.tierColor,
+    spirit: ov.spirit !== undefined ? Math.max(0, Math.min(spiritMax, ov.spirit)) : record.spirit,
+  }
 }
