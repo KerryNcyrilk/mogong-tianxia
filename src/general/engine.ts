@@ -119,6 +119,11 @@ export function createRoster(config: GeneralConfig, now = Date.now()): RosterSta
     gear: starter ? { [starter.id]: emptyGearRow() } : {},
     // WP-27C：首通關卡紀錄（首通聲望只領一次）。
     clearedStages: [],
+    // WP-28A：科技／強化／祝福／碎片——開局全空。
+    tech: {},
+    forge: {},
+    bless: {},
+    shards: 0,
   }
 }
 
@@ -463,6 +468,11 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     clearedStages: Array.isArray(body.clearedStages)
       ? (body.clearedStages as unknown[]).filter((item): item is string => typeof item === "string")
       : [...(merged.clearedStages ?? [])],
+    // WP-28A：舊存檔無此四欄 → 補空，唔會清走已存嘅科技／強化。
+    tech: asRecord(body.tech) ? (body.tech as Record<string, number>) : { ...(merged.tech ?? {}) },
+    forge: asRecord(body.forge) ? (body.forge as Record<string, number>) : { ...(merged.forge ?? {}) },
+    bless: asRecord(body.bless) ? (body.bless as Record<string, number>) : { ...(merged.bless ?? {}) },
+    shards: asNumber(body.shards, merged.shards ?? 0),
   }
   // WP-21B：舊存檔（無 loot／gear 欄）自動遷移補齊，schema 版本不變。
   return ensureLoot(result)

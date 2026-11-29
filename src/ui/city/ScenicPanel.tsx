@@ -69,6 +69,7 @@ export function ScenicPanel({
   onFightTower,
   onUpgrade,
   onResetPond,
+  onOpenTech,
   onClose,
 }: {
   kind: ScenicKind
@@ -92,6 +93,8 @@ export function ScenicPanel({
   onFightTower: (floor: number) => void
   onUpgrade: () => void
   onResetPond: () => void
+  /** WP-28A：寶塔面板加「墨家書院」入口（僅 shrine 顯示）。 */
+  onOpenTech?: () => void
   onClose: () => void
 }) {
   const [floor, setFloor] = useState(() => Math.min(TOWER_FLOORS, towerBest + 1))
@@ -109,6 +112,11 @@ export function ScenicPanel({
           {locked ? <span style={{ color: STYLE.textMuted, fontSize: 12 }}>（官府未解鎖，只可預覽）</span> : null}
         </p>
         <div style={{ display: "flex", gap: 6 }}>
+          {kind === "shrine" && onOpenTech ? (
+            <button type="button" data-ui-id="shrine_tech_entry" style={btnGold} onClick={onOpenTech}>
+              墨家書院
+            </button>
+          ) : null}
           <button type="button" style={btn} onClick={onUpgrade} disabled={level >= cap}>
             {level >= cap ? `已達上限 Lv.${cap}` : "升級"}
           </button>

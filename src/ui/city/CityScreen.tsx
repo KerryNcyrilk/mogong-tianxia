@@ -8,6 +8,8 @@ import { TavernPanel } from "./TavernPanel.tsx"
 import { DrillPanel } from "./DrillPanel.tsx"
 import { MarketPanel } from "./MarketPanel.tsx"
 import { ScenicPanel, type ScenicKind } from "./ScenicPanel.tsx"
+import { TechPanel } from "./TechPanel.tsx"
+import { ForgePanel } from "./ForgePanel.tsx"
 import { assignTroops, autoFormation, dismiss, feast, formationBlocker, hireRoom, placeOnGrid, trainCollect, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
@@ -15,7 +17,10 @@ import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
-import { salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
+import { addDrops, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
+import { TECH_TREE, applyTech, techCost, techLevelOf } from "../../config/techTree.ts"
+import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type ForgeTier } from "../../config/forge.ts"
+import { GEARS } from "../../config/equipment30.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
 import { BarrackPanel } from "./BarrackPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
@@ -144,6 +149,115 @@ export function CityScreen() {
   const [leftOpen, setLeftOpen] = useState(false)
   const [marketOpen, setMarketOpen] = useState(false)
   const [scenicKind, setScenicKind] = useState<ScenicKind | null>(null)
+  // WP-28A：書院科技（由寶塔面板進入）與工坊鍛造（由左欄「裝備」進入）。
+  const [techOpen, setTechOpen] = useState(false)
+  const [forgeOpen, setForgeOpen] = useState(false)
+
+  /** WP-28A：扣多種資源；不足則整體不扣，回 false。 */
+  const spendForStudy = (cost: { coin: number; wood?: number; stone?: number; iron?: number }): boolean => {
+    const current = internalRef.current
+    const res = current.resources
+    if (res.coin < cost.coin) return false
+    if ((cost.wood ?? 0) > res.wood || (cost.stone ?? 0) > res.stone || (cost.iron ?? 0) > res.iron) return false
+    let next = withResource(current, INTERNAL_CONFIG, "coin", res.coin - cost.coin)
+    if (cost.wood) next = withResource(next, INTERNAL_CONFIG, "wood", next.resources.wood - cost.wood)
+    if (cost.stone) next = withResource(next, INTERNAL_CONFIG, "stone", next.resources.stone - cost.stone)
+    if (cost.iron) next = withResource(next, INTERNAL_CONFIG, "iron", next.resources.iron - cost.iron)
+    setInternal(next)
+    save(next)
+    markSaved()
+    return true
+  }
+
+  const patchRoster = (fn: (row: RosterState) => RosterState) => {
+    const next = fn(rosterRef.current)
+    setRoster(next)
+    saveRoster(next)
+    markSaved()
+  }
+
+  /** 書院研習：扣資源＋等級 +1（單機即時完成）。 */
+  const studyTech = (id: string) => {
+    const def = TECH_TREE.find((item) => item.id === id)
+    if (!def) return
+    const level = techLevelOf(rosterRef.current.tech, id)
+    const cost = techCost(def, level)
+    if (!spendForStudy(cost)) {
+      notify(`資源不足：${def.name} 需刀 ${cost.coin}${cost.wood ? ` 木 ${cost.wood}` : ""}${cost.stone ? ` 石 ${cost.stone}` : ""}${cost.iron ? ` 鐵 ${cost.iron}` : ""}`)
+      return
+    }
+    patchRoster((row) => ({ ...row, tech: applyTech(row.tech, id) }))
+    sfxBell()
+    notify(`書院研習：${def.name} → Lv.${level + 1}`)
+  }
+
+  /** 工坊強化：不碎不降，失敗只累積祝福。 */
+  const doForge = (uid: string) => {
+    const row = rosterRef.current
+    const level = row.forge?.[uid] ?? 0
+    const bless = row.bless?.[uid] ?? 0
+    if (level >= FORGE_MAX) return
+    const cost = forgeCost(level)
+    if ((row.shards ?? 0) < cost.shard) {
+      notify(`碎片不足：強化 +${level + 1} 需 ${cost.shard} 片（現 ${row.shards ?? 0}）`)
+      return
+    }
+    if (!spendForStudy({ coin: cost.coin, iron: cost.iron })) {
+      notify(`資源不足：強化 +${level + 1} 需鐵 ${cost.iron} · 刀 ${cost.coin}`)
+      return
+    }
+    const outcome = forgeOnce(level, bless, Math.random)
+    patchRoster((current) => ({
+      ...current,
+      shards: Math.max(0, (current.shards ?? 0) - cost.shard),
+      forge: { ...(current.forge ?? {}), [uid]: outcome.level },
+      bless: { ...(current.bless ?? {}), [uid]: outcome.bless },
+    }))
+    if (outcome.ok) sfxHorn()
+    else sfxClick()
+    notify(outcome.message)
+  }
+
+  /** 定向鍛造：紅／金／暗金；暗金不重複已擁有款。 */
+  const doTargetForge = (tier: ForgeTier) => {
+    const row = rosterRef.current
+    const cost = TARGET_TIER_COST[tier]
+    if ((row.shards ?? 0) < cost.shard) {
+      notify(`碎片不足：${tier} 定向需 ${cost.shard} 片（現 ${row.shards ?? 0}）`)
+      return
+    }
+    if (!spendForStudy({ coin: cost.coin, iron: cost.iron })) {
+      notify(`資源不足：定向需鐵 ${cost.iron} · 刀 ${cost.coin}`)
+      return
+    }
+    const pool = GEARS.filter((gear) => gear.tier === tier).map((gear) => gear.eid)
+    const owned = new Set<string>()
+    for (const item of row.loot?.items ?? []) owned.add(item.eid)
+    for (const gearRow of Object.values(row.gear ?? {})) {
+      for (const eid of Object.values(gearRow)) if (typeof eid === "string") owned.add(eid)
+    }
+    const eid = rollTargeted(tier, pool, owned, Math.random)
+    if (!eid) {
+      // 池空：退回本次資源（只補碎片，鐵刀已扣亦一併退回）
+      const back = internalRef.current
+      let next = withResource(back, INTERNAL_CONFIG, "coin", back.resources.coin + cost.coin)
+      next = withResource(next, INTERNAL_CONFIG, "iron", next.resources.iron + cost.iron)
+      setInternal(next)
+      save(next)
+      markSaved()
+      notify(`暗金已集齊，本次未扣資源`)
+      return
+    }
+    patchRoster((current) => ({
+      ...current,
+      shards: Math.max(0, (current.shards ?? 0) - cost.shard),
+      loot: addDrops(current.loot ?? { items: [], pity: 0, counter: 0, seq: 0 }, [eid]),
+    }))
+    const name = GEARS.find((gear) => gear.eid === eid)?.name ?? eid
+    sfxBell()
+    notify(`定向鍛造出爐：${name}（${eid}）`)
+  }
+
   const [marketNonceState, setMarketNonceState] = useState<number>(() => marketNonce())
   const [lastFish, setLastFish] = useState("")
   const [lastPavilion, setLastPavilion] = useState("")
@@ -580,10 +694,16 @@ export function CityScreen() {
       notify("點兵校場 · 主將／調兵／站位／修煉")
       return
     }
-    if (message === "MOCK_技能" || message === "MOCK_裝備") {
+    if (message === "MOCK_裝備") {
+      closeModals()
+      setForgeOpen(true)
+      notify("工坊 · 強化與定向鍛造")
+      return
+    }
+    if (message === "MOCK_技能") {
       closeModals()
       setPanel(true)
-      notify(`武將面板 ${message.replace("MOCK_", "")}`)
+      notify("武將面板 技能")
       return
     }
     if (message === "MOCK_出城") {
@@ -1092,7 +1212,12 @@ export function CityScreen() {
                 window.location.assign("/battle")
                 return
               }
-              if (message === "MOCK_技能" || message === "MOCK_裝備") {
+              if (message === "MOCK_裝備") {
+                closeModals()
+                setForgeOpen(true)
+                return
+              }
+              if (message === "MOCK_技能") {
                 closeModals()
                 setPanel(true)
                 return
@@ -1136,10 +1261,16 @@ export function CityScreen() {
               notify(`稅率切至 ${INTERNAL_CONFIG.tax.rates.find((item) => item.id === next)?.label ?? next}`)
               return
             }
-            if (message === "MOCK_技能" || message === "MOCK_裝備") {
+            if (message === "MOCK_裝備") {
+              closeModals()
+              setForgeOpen(true)
+              notify("工坊 · 強化與定向鍛造")
+              return
+            }
+            if (message === "MOCK_技能") {
               closeModals()
               setPanel(true)
-              notify(`武將面板 ${message.replace("MOCK_", "")}`)
+              notify("武將面板 技能")
               return
             }
             if (message === "MOCK_競技") {
@@ -1493,7 +1624,39 @@ export function CityScreen() {
                 notify("今日垂釣已重置（測試）")
                 setLastFish("")
               }}
+              onOpenTech={() => {
+                setScenicKind(null)
+                setTechOpen(true)
+              }}
               onClose={() => setScenicKind(null)}
+            />
+          </CityModal>
+          ) : null}
+          {techOpen ? (
+          <CityModal label="tech" onClose={() => setTechOpen(false)}>
+            <TechPanel
+              tech={roster.tech ?? {}}
+              coin={internal.resources.coin}
+              wood={internal.resources.wood}
+              stone={internal.resources.stone}
+              iron={internal.resources.iron}
+              onStudy={studyTech}
+              onClose={() => setTechOpen(false)}
+            />
+          </CityModal>
+          ) : null}
+          {forgeOpen ? (
+          <CityModal label="forge" onClose={() => setForgeOpen(false)}>
+            <ForgePanel
+              items={(roster.loot?.items ?? []).filter((item) => GEARS.some((gear) => gear.eid === item.eid))}
+              forge={roster.forge ?? {}}
+              bless={roster.bless ?? {}}
+              shards={roster.shards ?? 0}
+              iron={internal.resources.iron}
+              coin={internal.resources.coin}
+              onForge={doForge}
+              onTarget={doTargetForge}
+              onClose={() => setForgeOpen(false)}
             />
           </CityModal>
           ) : null}
