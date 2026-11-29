@@ -5,6 +5,9 @@ import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS } from "../combat/grid.ts"
 import type { Squad } from "../combat/types.ts"
 import { formatDamage } from "../sandbox/format.ts"
+import { VFX_HEX, flashAlpha, floatAlpha, floatY, isVfxAlive, popScale, shakeOffset, type VfxEvent } from "./battle/vfx.ts"
+
+const EMPTY_VFX: readonly VfxEvent[] = []
 
 const CELL = 64
 const PAD = 36
@@ -22,12 +25,21 @@ interface BattleCanvasProps {
   field?: FieldId
   /** WP-22：本回合剛出手的部隊 id，該部隊換攻擊姿態。 */
   acting?: ReadonlySet<string>
+  /** WP-26B：戰鬥視覺事件（受擊震動／傷害飄字／暴擊閃光），由 BattleView 產生。 */
+  vfx?: readonly VfxEvent[]
 }
 
-export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, attackCells, field = "yecun", acting }: BattleCanvasProps) {
+export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, attackCells, field = "yecun", acting, vfx }: BattleCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const appRef = useRef<Application | null>(null)
   const texturesRef = useRef<Map<string, Texture>>(new Map())
+  // WP-26B：每個部隊一個圖層容器，震動只位移該層，不動選格／地貌。
+  const layersRef = useRef<Map<string, Container>>(new Map())
+  const vfxRef = useRef<readonly VfxEvent[]>([])
+  const fxLayerRef = useRef<Container | null>(null)
+  const fxNodesRef = useRef<Map<number, Text>>(new Map())
+  const flashRef = useRef<Graphics | null>(null)
+  vfxRef.current = vfx ?? EMPTY_VFX
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -97,8 +109,93 @@ export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, atta
     if (!ready) return
     const app = appRef.current
     if (!app) return
-    paint(app, texturesRef.current, squads, highlightId, moveCells, attackCells, field, acting)
+    layersRef.current = paint(app, texturesRef.current, squads, highlightId, moveCells, attackCells, field, acting)
   }, [ready, squads, highlightId, moveCells, attackCells, field, acting])
+
+  /**
+   * WP-26B ticker：每幀只做「震動位移 → 閃光圓環 → 飄字節點」三件事。
+   * 圖層會因 paint 重畫被 stage.removeChildren 拆掉，故每次檢查 parent 並重建。
+   */
+  useEffect(() => {
+    if (!ready) return
+    const app = appRef.current
+    if (!app) return
+
+    const tick = () => {
+      const now = performance.now()
+      const events = vfxRef.current
+
+      // 1) 受擊微震：同一部隊多事件取疊加，事件結束歸零。
+      for (const [id, layer] of layersRef.current) {
+        let dx = 0
+        for (const event of events) if (event.unitId === id) dx += shakeOffset(event, now).x
+        layer.x = dx
+      }
+
+      // 2) 特效圖層（閃光底層 + 飄字）掛在 stage 最上，重畫後自動重建。
+      let fx = fxLayerRef.current
+      if (!fx || fx.destroyed || !fx.parent) {
+        if (fx && !fx.destroyed) fx.destroy({ children: true })
+        fxNodesRef.current.clear()
+        fx = new Container()
+        app.stage.addChild(fx)
+        const canvasFlash = new Graphics()
+        fx.addChild(canvasFlash)
+        flashRef.current = canvasFlash
+        fxLayerRef.current = fx
+      }
+      const flash = flashRef.current
+      if (flash) flash.clear()
+
+      // 3) 暴擊／技能命中：目標腳前亮閃 150ms。
+      for (const event of events) {
+        const alpha = flashAlpha(event, now)
+        if (alpha <= 0 || !flash) continue
+        const px = PAD + event.cell.x * CELL + CELL / 2
+        const feet = PAD + (event.cell.y + 1) * CELL
+        flash.circle(px, feet - CELL * 0.62, CELL * 0.5).fill({ color: 0xf6efe2, alpha: alpha * 0.55 })
+      }
+
+      // 4) 飄字：建立一次、逐幀更新位置／縮放／透明度，結束即 destroy。
+      const live = new Set<number>()
+      for (const event of events) {
+        if (!isVfxAlive(event, now)) continue
+        live.add(event.id)
+        let node = fxNodesRef.current.get(event.id)
+        if (!node) {
+          const crit = event.kind === "crit"
+          node = new Text({
+            text: event.text,
+            style: {
+              fill: VFX_HEX[event.color],
+              fontSize: crit ? 16 : 13,
+              fontWeight: crit ? "700" : "500",
+              fontFamily: "WenQuanYi Micro Hei, sans-serif",
+              stroke: { color: 0x1b1712, width: 3 },
+            },
+          })
+          node.anchor.set(0.5, 1)
+          fx.addChild(node)
+          fxNodesRef.current.set(event.id, node)
+        }
+        const px = PAD + event.cell.x * CELL + CELL / 2
+        const baseY = PAD + event.cell.y * CELL + 8
+        node.position.set(px, baseY + floatY(event, now))
+        node.scale.set(popScale(event, now))
+        node.alpha = floatAlpha(event, now)
+      }
+      for (const [id, node] of fxNodesRef.current) {
+        if (live.has(id)) continue
+        node.destroy()
+        fxNodesRef.current.delete(id)
+      }
+    }
+
+    app.ticker.add(tick)
+    return () => {
+      app.ticker.remove(tick)
+    }
+  }, [ready, field])
 
   /**
    * HOTFIX-MANUAL-CLICK：原本在 canvas 上以 getBoundingClientRect 反算格，
@@ -165,8 +262,9 @@ function paint(
   attackCells?: ReadonlySet<string>,
   field: FieldId = "yecun",
   acting?: ReadonlySet<string>,
-) {
+): Map<string, Container> {
   const stage = app.stage
+  const layers = new Map<string, Container>()
   stage.removeChildren()
   const world = new Container()
   stage.addChild(world)
@@ -291,6 +389,9 @@ function paint(
         world.addChild(labelAt(cx - 28, cy - 30, auraSlot.key))
       }
     }
+    const body = new Container()
+    world.addChild(body)
+    layers.set(squad.id, body)
     const unitSlot = artManifest.units[squad.type]
     const pose = acting?.has(squad.id) ? "attack" : "idle"
     const spriteEntry = squad.side === "attacker" ? allySprites[squad.type][pose] : foeSprites[squad.type]
@@ -305,7 +406,7 @@ function paint(
       fig.position.set(cx, feetY)
       // 敵方精靈原圖朝右，秦軍在右側要朝左，水平翻轉。
       if (squad.side === "defender") fig.scale.x *= -1
-      world.addChild(fig)
+      body.addChild(fig)
     } else {
       const unitTexture = textures.get(unitSlot.key)
       if (unitTexture) {
@@ -314,15 +415,15 @@ function paint(
         token.position.set(cx, cy - 4)
         token.width = CELL - 16
         token.height = CELL - 16
-        world.addChild(token)
+        body.addChild(token)
       } else {
-        world.addChild(labelAt(cx - 36, cy, unitSlot.key))
+        body.addChild(labelAt(cx - 36, cy, unitSlot.key))
       }
     }
     const pip = new Graphics()
     const side = squad.side === "attacker" ? artTheme.attacker : artTheme.defender
     pip.circle(cx + 20, feetY - 8, 4).fill(Number.parseInt(side.slice(1), 16))
-    world.addChild(pip)
+    body.addChild(pip)
 
     // WP-26 第 2–3 項：兵力數字 + 精簡血條，固定在格底／精靈腳下外側，不遮雙腳。
     const barY = feetY + 3
@@ -335,16 +436,16 @@ function paint(
       track.position.set(cx - barW / 2, barY)
       track.width = barW
       track.height = 6
-      world.addChild(track)
+      body.addChild(track)
     } else {
       const track = new Graphics()
       track.rect(cx - barW / 2, barY, barW, 6).fill({ color: 0x1b1712, alpha: 0.75 })
-      world.addChild(track)
+      body.addChild(track)
     }
     const fill = new Graphics()
     const fillColor = squad.side === "attacker" ? artTheme.hpAttacker : artTheme.hpDefender
     fill.rect(cx - barW / 2, barY, barW * ratio, 6).fill({ color: Number.parseInt(fillColor.slice(1), 16), alpha: 0.92 })
-    world.addChild(fill)
+    body.addChild(fill)
 
     // 兵力數字：高對比（淺字深描邊），置於血條正下方，兩行都不壓腳。
     const count = new Text({
@@ -358,8 +459,10 @@ function paint(
     })
     count.anchor.set(0.5, 0)
     count.position.set(cx, barY + 7)
-    world.addChild(count)
+    body.addChild(count)
   }
+
+  return layers
 }
 
 function labelAt(x: number, y: number, text: string) {

@@ -1,0 +1,193 @@
+import { formatDamage } from "../../sandbox/format.ts"
+import type { BoardLog } from "../../combat/board.ts"
+
+/**
+ * WP-26B（DEC-02 打擊感 v2）：戰鬥視覺回饋的純邏輯層。
+ *
+ * 這裡只做三件事——把戰鬥日誌轉成 VFX 事件、按時間算出位移／透明度／縮放、清理過期事件。
+ * 不碰 Pixi、不碰 DOM，故可在 node 環境直接單元測試；渲染由 `BattleCanvas` 的 ticker 消費。
+ */
+
+export type VfxKind = "hit" | "crit" | "skill" | "heal"
+
+export type VfxColor = "white" | "red" | "gold" | "green"
+
+/** 一個已經「發生」的視覺事件；`cell` 是棋盤格座標，像素換算留給畫布。 */
+export interface VfxEvent {
+  id: number
+  kind: VfxKind
+  /** 受擊／受治療的部隊 id。 */
+  unitId: string
+  cell: { x: number; y: number }
+  /** 正數，代表傷害或治療量。 */
+  amount: number
+  /** 已格式化的飄字，例如 `-1,234`、`暴擊 -456`、`+88`。 */
+  text: string
+  color: VfxColor
+  /** 受擊方是否我方（決定紅字與震動基準）。 */
+  onAlly: boolean
+  bornMs: number
+  lifeMs: number
+  shakeMs: number
+  shakeAmp: number
+  flashMs: number
+}
+
+export const VFX_TIMING = {
+  lifeMs: 700,
+  critLifeMs: 800,
+  shakeMs: 200,
+  critShakeMs: 240,
+  flashMs: 150,
+  shakeAmp: 4,
+  critShakeAmp: 7,
+  risePx: 34,
+  popMs: 120,
+} as const
+
+/** 事件存活上限：飄字、震動、閃光三者取其長。 */
+export function vfxSpan(event: VfxEvent): number {
+  return Math.max(event.lifeMs, event.shakeMs, event.flashMs)
+}
+
+/** 事件是否仍應被渲染。 */
+export function isVfxAlive(event: VfxEvent, nowMs: number): boolean {
+  return nowMs - event.bornMs < vfxSpan(event)
+}
+
+/** 丟棄已結束的事件；順帶避免長局累積。 */
+export function pruneVfx(events: readonly VfxEvent[], nowMs: number): VfxEvent[] {
+  return events.filter((event) => isVfxAlive(event, nowMs))
+}
+
+/** 飄字文字：普攻／技能扣血用負號，暴擊加「暴擊」前綴，回血用加號。 */
+export function vfxText(kind: VfxKind, amount: number): string {
+  const value = formatDamage(Math.max(0, Math.round(amount)))
+  if (kind === "heal") return `+${value}`
+  if (kind === "crit") return `暴擊 -${value}`
+  return `-${value}`
+}
+
+export function vfxColor(kind: VfxKind, onAlly: boolean): VfxColor {
+  if (kind === "heal") return "green"
+  if (kind === "crit") return "gold"
+  return onAlly ? "red" : "white"
+}
+
+export interface VfxQueueOptions {
+  /** 事件 id 起點，呼叫端自行遞增。 */
+  id: number
+  bornMs: number
+  /** 由部隊 id 查棋盤格；查不到（已陣亡離場）回 null，事件被丟棄。 */
+  cellOf: (unitId: string) => { x: number; y: number } | null
+  /** 該部隊是否我方。 */
+  isAlly: (unitId: string) => boolean
+}
+
+/** 單條日誌 → 事件；移動／待機／託管切換／撤退不產生視覺。 */
+export function eventFromLog(entry: BoardLog, options: VfxQueueOptions): VfxEvent | null {
+  const targetId = entry.targetId ?? entry.unitId
+  if (!targetId) return null
+
+  let kind: VfxKind | null = null
+  let amount = 0
+  if (typeof entry.heal === "number" && entry.heal > 0) {
+    kind = "heal"
+    amount = entry.heal
+  } else if (typeof entry.damage === "number" && entry.damage > 0) {
+    kind = entry.crit ? "crit" : entry.kind === "skill" ? "skill" : "hit"
+    amount = entry.damage
+  }
+  if (!kind) return null
+
+  const cell = options.cellOf(targetId)
+  if (!cell) return null
+
+  const onAlly = options.isAlly(targetId)
+  const crit = kind === "crit"
+  return {
+    id: options.id,
+    kind,
+    unitId: targetId,
+    cell,
+    amount,
+    text: vfxText(kind, amount),
+    color: vfxColor(kind, onAlly),
+    onAlly,
+    bornMs: options.bornMs,
+    lifeMs: crit ? VFX_TIMING.critLifeMs : VFX_TIMING.lifeMs,
+    shakeMs: crit ? VFX_TIMING.critShakeMs : VFX_TIMING.shakeMs,
+    shakeAmp: crit ? VFX_TIMING.critShakeAmp : VFX_TIMING.shakeAmp,
+    flashMs: VFX_TIMING.flashMs,
+  }
+}
+
+/** 只取日誌新增部分（`log.length` 比對），逐條轉事件並自動遞增 id。 */
+export function queueFromLog(
+  log: readonly BoardLog[],
+  seenLength: number,
+  options: VfxQueueOptions,
+): { events: VfxEvent[]; nextId: number; seenLength: number } {
+  const events: VfxEvent[] = []
+  let id = options.id
+  for (let i = Math.max(0, seenLength); i < log.length; i += 1) {
+    const entry = log[i]
+    if (!entry) continue
+    const event = eventFromLog(entry, { ...options, id })
+    if (event) {
+      events.push(event)
+      id += 1
+    }
+  }
+  return { events, nextId: id, seenLength: log.length }
+}
+
+/** 受擊微震：正弦三段衰減，`shakeMs` 後歸零；水平為主、垂直極小。 */
+export function shakeOffset(event: VfxEvent, nowMs: number): { x: number; y: number } {
+  const t = (nowMs - event.bornMs) / Math.max(1, event.shakeMs)
+  if (t <= 0 || t >= 1) return { x: 0, y: 0 }
+  const decay = 1 - t
+  return {
+    x: Math.sin(t * Math.PI * 6) * event.shakeAmp * decay,
+    y: Math.sin(t * Math.PI * 4) * event.shakeAmp * 0.18 * decay,
+  }
+}
+
+/** 暴擊／技能命中閃光：150ms 內由全亮衰減到 0。 */
+export function flashAlpha(event: VfxEvent, nowMs: number): number {
+  const t = (nowMs - event.bornMs) / Math.max(1, event.flashMs)
+  if (t <= 0) return 1
+  if (t >= 1) return 0
+  return 1 - t
+}
+
+/** 飄字：先 120ms 由 0.6 彈到基準大小（暴擊基準 1.25），之後保持。 */
+export function popScale(event: VfxEvent, nowMs: number): number {
+  const base = event.kind === "crit" ? 1.25 : 1
+  const t = Math.min(1, Math.max(0, (nowMs - event.bornMs) / VFX_TIMING.popMs))
+  return (0.6 + 0.4 * t) * base
+}
+
+/** 飄字上浮位移（負值＝向上），整段 life 內緩出到 `risePx`。 */
+export function floatY(event: VfxEvent, nowMs: number): number {
+  const t = Math.min(1, Math.max(0, (nowMs - event.bornMs) / Math.max(1, event.lifeMs)))
+  const eased = 1 - (1 - t) * (1 - t)
+  return -VFX_TIMING.risePx * eased
+}
+
+/** 飄字淡出：前 60% 全不透明，後 40% 線性歸零。 */
+export function floatAlpha(event: VfxEvent, nowMs: number): number {
+  const t = (nowMs - event.bornMs) / Math.max(1, event.lifeMs)
+  if (t <= 0) return 1
+  if (t >= 1) return 0
+  if (t < 0.6) return 1
+  return 1 - (t - 0.6) / 0.4
+}
+
+/** 顏色字串 → Pixi 用的 16 進位數值。 */
+export const VFX_HEX: Record<VfxColor, number> = {
+  white: 0xf6efe2,
+  red: 0xc0342a,
+  gold: 0xc9a227,
+  green: 0x6e8b4f,
+}

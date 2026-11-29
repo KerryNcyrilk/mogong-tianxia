@@ -21,6 +21,7 @@ import type { Squad } from "../combat/types.ts"
 import { GENERAL_CONFIG } from "../general/config.ts"
 import { makeGeneral, statsOf } from "../general/engine.ts"
 import { BattleCanvas } from "./BattleCanvas.tsx"
+import { pruneVfx, queueFromLog, type VfxEvent } from "./battle/vfx.ts"
 import { sfxClash, sfxDrum } from "./city/sfx.ts"
 import { adjustBoardHit, stepAutoBoard } from "../dev/boardTune.ts"
 import { PRESET_EVENT, loadPreset, presetToCss, type Board3DPreset } from "../dev/board3dPreset.ts"
@@ -219,6 +220,10 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   const [skillMode, setSkillMode] = useState<string | null>(null)
   // WP-26 第 8 項：戰報抽屜，預設收合，避免擠佔棋盤。
   const [logOpen, setLogOpen] = useState(false)
+  // WP-26B：視覺事件佇列（受擊震動／傷害飄字／暴擊閃光），由日誌增量派生。
+  const [vfx, setVfx] = useState<VfxEvent[]>([])
+  const seenLogRef = useRef<number | null>(null)
+  const vfxIdRef = useRef(1)
 
   useEffect(() => {
     if (!board.auto || board.over) return
@@ -375,6 +380,40 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   const spiritMax = general?.spiritMax ?? 1
   const spiritPct = Math.max(0, Math.min(100, Math.round((spirit / Math.max(1, spiritMax)) * 100)))
 
+  // WP-26B：只把「日誌新增段」轉成視覺事件；手動與託管共用同一條出路。
+  useEffect(() => {
+    if (seenLogRef.current === null) {
+      seenLogRef.current = board.log.length
+      return
+    }
+    const now = performance.now()
+    const result = queueFromLog(board.log, seenLogRef.current, {
+      id: vfxIdRef.current,
+      bornMs: now,
+      cellOf: (unitId) => {
+        const unit = board.units.find((item) => item.id === unitId)
+        return unit ? { x: unit.x, y: unit.y } : null
+      },
+      isAlly: (unitId) => board.units.find((item) => item.id === unitId)?.side === "attacker",
+    })
+    seenLogRef.current = result.seenLength
+    vfxIdRef.current = result.nextId
+    if (result.events.length === 0) return
+    setVfx((previous) => [...pruneVfx(previous, now), ...result.events])
+  }, [board])
+
+  // 只負責回收，不動畫：畫面由 BattleCanvas 的 ticker 逐幀更新。
+  useEffect(() => {
+    if (vfx.length === 0) return
+    const timer = window.setInterval(() => {
+      setVfx((previous) => {
+        const next = pruneVfx(previous, performance.now())
+        return next.length === previous.length ? previous : next
+      })
+    }, 200)
+    return () => window.clearInterval(timer)
+  }, [vfx.length])
+
   const pendingAlly = board.units.filter(
     (unit) => unit.side === "attacker" && unit.hp > 0 && !board.acted.includes(unit.id),
   ).length
@@ -408,6 +447,7 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
                 attackCells={attackCells}
                 field={field}
                 acting={acting}
+                vfx={vfx}
               />
             </CanvasBoundary>
           </Board3D>
