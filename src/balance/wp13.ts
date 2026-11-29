@@ -39,6 +39,12 @@ export const WIN_EXP_PER_ENEMY_BY_STAGE: Readonly<Record<string, number>> = {
   s_qinying: 4,
   s_hangu: 5,
   s_xianyang: 6,
+  // WP-27A：S6 190 兵×4=760、S7 245×4=980、S8 250×5=1250、S9 320×5=1600、S10 440×5=2200
+  s_linzi: 4,
+  s_chuishui: 4,
+  s_queu: 5,
+  s_julu: 5,
+  s_moshou: 5,
 }
 
 /** 建築第 2 次起嘅生鐵出口：該次刀幣成本嘅 5%。 */

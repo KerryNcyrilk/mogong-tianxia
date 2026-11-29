@@ -4,6 +4,7 @@ import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, statsOf } from "../../general/engine.ts"
 import { stats2009, type GeneralTier } from "../../config/generals2009.ts"
 import { FEAST_COIN, TAVERN_LEVEL_REQUIRED, hireRoom, oddsFor, spiritMax, spiritOf } from "../../general/camp.ts"
+import { GENERALS75, TIERS75, pool75ForTavern } from "../../config/generals75.ts"
 
 const box: CSSProperties = {
   background: STYLE.panel,
@@ -110,6 +111,23 @@ export function TavernPanel({
             )
           })
         )}
+      </div>
+
+      {/* WP-27A：75 名戰國名將名冊（唯讀，依酒館等級解鎖；不接管既有 4 原型招募算法）。 */}
+      <div data-ui-id="tavern_roster75" style={{ ...box, background: STYLE.panelRaise, marginBottom: 8 }}>
+        <p style={{ margin: "0 0 4px", color: STYLE.gold }}>戰國名將名冊 {GENERALS75.length} 名</p>
+        <p style={{ margin: "0 0 4px", color: STYLE.textMuted }}>
+          當前 Lv.{tavernLevel} 解鎖 {pool75ForTavern(tavernLevel).length} 名
+          {TIERS75.filter((meta) => tavernLevel >= meta.tavernLevel)
+            .map((meta) => `${meta.label} ${meta.tavernLevel}+`)
+            .join("　") || "（未達 Lv.1）"}
+        </p>
+        <p style={{ margin: 0, color: STYLE.textMuted }}>
+          下一檔：
+          {TIERS75.filter((meta) => tavernLevel < meta.tavernLevel)
+            .map((meta) => `${meta.label}（Lv.${meta.tavernLevel}）`)
+            .join("　") || "全數已解鎖"}
+        </p>
       </div>
 
       <div style={box}>

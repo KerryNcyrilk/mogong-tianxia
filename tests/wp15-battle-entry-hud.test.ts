@@ -25,10 +25,13 @@ describe("WP-15 出城入口", () => {
     expect(stageSource).toMatch(/data-stage-id/)
   })
 
-  it("五關齊全，且每關都有獎勵倍率（S1–S3 4／敵、S4 5、S5 6）", () => {
-    expect(STAGE_FILE.stages.length).toBe(5)
+  it("十關齊全，且每關都有獎勵倍率（S1–S3 4／敵、S4 5、S5 6、S6–S10 4–5）", () => {
+    expect(STAGE_FILE.stages.length).toBe(10)
     expect(WIN_EXP_PER_ENEMY_BY_STAGE.s_yecun).toBe(4)
     expect(WIN_EXP_PER_ENEMY_BY_STAGE.s_hangu).toBe(5)
+    for (const id of ["s_linzi", "s_chuishui", "s_queu", "s_julu", "s_moshou"]) {
+      expect(WIN_EXP_PER_ENEMY_BY_STAGE[id]).toBeGreaterThanOrEqual(4)
+    }
     expect(WIN_EXP_PER_ENEMY_BY_STAGE.s_xianyang).toBe(6)
     for (const stage of STAGE_FILE.stages) {
       expect(WIN_EXP_PER_ENEMY_BY_STAGE[stage.id] ?? 0, stage.id).toBeGreaterThan(0)
