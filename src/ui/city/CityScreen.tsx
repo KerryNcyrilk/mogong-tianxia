@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { sysLog } from "@syslog"
 import { BottomBar } from "./BottomBar.tsx"
 import { CornerButtons } from "./CornerButtons.tsx"
@@ -10,6 +10,7 @@ import { MarketPanel } from "./MarketPanel.tsx"
 import { ScenicPanel, type ScenicKind } from "./ScenicPanel.tsx"
 import { TechPanel } from "./TechPanel.tsx"
 import { ForgePanel } from "./ForgePanel.tsx"
+import { WorldMapPanel } from "./WorldMapPanel.tsx"
 import { assignTroops, autoFormation, dismiss, feast, formationBlocker, hireRoom, placeOnGrid, trainCollect, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
@@ -21,6 +22,8 @@ import { addDrops, salvageUnequipped, takeOffGear, wearGear } from "../../engine
 import { TECH_TREE, applyTech, techCost, techLevelOf } from "../../config/techTree.ts"
 import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type ForgeTier } from "../../config/forge.ts"
 import { GEARS } from "../../config/equipment30.ts"
+import { generateWorld, garrisonYield } from "../../config/worldMap.ts"
+import { aggregateTech } from "../../config/techTree.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
 import { BarrackPanel } from "./BarrackPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
@@ -124,7 +127,7 @@ export function CityScreen() {
   const [drafts, setDrafts] = useState<Record<ChatId, string>>({ chat_all: "", chat_world: "", chat_party: "", chat_alliance: "", chat_dm: "" })
   const [chats, setChats] = useState(emptyChats)
   const [mapOpen, setMapOpen] = useState(false)
-  const [gateTab, setGateTab] = useState<"expedition" | "wall">("expedition")
+  const [gateTab, setGateTab] = useState<"expedition" | "wall" | "world">("expedition")
   const [barrackOpen, setBarrackOpen] = useState(false)
   const [barrackNotice, setBarrackNotice] = useState("")
   const [stageId, setStageId] = useState<string | null>(null)
@@ -256,6 +259,46 @@ export function CityScreen() {
     const name = GEARS.find((gear) => gear.eid === eid)?.name ?? eid
     sfxBell()
     notify(`定向鍛造出爐：${name}（${eid}）`)
+  }
+
+  /** WP-28B：世界地圖（同 seed 常數，重繪不變）。 */
+  const world = useMemo(() => generateWorld(), [])
+
+  const doClaim = (x: number, y: number) => {
+    const key = `${x},${y}`
+    patchRoster((row) => ({ ...row, claims: { ...(row.claims ?? {}), [key]: Date.now() } }))
+    sfxClick()
+    notify(`已派兵佔領 (${x}, ${y})，駐守上限 12 小時`)
+  }
+
+  const doCollect = (x: number, y: number) => {
+    const key = `${x},${y}`
+    const at = rosterRef.current.claims?.[key]
+    const tile = world[y]?.[x]
+    if (!at || !tile) return
+    const hours = Math.max(0, (Date.now() - at) / 3_600_000)
+    const gain = garrisonYield(tile, hours)
+    let next = internalRef.current
+    const keys = ["food", "wood", "iron", "stone", "coin"] as const
+    for (const k of keys) {
+      if (gain[k] > 0) next = withResource(next, INTERNAL_CONFIG, k, next.resources[k] + gain[k])
+    }
+    setInternal(next)
+    save(next)
+    markSaved()
+    patchRoster((row) => ({ ...row, claims: { ...(row.claims ?? {}), [key]: Date.now() } }))
+    sfxBell()
+    notify(`駐守收取：糧 ${gain.food} 木 ${gain.wood} 鐵 ${gain.iron} 石 ${gain.stone} 刀 ${gain.coin}`)
+  }
+
+  const doAbandon = (x: number, y: number) => {
+    const key = `${x},${y}`
+    patchRoster((row) => {
+      const next = { ...(row.claims ?? {}) }
+      delete next[key]
+      return { ...row, claims: next }
+    })
+    notify(`已撤守 (${x}, ${y})`)
   }
 
   const [marketNonceState, setMarketNonceState] = useState<number>(() => marketNonce())
@@ -991,6 +1034,7 @@ export function CityScreen() {
                   {[
                     { id: "expedition" as const, label: "出征選關（S1–S3）" },
                     { id: "wall" as const, label: "城牆防禦升級" },
+                    { id: "world" as const, label: "天下圖（40×40）" },
                   ].map((tab) => (
                     <button
                       key={tab.id}
@@ -1030,6 +1074,18 @@ export function CityScreen() {
                       setDrillOpen(true)
                       notify("前往點兵校場：揀武將 → 揀兵種 → 按「一鍵自動編隊」")
                     }}
+                    onClose={() => setMapOpen(false)}
+                  />
+                ) : gateTab === "world" ? (
+                  <WorldMapPanel
+                    world={world}
+                    claims={roster.claims ?? {}}
+                    govLevel={facilityLevel(internal.levels, "gov")}
+                    supplyFactor={aggregateTech(roster.tech).marchFactor}
+                    now={now}
+                    onClaim={doClaim}
+                    onCollect={doCollect}
+                    onAbandon={doAbandon}
                     onClose={() => setMapOpen(false)}
                   />
                 ) : (
