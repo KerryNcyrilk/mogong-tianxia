@@ -125,6 +125,7 @@ export function createRoster(config: GeneralConfig, now = Date.now()): RosterSta
     bless: {},
     shards: 0,
     claims: {},
+    claimedQuests: [],
   }
 }
 
@@ -475,6 +476,10 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     bless: asRecord(body.bless) ? (body.bless as Record<string, number>) : { ...(merged.bless ?? {}) },
     shards: asNumber(body.shards, merged.shards ?? 0),
     claims: asRecord(body.claims) ? (body.claims as Record<string, number>) : { ...(merged.claims ?? {}) },
+    claimedQuests: Array.isArray(body.claimedQuests)
+      ? (body.claimedQuests as unknown[]).filter((item): item is string => typeof item === "string")
+      : [...(merged.claimedQuests ?? [])],
+    siege: asRecord(body.siege) ? (body.siege as RosterState["siege"]) : merged.siege,
   }
   // WP-21B：舊存檔（無 loot／gear 欄）自動遷移補齊，schema 版本不變。
   return ensureLoot(result)
