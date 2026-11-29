@@ -387,7 +387,7 @@ export interface TowerResult {
 }
 
 /**
- * 打一層：用現有校場三格（真兵真將）headless 跑完整場。
+ * 打一層：用現有點兵校場三格（真兵真將）headless 跑完整場。
  * 試煉用幻影兵制，**唔扣真實兵力**，只判勝負與發獎（避免刷塔燒兵）。
  */
 export function fightTower(
@@ -406,7 +406,7 @@ export function fightTower(
   const stage: Stage = { id: `tower_${n}`, name: def.name, level: n, note: "登塔試煉", enemy: def.enemy }
   const built = buildSquads(roster, config, stage, STAGE_FILE, towerAura(towerLevel))
   if (!built.ok) {
-    return { ok: false, reason: built.reason ?? "no-troops", floor: n, text: "校場三格未滿編，無法登塔", internal, roster }
+    return { ok: false, reason: built.reason ?? "no-troops", floor: n, text: "點兵校場三格未滿編，無法登塔", internal, roster }
   }
   let board = createBoard(built.squads)
   let rounds = 0

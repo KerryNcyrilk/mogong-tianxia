@@ -6,7 +6,7 @@ import { worldBoxToScreen, type ScreenBox } from "./rects.ts"
 import { ART_ORIGIN, STYLE, type UiProfile } from "./tokens.ts"
 
 /**
- * E3-5: the 160×50 banners are gone. 校場 and 點兵場 are world zones, so the hot
+ * E3-5: the 160×50 banners are gone. 點兵校場 and 點兵場 are world zones, so the hot
  * zone is measured from data/cityLayout.json → projected → screen, never hand-picked
  * px. It is rendered as a plain overlay (not a UiNode) so the safe-area line stays
  * meaningful: UI rectangles still never cover a subject, the hot zone is the subject.
@@ -14,7 +14,7 @@ import { ART_ORIGIN, STYLE, type UiProfile } from "./tokens.ts"
 const LAYOUT = loadCityLayout(JSON.stringify(cityLayoutJson))
 
 const HOT_ZONES = [
-  { id: "drill", name: "校場", note: "B7 已接通・出征" },
+  { id: "drill", name: "點兵校場", note: "B7 已接通・出征" },
   { id: "barrack", name: "點兵場", note: "B7 已接通・徵兵" },
 ] as const
 

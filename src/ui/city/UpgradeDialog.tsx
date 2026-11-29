@@ -4,7 +4,7 @@ import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { canPay, duration } from "../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../internal/types.ts"
 import { buildCostForLevel } from "../../balance/wp13.ts"
-import { FACILITIES, capFor, facilityLevel, productionDelta, productionPerHour, upgradeBlock } from "../../config/facilities.ts"
+import { FACILITIES, capFor, capTiersOf, facilityLevel, productionDelta, productionPerHour, upgradeBlock } from "../../config/facilities.ts"
 import { barrackCapFor, coinCapFor, taxPerBatch, wallDurability, wallReduction, type PeerageRow } from "../../config/economy.ts"
 
 
@@ -108,6 +108,39 @@ export function UpgradeDialog({
           <p data-ui-id="upgrade_cap" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.textMuted }}>
             {facility.popPerLevel ? `人口上限 +${facility.popPerLevel}／級　` : ""}等級上限 Lv.{cap}（官府 Lv.{gov} 支撐）
           </p>
+        ) : null}
+        {facility?.id === "gov" ? (
+          <div
+            data-ui-id="upgrade_gov_caps"
+            style={{ marginTop: Math.round(10 * scale), padding: "8px 10px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}`, color: STYLE.text }}
+          >
+            <p style={{ margin: "0 0 4px", color: STYLE.gold, fontSize: Math.round(12 * scale) }}>
+              建築等級上限對照　本級 Lv.{gov} → 下級 Lv.{Math.min(next, capFor("gov", gov))}
+            </p>
+            {(() => {
+              const now = capTiersOf(gov)
+              const nextTiers = capTiersOf(Math.min(next, capFor("gov", gov)))
+              const rows: { label: string; a: number; b: number }[] = [
+                { label: "資源類（林／礦／農／石）", a: now.resource, b: nextTiers.resource },
+                { label: "民居／徵兵營", a: now.population, b: nextTiers.population },
+                { label: "軍事／城牆（點兵校場／北門）", a: now.military, b: nextTiers.military },
+                { label: "特殊建築（市集／酒館／池塘等）", a: now.special, b: nextTiers.special },
+              ]
+              const unlocked = FACILITIES.filter((item) => item.unlockGov === next).map((item) => item.label)
+              return (
+                <>
+                  {rows.map((row) => (
+                    <p key={row.label} style={{ margin: "1px 0", fontFamily: STYLE.fontValue, fontSize: Math.round(11 * scale) }}>
+                      {row.label}：Lv.{row.a} → <span style={{ color: row.b > row.a ? STYLE.complete : STYLE.textMuted }}>Lv.{row.b}</span>
+                    </p>
+                  ))}
+                  <p style={{ margin: "4px 0 0", fontSize: Math.round(11 * scale), color: STYLE.textMuted }}>
+                    下級解鎖：{unlocked.length > 0 ? unlocked.join("、") : "無新增建築（上限續升）"}　·　公式：資源 min(30,Gov×3)／民居·徵兵 min(25,Gov×2+2)／軍事 min(20,⌊Gov×1.5⌋+1)／特殊 = Gov
+                  </p>
+                </>
+              )
+            })()}
+          </div>
         ) : null}
         {facility?.id === "house" ? (
           <div data-ui-id="upgrade_house_tax" style={{ marginTop: Math.round(10 * scale), display: "flex", alignItems: "center", gap: Math.round(8 * scale), flexWrap: "wrap" }}>

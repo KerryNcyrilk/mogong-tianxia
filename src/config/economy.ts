@@ -1,7 +1,7 @@
 /**
  * WP-19 內政經濟底座（單一真相）。
  *
- * 一次定義：徵兵工期、刀幣儲存上限、民居城稅、兵營倉庫儲兵上限、北門城牆耐久／減傷、九階俸祿。
+ * 一次定義：徵兵工期、刀幣儲存上限、民居城稅、徵兵營儲兵上限、北門城牆耐久／減傷、九階俸祿。
  * 全部係純函數 + 兩個 localStorage 時間戳，唔改任何紅線檔。
  */
 
@@ -53,7 +53,7 @@ export function taxClaimable(houseLevel: number, lastClaimAt: number, now = Date
   return { batches, coin: batches * taxPerBatch(houseLevel), accrueHours }
 }
 
-/** 兵營倉庫儲兵上限：2,000 + (Lv−1) × 1,200（Lv.25 = 30,800）。 */
+/** 徵兵營儲兵上限：2,000 + (Lv−1) × 1,200（Lv.25 = 30,800）。 */
 export const BARRACK_BASE_CAP = 2000
 /** 開局七行已有 3,961 兵：Lv.1 下限設 4,000，避免「一入住即滿倉鎖死」。 */
 export const BARRACK_START_FLOOR = 4000

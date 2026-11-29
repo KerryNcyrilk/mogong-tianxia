@@ -26,7 +26,7 @@ const btn: CSSProperties = {
   cursor: "pointer",
 }
 
-/** B6 武將面板：名冊／酒館招募／校場編隊／裝備，全部讀寫同一份 RosterState。 */
+/** B6 武將面板：名冊／酒館招募／點兵校場編隊／裝備，全部讀寫同一份 RosterState。 */
 export function GeneralPanel({
   roster,
   config,
@@ -73,7 +73,7 @@ export function GeneralPanel({
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-        <strong style={{ fontSize: 16, color: STYLE.gold }}>武將 · 校場</strong>
+        <strong style={{ fontSize: 16, color: STYLE.gold }}>武將 · 點兵校場</strong>
         <div style={{ display: "flex", gap: 6 }}>
           {([
             ["roster", "名冊"],
@@ -274,7 +274,7 @@ export function GeneralPanel({
 
       {tab === "formation" ? (
         <div style={box}>
-          <p style={{ margin: "0 0 8px", color: STYLE.textMuted }}>校場三格：每格一將一兵種，兵數受帶兵上限與兵池限制</p>
+          <p style={{ margin: "0 0 8px", color: STYLE.textMuted }}>點兵校場三格：每格一將一兵種，兵數受帶兵上限與兵池限制</p>
           {formationSummary(roster, config).map((line, index) => {
             const slot = roster.formation[index]
             const nextGeneral = () => {

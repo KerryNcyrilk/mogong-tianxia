@@ -123,6 +123,8 @@ export function CityScreen() {
   const [barrackOpen, setBarrackOpen] = useState(false)
   const [barrackNotice, setBarrackNotice] = useState("")
   const [stageId, setStageId] = useState<string | null>(null)
+  // P0：結算「再戰此關」用 key 重開同一關（重算陣容，唔會沿用舊快照）。
+  const [stageNonce, setStageNonce] = useState(0)
   const [recruitUnit, setRecruitUnit] = useState<string | null>(null)
   const [recruitNotice, setRecruitNotice] = useState("")
   const [log, setLog] = useState("MOCK_待命")
@@ -217,7 +219,7 @@ export function CityScreen() {
         }
         const pulses = seconds === INTERNAL_CONFIG.tickSeconds ? (ticks % 60 === 0 ? 1 : 0) : takeMinutes(seconds)
         if (pulses > 0) {
-          // WP-13：校場列陣經驗按 B6 規格每小時 +12，唔再係每分鐘 +12。
+          // WP-13：點兵校場列陣經驗按 B6 規格每小時 +12，唔再係每分鐘 +12。
           expBank += pulses
           const grants = Math.floor(expBank / 60)
           if (grants > 0) expBank -= grants * 60
@@ -464,7 +466,7 @@ export function CityScreen() {
         level: activeGeneral.level,
         expPct: expPct(activeGeneral, GENERAL_CONFIG),
         stat: `攻 ${statsOf(activeGeneral, GENERAL_CONFIG).atk} 防 ${statsOf(activeGeneral, GENERAL_CONFIG).def} · ${activeSix.tier.label}階`,
-        status: roster.formation.some((slot) => slot?.generalId === activeGeneral.id) ? "校場列陣" : "待命",
+        status: roster.formation.some((slot) => slot?.generalId === activeGeneral.id) ? "點兵校場列陣" : "待命",
         troopLine: `統 ${activeSix.cmd}　帶兵上限 步 ${commandCaps?.blade ?? 0}／騎 ${commandCaps?.cavalry ?? 0}／學 ${commandCaps?.scholar ?? 0}／獸 ${commandCaps?.beast ?? 0}`,
       }
     : null
@@ -474,7 +476,7 @@ export function CityScreen() {
 
   /** 主彈窗一次只開一個：開新的先收起舊的，唔會左上／中上／偏右疊三層。 */
   function closeModals() {
-    // HOTFIX-SYMPTOM：compact 下左欄遮罩（inset 0／z28）會蓋住所有彈窗，令校場「點唔到武將、點唔到格」。
+    // HOTFIX-SYMPTOM：compact 下左欄遮罩（inset 0／z28）會蓋住所有彈窗，令點兵校場「點唔到武將、點唔到格」。
     // 開任何彈窗前一律收左欄，遮罩即消失。
     setLeftOpen(false)
     setDrillOpen(false)
@@ -572,10 +574,10 @@ export function CityScreen() {
       notify("酒館 · 尋訪／招募／設宴")
       return
     }
-    if (message === "MOCK_列陣" || message === "MOCK_校場") {
+    if (message === "MOCK_列陣" || message === "MOCK_點兵校場") {
       closeModals()
       setDrillOpen(true)
-      notify("校場 · 主將／調兵／站位／修煉")
+      notify("點兵校場 · 主將／調兵／站位／修煉")
       return
     }
     if (message === "MOCK_技能" || message === "MOCK_裝備") {
@@ -592,10 +594,10 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_徵兵") {
-      // WP-19B：兵營倉庫（≠點兵場）開收兵表，唔再跳徵兵。
+      // WP-19B：徵兵營（≠點兵場）開收兵表，唔再跳徵兵。
       closeModals()
       setBarrackOpen(true)
-      notify("兵營倉庫 收兵")
+      notify("徵兵營 收兵")
       return
     }
     if (message === "MOCK_點兵場") {
@@ -841,7 +843,7 @@ export function CityScreen() {
             }}
             onExplore={() => {
               // HOTFIX-FORMATION-EXPEDITION：「探險」唔再只彈「開發中」——
-              // 未編隊直接送玩家去校場（有原因），已編隊直接開出征選關。
+              // 未編隊直接送玩家去點兵校場（有原因），已編隊直接開出征選關。
               const blocker = formationBlocker(roster, GENERAL_CONFIG)
               if (blocker) {
                 setMapOpen(false)
@@ -906,7 +908,7 @@ export function CityScreen() {
                     onGoDrill={() => {
                       setMapOpen(false)
                       setDrillOpen(true)
-                      notify("前往校場：揀武將 → 揀兵種 → 按「一鍵自動編隊」")
+                      notify("前往點兵校場：揀武將 → 揀兵種 → 按「一鍵自動編隊」")
                     }}
                     onClose={() => setMapOpen(false)}
                   />
@@ -981,15 +983,22 @@ export function CityScreen() {
           ) : null}
           {stageId ? (
             <ExpeditionView
+              key={`${stageId}-${stageNonce}`}
               stage={stageById(stageId) ?? STAGE_FILE.stages[0]}
               file={STAGE_FILE}
               roster={roster}
               internal={internal}
               onApply={applySettlement}
+              onRetry={() => {
+                const id = stageId
+                setStageId(null)
+                setStageNonce((value) => value + 1)
+                window.setTimeout(() => setStageId(id), 0)
+              }}
               onGoDrill={() => {
                 setStageId(null)
                 setDrillOpen(true)
-                notify("回城：校場已開，按「一鍵自動編隊」即刻入陣")
+                notify("回城：點兵校場已開，按「一鍵自動編隊」即刻入陣")
               }}
               onClose={() => {
                 setStageId(null)
@@ -1185,7 +1194,7 @@ export function CityScreen() {
                 }
                 setRoster(result.state)
                 saveRoster(result.state)
-                notify("校場編隊已更新")
+                notify("點兵校場編隊已更新")
               }}
               onWear={(generalId, eid) => {
                 const next = wearGear(roster, generalId, eid)

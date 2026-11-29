@@ -7,7 +7,7 @@ import { generalOverride } from "../dev/devOverrides.ts"
 import type { DeployedSlot, ExpeditionReason, Stage, StageFile } from "./types.ts"
 
 /**
- * B7 §2.2：校場三格 → Squad[]。兵數在編隊時已由兵池扣除，
+ * B7 §2.2：點兵校場三格 → Squad[]。兵數在編隊時已由兵池扣除，
  * 戰後只按存活數回池，所以這裡不再二次扣兵。
  * 敵方按 data/stages.json 的關卡編制，攻防取 sandbox 同一張數值表（與 B2 棋盤同尺度）。
  */

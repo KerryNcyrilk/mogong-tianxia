@@ -62,7 +62,7 @@ export interface DevOverrideBag {
   start?: Partial<Record<ResourceKey, number>>
   iron?: IronOverride
   unitCost?: Partial<Record<TroopId, number>>
-  /** 校場每 60 分鐘（1 小時）發的經驗。預設 12，對齊 B6 規格。 */
+  /** 點兵校場每 60 分鐘（1 小時）發的經驗。預設 12，對齊 B6 規格。 */
   drillExp?: number
   /** 乘在 stages.json winExpPerEnemy 上。預設 1。 */
   winExpMultiplier?: number

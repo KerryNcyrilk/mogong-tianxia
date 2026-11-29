@@ -85,7 +85,7 @@ export interface RosterState {
   spirit?: Record<string, number>
   /** WP-20b：掛機修煉（武將 id → 開始時間戳）。 */
   training?: Record<string, number>
-  /** WP-20b：校場 12×8 開局站位（96 格，武將 id 或 null）。 */
+  /** WP-20b：點兵校場 12×8 開局站位（96 格，武將 id 或 null）。 */
   grid?: (string | null)[]
   /** WP-21B：行囊（掉落裝備）、20 場保底計數與 uid 序號。 */
   loot?: LootBag

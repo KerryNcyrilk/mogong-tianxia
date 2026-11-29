@@ -29,7 +29,7 @@ export const RECRUIT_PRICE: Readonly<Record<string, RecruitPrice>> = {
 /** 神獸單獨設上限；其餘六種維持「人口上限 × 4」。 */
 export const BEAST_CAP = 20
 
-/** 校場列陣經驗：每小時（3600 實秒）+12，對齊 B6 規格。 */
+/** 點兵校場列陣經驗：每小時（3600 實秒）+12，對齊 B6 規格。 */
 export const DRILL_EXP_PER_HOUR = 12
 
 /** S1–S3 勝場每人經驗。data/stages.json 的 0.6 係紅線，喺呢度按關卡覆寫（WP-25 加 S4／S5）。 */
