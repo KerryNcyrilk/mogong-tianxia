@@ -15,19 +15,34 @@ function assetPath(src: string): string {
 }
 
 describe("WP-25 開 S4／S5（函谷關・咸陽宮）", () => {
-  test("關卡合併成 5 關，S4／S5 名實相符、難度遞增", () => {
+  test("關卡合併成 10 關（WP-27A 續開 S6–S10），S4／S5 名實相符、難度遞增", () => {
     expect(STAGE_FILE.stages.map((stage) => stage.id)).toEqual([
       "s_yecun",
       "s_shankou",
       "s_qinying",
       "s_hangu",
       "s_xianyang",
+      "s_linzi",
+      "s_chuishui",
+      "s_queu",
+      "s_julu",
+      "s_moshou",
     ])
     expect(stageById("s_hangu")?.name).toBe("函谷關")
     expect(stageById("s_xianyang")?.name).toBe("咸陽宮")
     const total = (id: string) => stageById(id)!.enemy.reduce((sum, draft) => sum + draft.count, 0)
     expect(total("s_hangu")).toBeGreaterThan(total("s_qinying"))
     expect(total("s_xianyang")).toBeGreaterThan(total("s_hangu"))
+    // WP-27A：S6–S10 兵力嚴格遞增（190／245／250／320／440）
+    for (const [previous, next] of [
+      ["s_xianyang", "s_linzi"],
+      ["s_linzi", "s_chuishui"],
+      ["s_chuishui", "s_queu"],
+      ["s_queu", "s_julu"],
+      ["s_julu", "s_moshou"],
+    ] as const) {
+      expect(total(next)).toBeGreaterThan(total(previous))
+    }
     expect(stageById("s_hangu")?.level).toBe(4)
     expect(stageById("s_xianyang")?.level).toBe(5)
   })
@@ -72,8 +87,8 @@ describe("WP-25 開 S4／S5（函谷關・咸陽宮）", () => {
     }
   })
 
-  test("全量精靈清單 31 檔（地貌 5＋Boss 5）", () => {
-    expect(allSpriteSlots()).toHaveLength(31)
+  test("全量精靈清單 41 檔（地貌 9＋Boss 10）", () => {
+    expect(allSpriteSlots()).toHaveLength(41)
   })
 
   test("獎勵倍率：S4 5／S5 6（比 S1–S3 的 4 高）", () => {

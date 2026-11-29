@@ -72,8 +72,8 @@ describe("WP-22A／B1 精靈接入", () => {
 
   test("全部精靈 slot key 唯一、src 均為站內路徑", () => {
     const slots = allSpriteSlots()
-    // WP-25 開 S4／S5：地貌 5＋Boss 5，22＋4＋5＝31
-    expect(slots).toHaveLength(31)
+    // WP-27A 開 S6–S10：距 22＋9 地貌＋10 Boss＝41
+    expect(slots).toHaveLength(41)
     const keys = slots.map((slot) => slot.key)
     expect(new Set(keys).size).toBe(keys.length)
     for (const slot of slots) {

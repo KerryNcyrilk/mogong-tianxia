@@ -37,6 +37,11 @@ const FIELD_OF_STAGE: Record<string, FieldId> = {
   s_qinying: "qinying",
   s_hangu: "hangu",
   s_xianyang: "xianyang",
+  s_linzi: "linzi",
+  s_chuishui: "chuishui",
+  s_queu: "queu",
+  s_julu: "julu",
+  s_moshou: "moshou",
 }
 
 export function ExpeditionView({
@@ -173,6 +178,18 @@ export function ExpeditionView({
         >
           {stage.name}　Lv.{stage.level}
         </span>
+        <span
+          data-ui-id="stage_prestige"
+          style={{
+            color: STYLE.text,
+            fontSize: 12,
+            background: "#241A12",
+            padding: "3px 8px",
+            boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+          }}
+        >
+          首通聲望 +{stage.prestige ?? 0}
+        </span>
         <span style={{ color: STYLE.textMuted, fontSize: 12 }}>
           出戰 {built.deployed.map((slot) => `${slot.unit} ${slot.count}`).join("｜") || "無"}　敵兵{" "}
           {stage.enemy.reduce((sum, draft) => sum + draft.count, 0)}
@@ -224,6 +241,27 @@ export function ExpeditionView({
       ) : settled ? (
         <SettlementPanel before={before} settled={settled} stage={stage} onClose={onClose} />
       ) : (
+        <>
+        {(stage.briefing?.length ?? 0) > 0 ? (
+          <div
+            data-ui-id="stage_briefing"
+            style={{
+              background: "#1A120C",
+              padding: "6px 10px",
+              boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+              color: STYLE.textMuted,
+              fontSize: 12,
+              lineHeight: 1.7,
+              fontFamily: STYLE.fontTitle,
+            }}
+          >
+            {(stage.briefing ?? []).map((line, index) => (
+              <p key={index} style={{ margin: 0 }}>
+                {line}
+              </p>
+            ))}
+          </div>
+        ) : null}
         <div
           data-ui-id="expedition-board"
           style={{
@@ -239,6 +277,7 @@ export function ExpeditionView({
         >
           <ExpeditionBoard squads={built.squads} onFinish={finish} field={FIELD_OF_STAGE[stage.id] ?? "yecun"} />
         </div>
+        </>
       )}
     </div>
   )

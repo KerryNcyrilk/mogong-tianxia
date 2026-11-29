@@ -39,9 +39,9 @@ function fillThree(roster: RosterState, counts: [number, number, number]): Roste
 }
 
 describe("GB7-1 關卡真源", () => {
-  it("stages.json 自檢通過，五關卡攻守格不重疊", () => {
+  it("stages.json 自檢通過，十關卡攻守格不重疊", () => {
     expect(() => assertStageFile()).not.toThrow()
-    expect(STAGE_FILE.stages.length).toBe(5)
+    expect(STAGE_FILE.stages.length).toBe(10)
     expect(STAGE_FILE.attacker.positions.length).toBe(3)
     expect(stageById("s_qinying")?.name).toBe("秦營")
     expect(stageById("s_hangu")?.name).toBe("函谷關")

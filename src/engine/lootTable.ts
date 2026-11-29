@@ -97,10 +97,28 @@ export function mulberry32(seed: number): () => number {
 // —— 掉落池 ——
 
 /** 該關（或該古塔層）能出的一切裝備。 */
+/**
+ * WP-27A：S6–S10 未有逐件 stages 標註，改按「關卡階梯上限」開放全池；
+ * S8（閼與）起解鎖暗金。既有十關以外的 stageId 仍走逐件標註。
+ */
+export const STAGE_TIER_CAP: Readonly<Record<string, GearTier>> = {
+  s_linzi: "red",
+  s_chuishui: "gold",
+  s_queu: "darkgold",
+  s_julu: "darkgold",
+  s_moshou: "darkgold",
+}
+
 export function poolFor(stageId: string, towerFloor = 0): GearDef[] {
-  return GEARS.filter((gear) =>
-    towerFloor > 0 ? gear.towerFrom > 0 && towerFloor >= gear.towerFrom : gear.stages.includes(stageId),
-  )
+  if (towerFloor > 0) {
+    return GEARS.filter((gear) => gear.towerFrom > 0 && towerFloor >= gear.towerFrom)
+  }
+  const cap = STAGE_TIER_CAP[stageId]
+  if (cap) {
+    const capIndex = TIER_ORDER.indexOf(cap)
+    return GEARS.filter((gear) => TIER_ORDER.indexOf(gear.tier) <= capIndex)
+  }
+  return GEARS.filter((gear) => gear.stages.includes(stageId))
 }
 
 /** 池內實際有貨的階（按權重歸一化用）。 */

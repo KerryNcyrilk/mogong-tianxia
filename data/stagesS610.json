@@ -1,0 +1,309 @@
+{
+  "schemaVersion": "stages.b7.v0.1",
+  "source": "WP-27A（Gemini TASK-WP27-S6S10-GENERALS75 順序排程 #3）— S6 臨淄書院 / S7 垂沙水寨 / S8 閼與奇襲 / S9 巨鹿堅城 / S10 墨守咸陽。本檔與 data/stages.json（紅線，S1–S3）、stagesS45.json（S4／S5）同 schema，載入時合併。",
+  "grid": {
+    "cols": 12,
+    "rows": 8
+  },
+  "attacker": {
+    "positions": [
+      {
+        "x": 1,
+        "y": 2
+      },
+      {
+        "x": 2,
+        "y": 4
+      },
+      {
+        "x": 1,
+        "y": 6
+      }
+    ]
+  },
+  "settle": {
+    "winExpPerEnemy": 0.6,
+    "winCoinPerEnemy": 2,
+    "loseExpPerEnemy": 0.2,
+    "woundPctOnLose": 0.4,
+    "retreatKeepPct": 0.7,
+    "moraleWin": 6,
+    "moraleLose": -8
+  },
+  "stages": [
+    {
+      "id": "s_linzi",
+      "name": "臨淄書院",
+      "level": 8,
+      "note": "稷下學宮，百家爭鳴；書生持簡，亦能為兵",
+      "prestige": 180,
+      "briefing": [
+        "田單據臨淄，聚稷下之士，以書簡為戈。",
+        "「墨者善守，然書院之牆，非墨所能破。」",
+        "此戰不為殺，為證道——破其學宮，方知墨守之深。"
+      ],
+      "enemy": [
+        {
+          "type": "halberd",
+          "count": 30,
+          "x": 7,
+          "y": 2
+        },
+        {
+          "type": "bow",
+          "count": 34,
+          "x": 8,
+          "y": 0
+        },
+        {
+          "type": "shield",
+          "count": 36,
+          "x": 8,
+          "y": 4
+        },
+        {
+          "type": "blade",
+          "count": 28,
+          "x": 9,
+          "y": 1
+        },
+        {
+          "type": "cavalry",
+          "count": 18,
+          "x": 10,
+          "y": 3
+        },
+        {
+          "type": "scholar",
+          "count": 40,
+          "x": 10,
+          "y": 1
+        },
+        {
+          "type": "beast",
+          "count": 4,
+          "x": 11,
+          "y": 5
+        }
+      ]
+    },
+    {
+      "id": "s_chuishui",
+      "name": "垂沙水寨",
+      "level": 10,
+      "note": "楚地水師，以舟為壘，弓弩齊發",
+      "prestige": 240,
+      "briefing": [
+        "莊蹻起於垂沙，水寨連舟，楚歌四起。",
+        "「陸上之墨，入水則滯。」",
+        "破寨之法不在力，在斷其舟索。"
+      ],
+      "enemy": [
+        {
+          "type": "blade",
+          "count": 44,
+          "x": 7,
+          "y": 3
+        },
+        {
+          "type": "shield",
+          "count": 38,
+          "x": 8,
+          "y": 5
+        },
+        {
+          "type": "halberd",
+          "count": 36,
+          "x": 9,
+          "y": 0
+        },
+        {
+          "type": "bow",
+          "count": 42,
+          "x": 10,
+          "y": 2
+        },
+        {
+          "type": "cavalry",
+          "count": 22,
+          "x": 10,
+          "y": 6
+        },
+        {
+          "type": "scholar",
+          "count": 56,
+          "x": 11,
+          "y": 1
+        },
+        {
+          "type": "beast",
+          "count": 7,
+          "x": 11,
+          "y": 4
+        }
+      ]
+    },
+    {
+      "id": "s_queu",
+      "name": "閼與奇襲",
+      "level": 13,
+      "note": "趙奢卷甲而趨，一日一夜而至，騎鋒如電",
+      "prestige": 320,
+      "briefing": [
+        "趙奢去邯鄲三十里而止，卷甲趨閼與。",
+        "「閼與道險狹，騎不得成列。」",
+        "奇襲者貴速，墨守者貴靜——以靜制速。"
+      ],
+      "enemy": [
+        {
+          "type": "cavalry",
+          "count": 56,
+          "x": 9,
+          "y": 3
+        },
+        {
+          "type": "blade",
+          "count": 40,
+          "x": 7,
+          "y": 1
+        },
+        {
+          "type": "bow",
+          "count": 44,
+          "x": 10,
+          "y": 0
+        },
+        {
+          "type": "halberd",
+          "count": 46,
+          "x": 8,
+          "y": 5
+        },
+        {
+          "type": "shield",
+          "count": 40,
+          "x": 9,
+          "y": 6
+        },
+        {
+          "type": "scholar",
+          "count": 24,
+          "x": 11,
+          "y": 2
+        }
+      ]
+    },
+    {
+      "id": "s_julu",
+      "name": "巨鹿堅城",
+      "level": 16,
+      "note": "王翦重甲圍城，盾戟如林，箭雨蔽日",
+      "prestige": 420,
+      "briefing": [
+        "王翦六十萬眾，壁於巨鹿，堅不可撼。",
+        "「城堅則攻者老，墨守則守者逸。」",
+        "此戰非爭一城，爭的是誰先疲。"
+      ],
+      "enemy": [
+        {
+          "type": "shield",
+          "count": 70,
+          "x": 8,
+          "y": 4
+        },
+        {
+          "type": "halberd",
+          "count": 64,
+          "x": 9,
+          "y": 1
+        },
+        {
+          "type": "blade",
+          "count": 52,
+          "x": 7,
+          "y": 2
+        },
+        {
+          "type": "bow",
+          "count": 56,
+          "x": 10,
+          "y": 5
+        },
+        {
+          "type": "cavalry",
+          "count": 34,
+          "x": 10,
+          "y": 0
+        },
+        {
+          "type": "scholar",
+          "count": 40,
+          "x": 11,
+          "y": 3
+        },
+        {
+          "type": "beast",
+          "count": 4,
+          "x": 11,
+          "y": 6
+        }
+      ]
+    },
+    {
+      "id": "s_moshou",
+      "name": "墨守咸陽",
+      "level": 20,
+      "note": "嬴政親衛傾巢而出，六軍齊列，獸鳴震野",
+      "prestige": 650,
+      "briefing": [
+        "咸陽宮前，玄甲如海，秦王親衛盡出。",
+        "「墨者入咸陽，天下將易色。」",
+        "最後一戰——守的是城，亦是道。"
+      ],
+      "enemy": [
+        {
+          "type": "shield",
+          "count": 90,
+          "x": 8,
+          "y": 3
+        },
+        {
+          "type": "halberd",
+          "count": 84,
+          "x": 9,
+          "y": 6
+        },
+        {
+          "type": "blade",
+          "count": 72,
+          "x": 7,
+          "y": 1
+        },
+        {
+          "type": "bow",
+          "count": 76,
+          "x": 10,
+          "y": 4
+        },
+        {
+          "type": "cavalry",
+          "count": 50,
+          "x": 10,
+          "y": 7
+        },
+        {
+          "type": "scholar",
+          "count": 60,
+          "x": 11,
+          "y": 0
+        },
+        {
+          "type": "beast",
+          "count": 8,
+          "x": 11,
+          "y": 5
+        }
+      ]
+    }
+  ]
+}

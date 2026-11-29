@@ -15,6 +15,10 @@ export interface Stage {
   level: number
   note: string
   enemy: EnemyDraft[]
+  /** WP-27A：戰前古風對白（逐行，出征頁顯示）。 */
+  briefing?: string[]
+  /** WP-27A：首通聲望獎勵（未接資源前只作顯示與結算上報）。 */
+  prestige?: number
 }
 
 export interface SettleRules {
