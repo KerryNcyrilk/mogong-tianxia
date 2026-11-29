@@ -15,11 +15,16 @@ export const RESOURCE_KEYS = ["pop", "jade", "coin", "food", "wood", "iron", "st
 export const TROOP_IDS = ["blade", "halberd", "bow", "shield", "cavalry", "scholar", "beast"] as const
 export type TroopId = (typeof TROOP_IDS)[number]
 
-/** 與 src/demo/recruit.ts 的 RECRUIT_COST 對齊；測試鎖死兩者相等。徵兵基礎價不讀 units.json。 */
+import { RECRUIT_PRICE } from "../balance/wp13.ts"
+
+/** 刀兵基準價；其餘兵種見 src/balance/wp13.ts 的 RECRUIT_PRICE（WP-13 差異化造價）。 */
 export const RECRUIT_BASE = { coin: 300, food: 120, pop: 1 } as const
 
-/** 審計建議：每 100 騎扣 80、每 100 盾扣 50。其餘兵種 0。比例再乘這張表。 */
-export const IRON_PER_100: Readonly<Record<string, number>> = { cavalry: 80, shield: 50 }
+/** 每 100 騎扣 80、每 100 盾扣 50；其餘兵種 0。WP-13 起係基線（唔再要開覆寫先扣）。 */
+export const IRON_PER_100: Readonly<Record<string, number>> = {
+  cavalry: RECRUIT_PRICE.cavalry.iron,
+  shield: RECRUIT_PRICE.shield.iron,
+}
 
 const PHASE3_TECH_MAX = 999
 const PHASE3_AFFIX_MAX = 8
@@ -44,7 +49,7 @@ export interface DevOverrideBag {
   start?: Partial<Record<ResourceKey, number>>
   iron?: IronOverride
   unitCost?: Partial<Record<TroopId, number>>
-  /** 校場每 60 秒發的經驗。預設 12（現行每分鐘 12）。 */
+  /** 校場每 60 分鐘（1 小時）發的經驗。預設 12，對齊 B6 規格。 */
   drillExp?: number
   /** 乘在 stages.json winExpPerEnemy 上。預設 1。 */
   winExpMultiplier?: number
@@ -479,22 +484,29 @@ function unitMultiplier(unit: string): number {
 }
 
 export function ironPerBatch(unit: string): number {
-  if (fast) return 0
-  const iron = touch()?.iron
-  if (!iron?.on) return 0
   const base = IRON_PER_100[unit] ?? 0
   if (base === 0) return 0
+  if (fast) return base
+  const iron = touch()?.iron
+  if (!iron) return base
+  if (!iron.on) return 0
   return base * iron.ratio
 }
 
 export function priceRecruit(unit: string, batches: number): { coin: number; food: number; pop: number; iron: number } {
-  const count = Math.max(0, Math.floor(batches))
+  return priceForMen(unit, Math.max(0, Math.floor(batches)) * 100)
+}
+
+/** 按人頭報價：神獸上限 20，最後一批不足 100 都要按比例計。 */
+export function priceForMen(unit: string, men: number): { coin: number; food: number; pop: number; iron: number } {
+  const count = Math.max(0, Math.floor(men))
+  const price = RECRUIT_PRICE[unit] ?? RECRUIT_BASE
   const multiplier = unitMultiplier(unit)
   return {
-    coin: Math.round(RECRUIT_BASE.coin * count * multiplier),
-    food: Math.round(RECRUIT_BASE.food * count * multiplier),
-    pop: RECRUIT_BASE.pop * count,
-    iron: Math.round(ironPerBatch(unit) * count),
+    coin: Math.round((price.coin * count * multiplier) / 100),
+    food: Math.round((price.food * count * multiplier) / 100),
+    pop: count / 100,
+    iron: Math.round((ironPerBatch(unit) * count) / 100),
   }
 }
 

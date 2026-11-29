@@ -19,6 +19,24 @@ function auraFactor(stat: number | undefined): number {
   return 1 + stat / AURA_DIVISOR
 }
 
+/**
+ * WP-13 手動棋盤普攻：同 v4.0 同源，但乘攻擊方人數（count）同武將光環。
+ * 舊版只計單兵，令盾防 14 對所有非神獸兵種恆 0，秦營軟鎖。
+ */
+export function boardDamage(
+  a: UnitSnapshot,
+  d: UnitSnapshot,
+  opts: { count?: number; morale?: number; attackerAtk?: number; defenderDef?: number } = {},
+): number {
+  const count = Math.max(1, Math.floor(opts.count ?? 1))
+  const morale = opts.morale ?? catalog.formula.defaultMorale
+  const atk = a.atk * auraFactor(opts.attackerAtk)
+  const def = d.def * auraFactor(opts.defenderDef)
+  const advantage = counterMultiplier(a.id, d.id)
+  const raw = (atk * advantage - def) * count * morale
+  return Math.max(catalog.formula.minDamage, Math.floor(raw))
+}
+
 export function attackPrime(unitAtk: number, general: General | null): number {
   return unitAtk * auraFactor(general?.atk)
 }

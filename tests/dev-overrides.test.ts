@@ -76,6 +76,7 @@ function piece(partial: Partial<BoardUnit> & { id: string; side: Side; hp: numbe
     type: "blade",
     atk: 10,
     def: 8,
+    count: partial.count ?? 1,
     spd: 50,
     maxHp: partial.maxHp ?? partial.hp,
     range: 1,
@@ -147,7 +148,7 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
 
   it("差異只含改過的欄位，平衡檔帶齊六項", () => {
     updateOverrides({
-      start: { coin: 12000 },
+      start: { coin: 5000 },
       iron: { on: true, ratio: 1.5 },
       unitCost: { beast: 4 },
       drillExp: 0.2,
@@ -156,7 +157,7 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
       moraleThreshold: 0.25,
     })
     const diff = overrideDiff()
-    expect(diff["start.coin"]).toEqual({ from: INTERNAL_CONFIG.start.coin, to: 12000 })
+    expect(diff["start.coin"]).toEqual({ from: INTERNAL_CONFIG.start.coin, to: 5000 })
     expect(diff["start.food"]).toBeUndefined()
     expect(diff["iron.on"]).toEqual({ from: false, to: true })
     expect(diff["iron.ratio"]).toEqual({ from: 1, to: 1.5 })
@@ -186,10 +187,10 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
   it("起始資源、上限抬升與建造隊列", () => {
     const state = createState(INTERNAL_CONFIG, 1)
     expect(applyStartResources(state)).toBe(state)
-    updateOverrides({ start: { coin: 12000 } })
+    updateOverrides({ start: { coin: 5000 } })
     const restarted = applyStartResources(state)
     expect(restarted).not.toBe(state)
-    expect(restarted.resources.coin).toBe(12000)
+    expect(restarted.resources.coin).toBe(5000)
     expect(restarted.resources.food).toBe(state.resources.food)
     expect(state.resources.coin).toBe(INTERNAL_CONFIG.start.coin)
 
@@ -219,7 +220,7 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     expect(plain.internal.resources.food).toBe(internal.resources.food - 120)
     expect(plain.internal.resources.pop).toBe(internal.resources.pop - 1)
     expect(plain.internal.resources.iron).toBe(internal.resources.iron)
-    expect(plain.cost && "iron" in plain.cost).toBe(false)
+    expect(plain.cost?.iron).toBe(0)
 
     updateOverrides({ unitCost: { blade: 2, shield: 1 } })
     const doubled = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100)
@@ -268,9 +269,9 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
       file: STAGE_FILE,
       deployed: built.deployed,
     }
-    expect(settleBattle(input).report.expPerGeneral).toBe(18)
+    expect(settleBattle(input).report.expPerGeneral).toBe(120)
     updateOverrides({ winExpMultiplier: 2 })
-    expect(settleBattle(input).report.expPerGeneral).toBe(36)
+    expect(settleBattle(input).report.expPerGeneral).toBe(240)
   })
 
   it("人數權重與士氣門檻：預設不改狀態，開啟後才加傷", () => {

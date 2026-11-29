@@ -297,6 +297,9 @@ export function sandboxCommand(
         attackerType: actor.type,
         defenderType: target.type,
         morale: moraleFor(before, actor.side),
+        count: actor.count,
+        attackerAtk: actor.generalAtk,
+        defenderDef: target.generalDef,
         mode: "grid",
       })
       entry = ring

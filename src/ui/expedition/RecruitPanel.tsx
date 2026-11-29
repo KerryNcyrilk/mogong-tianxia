@@ -1,8 +1,8 @@
 import { STYLE } from "../city/tokens.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
-import { RECRUIT_BATCH, RECRUIT_COST, troopCapOf } from "../../demo/recruit.ts"
-import { overridesIdle, priceRecruit } from "../../dev/devOverrides.ts"
+import { RECRUIT_BATCH, troopCapOf } from "../../demo/recruit.ts"
+import { priceRecruit } from "../../dev/devOverrides.ts"
 import type { RosterState } from "../../general/types.ts"
 import type { InternalState } from "../../internal/types.ts"
 
@@ -58,14 +58,13 @@ export function RecruitPanel({
         </button>
       </div>
       <p style={{ margin: "6px 0 10px", color: STYLE.textMuted, lineHeight: 1.6 }}>
-        每 {RECRUIT_BATCH} 兵＝刀幣 {RECRUIT_COST.coin}、糧 {RECRUIT_COST.food}、人口 {RECRUIT_COST.pop}；兵種上限＝人口上限×4。存糧{" "}
+        每 {RECRUIT_BATCH} 兵造價各兵種不同（盾／騎另扣生鐵）；神獸上限 20，其餘＝人口上限×4。存糧{" "}
         {Math.floor(internal.resources.food)}　刀幣 {Math.floor(internal.resources.coin)}　人口 {Math.floor(internal.resources.pop)}
       </p>
       {GENERAL_CONFIG.troops.map((troupe) => {
         const current = Math.floor(roster.troops[troupe.id] ?? 0)
-        const cap = troopCapOf(INTERNAL_CONFIG)
-        const quote = overridesIdle() ? null : priceRecruit(troupe.id, 1)
-        const priced = quote !== null && (quote.coin !== RECRUIT_COST.coin || quote.food !== RECRUIT_COST.food || quote.iron > 0)
+        const cap = troopCapOf(INTERNAL_CONFIG, troupe.id)
+        const quote = priceRecruit(troupe.id, 1)
         return (
           <div
             key={troupe.id}
@@ -83,12 +82,10 @@ export function RecruitPanel({
               {current}／{Number.isFinite(cap) ? cap : "∞"}
             </span>
             <span style={{ color: STYLE.textMuted }}>最多 {RECRUIT_BATCH * 5}</span>
-            {priced && quote ? (
-              <span style={{ color: STYLE.complete }}>
-                本批 刀幣 {quote.coin} 糧 {quote.food}
-                {quote.iron > 0 ? ` 鐵 ${quote.iron}` : ""}
-              </span>
-            ) : null}
+            <span style={{ color: STYLE.complete, fontFamily: STYLE.fontValue, fontSize: 11 }}>
+              每 {RECRUIT_BATCH}：刀幣 {quote.coin} 糧 {quote.food}
+              {quote.iron > 0 ? ` 鐵 ${quote.iron}` : ""}
+            </span>
             {[RECRUIT_BATCH, RECRUIT_BATCH * 5].map((amount) => (
               <button
                 key={amount}

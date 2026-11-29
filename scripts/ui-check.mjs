@@ -121,7 +121,7 @@ function sourceIssues(files) {
 function contentIssues() {
   const issues = []
   const names = ["人口", "玉石", "刀幣", "糧食", "木材", "生鐵", "石頭"]
-  const values = ["320/500", "112", "245608", "51298/63002", "51298/63002", "51298/63002", "51298/63002"]
+  const values = ["320/500", "112", "12000", "51298/63002", "51298/63002", "51298/63002", "51298/63002"]
   const formats = ["cap", "int", "int", "pair", "pair", "pair", "pair"]
   if (MOCK_RESOURCES.length !== 7) issues.push("resource count")
   MOCK_RESOURCES.forEach((resource, index) => {

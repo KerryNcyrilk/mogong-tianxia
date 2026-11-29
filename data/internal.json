@@ -20,7 +20,7 @@
     { "id": "res_iron", "key": "iron", "name": "生鐵", "rate": 240, "cap": { "base": 2, "unit": 900, "levels": 70 }, "taxable": false },
     { "id": "res_stone", "key": "stone", "name": "石頭", "rate": 240, "cap": { "base": 2, "unit": 900, "levels": 70 }, "taxable": false }
   ],
-  "start": { "pop": 320, "jade": 112, "coin": 245608, "food": 51298, "wood": 51298, "iron": 51298, "stone": 51298 },
+  "start": { "pop": 320, "jade": 112, "coin": 12000, "food": 51298, "wood": 51298, "iron": 51298, "stone": 51298 },
   "queue": { "slots": 3 },
   "buildings": [
     { "kind": "gov", "label": "官府", "seconds": 300, "cost": { "coin": 8000, "wood": 900, "stone": 600 } },

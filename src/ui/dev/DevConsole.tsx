@@ -447,7 +447,7 @@ function DevConsole({ onClose }: { onClose: () => void }) {
             )
           })}
 
-          <Row label="校場經驗（每 60 秒）" dirty={bag?.drillExp !== undefined}>
+          <Row label="校場經驗（每小時）" dirty={bag?.drillExp !== undefined}>
             <input
               type="number"
               min={0}
@@ -456,7 +456,7 @@ function DevConsole({ onClose }: { onClose: () => void }) {
               onChange={(event) => updateOverrides({ drillExp: Number(event.target.value) })}
               style={fieldStyle(bag?.drillExp !== undefined)}
             />
-            <button type="button" style={chip(false)} onClick={() => updateOverrides({ drillExp: 12 / 60 })}>
+            <button type="button" style={chip(false)} onClick={() => updateOverrides({ drillExp: 12 })}>
               對齊規格（每小時 12）
             </button>
           </Row>

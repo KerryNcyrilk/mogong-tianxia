@@ -156,6 +156,7 @@ export function CityScreen() {
   useEffect(() => {
     let ticks = 0
     let bank = 0
+    let expBank = 0
     const takeMinutes = (seconds: number) => {
       bank += seconds
       const whole = Math.floor(bank / 60)
@@ -178,7 +179,11 @@ export function CityScreen() {
         }
         const pulses = seconds === INTERNAL_CONFIG.tickSeconds ? (ticks % 60 === 0 ? 1 : 0) : takeMinutes(seconds)
         if (pulses > 0) {
-          const grant = drillExpOf(12) * pulses
+          // WP-13：校場列陣經驗按 B6 規格每小時 +12，唔再係每分鐘 +12。
+          expBank += pulses
+          const grants = Math.floor(expBank / 60)
+          if (grants > 0) expBank -= grants * 60
+          const grant = drillExpOf(12) * grants
           if (grant > 0) {
             setRoster((roster) => {
               let grown = roster

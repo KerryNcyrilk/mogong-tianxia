@@ -91,7 +91,7 @@ describe("GB7-2 出征屬性", () => {
 })
 
 describe("GB7-3 戰後結算", () => {
-  it("打贏：經驗＝敵兵×0.6、戰利品＝敵兵×2、存活回池、編隊清空", () => {
+  it("打贏：經驗＝敵兵×4（WP-13）、戰利品＝敵兵×2、存活回池、編隊清空", () => {
     const roster = fillThree(rosterWithThree(), [600, 400, 600])
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
     const stage = stageById("s_yecun")!
@@ -104,7 +104,7 @@ describe("GB7-3 戰後結算", () => {
     const report = settled.report
     expect(report.outcome).toBe("win")
     expect(report.enemyDeployed).toBe(30)
-    expect(report.expPerGeneral).toBe(6)
+    expect(report.expPerGeneral).toBe(40)
     expect(report.lootCoin).toBe(60)
     expect(settled.internal.resources.coin).toBe(internal.resources.coin + 60)
     expect(settled.internal.morale).toBe(internal.morale + 5)
@@ -161,7 +161,7 @@ describe("GB7-3 戰後結算", () => {
     const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed })
     const share = settled.report.expPerGeneral
     expect(settled.report.levels.length).toBe(3)
-    expect(share * 3).toBeLessThanOrEqual(settled.report.enemyDeployed * 2)
+    expect(share * 3).toBeLessThanOrEqual(settled.report.enemyDeployed * 4)
     for (const entry of settled.report.levels) expect(entry.to).toBeGreaterThanOrEqual(entry.from)
   })
 })

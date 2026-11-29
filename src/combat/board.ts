@@ -1,6 +1,6 @@
 import boardRules from "../../data/boardMove.json" with { type: "json" }
 import catalog from "../../data/units.json" with { type: "json" }
-import { calcDamage } from "./damage.ts"
+import { boardDamage } from "./damage.ts"
 import { canonicalUnitId } from "./counter.ts"
 import { cellKey, inBounds } from "./grid.ts"
 import type { Side, SkillRef, Squad, UnitType } from "./types.ts"
@@ -18,6 +18,8 @@ export interface BoardUnit {
   maxHp: number
   range: number
   move: number
+  /** 帶兵人數（WP-13：普攻打擊力乘此數）。 */
+  count: number
   x: number
   y: number
   index: number
@@ -99,6 +101,7 @@ function unitFromSquad(squad: Squad, index: number): BoardUnit {
     maxHp: squad.maxHp,
     range: squad.range,
     move: MOVE_BY_TYPE[squad.type] ?? 2,
+    count: Math.max(1, squad.count),
     x: squad.x,
     y: squad.y,
     index,
@@ -254,10 +257,15 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     const target = next.units.find((item) => item.id === command.targetId)
     if (!target || target.hp <= 0 || target.side === unit.side) return { state, ok: false, reason: "blocked" }
     if (manhattan(unit, target) > skill.range) return { state, ok: false, reason: "out-of-range" }
-    const raw = calcDamage(
+    const raw = boardDamage(
       { id: unit.type, atk: unit.atk, def: unit.def, spd: unit.spd, range: unit.range, hp: unit.hp, side: unit.side },
       { id: target.type, atk: target.atk, def: target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
-      { morale: moraleFor(next, unit.side) },
+      {
+        count: unit.count,
+        morale: moraleFor(next, unit.side),
+        attackerAtk: unit.generalAtk,
+        defenderDef: target.generalDef,
+      },
     )
     const damage = Math.min(target.hp, Math.round(raw * skill.power))
     target.hp = Math.max(0, target.hp - damage)
@@ -282,10 +290,15 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     if (dist > unit.range) return { state, ok: false, reason: "out-of-range" }
     const damage = Math.min(
       target.hp,
-      calcDamage(
+      boardDamage(
         { id: unit.type, atk: unit.atk, def: unit.def, spd: unit.spd, range: unit.range, hp: unit.hp, side: unit.side },
         { id: target.type, atk: target.atk, def: target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
-        { morale: moraleFor(next, unit.side) },
+        {
+          count: unit.count,
+          morale: moraleFor(next, unit.side),
+          attackerAtk: unit.generalAtk,
+          defenderDef: target.generalDef,
+        },
       ),
     )
     target.hp = Math.max(0, target.hp - damage)
