@@ -473,6 +473,12 @@ export function CityScreen() {
 
   /** 主彈窗一次只開一個：開新的先收起舊的，唔會左上／中上／偏右疊三層。 */
   function closeModals() {
+    // HOTFIX-SYMPTOM：compact 下左欄遮罩（inset 0／z28）會蓋住所有彈窗，令校場「點唔到武將、點唔到格」。
+    // 開任何彈窗前一律收左欄，遮罩即消失。
+    setLeftOpen(false)
+    setDrillOpen(false)
+    setTavernOpen(false)
+    setMapOpen(false)
     setMarketOpen(false)
     setScenicKind(null)
     setPanel(false)
@@ -730,7 +736,7 @@ export function CityScreen() {
       )}
       {compact ? (
         <>
-          {leftOpen ? (
+          {leftOpen && !drillOpen && !tavernOpen && !mapOpen && !panel && !barrackOpen && !marketOpen && scenicKind === null && recruitUnit === null && upgradeKind === null && stageId === null ? (
             <button
               type="button"
               aria-label="收起內政"

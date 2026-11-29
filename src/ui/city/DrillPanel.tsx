@@ -48,13 +48,26 @@ export function DrillPanel({
   onAuto: () => void
   autoNote?: string
 }) {
-  const [unit, setUnit] = useState<string>(config.troops[0]?.id ?? "blade")
-  const [count, setCount] = useState<number>(config.formation.minCount)
+  const [unitOverride, setUnitOverride] = useState<string | null>(null)
+  const [countOverride, setCountOverride] = useState<number | null>(null)
   const [slot, setSlot] = useState<number>(0)
-  const active = roster.generals.find((item) => item.id === roster.activeId) ?? roster.generals[0] ?? null
+  const [pickId, setPickId] = useState<string | null>(null)
+  // HOTFIX-SYMPTOM：入校場自動選中首名可用武將（舊存檔 activeId 失效都唔會變「冇人可揀」）。
+  const active =
+    roster.generals.find((item) => item.id === pickId) ??
+    roster.generals.find((item) => item.id === roster.activeId) ??
+    roster.generals[0] ??
+    null
   const six = active ? stats2009(active, config) : null
   const caps = six ? commandCapByUnit(six.cmd) : null
+  // 自動預設「首個有庫存兵種」，唔會一入場就揀咗 0 兵兵種然後只彈「存量不足」。
+  const firstStockUnit =
+    config.troops.find((row) => (roster.troops[row.id] ?? 0) > 0)?.id ?? config.troops[0]?.id ?? "blade"
+  const unit = unitOverride ?? firstStockUnit
   const unitCap = caps?.[unit] ?? 0
+  // 兵數自動預設＝min(庫存, 統帥上限)，最少最低兵數；玩家改過就聽玩家。
+  const autoCount = Math.max(config.formation.minCount, Math.min(roster.troops[unit] ?? 0, unitCap))
+  const count = countOverride ?? autoCount
   const grid = roster.grid ?? []
   const minCount = config.formation.minCount
   // HOTFIX：唔再靜靜失敗——按鈕 disabled 時要講清楚差咩。
@@ -95,7 +108,10 @@ export function DrillPanel({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onActive(item.id)}
+                onClick={() => {
+                  setPickId(item.id)
+                  onActive(item.id)
+                }}
                 style={{ ...btn, display: "block", width: "100%", textAlign: "left", marginBottom: 4, background: chosen ? STYLE.gold : STYLE.panelRaise, color: chosen ? STYLE.border : STYLE.text }}
               >
                 {chosen ? "★ " : ""}{item.name}　Lv.{item.level}　{row.tier.label}階　攻{row.atk} 防{row.def} 智{row.int} 精{row.spi} 速{row.spd} 統{row.cmd}
@@ -108,7 +124,16 @@ export function DrillPanel({
           <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>統帥調兵{active ? `（${active.name} 統 ${six?.cmd}）` : ""}</p>
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 6 }}>
             {config.troops.map((row) => (
-              <button key={row.id} type="button" onClick={() => setUnit(row.id)} style={{ ...btn, background: row.id === unit ? STYLE.gold : STYLE.panelRaise, color: row.id === unit ? STYLE.border : STYLE.text }}>
+              <button
+                key={row.id}
+                type="button"
+                data-ui-id={`drill_unit_${row.id}`}
+                onClick={() => {
+                  setUnitOverride(row.id)
+                  setCountOverride(null)
+                }}
+                style={{ ...btn, background: row.id === unit ? STYLE.gold : STYLE.panelRaise, color: row.id === unit ? STYLE.border : STYLE.text }}
+              >
                 {row.name} {Math.floor(roster.troops[row.id] ?? 0)}/{caps?.[row.id] ?? 0}
               </button>
             ))}
@@ -119,7 +144,10 @@ export function DrillPanel({
               value={count}
               min={0}
               max={unitCap}
-              onChange={(event) => setCount(Number(event.target.value))}
+              onChange={(event) => {
+                const next = Number(event.target.value)
+                setCountOverride(Number.isFinite(next) ? next : 0)
+              }}
               style={{ width: 90, background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, padding: "4px 6px" }}
             />
             <span style={{ color: STYLE.textMuted }}>上限 {unitCap}（每 4 統＝步 15／騎 5／學 5／獸 2.5）</span>
@@ -172,7 +200,9 @@ export function DrillPanel({
       </div>
 
       <div style={{ ...box, marginBottom: 8 }}>
-        <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>12×8 開局站位（點格放人，再點同一格清除）</p>
+        <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
+          12×8 開局站位（金框「＋」＝可放；{active ? `目前放 ${active.name}` : "先揀武將"}；再點同一格撤回）
+        </p>
         <div style={{ display: "grid", gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`, gap: 2 }}>
           {Array.from({ length: GRID_COLS * GRID_ROWS }, (_, index) => {
             const occupant = grid[index]
@@ -181,10 +211,20 @@ export function DrillPanel({
               <button
                 key={index}
                 type="button"
+                data-ui-id={`drill_cell_${index}`}
+                title={occupant ? `點一下撤回 ${general?.name ?? "此格"}` : active ? `點一下放 ${active.name} 到此格` : "先在左邊揀武將"}
                 onClick={() => onPlace(index, occupant ? null : active?.id ?? null)}
-                style={{ ...btn, padding: "6px 0", minHeight: 28, background: occupant ? STYLE.gold : STYLE.panelRaise, color: occupant ? STYLE.border : STYLE.textMuted }}
+                style={{
+                  ...btn,
+                  padding: "6px 0",
+                  minHeight: 28,
+                  background: occupant ? STYLE.gold : STYLE.panelRaise,
+                  color: occupant ? STYLE.border : active ? STYLE.gold : STYLE.textMuted,
+                  border: occupant ? `1px solid ${STYLE.gold}` : active ? `1px dashed ${STYLE.gold}` : `1px solid ${STYLE.border}`,
+                  boxShadow: occupant ? `inset 0 0 0 1px ${STYLE.border}` : "none",
+                }}
               >
-                {general ? general.name.slice(0, 1) : "·"}
+                {general ? general.name.slice(0, 1) : active ? "＋" : "·"}
               </button>
             )
           })}

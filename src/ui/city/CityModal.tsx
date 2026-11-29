@@ -33,7 +33,7 @@ export function CityModal({
       style={{
         position: "absolute",
         inset: 0,
-        zIndex: 9,
+        zIndex: 50,
         display: "grid",
         placeItems: "center",
         backdropFilter: "brightness(0.58)",
