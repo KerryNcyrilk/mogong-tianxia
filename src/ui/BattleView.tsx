@@ -383,7 +383,7 @@ function ManualBoard({ squads, onFinish }: { squads?: readonly Squad[]; onFinish
                   {entry.kind === "skill"
                     ? ` 施 ${entry.skillId ?? "技能"} 於 ${entry.targetId}（${formatDamage(entry.damage ?? 0)}）`
                     : entry.kind === "attack"
-                    ? ` 攻擊 ${entry.targetId}（${formatDamage(entry.damage ?? 0)}）`
+                    ? ` 攻擊 ${entry.targetId}（${formatDamage(entry.damage ?? 0)}${entry.crit ? " · 暴擊" : ""}）`
                     : entry.kind === "move"
                       ? ` 移動至 ${entry.to ? `${entry.to.x},${entry.to.y}` : "?"}`
                       : entry.kind === "wait"

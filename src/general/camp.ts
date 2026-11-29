@@ -6,6 +6,7 @@
 import type { GeneralConfig, GeneralRecord, RosterState } from "./types.ts"
 import { commandCapByUnit, hireCapByRank, spiritMax2009, stats2009, skillsFor, tavernOdds, type GeneralTier } from "../config/generals2009.ts"
 import { expToNext } from "./engine.ts"
+import { pavilionExpBonus } from "../config/scenic.ts"
 
 export const FEAST_COIN = 300
 export const TRAIN_EXP_PER_HOUR = 12
@@ -109,6 +110,7 @@ export function trainCollect(
   config: GeneralConfig,
   drillLevel: number,
   now = Date.now(),
+  pavilionLevel = 1,
 ): { state: RosterState; ok: boolean; reason?: string; exp?: number; hours?: number } {
   const started = state.training?.[id]
   const record = recordOf(state, id)
@@ -116,7 +118,8 @@ export function trainCollect(
   if (!started) return { state, ok: false, reason: "not-training" }
   const hours = (now - started) / 3_600_000
   if (hours * 60 < TRAIN_MIN_MINUTES) return { state, ok: false, reason: "too-short" }
-  const bonus = 1 + Math.min(0.6, Math.max(0, drillLevel - 1) * 0.03)
+  // WP-21 亭院（名士雅集）：每級修煉經驗 +4%，與校場加成相乘。
+  const bonus = (1 + Math.min(0.6, Math.max(0, drillLevel - 1) * 0.03)) * pavilionExpBonus(pavilionLevel)
   const exp = Math.floor(hours * TRAIN_EXP_PER_HOUR * bonus)
   const next = clone(state)
   const target = next.generals.find((item) => item.id === id)
