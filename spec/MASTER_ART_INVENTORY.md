@@ -80,7 +80,7 @@
 | B-29 | 戰場地貌 | 秦營（轅門＋營帳） | `…/fields/qinying_bg.png` | 1536×1024 | 缺口 | B1 |
 | B-30 | 戰場地貌 | 函谷（關隘＋烽燧，S4 預留） | `…/fields/hangu_bg.png` | 1536×1024 | 缺口 | 後續 |
 | B-31 | 戰場地貌 | 咸陽（宮牆＋階道，S5 預留） | `…/fields/xianyang_bg.png` | 1536×1024 | 缺口 | 後續 |
-| B-32 | 棋盤 | 12×8 無縫地面 tile（疊在地貌上做格線） | `…/fields/grid_tile.png` | 128×128 tile | 缺口 | B1 |
+| B-32 | 棋盤 | 無縫地面 tile（疊在地貌上做格線） | `…/fields/grid_tile.png` | **64×64** tile（＝CELL 64，實作對齊；原訂 128 會每 2 格一線錯位） | 已交付 | B1 |
 | B-33 | 疊圖 | 選中格光環（我方藍／敵方硃紅兩色） | `…/overlays/select.png` | 128×128 ×2 | 缺口 | B1 |
 | B-34 | 疊圖 | 可移動範圍水紋 | `…/overlays/range_move.png` | 128×128 | 缺口 | B1 |
 | B-35 | 疊圖 | 攻擊預覽 | `…/overlays/range_attack.png` | 128×128 | 缺口 | B1 |

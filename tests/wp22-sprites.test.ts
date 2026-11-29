@@ -3,9 +3,13 @@ import {
   allSpriteSlots,
   allySprites,
   bossSprites,
+  boardTile,
+  chromeSprites,
   combatSpriteSlots,
   fieldSprites,
   foeSprites,
+  overlaySprites,
+  uiSpriteSlots,
 } from "../src/art/manifest.ts"
 import type { UnitType } from "../src/combat/types.ts"
 
@@ -75,5 +79,46 @@ describe("WP-22A／B1 精靈接入", () => {
       expect(slot.src.startsWith("/")).toBe(true)
       expect(slot.src).toMatch(/\/art\/(sprites|fields)\//)
     }
+  })
+})
+
+describe("WP-22B 餘下 12 檔（tile／overlay／chrome）", () => {
+  test("地面 tile 64×64 與 CELL 對齊，PNG 且 src 在 /art/fields/", () => {
+    expect(`${boardTile.width}x${boardTile.height}`).toBe("64x64")
+    expect(boardTile.format).toBe("png")
+    expect(boardTile.src).toContain("/art/fields/grid_tile.png")
+  })
+
+  test("overlay 四檔 128×128 PNG，key 不與精靈衝突", () => {
+    const spriteKeys = new Set(allSpriteSlots().map((slot) => slot.key))
+    const overlayKeys = Object.values(overlaySprites).map((slot) => slot.key)
+    expect(overlayKeys).toHaveLength(4)
+    expect(new Set(overlayKeys).size).toBe(4)
+    for (const slot of Object.values(overlaySprites)) {
+      expect(`${slot.width}x${slot.height}`).toBe("128x128")
+      expect(slot.format).toBe("png")
+      expect(spriteKeys.has(slot.key)).toBe(false)
+    }
+  })
+
+  test("chrome 四件尺寸照總表：480×96／256×32／480×96／640×800", () => {
+    const expectSize: Record<string, string> = {
+      initiative: "480x96",
+      hp: "256x32",
+      buttons: "480x96",
+      log: "640x800",
+    }
+    for (const [name, slot] of Object.entries(chromeSprites)) {
+      expect(`${slot.width}x${slot.height}`).toBe(expectSize[name])
+      expect(slot.format).toBe("webp")
+      expect(slot.src).toContain(`/art/chrome/${name}.webp`)
+    }
+  })
+
+  test("uiSpriteSlots 共 9 檔（tile 1＋overlay 4＋chrome 4）且 key 唯一", () => {
+    const slots = uiSpriteSlots()
+    expect(slots).toHaveLength(9)
+    const keys = slots.map((slot) => slot.key)
+    expect(new Set(keys).size).toBe(9)
   })
 })

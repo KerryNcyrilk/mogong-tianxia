@@ -71,3 +71,52 @@ node scripts/check-no-syslog.mjs dist        → PASS（15 js, 0 hits）
 - **無實機截圖**：雲主機缺 playwright（`ERR_MODULE_NOT_FOUND`），本包只有編譯、單元測試與靜態檢查證據；棋盤視覺需 Kerry 在線上 Pages 開戰役驗一眼（重點看：精靈是否貼底、敵方是否朝左、地貌是否換對、血條是否被遮）。
 - 擊姿態未接（`acting` prop 已留）。
 - 神獸精靈內容只佔畫布 68–72% 高（四足橫寬比例所限），在棋盤上會比人物矮，屬預期。
+
+---
+
+# 第二批：B1 餘下 12 檔（2026-11-29 20:0x）
+
+第一批交付 27／39 後 Kerry 叫停；之後指示「繼續生成其他素材圖」，補齊餘下 12 檔。第二批分兩路線：**幾何類程式繪製**（AI 難做對稱環形與無縫平鋪）、**質感類 AI 生成再精確裁切**。
+
+## 檔案（9 個實體檔／12 個總表行）
+
+| 目錄 | 檔 | 尺寸 | 格式 | 做法 |
+|---|---|---|---|---|
+| `fields/` | `grid_tile.png` | **64×64** | PNG（帶 alpha 0.34＋墨線加深） | 程式：週期 sin 噪聲宣紙紋（天然無縫）＋左/上 1px 墨線，平鋪即成 64px 格網 |
+| `overlays/` | `select_ally.png` | 128×128 | PNG 透明 | 程式：雙圈圓角光環＋四層內發光＋四角尖標（青藍 rgb 74,107,124） |
+| `overlays/` | `select_foe.png` | 128×128 | PNG 透明 | 同上改硃紅 rgb 165,52,42 |
+| `overlays/` | `range_move.png` | 128×128 | PNG 透明 | 程式：三組正弦水紋＋淡水底（青藍 15% 底） |
+| `overlays/` | `range_attack.png` | 128×128 | PNG 透明 | 程式：硃紅斜網＋中央弩機準星（金環＋十字＋紅心） |
+| `chrome/` | `initiative.webp` | 480×96 | WebP q88 | AI 生成（3434×686）→ alpha bbox 裁切 → LANCZOS 精確縮放 |
+| `chrome/` | `hp.webp` | 256×32 | WebP q88 | 同上（4344×543，並提亮 1.42×／對比 1.08，原槽過暗在深底隱形） |
+| `chrome/` | `buttons.webp` | 480×96 | WebP q88 | 同上（3434×686） |
+| `chrome/` | `log.webp` | 640×800 | WebP q88 | 同上（1373×1717，含上木軸與下捲紙邊） |
+
+體積：chrome 四件 PNG 909KB → WebP 107KB（−88%）；overlay 四件合計 5KB；tile 12KB。
+
+## 關鍵決策：tile 由 128 改 64
+
+總表原訂 128×128，但棋盤 `CELL=64`——128 的墨線會每 2 格才一條，與 64px 格網必然錯位。已改 64×64（一格一 tile），並回寫總表 B-32 行註明原因。另外 tile 必須**半透明**：首版 alpha 1.0 疊上去把地貌整塊蓋成白紙，改 alpha≈0.34（墨線處 0.47）後地貌紋理透出、格線仍清晰（見 `_demo_tile_1to1.jpg` 1:1 驗證）。
+
+## 接線
+
+- `manifest.ts` 新增 `boardTile`、`overlaySprites`（4）、`chromeSprites`（4）、`uiSpriteSlots()`（9）。**不併入 `allSpriteSlots()`**，`anchors.test` 舊斷言不受影響。
+- `BattleCanvas.tsx` 地貌之後用 `TilingSprite` 鋪 `CELL×GRID_COLS × CELL×GRID_ROWS` 的 tile；有 tile 時把舊 `Graphics` 格線由 alpha 0.28 降到 0.12（只作邊界補強），tile 未載入則維持 0.28。
+- overlay 與 chrome **只登記、未接線**：選中格／可移動／攻擊範圍目前仍由 `Graphics` 畫（行為已驗），換貼圖需重寫高亮繪製；chrome 用在 DOM 面板與卷軸佈局，換圖要改版面，風險大，留待 WP-22C。
+
+## 七閘
+
+```
+npx tsc -b                              → 0 errors
+npx vitest run                          → 31 files / 296 passed（＋新 4 條）
+node scripts/city-check.mjs             → 31 zones, overlap 0 conflicts
+node scripts/ui-check.mjs               → 8 項全 PASS
+node scripts/v3-check.mjs               → 16 zones 2496×1440, overlaps 0
+npm run build                           → ✓ built in 943ms
+node scripts/check-no-syslog.mjs dist   → PASS（15 js, 0 hits）
+```
+
+## 缺口
+
+- **B1 現關 36 檔全齊**（第一批 27＋第二批 9）。B-25／B-26 兩張預留 Boss（函谷關、咸陽宮）與兩張預留地貌屬「後續」批次，不在 B1 範圍。
+- 仍無實機截圖（vm 缺 playwright）。

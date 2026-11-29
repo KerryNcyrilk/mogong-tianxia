@@ -153,3 +153,27 @@ export function combatSpriteSlots(field: FieldId = "yecun"): ArtSprite[] {
 export function allSpriteSlots(): ArtSprite[] {
   return [...combatSpriteSlots("yecun"), fieldSprites.shankou, fieldSprites.qinying, ...Object.values(bossSprites)]
 }
+
+/** 棋盤地面 tile：64×64（與 CELL=64 對齊，一格一 tile），半透明紙紋＋左上墨線，平鋪即成格網。 */
+export const boardTile = sprite("tile.board", "/art/fields/grid_tile.png", 64, 64, "png", "棋盤地面 tile")
+
+/** 棋盤疊圖：選中格（我方青／敵方硃紅）、可移動水紋、攻擊預覽。128×128 縮放到一格繪製。 */
+export const overlaySprites = {
+  selectAlly: sprite("ov.select.ally", "/art/overlays/select_ally.png", 128, 128, "png", "選中格·我方"),
+  selectFoe: sprite("ov.select.foe", "/art/overlays/select_foe.png", 128, 128, "png", "選中格·敵方"),
+  rangeMove: sprite("ov.range.move", "/art/overlays/range_move.png", 128, 128, "png", "可移動水紋"),
+  rangeAttack: sprite("ov.range.attack", "/art/overlays/range_attack.png", 128, 128, "png", "攻擊預覽"),
+} as const
+
+/** 戰場 chrome 四件（正式版，取代 chrome/*.svg 佔位）。 */
+export const chromeSprites = {
+  initiative: sprite("chrome.initiative", "/art/chrome/initiative.webp", 480, 96, "webp", "先攻条"),
+  hp: sprite("chrome.hp", "/art/chrome/hp.webp", 256, 32, "webp", "兵力条"),
+  buttons: sprite("chrome.buttons", "/art/chrome/buttons.webp", 480, 96, "webp", "操作鈕"),
+  log: sprite("chrome.log", "/art/chrome/log.webp", 640, 800, "webp", "戰報面板"),
+} as const
+
+/** 非精靈類美術（tile／overlay／chrome），與精靈分開登記，避免污染 anchors.test 的舊 slot 斷言。 */
+export function uiSpriteSlots(): ArtSprite[] {
+  return [boardTile, ...Object.values(overlaySprites), ...Object.values(chromeSprites)]
+}

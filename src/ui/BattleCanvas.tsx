@@ -1,6 +1,6 @@
-import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js"
+import { Application, Assets, Container, Graphics, Sprite, Text, Texture, TilingSprite } from "pixi.js"
 import { useEffect, useRef, useState } from "react"
-import { allArtSlots, allySprites, artManifest, artTheme, combatSpriteSlots, fieldSprites, foeSprites, type FieldId } from "../art/manifest.ts"
+import { allArtSlots, allySprites, artManifest, artTheme, boardTile, combatSpriteSlots, fieldSprites, foeSprites, type FieldId } from "../art/manifest.ts"
 import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS } from "../combat/grid.ts"
 import type { Squad } from "../combat/types.ts"
@@ -57,7 +57,7 @@ export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, atta
       .then(async () => {
         const loaded = new Map<string, Texture>()
         await Promise.all(
-          [...allArtSlots(), ...combatSpriteSlots(field)]
+          [...allArtSlots(), ...combatSpriteSlots(field), boardTile]
             .map(async (entry) => {
             try {
               loaded.set(entry.key, await Assets.load<Texture>(entry.src))
@@ -160,6 +160,14 @@ function paint(
     world.addChild(terrain)
   }
 
+  const tileTexture = textures.get(boardTile.key)
+  if (tileTexture) {
+    const tiling = new TilingSprite({ texture: tileTexture, width: CELL * GRID_COLS, height: CELL * GRID_ROWS })
+    tiling.x = PAD
+    tiling.y = PAD
+    world.addChild(tiling)
+  }
+
   const ground = artManifest.board.ground
   const groundTexture = fieldTexture ? undefined : textures.get(ground.key)
   if (groundTexture) {
@@ -177,13 +185,14 @@ function paint(
   }
 
   const grid = new Graphics()
+  const gridAlpha = tileTexture ? 0.12 : 0.28
   for (let x = 0; x <= GRID_COLS; x += 1) {
     const px = PAD + x * CELL
-    grid.moveTo(px, PAD).lineTo(px, PAD + CELL * GRID_ROWS).stroke({ width: 1, color: 0x1b1712, alpha: 0.28 })
+    grid.moveTo(px, PAD).lineTo(px, PAD + CELL * GRID_ROWS).stroke({ width: 1, color: 0x1b1712, alpha: gridAlpha })
   }
   for (let y = 0; y <= GRID_ROWS; y += 1) {
     const py = PAD + y * CELL
-    grid.moveTo(PAD, py).lineTo(PAD + CELL * GRID_COLS, py).stroke({ width: 1, color: 0x1b1712, alpha: 0.28 })
+    grid.moveTo(PAD, py).lineTo(PAD + CELL * GRID_COLS, py).stroke({ width: 1, color: 0x1b1712, alpha: gridAlpha })
   }
   world.addChild(grid)
 
