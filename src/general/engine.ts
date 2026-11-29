@@ -124,6 +124,7 @@ export function createRoster(config: GeneralConfig, now = Date.now()): RosterSta
     forge: {},
     bless: {},
     shards: 0,
+    claims: {},
   }
 }
 
@@ -473,6 +474,7 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     forge: asRecord(body.forge) ? (body.forge as Record<string, number>) : { ...(merged.forge ?? {}) },
     bless: asRecord(body.bless) ? (body.bless as Record<string, number>) : { ...(merged.bless ?? {}) },
     shards: asNumber(body.shards, merged.shards ?? 0),
+    claims: asRecord(body.claims) ? (body.claims as Record<string, number>) : { ...(merged.claims ?? {}) },
   }
   // WP-21B：舊存檔（無 loot／gear 欄）自動遷移補齊，schema 版本不變。
   return ensureLoot(result)

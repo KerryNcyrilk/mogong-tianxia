@@ -101,6 +101,8 @@ export interface RosterState {
   bless?: Record<string, number>
   /** WP-28A：精鐵碎片（定向鍛造材料）。 */
   shards?: number
+  /** WP-28B：已佔領地格（"x,y" → 佔領時間戳）。 */
+  claims?: Record<string, number>
 }
 
 /** 行囊一件：uid 保證同款多件可分辨。 */
