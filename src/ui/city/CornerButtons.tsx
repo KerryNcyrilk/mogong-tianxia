@@ -1,26 +1,24 @@
 import { STYLE } from "./tokens.ts"
 
-/** 右上三圓鈕：出城／探險／情報。位置由外殼以 flex 錨定，唔再寫死 1206 座標。 */
+/**
+ * 右上圓鈕：出城／探險／情報／音效。
+ * WP-15：玩家端「存檔」入口已移除（背景自動保存照舊靜默運作，測試快照留在 ?dev=1）。
+ * 探險／情報現時未有下一步動作，點擊由 CityScreen 出統一「開發中」toast。
+ */
 export function CornerButtons({
   scale,
   outside,
-  exploreOn,
-  intelOn,
   onToggleExit,
   onExplore,
   onIntel,
-  onSave,
   muted,
   onToggleMute,
 }: {
   scale: number
   outside: boolean
-  exploreOn: boolean
-  intelOn: boolean
   onToggleExit: () => void
   onExplore: () => void
   onIntel: () => void
-  onSave: () => void
   muted: boolean
   onToggleMute: () => void
 }) {
@@ -45,14 +43,11 @@ export function CornerButtons({
       <button type="button" data-ui-id="ring_exit" title={outside ? "回城" : "出城"} onClick={onToggleExit} style={style(outside)}>
         {outside ? "回城" : "出城"}
       </button>
-      <button type="button" data-ui-id="ring_explore" title="探險" onClick={onExplore} style={style(exploreOn)}>
+      <button type="button" data-ui-id="ring_explore" title="探險" onClick={onExplore} style={style(false)}>
         探險
       </button>
-      <button type="button" data-ui-id="ring_intel" title="情報" onClick={onIntel} style={style(intelOn)}>
+      <button type="button" data-ui-id="ring_intel" title="情報" onClick={onIntel} style={style(false)}>
         情報
-      </button>
-      <button type="button" data-ui-id="ring_save" title="存檔管理" onClick={onSave} style={style(false)}>
-        存檔
       </button>
       <button type="button" data-ui-id="ring_sound" title={muted ? "開啟音效" : "靜音"} onClick={onToggleMute} style={style(false)}>
         {muted ? "靜音" : "音效"}

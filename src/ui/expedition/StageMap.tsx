@@ -1,7 +1,13 @@
 import { STYLE } from "../city/tokens.ts"
+import { WIN_EXP_PER_ENEMY_BY_STAGE } from "../../balance/wp13.ts"
+import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
 import type { Stage, StageFile } from "../../demo/types.ts"
 
-/** B7 §2.2 出城：40×40 大地圖上的關卡點。點一關即帶校場陣容進 B2 12×8 棋盤。 */
+/**
+ * WP-15 第 1 項：出城入口的「出征選關」彈窗內容。
+ * 由 CityScreen 包在 CityModal 內置中顯示（大地圖 40×40 ｜ 關卡），
+ * 每關列出敵兵、建議等級、獎勵經驗與「立即出戰」，點即帶校場陣容入 12×8 棋盤。
+ */
 export function StageMap({
   file,
   formation,
@@ -19,32 +25,26 @@ export function StageMap({
     <div
       data-ui-id="stage_map"
       style={{
-        position: "absolute",
-        inset: 0,
-        background: STYLE.grass,
-        backgroundImage: `linear-gradient(to right, ${STYLE.queued} 1px, transparent 1px), linear-gradient(to bottom, ${STYLE.queued} 1px, transparent 1px)`,
-        backgroundSize: "40px 40px",
+        width: 720,
+        maxWidth: "96vw",
         fontFamily: STYLE.fontTitle,
         color: STYLE.text,
-        zIndex: 6,
-        display: "flex",
-        flexDirection: "column",
-        gap: 8,
-        padding: 12,
+        padding: 14,
         boxSizing: "border-box",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <span style={{ color: STYLE.gold, fontSize: 14 }}>大地圖 40×40 ｜ 關卡</span>
-        <span style={{ color: STYLE.textMuted, fontSize: 12 }}>校場陣容：{formation.join("／") || "空"}</span>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{ color: STYLE.gold, fontSize: 16 }}>出征選關</span>
+        <span style={{ color: STYLE.textMuted, fontSize: 12 }}>大地圖 40×40 ｜ 關卡</span>
         <button
           type="button"
+          data-ui-id="stage_close"
           onClick={onClose}
           style={{
             marginLeft: "auto",
-            minWidth: 64,
-            minHeight: 32,
-            background: STYLE.panel,
+            minWidth: 60,
+            minHeight: 28,
+            background: STYLE.panelRaise,
             color: STYLE.text,
             border: 0,
             boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
@@ -56,51 +56,71 @@ export function StageMap({
           回城
         </button>
       </div>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-        {file.stages.map((stage) => {
+      <p style={{ margin: "6px 0 10px", color: STYLE.textMuted, fontSize: 12 }}>
+        校場陣容：{formation.join("／") || "空"}
+        {ready ? "" : "　（先在左欄「校場」編隊才可出戰）"}
+      </p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+        {file.stages.slice(0, 3).map((stage) => {
           const total = stage.enemy.reduce((sum, draft) => sum + draft.count, 0)
           const kinds = stage.enemy.map((draft) => `${UNIT_NAME[draft.type]}${draft.count}`).join("　")
+          const per = stageWinExp(stage)
           return (
-            <button
+            <div
               key={stage.id}
-              type="button"
               data-stage-id={stage.id}
-              disabled={!ready}
-              onClick={() => onPick(stage.id)}
-              title={ready ? `${stage.name}｜敵 ${total}` : "先到校場編隊"}
               style={{
-                width: 240,
-                minHeight: 160,
-                textAlign: "left",
-                padding: 12,
-                background: STYLE.panel,
-                color: STYLE.text,
-                border: 0,
-                boxShadow: `inset 0 0 0 2px ${STYLE.border}, inset 0 0 0 3px ${ready ? STYLE.gold : STYLE.queued}`,
-                fontFamily: STYLE.fontTitle,
-                fontSize: 12,
-                lineHeight: 1.6,
-                cursor: ready ? "pointer" : "not-allowed",
+                background: STYLE.panelRaise,
+                boxShadow: `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${ready ? STYLE.gold : STYLE.queued}`,
+                padding: 10,
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
                 boxSizing: "border-box",
               }}
             >
-              <span style={{ display: "block", color: STYLE.gold, fontSize: 14 }}>
-                Lv.{stage.level}　{stage.name}
+              <span style={{ color: STYLE.gold, fontSize: 14 }}>
+                {stage.name}　建議 Lv.{stage.level}
               </span>
-              <span style={{ display: "block", color: STYLE.textMuted }}>{stage.note}</span>
-              <span style={{ display: "block" }}>敵兵 {total}　{kinds}</span>
-              <span style={{ display: "block", color: STYLE.complete }}>
-                12×8 手動棋盤{ready ? "　點此出征" : "　校場未編隊"}
+              <span style={{ color: STYLE.textMuted, fontSize: 11, lineHeight: 1.6 }}>{stage.note}</span>
+              <span style={{ fontSize: 11 }}>敵兵 {total}　{kinds}</span>
+              <span style={{ color: STYLE.complete, fontSize: 11 }}>
+                獎勵經驗 {per * total}（{per}／敵）· 戰利品 {total * 2} 刀幣
               </span>
-            </button>
+              <button
+                type="button"
+                data-ui-id={`stage_go_${stage.id}`}
+                disabled={!ready}
+                onClick={() => onPick(stage.id)}
+                title={ready ? `立即出戰 ${stage.name}` : "先到校場編隊"}
+                style={{
+                  marginTop: 4,
+                  width: "100%",
+                  minHeight: 34,
+                  background: ready ? STYLE.gold : STYLE.queued,
+                  color: ready ? STYLE.border : STYLE.textMuted,
+                  border: 0,
+                  fontFamily: STYLE.fontTitle,
+                  fontSize: 13,
+                  cursor: ready ? "pointer" : "not-allowed",
+                }}
+              >
+                立即出戰
+              </button>
+            </div>
           )
         })}
       </div>
-      <p style={{ margin: 0, color: STYLE.textMuted, fontSize: 12 }}>
-        勝：經驗＝敵兵×0.6、戰利品＝敵兵×2 刀幣；敗：傷兵 40% 回池；撤退保留 70%。
+      <p style={{ margin: "10px 0 0", color: STYLE.textMuted, fontSize: 11, lineHeight: 1.7 }}>
+        12×8 手動棋盤。勝：經驗＝敵兵×獎勵倍率、戰利品＝敵兵×2 刀幣；敗：傷兵 40% 回池；撤退保留 70%。戰後一鍵回城結算。
       </p>
     </div>
   )
+}
+
+/** 每一敵兵經驗：按關卡表（WP-13），再疊開發者覆寫乘數。 */
+function stageWinExp(stage: Stage): number {
+  return winExpPerEnemyOf(WIN_EXP_PER_ENEMY_BY_STAGE[stage.id] ?? 4)
 }
 
 const UNIT_NAME: Record<Stage["enemy"][number]["type"], string> = {
