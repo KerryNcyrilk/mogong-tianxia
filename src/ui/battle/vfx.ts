@@ -35,6 +35,20 @@ export interface VfxEvent {
   flashMs: number
 }
 
+/** 緩動：先快後慢（位移、淡出用）。 */
+export function easeOutCubic(t: number): number {
+  const x = Math.min(1, Math.max(0, t))
+  return 1 - Math.pow(1 - x, 3)
+}
+
+/** 緩動：超調回彈（壓扁回彈用）。 */
+export function easeOutBack(t: number): number {
+  const x = Math.min(1, Math.max(0, t))
+  const c1 = 1.70158
+  const c3 = c1 + 1
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2)
+}
+
 export const VFX_TIMING = {
   lifeMs: 700,
   critLifeMs: 800,
@@ -47,7 +61,51 @@ export const VFX_TIMING = {
   popMs: 120,
   /** 移動軌跡：650ms 內由亮到暗，讓人睇得清棋子由邊行去邊。 */
   trailMs: 650,
+  /** WP-26B-GAME-FEEL：命中頓幀（普攻 45ms／暴擊 85ms）。 */
+  hitStopMs: 45,
+  critHitStopMs: 85,
+  /** 擊退位移（純視覺，唔改邏輯座標）。 */
+  knockPx: 10,
+  critKnockPx: 14,
+  knockMs: 260,
+  /** 壓扁回彈。 */
+  squashMs: 220,
+  /** 火花粒子。 */
+  sparkMs: 300,
+  sparkCount: 8,
 } as const
+
+/** 命中頓幀仲有冇剩（由最近一次命中事件起計）。 */
+export function hitStopActive(events: readonly VfxEvent[], nowMs: number): boolean {
+  let until = 0
+  for (const event of events) {
+    if (event.kind !== "hit" && event.kind !== "crit" && event.kind !== "skill") continue
+    const stop = event.kind === "crit" ? VFX_TIMING.critHitStopMs : VFX_TIMING.hitStopMs
+    until = Math.max(until, event.bornMs + stop)
+  }
+  return nowMs < until
+}
+
+/** 擊退：先出（easeOutCubic）再彈回，260ms 歸零；方向按受擊方推離原位。 */
+export function knockOffset(event: VfxEvent, nowMs: number): { x: number; y: number } {
+  if (event.kind !== "hit" && event.kind !== "crit" && event.kind !== "skill") return { x: 0, y: 0 }
+  const t = (nowMs - event.bornMs) / VFX_TIMING.knockMs
+  if (t <= 0 || t >= 1) return { x: 0, y: 0 }
+  const amp = event.kind === "crit" ? VFX_TIMING.critKnockPx : VFX_TIMING.knockPx
+  const dir = event.onAlly ? -1 : 1
+  const out = t < 0.35 ? easeOutCubic(t / 0.35) : 1 - easeOutCubic((t - 0.35) / 0.65)
+  return { x: dir * amp * out, y: -amp * 0.25 * out }
+}
+
+/** 壓扁：受擊瞬間横向拉闊、纵向壓低，easeOutBack 回彈。 */
+export function squashScale(event: VfxEvent, nowMs: number): { x: number; y: number } {
+  if (event.kind !== "hit" && event.kind !== "crit" && event.kind !== "skill") return { x: 1, y: 1 }
+  const t = (nowMs - event.bornMs) / VFX_TIMING.squashMs
+  if (t >= 1) return { x: 1, y: 1 }
+  const amount = (event.kind === "crit" ? 0.14 : 0.09) * (1 - easeOutBack(Math.max(0, t)))
+  const clamp = Math.min(0.2, Math.max(0, amount))
+  return { x: 1 + clamp, y: 1 - clamp * 0.8 }
+}
 
 /** 事件存活上限：飄字、震動、閃光三者取其長。 */
 export function vfxSpan(event: VfxEvent): number {

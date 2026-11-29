@@ -198,7 +198,7 @@ describe("WP-26B 接線：手動與託管共用、畫布不吃 console.log", () 
     expect(canvas).toContain("shakeOffset(event, now)")
     expect(canvas).toContain("flashAlpha(event, now)")
     expect(canvas).toContain("node.position.set(px, baseY + floatY(event, now))")
-    expect(canvas).toContain("layer.x = dx")
+    expect(canvas).toContain("layer.position.set(")
     expect(canvas).not.toContain("console.log")
   })
 

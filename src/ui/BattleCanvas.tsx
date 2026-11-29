@@ -5,7 +5,22 @@ import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS, cellKey } from "../combat/grid.ts"
 import type { Squad } from "../combat/types.ts"
 import { formatDamage } from "../sandbox/format.ts"
-import { VFX_HEX, flashAlpha, floatAlpha, floatY, isVfxAlive, popScale, shakeOffset, trailAlpha, type VfxEvent } from "./battle/vfx.ts"
+import {
+  VFX_HEX,
+  VFX_TIMING,
+  easeOutCubic,
+  flashAlpha,
+  floatAlpha,
+  floatY,
+  hitStopActive,
+  isVfxAlive,
+  knockOffset,
+  popScale,
+  shakeOffset,
+  squashScale,
+  trailAlpha,
+  type VfxEvent,
+} from "./battle/vfx.ts"
 
 const EMPTY_VFX: readonly VfxEvent[] = []
 
@@ -143,11 +158,39 @@ export function BattleCanvas({
       const now = performance.now()
       const events = vfxRef.current
 
-      // 1) 受擊微震：同一部隊多事件取疊加，事件結束歸零。
+      // WP-26B-GAME-FEEL 1：命中頓幀——45ms／暴擊 85ms 全畫面凝住，打擊「有重量」。
+      if (hitStopActive(events, now)) return
+
+      // WP-26B-GAME-FEEL 2／3／4：受擊微震＋擊退＋壓扁，同一部隊多事件疊加。
+      const units = squadsRef.current
       for (const [id, layer] of layersRef.current) {
         let dx = 0
-        for (const event of events) if (event.unitId === id) dx += shakeOffset(event, now).x
-        layer.x = dx
+        let dy = 0
+        let sx = 1
+        let sy = 1
+        for (const event of events) {
+          if (event.unitId !== id) continue
+          const shake = shakeOffset(event, now)
+          dx += shake.x
+          dy += shake.y
+          const knock = knockOffset(event, now)
+          dx += knock.x
+          dy += knock.y
+          const squash = squashScale(event, now)
+          sx *= squash.x
+          sy *= squash.y
+        }
+        const base = units.find((unit) => unit.id === id)
+        const pivotX = base ? PAD + base.x * CELL + CELL / 2 : 0
+        const pivotY = base ? PAD + (base.y + 1) * CELL + 4 : 0
+        // 以單位腳底為支點縮放，避免壓扁時整支向棋盤左上飛。
+        // 出擊（acting）拉長、受擊壓扁，兩者相乘。
+        if (actingRef.current?.has(id)) {
+          sx *= 0.96
+          sy *= 1.06
+        }
+        layer.position.set(dx + pivotX * (1 - sx), dy + pivotY * (1 - sy))
+        layer.scale.set(sx, sy)
       }
 
       // 2) 特效圖層（閃光底層 + 飄字）掛在 stage 最上，重畫後自動重建。
@@ -180,6 +223,22 @@ export function BattleCanvas({
           flash.circle(sx, sy, CELL * 0.15).fill({ color: 0xe8dcc0, alpha: alpha * 0.8 })
           flash.circle(ex, ey, CELL * 0.34).stroke({ width: 2, color: 0xc9a227, alpha })
           flash.circle(ex, ey, CELL * 0.9).stroke({ width: 1, color: 0xc9a227, alpha: alpha * 0.45 })
+        }
+      }
+
+      // WP-26B-GAME-FEEL 6：火花粒子——命中／暴擊向外散射 8 粒，300ms 淡出。
+      for (const event of events) {
+        if (event.kind !== "hit" && event.kind !== "crit" && event.kind !== "skill") continue
+        const t = (now - event.bornMs) / VFX_TIMING.sparkMs
+        if (t < 0 || t >= 1 || !flash) continue
+        const px = PAD + event.cell.x * CELL + CELL / 2
+        const py = PAD + (event.cell.y + 1) * CELL - CELL * 0.45
+        const radius = 4 + easeOutCubic(t) * 26
+        const alpha = 0.9 * (1 - t)
+        const hot = event.kind === "crit" ? 0xffd77a : 0xf6efe2
+        for (let i = 0; i < VFX_TIMING.sparkCount; i += 1) {
+          const angle = (Math.PI * 2 * i) / VFX_TIMING.sparkCount + (event.id % 3) * 0.3
+          flash.circle(px + Math.cos(angle) * radius, py + Math.sin(angle) * radius, 2.4).fill({ color: hot, alpha })
         }
       }
 
@@ -239,6 +298,11 @@ export function BattleCanvas({
    * 點擊會落錯格（玩家體感＝「點極都唔郁」）。改為在畫布上鋪一層 12×8 的
    * HTML 格層，命中交給瀏覽器處理 transform，逐格準確。
    */
+  const squadsRef = useRef(squads)
+  squadsRef.current = squads
+  const actingRef = useRef(acting)
+  actingRef.current = acting
+
   const overlay = ready && onCellClick ? (
     <div
       data-ui-id="battle_cell_layer"
