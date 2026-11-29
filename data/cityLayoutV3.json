@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "city-v3",
-  "note": "v3 寫實整城底圖的顯示座標權威。舊 data/cityLayout.json 零改，灰盒渲染繼續讀舊檔。polygon 為 2496×1440 原圖像素座標（順時針）。",
+  "note": "v3 寫實整城底圖的顯示座標權威。舊 data/cityLayout.json 零改，灰盒渲染繼續讀舊檔。polygon 為 2496×1440 原圖像素座標（順時針）。｜WP-18：新增第 16 區 quarry（石窟），並為 8 棟設施補 levelKind（名牌跟內政等級）。",
   "art": {
     "src": "/art/v3/city_full_base_v11_2496x1440.jpg",
     "w": 2496,
@@ -191,7 +191,8 @@
           0,
           714
         ]
-      ]
+      ],
+      "levelKind": "workshop"
     },
     {
       "id": "stable",
@@ -219,7 +220,8 @@
           222,
           676
         ]
-      ]
+      ],
+      "levelKind": "stable"
     },
     {
       "id": "tavern",
@@ -247,7 +249,8 @@
           2150,
           1100
         ]
-      ]
+      ],
+      "levelKind": "tavern"
     },
     {
       "id": "house",
@@ -333,7 +336,8 @@
           2172,
           832
         ]
-      ]
+      ],
+      "levelKind": "pond"
     },
     {
       "id": "pavilion",
@@ -361,7 +365,8 @@
           118,
           982
         ]
-      ]
+      ],
+      "levelKind": "pavilion"
     },
     {
       "id": "shrine",
@@ -389,13 +394,13 @@
           8,
           934
         ]
-      ]
+      ],
+      "levelKind": "shrine"
     },
     {
       "id": "forest",
       "label": "森林",
       "kind": "resource",
-      "fixedLevel": 1,
       "action": "MOCK_資源:forest",
       "badge": [
         348,
@@ -426,13 +431,13 @@
           238,
           324
         ]
-      ]
+      ],
+      "levelKind": "forest"
     },
     {
       "id": "mine",
       "label": "礦山",
       "kind": "resource",
-      "fixedLevel": 1,
       "action": "MOCK_資源:mine",
       "badge": [
         1250,
@@ -454,6 +459,44 @@
         [
           1150,
           145
+        ]
+      ],
+      "levelKind": "mine"
+    },
+    {
+      "id": "quarry",
+      "label": "石窟",
+      "kind": "resource",
+      "levelKind": "quarry",
+      "action": "MOCK_資源:quarry",
+      "badge": [
+        645,
+        252
+      ],
+      "polygon": [
+        [
+          560,
+          215
+        ],
+        [
+          700,
+          190
+        ],
+        [
+          745,
+          290
+        ],
+        [
+          680,
+          350
+        ],
+        [
+          585,
+          340
+        ],
+        [
+          548,
+          270
         ]
       ]
     }

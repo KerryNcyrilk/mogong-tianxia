@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 import { STYLE } from "../city/tokens.ts"
 import { ExpeditionBoard } from "../BattleView.tsx"
 import type { BoardState } from "../../combat/board.ts"
+import { addPrestige, STAGE_FIRST_CLEAR_PRESTIGE, STAGE_WIN_PRESTIGE } from "../../config/facilities.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { troopRows } from "../../general/engine.ts"
@@ -58,6 +59,24 @@ export function ExpeditionView({
     })
     setSettled(result)
     onApply(result)
+    // WP-18 聲望底座：勝場 +30；該關首通再 +60（存 localStorage，唔改存檔格式）。
+    if (result.report.outcome === "win") {
+      let first = false
+      try {
+        const key = "mogong.stages.cleared.v1"
+        const cleared = new Set<string>(JSON.parse(window.localStorage.getItem(key) ?? "[]") as string[])
+        first = !cleared.has(stage.id)
+        if (first) {
+          cleared.add(stage.id)
+          window.localStorage.setItem(key, JSON.stringify([...cleared]))
+        }
+      } catch {
+        first = false
+      }
+      const gained = STAGE_WIN_PRESTIGE + (first ? STAGE_FIRST_CLEAR_PRESTIGE : 0)
+      addPrestige(gained)
+      onLog(`聲望 +${gained}${first ? "（首通）" : ""}`)
+    }
     onLog(`出征 ${stage.name}：${result.report.outcome === "win" ? "大勝" : result.report.outcome === "retreat" ? "撤退" : "敗退"}`)
   }
 

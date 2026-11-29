@@ -24,11 +24,12 @@ import {
 } from "../../dev/devOverrides.ts"
 import { STYLE } from "../city/tokens.ts"
 import { DevBadFilePanel, DevBoard3DPanel, DevSandboxPanel, DevSimPanel } from "./DevLab.tsx"
+import { FacilitiesView } from "./FacilitiesView.tsx"
 
 const DevV2B = lazy(() => import("./DevV2B.tsx"))
 
 type V2BTab = "calibrator" | "world" | "qa" | "bundle"
-type Tab = "city" | "balance" | "sandbox" | "board3d" | "sim" | "badfile" | V2BTab
+type Tab = "city" | "balance" | "sandbox" | "board3d" | "sim" | "badfile" | "facilities" | V2BTab
 
 function isV2B(tab: Tab): tab is V2BTab {
   return tab === "calibrator" || tab === "world" || tab === "qa" || tab === "bundle"
@@ -42,6 +43,7 @@ function initialTab(): Tab {
       want === "board3d" ||
       want === "sim" ||
       want === "badfile" ||
+      want === "facilities" ||
       want === "calibrator" ||
       want === "world" ||
       want === "qa" ||
@@ -260,6 +262,9 @@ function DevConsole({ onClose }: { onClose: () => void }) {
         <button type="button" style={chip(tab === "sim")} onClick={() => setTab("sim")}>
           AI 壓測
         </button>
+        <button type="button" data-ui-id="dev_tab_facilities" style={chip(tab === "facilities")} onClick={() => setTab("facilities")}>
+          設施
+        </button>
         <button type="button" style={chip(tab === "badfile")} onClick={() => setTab("badfile")}>
           壞檔
         </button>
@@ -298,7 +303,9 @@ function DevConsole({ onClose }: { onClose: () => void }) {
           <DevSimPanel />
         </div>
       ) : null}
-      {tab === "badfile" ? (
+      {tab === "facilities" ? (
+        <FacilitiesView />
+      ) : tab === "badfile" ? (
         <div style={{ padding: 12 }}>
           <DevBadFilePanel />
         </div>
