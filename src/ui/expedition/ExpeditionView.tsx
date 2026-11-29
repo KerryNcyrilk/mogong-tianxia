@@ -2,7 +2,8 @@ import { useMemo, useState } from "react"
 import { STYLE } from "../city/tokens.ts"
 import { ExpeditionBoard } from "../BattleView.tsx"
 import type { BoardState } from "../../combat/board.ts"
-import { addPrestige, STAGE_FIRST_CLEAR_PRESTIGE, STAGE_WIN_PRESTIGE } from "../../config/facilities.ts"
+import { addPrestige, facilityLevel, STAGE_FIRST_CLEAR_PRESTIGE, STAGE_WIN_PRESTIGE } from "../../config/facilities.ts"
+import { towerAura } from "../../config/scenic.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { troopRows } from "../../general/engine.ts"
@@ -35,7 +36,9 @@ export function ExpeditionView({
   // 出征一開始就把陣容與內政快照凍結：戰後回寫會清空校場，
   // 若用即時 props 重算 buildSquads，結算畫面會誤判 empty-formation。
   const [entry] = useState(() => ({ roster, internal }))
-  const built = useMemo(() => buildSquads(entry.roster, GENERAL_CONFIG, stage, file), [entry, stage, file])
+  // WP-21：寶塔（墨家鎮城塔）全軍光環——防禦按級加成、暴擊交棋盤擲骰。
+  const aura = useMemo(() => towerAura(facilityLevel(entry.internal.levels, "shrine")), [entry])
+  const built = useMemo(() => buildSquads(entry.roster, GENERAL_CONFIG, stage, file, aura), [entry, stage, file, aura])
   const before = useMemo(
     () => ({
       rows: troopRows(entry.roster, GENERAL_CONFIG),

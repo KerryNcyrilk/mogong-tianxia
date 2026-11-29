@@ -10,6 +10,7 @@ import type {
 import { buildCostForLevel } from "../balance/wp13.ts"
 import { capForKind, isUnlocked } from "../config/facilities.ts"
 import { coinCapFor } from "../config/economy.ts"
+import { pondFarmBonus } from "../config/scenic.ts"
 
 const SAVE_KEY = "mogong.internal.v1"
 const SAVE_VERSION = 1
@@ -74,8 +75,10 @@ export function tick(state: InternalState, config: InternalConfig, seconds: numb
   const multiplier = moraleMultiplier(next, config)
   const rate = taxRate(next, config)
 
+  // WP-21 池塘（水韻聚福）：每級農田糧產 +2.5%（只作用於糧）。
+  const pondBonus = 1 + pondFarmBonus(next.levels.pond ?? 1)
   for (const def of config.resources) {
-    const income = (def.rate * seconds) / 3600
+    const income = ((def.rate * seconds) / 3600) * (def.key === "food" ? pondBonus : 1)
     const gross = income * multiplier * (def.taxable ? rate.tax * 5 : 1)
     const cap = capOf({ ...def, cap: def.cap ? { ...def.cap, levels: next.levels[def.key] ?? def.cap.levels } : null })
     const hardCap = def.key === "coin" ? coinCapFor(next.levels.house ?? 1) : cap

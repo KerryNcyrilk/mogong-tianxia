@@ -16,6 +16,8 @@ export function buildSquads(
   config: GeneralConfig,
   stage: Stage,
   file: StageFile,
+  /** WP-21 寶塔光環：defBonus 乘我方防禦、crit 交棋盤擲暴擊。 */
+  aura?: { defBonus?: number; crit?: number },
 ): { ok: boolean; reason?: ExpeditionReason; squads: Squad[]; deployed: DeployedSlot[] } {
   const squads: Squad[] = []
   const deployed: DeployedSlot[] = []
@@ -30,13 +32,14 @@ export function buildSquads(
     if (!row) return { ok: false, reason: "unknown-unit", squads: [], deployed: [] }
     const record = withGeneralOverride(battleGeneral(roster, slot.generalId, config))
     const hp = slot.count * row.hpPer
+    const def = Math.round(row.def * (1 + (aura?.defBonus ?? 0)))
     const squadId = `mo-${index}-${unit}`
     squads.push({
       id: squadId,
       side: "attacker",
       type: unit,
       atk: row.atk,
-      def: row.def,
+      def,
       count: slot.count,
       hp,
       maxHp: hp,
@@ -47,6 +50,7 @@ export function buildSquads(
       y: position.y,
       seq,
       general: record ? { ...record } : null,
+      crit: aura?.crit ?? 0,
     })
     deployed.push({ slotIndex: index, generalId: slot.generalId, unit, count: slot.count, squadId, hpPer: row.hpPer })
     seq += 1

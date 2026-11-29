@@ -60,6 +60,8 @@ export interface Squad {
   y: number
   seq: number
   general: General | null
+  /** WP-21 寶塔光環：暴擊率（0–1），只我方部隊帶。 */
+  crit?: number
 }
 
 /** v4.0 combatant. Extra fields are allowed; these are the required ones. */

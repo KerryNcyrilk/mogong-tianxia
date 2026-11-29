@@ -39,6 +39,8 @@ export interface BoardUnit {
   defDebuff?: number
   /** 計策傷害加成（墨家謀略 +10%）。 */
   skillBoost?: number
+  /** WP-21 寶塔光環：暴擊率（0–1）。 */
+  crit?: number
 }
 
 export type BoardReason = "not-your-turn" | "out-of-range" | "blocked" | "no-skill" | "cooling" | "no-mp"
@@ -59,6 +61,8 @@ export interface BoardLog {
   targetId?: string
   skillId?: string
   damage?: number
+  /** WP-21：本次傷害是否暴擊。 */
+  crit?: boolean
 }
 
 export interface BoardState {
@@ -117,6 +121,7 @@ function unitFromSquad(squad: Squad, index: number): BoardUnit {
     index,
     generalAtk: squad.general?.atk ?? 0,
     generalDef: squad.general?.def ?? 0,
+    crit: squad.crit ?? 0,
     skills: squad.general?.skills ?? [],
     cd: {},
     general: squad.general ? { ...squad.general, skills: (squad.general.skills ?? []).map((skill) => ({ ...skill })) } : null,
@@ -316,6 +321,23 @@ function snapshotOf(unit: BoardUnit) {
 }
 
 /**
+ * WP-21 寶塔光環暴擊：確定性擲骰（回合＋攻守 id＋雙方現血），
+ * 同一局面重跑結果一致，方便測試與回放；命中則該次傷害 ×1.5。
+ */
+export function critRoll(state: BoardState, attacker: BoardUnit, defender: BoardUnit): boolean {
+  const rate = attacker.crit ?? 0
+  if (rate <= 0) return false
+  const key = `${state.turn}:${attacker.id}:${attacker.hp}:${defender.id}:${defender.hp}`
+  let hash = 2166136261
+  for (let index = 0; index < key.length; index += 1) {
+    hash ^= key.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  const roll = (hash >>> 0) % 10000 / 10000
+  return roll < rate
+}
+
+/**
  * WP-20c 技能傷害：
  * - 物理（奮迅／陷陣）：以 `boardDamage` 同一條公式（乘人數、克制、士氣、武將光環）再乘技能倍率；
  * - 計策（火攻／連環）：智力 × 倍率 × 人數 ×0.35，唔食兵種克制，食墨家謀略 +10%。
@@ -331,7 +353,9 @@ function hitDamage(state: BoardState, attacker: BoardUnit, defender: BoardUnit, 
     attackerAtk: attacker.generalAtk,
     defenderDef: 0,
   })
-  return Math.max(1, Math.round(raw * coef * (attacker.skillBoost ?? 1)))
+  let damage = Math.max(1, Math.round(raw * coef * (attacker.skillBoost ?? 1)))
+  if (critRoll(state, attacker, defender)) damage = Math.round(damage * 1.5)
+  return damage
 }
 
 function applyDamage(unit: BoardUnit, damage: number): void {
@@ -476,22 +500,25 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     if (!target || target.hp <= 0 || target.side === unit.side) return { state, ok: false, reason: "blocked" }
     const dist = manhattan(unit, target)
     if (dist > unit.range) return { state, ok: false, reason: "out-of-range" }
-    const damage = Math.min(
-      target.hp,
-      boardDamage(
-        { id: unit.type, atk: unit.atk, def: unit.def, spd: unit.spd, range: unit.range, hp: unit.hp, side: unit.side },
-        { id: target.type, atk: target.atk, def: target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
-        {
-          count: unit.count,
-          morale: moraleFor(next, unit.side),
-          attackerAtk: unit.generalAtk,
-          defenderDef: target.generalDef,
-        },
-      ),
+    const moving = next.units.find((item) => item.id === unit.id) ?? unit
+    const striking = next.units.find((item) => item.id === target.id) ?? target
+    let damage = boardDamage(
+      { id: unit.type, atk: unit.atk, def: unit.def, spd: unit.spd, range: unit.range, hp: unit.hp, side: unit.side },
+      { id: target.type, atk: target.atk, def: target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
+      {
+        count: unit.count,
+        morale: moraleFor(next, unit.side),
+        attackerAtk: unit.generalAtk,
+        defenderDef: target.generalDef,
+      },
     )
+    // WP-21：寶塔光環暴擊（×1.5，寫入 damageLog 供戰報標示）。
+    const crit = critRoll(next, moving, striking)
+    if (crit) damage = Math.round(damage * 1.5)
+    damage = Math.min(target.hp, damage)
     target.hp = Math.max(0, target.hp - damage)
     next.acted.push(unit.id)
-    next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "attack", targetId: target.id, damage })
+    next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "attack", targetId: target.id, damage, crit })
     return { state: checkOver(settleSides(next)), ok: true, reason: null }
   }
 

@@ -6,6 +6,8 @@ import { LeftPanel } from "./LeftPanel.tsx"
 import { GeneralPanel } from "./GeneralPanel.tsx"
 import { TavernPanel } from "./TavernPanel.tsx"
 import { DrillPanel } from "./DrillPanel.tsx"
+import { MarketPanel } from "./MarketPanel.tsx"
+import { ScenicPanel, type ScenicKind } from "./ScenicPanel.tsx"
 import { assignTroops, dismiss, feast, hireRoom, placeOnGrid, trainCollect, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
@@ -23,9 +25,25 @@ import { muted as sfxMuted, setMuted, sfxBell, sfxClick, sfxHorn } from "./sfx.t
 import { markSaved, settleOffline, type OfflineReport } from "./persist.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
-import { addPrestige, capFor, FACILITIES, facilityLevel, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
+import { addPrestige, capFor, FACILITIES, facilityLevel, isUnlocked, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
 import { cancelRecruitJob, listRecruitQueue, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits } from "../../config/recruitQueue.ts"
+import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, type MarketKey } from "../../config/market.ts"
+import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
+import {
+  bumpMarketNonce,
+  choosePavilion,
+  fightTower,
+  fishPond,
+  forcePavilion,
+  marketNonce,
+  pavilionStatus,
+  pondRemainingToday,
+  resetPondForTest,
+  rollPavilion,
+  towerBest,
+} from "../../city/scenic.ts"
+import { consoleRequested } from "../../dev/devOverrides.ts"
 import { claim, createState, enqueue, formatResource, load, moraleMultiplier, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
@@ -120,6 +138,12 @@ export function CityScreen() {
   const [tavernOpen, setTavernOpen] = useState(false)
   const [drillOpen, setDrillOpen] = useState(false)
   const [leftOpen, setLeftOpen] = useState(false)
+  const [marketOpen, setMarketOpen] = useState(false)
+  const [scenicKind, setScenicKind] = useState<ScenicKind | null>(null)
+  const [marketNonceState, setMarketNonceState] = useState<number>(() => marketNonce())
+  const [lastFish, setLastFish] = useState("")
+  const [lastPavilion, setLastPavilion] = useState("")
+  const [lastTower, setLastTower] = useState("")
   const [now, setNow] = useState(Date.now())
   const deadlines = useRef<Map<string, { remaining: number; at: number }>>(new Map())
   const internalRef = useRef(internal)
@@ -361,7 +385,7 @@ export function CityScreen() {
       + (def.key === "coin" && cap !== null ? `/${cap}` : "")
     resourceView[def.id] = {
       value: shown,
-      yieldText: `${cap !== null && raw >= cap ? "滿" : `+${Math.round(def.rate * moraleMultiplier(internal, INTERNAL_CONFIG) * (def.taxable ? rate.tax * 5 : 1))}/時`}`,
+      yieldText: `${cap !== null && raw >= cap ? "滿" : `+${Math.round(def.rate * (def.key === "food" ? 1 + pondFarmBonus(facilityLevel(internal.levels, "pond")) : 1) * moraleMultiplier(internal, INTERNAL_CONFIG) * (def.taxable ? rate.tax * 5 : 1))}/時`}`,
     }
   }
   const queueView = internal.slots.map((slot, index) => {
@@ -444,9 +468,12 @@ export function CityScreen() {
     : null
   const troopView = troopLinesWithCap(roster, GENERAL_CONFIG)
   const wallet = { coin: internal.resources.coin, jade: internal.resources.jade }
+  const pavilionInfo = pavilionStatus(now)
 
   /** 主彈窗一次只開一個：開新的先收起舊的，唔會左上／中上／偏右疊三層。 */
   function closeModals() {
+    setMarketOpen(false)
+    setScenicKind(null)
     setPanel(false)
     setBarrackOpen(false)
     setBarrackNotice("")
@@ -491,6 +518,31 @@ export function CityScreen() {
   }
 
   function leftAction(message: string) {
+    // WP-21：市集 zone 嘅 action 仍係 MOCK_升級:market（紅線檔唔改），UI 層改開交易彈窗。
+    if (message === "MOCK_升級:market" || message === "MOCK_市集") {
+      closeModals()
+      setMarketOpen(true)
+      notify("市集 · 行情／兌換")
+      return
+    }
+    if (message === "MOCK_池塘") {
+      closeModals()
+      setScenicKind("pond")
+      notify("池塘 · 垂釣／糧產加成")
+      return
+    }
+    if (message === "MOCK_亭院") {
+      closeModals()
+      setScenicKind("pavilion")
+      notify("亭院 · 名士來訪")
+      return
+    }
+    if (message === "MOCK_寶塔") {
+      closeModals()
+      setScenicKind("shrine")
+      notify("寶塔 · 登塔試煉")
+      return
+    }
     if (message.startsWith("MOCK_升級:")) {
       openUpgrade(message.slice("MOCK_升級:".length))
       return
@@ -560,6 +612,80 @@ export function CityScreen() {
     saveRoster(result.roster)
     setInternal(result.internal)
     save(result.internal)
+  }
+
+  const devOn = consoleRequested(window.location.search)
+
+  function tradeMarket(from: MarketKey, to: MarketKey, amount: number) {
+    if (from === to) {
+      notify("同一種資源唔可以互兌")
+      return
+    }
+    const level = facilityLevel(internal.levels, "market")
+    const quotes = rotateQuotes(marketTick(Date.now()), marketNonceState)
+    const rate = effectiveRate(to, quotes, level)
+    const receive = tradeReceive(amount, rate)
+    const stock = Math.floor(internal.resources[from] ?? 0)
+    if (amount < 10 || receive <= 0) {
+      notify("兌換量太低，最少 10 單位")
+      return
+    }
+    if (stock < amount) {
+      notify("付出資源不足")
+      return
+    }
+    const house = facilityLevel(internal.levels, "house")
+    const resources = { ...internal.resources, [from]: stock - amount, [to]: internal.resources[to] + receive }
+    if (to === "coin") resources.coin = Math.min(coinCapFor(house), resources.coin)
+    applySettlement({ roster, internal: { ...internal, resources } })
+    addPrestige(tradePrestige(amount))
+    sfxBell()
+    notify(`市集兌換 ${amount} → ${receive}（${rate.toFixed(2)}:1）`)
+  }
+
+  function doFish() {
+    const level = facilityLevel(internal.levels, "pond")
+    const result = fishPond(internal, roster, GENERAL_CONFIG, level)
+    if (!result.ok) {
+      notify(result.text)
+      return
+    }
+    applySettlement({ roster: result.roster, internal: result.internal })
+    setLastFish(result.text)
+    sfxBell()
+    notify(result.text)
+  }
+
+  function doRollPavilion(force = false) {
+    if (force) forcePavilion()
+    const result = rollPavilion()
+    notify(result.text)
+  }
+
+  function doChoosePavilion(optionId: string) {
+    const result = choosePavilion(optionId, internal, roster, GENERAL_CONFIG)
+    if (!result.ok) {
+      notify(result.text)
+      return
+    }
+    applySettlement({ roster: result.roster, internal: result.internal })
+    setLastPavilion(result.text)
+    sfxBell()
+    notify(result.text)
+  }
+
+  function doFightTower(floor: number) {
+    const towerLevel = facilityLevel(internal.levels, "shrine")
+    const result = fightTower(floor, internal, roster, GENERAL_CONFIG, towerLevel)
+    if (!result.ok) {
+      notify(result.text)
+      return
+    }
+    applySettlement({ roster: result.roster, internal: result.internal })
+    setLastTower(result.text)
+    if (result.win) sfxHorn()
+    else sfxClick()
+    notify(result.text)
   }
 
   function sendChat() {
@@ -1116,7 +1242,14 @@ export function CityScreen() {
               }}
               onTrainCollect={(id) => {
                 const record = roster.generals.find((item) => item.id === id)
-                const result = trainCollect(roster, id, GENERAL_CONFIG, facilityLevel(internal.levels, "drill"), Date.now())
+                const result = trainCollect(
+                  roster,
+                  id,
+                  GENERAL_CONFIG,
+                  facilityLevel(internal.levels, "drill"),
+                  Date.now(),
+                  facilityLevel(internal.levels, "pavilion"),
+                )
                 if (!result.ok) {
                   notify(result.reason === "too-short" ? "修煉未滿 1 小時" : `結算失敗：${result.reason}`)
                   return
@@ -1184,6 +1317,57 @@ export function CityScreen() {
                 setUpgradePreview(null)
                 setUpgradeForce(null)
               }}
+            />
+          </CityModal>
+          ) : null}
+          {marketOpen ? (
+          <CityModal label="market" onClose={() => setMarketOpen(false)}>
+            <MarketPanel
+              levels={internal.levels}
+              resources={internal.resources}
+              now={now}
+              nonce={marketNonceState}
+              dev={devOn}
+              locked={!isUnlocked("market", facilityLevel(internal.levels, "gov"))}
+              onTrade={tradeMarket}
+              onUpgrade={() => openUpgrade("market")}
+              onRefreshQuotes={() => {
+                const next = bumpMarketNonce()
+                setMarketNonceState(next)
+                notify("市集行情已重擲")
+              }}
+              onClose={() => setMarketOpen(false)}
+            />
+          </CityModal>
+          ) : null}
+          {scenicKind ? (
+          <CityModal label="scenic" onClose={() => setScenicKind(null)}>
+            <ScenicPanel
+              kind={scenicKind}
+              level={facilityLevel(internal.levels, scenicKind)}
+              cap={capFor(scenicKind, facilityLevel(internal.levels, "gov"))}
+              now={now}
+              dev={devOn}
+              locked={!isUnlocked(scenicKind, facilityLevel(internal.levels, "gov"))}
+              fishLeft={pondRemainingToday(now)}
+              lastFish={lastFish}
+              pavilionReadyAtMs={pavilionInfo.readyAt}
+              pendingEvent={pavilionInfo.pending ? pickPavilionEvent(0, pavilionInfo.pending) : null}
+              lastPavilion={lastPavilion}
+              towerBest={towerBest()}
+              lastTower={lastTower}
+              onFish={doFish}
+              onRollPavilion={() => doRollPavilion(false)}
+              onForcePavilion={() => doRollPavilion(true)}
+              onChoosePavilion={doChoosePavilion}
+              onFightTower={doFightTower}
+              onUpgrade={() => openUpgrade(scenicKind)}
+              onResetPond={() => {
+                resetPondForTest()
+                notify("今日垂釣已重置（測試）")
+                setLastFish("")
+              }}
+              onClose={() => setScenicKind(null)}
             />
           </CityModal>
           ) : null}
