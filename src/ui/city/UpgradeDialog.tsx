@@ -1,5 +1,6 @@
 import { STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
+import { buildingArt } from "../../art/buildings.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { canPay, duration } from "../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../internal/types.ts"
@@ -88,6 +89,14 @@ export function UpgradeDialog({
             backgroundRepeat: "no-repeat",
           }}
         >
+          {buildingArt(building.kind) ? (
+            <img
+              data-ui-id="upgrade_art"
+              src={buildingArt(building.kind)!}
+              alt=""
+              style={{ width: Math.round(44 * scale), height: Math.round(44 * scale), objectFit: "contain", flex: "0 0 auto" }}
+            />
+          ) : null}
           <h3 style={{ margin: 0, color: STYLE.border, fontSize: Math.round(18 * scale) }}>{building.label}</h3>
           <span style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.border }}>
             Lv.{level} → Lv.{next}　工期 {fmt(seconds)}
