@@ -11,14 +11,16 @@ import { CityModal } from "./CityModal.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
+import { BarrackPanel } from "./BarrackPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
 import { STYLE } from "./tokens.ts"
+import { HUD } from "./hudAssets.ts"
 import { underDevOf, underDevText } from "./actions.ts"
 import { muted as sfxMuted, setMuted, sfxBell, sfxClick, sfxHorn } from "./sfx.ts"
 import { markSaved, settleOffline, type OfflineReport } from "./persist.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
-import { addPrestige, FACILITIES, facilityLevel, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
-import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp } from "../../config/economy.ts"
+import { addPrestige, capFor, FACILITIES, facilityLevel, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
+import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
 import { cancelRecruitJob, listRecruitQueue, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits } from "../../config/recruitQueue.ts"
 import { claim, createState, enqueue, formatResource, load, moraleMultiplier, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
@@ -95,6 +97,9 @@ export function CityScreen() {
   const [drafts, setDrafts] = useState<Record<ChatId, string>>({ chat_all: "", chat_world: "", chat_party: "", chat_alliance: "", chat_dm: "" })
   const [chats, setChats] = useState(emptyChats)
   const [mapOpen, setMapOpen] = useState(false)
+  const [gateTab, setGateTab] = useState<"expedition" | "wall">("expedition")
+  const [barrackOpen, setBarrackOpen] = useState(false)
+  const [barrackNotice, setBarrackNotice] = useState("")
   const [stageId, setStageId] = useState<string | null>(null)
   const [recruitUnit, setRecruitUnit] = useState<string | null>(null)
   const [recruitNotice, setRecruitNotice] = useState("")
@@ -306,30 +311,38 @@ export function CityScreen() {
     return () => window.clearInterval(timer)
   }, [])
 
-  // WP-19：徵兵隊列完成即入兵額（受單兵種上限約束）。
+  // WP-19：徵兵隊列完成即入兵額（受單兵種上限約束）。收兵掣共用同一支邏輯。
   const recruitJobs = useSyncExternalStore(subscribeRecruitQueue, listRecruitQueue, listRecruitQueue)
   useEffect(() => {
     const timer = window.setInterval(() => {
-      const ready = takeReadyRecruits()
-      if (ready.length === 0) return
-      setRoster((current) => {
-        let next = current
-        for (const job of ready) {
-          const cap = troopCapOf(INTERNAL_CONFIG, job.unit)
-          const have = Math.floor(next.troops[job.unit] ?? 0)
-          const room = Number.isFinite(cap) ? Math.max(0, cap - have) : job.men
-          const add = Math.min(job.men, room)
-          if (add <= 0) continue
-          next = { ...next, troops: { ...next.troops, [job.unit]: have + add } }
-          notify(`徵兵完成：${job.unit} +${add}`)
-        }
-        saveRoster(next)
-        return next
-      })
-      markSaved()
+      collectReadyIntoRoster(true)
     }, 1000)
     return () => window.clearInterval(timer)
   }, [])
+
+  /** 把到期批次入兵額；silent=false 時逐批 toast（手動收兵用）。 */
+  function collectReadyIntoRoster(silent: boolean): number {
+    const ready = takeReadyRecruits()
+    if (ready.length === 0) return 0
+    let collected = 0
+    setRoster((current) => {
+      let next = current
+      for (const job of ready) {
+        const cap = troopCapOf(INTERNAL_CONFIG, job.unit)
+        const have = Math.floor(next.troops[job.unit] ?? 0)
+        const room = Number.isFinite(cap) ? Math.max(0, cap - have) : job.men
+        const add = Math.min(job.men, room)
+        if (add <= 0) continue
+        next = { ...next, troops: { ...next.troops, [job.unit]: have + add } }
+        collected += add
+        if (!silent) notify(`已收兵：${job.unit} +${add}`)
+      }
+      saveRoster(next)
+      return next
+    })
+    markSaved()
+    return collected
+  }
 
   const rate = taxRate(internal, INTERNAL_CONFIG)
   const prestige = useSyncExternalStore(subscribePrestige, readPrestige, readPrestige)
@@ -373,6 +386,7 @@ export function CityScreen() {
     return {
       id: job.id,
       unit: job.unit,
+      label: GENERAL_CONFIG.troops.find((row) => row.id === job.unit)?.name ?? job.unit,
       men: job.men,
       seconds: remaining,
       total: job.seconds,
@@ -426,6 +440,8 @@ export function CityScreen() {
   /** 主彈窗一次只開一個：開新的先收起舊的，唔會左上／中上／偏右疊三層。 */
   function closeModals() {
     setPanel(false)
+    setBarrackOpen(false)
+    setBarrackNotice("")
     setRecruitUnit(null)
     setUpgradeKind(null)
     setUpgradePreview(null)
@@ -495,11 +511,20 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_校場" || message === "MOCK_出城") {
+      closeModals()
+      setGateTab(message === "MOCK_出城" ? "expedition" : "wall")
       setMapOpen(true)
-      notify("大地圖 選關卡")
+      notify(message === "MOCK_出城" ? "北門塔 · 出征選關" : "北門塔 · 城牆防禦")
       return
     }
-    if (message === "MOCK_點兵場" || message === "MOCK_徵兵") {
+    if (message === "MOCK_徵兵") {
+      // WP-19B：兵營倉庫（≠點兵場）開收兵表，唔再跳徵兵。
+      closeModals()
+      setBarrackOpen(true)
+      notify("兵營倉庫 收兵")
+      return
+    }
+    if (message === "MOCK_點兵場") {
       closeModals()
       setRecruitUnit("")
       setRecruitNotice("")
@@ -652,15 +677,112 @@ export function CityScreen() {
           />
           {mapOpen ? (
             <CityModal label="expedition" onClose={() => setMapOpen(false)}>
-              <StageMap
-                file={STAGE_FILE}
-                formation={formationSummary(roster, GENERAL_CONFIG)}
-                ready={roster.formation.some((slot) => slot.generalId)}
-                onPick={(id) => {
-                  setMapOpen(false)
-                  setStageId(id)
+              <div data-ui-id="gate_modal" style={{ width: 760, maxWidth: "100%", maxHeight: "100%", overflow: "auto", background: STYLE.panel, padding: 10, boxSizing: "border-box" }}>
+                <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+                  {[
+                    { id: "expedition" as const, label: "出征選關（S1–S3）" },
+                    { id: "wall" as const, label: "城牆防禦升級" },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      data-ui-id={`gate_tab_${tab.id}`}
+                      onClick={() => setGateTab(tab.id)}
+                      style={{
+                        flex: 1,
+                        minHeight: Math.round(30 * scale),
+                        background: gateTab === tab.id ? STYLE.gold : STYLE.panelRaise,
+                        backgroundImage: `url(${gateTab === tab.id ? HUD.btnPrimary : HUD.btnDisabled})`,
+                        backgroundSize: "100% 100%",
+                        color: gateTab === tab.id ? STYLE.border : STYLE.textMuted,
+                        border: 0,
+                        boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                        fontFamily: STYLE.fontTitle,
+                        fontSize: Math.round(13 * scale),
+                        cursor: "pointer",
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+                {gateTab === "expedition" ? (
+                  <StageMap
+                    file={STAGE_FILE}
+                    formation={formationSummary(roster, GENERAL_CONFIG)}
+                    ready={roster.formation.some((slot) => slot.generalId)}
+                    onPick={(id) => {
+                      setMapOpen(false)
+                      setStageId(id)
+                    }}
+                    onClose={() => setMapOpen(false)}
+                  />
+                ) : (
+                  <div data-ui-id="wall_defence_panel" style={{ color: STYLE.text, fontFamily: STYLE.fontTitle }}>
+                    {(() => {
+                      const level = facilityLevel(internal.levels, "gate_n")
+                      const next = level + 1
+                      const cap = capFor("gate_n", facilityLevel(internal.levels, "gov"))
+                      const wallBuilding = INTERNAL_CONFIG.buildings.find((item) => item.kind === "gate_n")
+                      const blocked = level >= cap ? `已達目前上限 Lv.${cap}（需升官府）` : ""
+                      return (
+                        <>
+                          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontFamily: STYLE.fontValue, fontSize: Math.round(13 * scale), padding: "6px 4px" }}>
+                            <span>北門城牆 Lv.{level} → Lv.{next}</span>
+                            <span>耐久 {wallDurability(level).toLocaleString()} → {wallDurability(next).toLocaleString()}</span>
+                            <span>守城減傷 {(wallReduction(level) * 100).toFixed(1)}% → {(wallReduction(next) * 100).toFixed(1)}%</span>
+                          </div>
+                          <p style={{ margin: "4px 0 10px", color: STYLE.textMuted, fontSize: Math.round(12 * scale) }}>
+                            耐久公式 1,000×Lv^1.45；減傷每級 +2.5%（Lv.20 封頂 50%）。升級走同一條營造隊列，完成後自動生效。
+                          </p>
+                          <button
+                            type="button"
+                            data-ui-id="wall_upgrade_button"
+                            disabled={Boolean(blocked) || !wallBuilding}
+                            onClick={() => {
+                              if (blocked || !wallBuilding) return
+                              setMapOpen(false)
+                              openUpgrade("gate_n")
+                            }}
+                            style={{
+                              width: "100%",
+                              minHeight: Math.round(36 * scale),
+                              background: blocked ? STYLE.queued : STYLE.gold,
+                              backgroundImage: `url(${blocked ? HUD.btnDisabled : HUD.btnPrimary})`,
+                              backgroundSize: "100% 100%",
+                              color: blocked ? STYLE.textMuted : STYLE.border,
+                              border: 0,
+                              fontFamily: STYLE.fontTitle,
+                              fontSize: Math.round(14 * scale),
+                              cursor: blocked ? "not-allowed" : "pointer",
+                            }}
+                          >
+                            {blocked || "前往升級（睇費用與工期）"}
+                          </button>
+                        </>
+                      )
+                    })()}
+                  </div>
+                )}
+              </div>
+            </CityModal>
+          ) : null}
+          {barrackOpen ? (
+            <CityModal label="barrack" onClose={() => setBarrackOpen(false)}>
+              <BarrackPanel
+                roster={roster}
+                barrackLevel={facilityLevel(internal.levels, "barrack")}
+                drillLevel={facilityLevel(internal.levels, "drill")}
+                pending={recruitJobView.length}
+                pendingReady={recruitJobView.filter((job) => job.seconds === 0).length}
+                notice={barrackNotice}
+                scale={scale}
+                onCollect={() => {
+                  const added = collectReadyIntoRoster(false)
+                  setBarrackNotice(added > 0 ? `一鍵收兵完成 +${added}` : "暫無到期批次")
+                  if (added > 0) sfxHorn()
                 }}
-                onClose={() => setMapOpen(false)}
+                onClose={() => setBarrackOpen(false)}
               />
             </CityModal>
           ) : null}

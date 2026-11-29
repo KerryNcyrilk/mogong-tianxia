@@ -51,7 +51,8 @@ describe("WP-19 economy", () => {
   })
 
   it("兵營儲兵上限 2,000 + (Lv−1)×1,200", () => {
-    expect(barrackCapFor(1)).toBe(2000)
+    expect(barrackCapFor(1)).toBe(4000) // 開局 3,961 兵 > 2,000 公式值，Lv.1 設 4,000 下限
+    expect(barrackCapFor(2)).toBe(4000)
     expect(barrackCapFor(25)).toBe(30800)
   })
 
