@@ -220,6 +220,36 @@ export function reachable(state: BoardState, unitId: string): Map<string, number
   return out
 }
 
+/**
+ * WP-26A2：由單位腳底到目標格的最短路徑（同 `reachable` 同一障礙規則）。
+ * 回傳由起點到終點（含兩端）嘅格座標；目標不可達或原地回 null。
+ */
+export function pathTo(
+  state: BoardState,
+  unitId: string,
+  to: { x: number; y: number },
+): { x: number; y: number }[] | null {
+  const unit = state.units.find((item) => item.id === unitId)
+  if (!unit || unit.hp <= 0) return null
+  const dist = reachable(state, unitId)
+  const target = cellKey(to.x, to.y)
+  const steps = dist.get(target)
+  if (steps == null || steps <= 0) return null
+  const path: { x: number; y: number }[] = [{ x: to.x, y: to.y }]
+  let current = { x: to.x, y: to.y }
+  for (let guard = 0; guard < steps; guard += 1) {
+    const level = dist.get(cellKey(current.x, current.y))
+    if (level == null) return null
+    const prev = DIRS.map((dir) => ({ x: current.x + dir.x, y: current.y + dir.y })).find(
+      (cell) => dist.get(cellKey(cell.x, cell.y)) === level - 1,
+    )
+    if (!prev) return null
+    current = prev
+    path.unshift(prev)
+  }
+  return path
+}
+
 /** WP-20c 出手排序：兵種速度 ×4 + 武將神速 ÷2（神速高者全軍先動）。 */
 export function initiativeScore(unit: BoardUnit): number {
   return unit.spd * 4 + Math.round((unit.general?.spd ?? 0) / 2)
