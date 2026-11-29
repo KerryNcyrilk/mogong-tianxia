@@ -169,17 +169,25 @@ export function BottomBar({
               overflow: "hidden",
             }}
           >
-            <span
-              style={{
-                fontFamily: STYLE.fontTitle,
-                fontSize: Math.max(10, Math.round(11 * scale)),
-                color: STYLE.text,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {job.name} {job.from ?? job.level - 1} → {job.level}
+            <span style={{ display: "flex", alignItems: "center", gap: Math.max(3, Math.round(4 * scale)), minWidth: 0 }}>
+              <img
+                src={HUD.buildingBadge}
+                alt=""
+                style={{ width: Math.round(16 * scale), height: Math.round(16 * scale), objectFit: "contain", flex: "0 0 auto" }}
+              />
+              <span
+                style={{
+                  fontFamily: STYLE.fontTitle,
+                  fontSize: Math.max(10, Math.round(11 * scale)),
+                  color: STYLE.text,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  minWidth: 0,
+                }}
+              >
+                {job.name} {job.from ?? job.level - 1} → {job.level}
+              </span>
             </span>
             <span style={{ alignSelf: "center", height: Math.max(5, Math.round(7 * scale)), background: STYLE.queued, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}>
               <span style={{ display: "block", width: `${Math.round((job.fraction ?? 0) * 100)}%`, height: "100%", background: STYLE.building }} />
@@ -207,8 +215,15 @@ export function BottomBar({
               overflow: "hidden",
             }}
           >
-            <span style={{ fontFamily: STYLE.fontTitle, fontSize: Math.max(10, Math.round(11 * scale)), color: STYLE.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              徵兵 · {card.unit} ×{card.men}
+            <span style={{ display: "flex", alignItems: "center", gap: Math.max(3, Math.round(4 * scale)), minWidth: 0 }}>
+              <img
+                src={HUD.unit[card.unit]}
+                alt=""
+                style={{ width: Math.round(16 * scale), height: Math.round(16 * scale), objectFit: "contain", flex: "0 0 auto" }}
+              />
+              <span style={{ fontFamily: STYLE.fontTitle, fontSize: Math.max(10, Math.round(11 * scale)), color: STYLE.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
+                徵兵 · {card.label} ×{card.men}
+              </span>
             </span>
             <span style={{ alignSelf: "center", height: Math.max(5, Math.round(7 * scale)), background: STYLE.queued, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}>
               <span style={{ display: "block", width: `${Math.round(card.fraction * 100)}%`, height: "100%", background: STYLE.cinnabar }} />

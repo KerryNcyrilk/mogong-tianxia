@@ -25,6 +25,7 @@ export interface MockQueueSlot {
 export interface RecruitCard {
   id: string
   unit: string
+  label: string
   men: number
   seconds: number
   total: number

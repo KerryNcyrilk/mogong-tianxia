@@ -54,9 +54,13 @@ export function taxClaimable(houseLevel: number, lastClaimAt: number, now = Date
 }
 
 /** 兵營倉庫儲兵上限：2,000 + (Lv−1) × 1,200（Lv.25 = 30,800）。 */
+export const BARRACK_BASE_CAP = 2000
+/** 開局七行已有 3,961 兵：Lv.1 下限設 4,000，避免「一入住即滿倉鎖死」。 */
+export const BARRACK_START_FLOOR = 4000
+
 export function barrackCapFor(level: number): number {
   const lv = Math.max(1, Math.round(level))
-  return 2000 + (lv - 1) * 1200
+  return Math.max(BARRACK_START_FLOOR, BARRACK_BASE_CAP + (lv - 1) * 1200)
 }
 
 /** 北門城牆耐久：1,000 × Lv^1.45（取整）。 */
