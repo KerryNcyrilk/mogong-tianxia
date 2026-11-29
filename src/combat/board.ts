@@ -63,6 +63,8 @@ export interface BoardLog {
   damage?: number
   /** WP-21：本次傷害是否暴擊。 */
   crit?: boolean
+  /** WP-26B：本次治療量（回血技能預留；無此值即非治療）。 */
+  heal?: number
 }
 
 export interface BoardState {
