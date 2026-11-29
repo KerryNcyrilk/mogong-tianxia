@@ -55,11 +55,11 @@ describe("WP-20 generals2009", () => {
     expect(systemOf("commander")).toBe("brawler")
   })
 
-  it("統帥帶兵：每 4 統 = 15 步／5 騎／5 學／2.5 獸", () => {
-    expect(commandCapByUnit(4)).toEqual({ blade: 15, halberd: 15, bow: 15, shield: 15, cavalry: 5, scholar: 5, beast: 2 })
-    expect(commandCapByUnit(8).blade).toBe(30)
-    expect(commandCapByUnit(8).beast).toBe(5)
-    expect(totalCommandCap(4)).toBe(15 * 4 + 5 + 5)
+  it("統帥帶兵（WP-20c 選項 C ×16）：每 4 統 = 240 步／80 騎／80 學／40 獸", () => {
+    expect(commandCapByUnit(4)).toEqual({ blade: 240, halberd: 240, bow: 240, shield: 240, cavalry: 80, scholar: 80, beast: 40 })
+    expect(commandCapByUnit(8).blade).toBe(480)
+    expect(commandCapByUnit(8).beast).toBe(80)
+    expect(totalCommandCap(4)).toBe(240 * 4 + 80 + 80)
     expect(commandCapByUnit(0).blade).toBe(0)
   })
 

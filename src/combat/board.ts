@@ -3,7 +3,7 @@ import catalog from "../../data/units.json" with { type: "json" }
 import { boardDamage } from "./damage.ts"
 import { canonicalUnitId } from "./counter.ts"
 import { cellKey, inBounds } from "./grid.ts"
-import type { Side, SkillRef, Squad, UnitType } from "./types.ts"
+import type { General, Side, SkillRef, Squad, UnitType } from "./types.ts"
 
 /** B2 手動棋盤戰棋（12×8）。規則真源：data/boardMove.json。 */
 
@@ -25,13 +25,23 @@ export interface BoardUnit {
   index: number
   generalAtk: number
   generalDef: number
-  /** B6：武將主動技能（B2 預留的 castSkill 接口在此落地）。 */
+  /** B6：武將技能（WP-20c 起帶 mp／effect／kind，主動技能由棋盤真實結算）。 */
   skills: SkillRef[]
   /** 技能冷卻剩餘回合，鍵為技能 id。 */
   cd: Record<string, number>
+  /** WP-20c：出戰武將完整檔（六維／品階／精神力），無武將為 null。 */
+  general?: General | null
+  /** 混亂剩餘回合（疑兵惑敵）：混亂者本輪不出手。 */
+  confused?: number
+  /** 防禦增益剩餘回合（鐵壁固守）：def ×1.5。 */
+  defBuff?: number
+  /** 降防剩餘回合（連環妙計）：def ×0.8。 */
+  defDebuff?: number
+  /** 計策傷害加成（墨家謀略 +10%）。 */
+  skillBoost?: number
 }
 
-export type BoardReason = "not-your-turn" | "out-of-range" | "blocked" | "no-skill" | "cooling"
+export type BoardReason = "not-your-turn" | "out-of-range" | "blocked" | "no-skill" | "cooling" | "no-mp"
 
 export type Command =
   | { type: "move"; unitId: string; to: { x: number; y: number } }
@@ -109,7 +119,34 @@ function unitFromSquad(squad: Squad, index: number): BoardUnit {
     generalDef: squad.general?.def ?? 0,
     skills: squad.general?.skills ?? [],
     cd: {},
+    general: squad.general ? { ...squad.general, skills: (squad.general.skills ?? []).map((skill) => ({ ...skill })) } : null,
   }
+}
+
+/**
+ * WP-20c 被動：戰魂光環（全軍攻 +8%）／墨家謀略（精神力上限 +15%、計策傷害 +10%）。
+ * 只作用於持有該武將的一方，於開局一次性套用。
+ */
+function applyPassives(units: BoardUnit[]): BoardUnit[] {
+  const owners = units.filter((unit) => unit.general?.skills?.some((skill) => skill.kind === "passive"))
+  for (const owner of owners) {
+    const general = owner.general
+    if (!general) continue
+    const has = (effect: string) => (general.skills ?? []).some((skill) => skill.effect === effect)
+    if (has("zhanhun")) {
+      for (const unit of units) {
+        if (unit.side !== owner.side) continue
+        unit.atk = Math.round(unit.atk * 1.08)
+      }
+    }
+    if (has("mouyi")) {
+      const max = Math.round((general.spiritMax ?? 120) * 1.15)
+      general.spiritMax = max
+      general.spirit = Math.min(max, general.spirit ?? max)
+      owner.skillBoost = 1.1
+    }
+  }
+  return units
 }
 
 export function createBoard(squads: readonly Squad[]): BoardState {
@@ -122,7 +159,7 @@ export function createBoard(squads: readonly Squad[]): BoardState {
     seen.add(key)
   }
   return {
-    units,
+    units: applyPassives(units),
     turn: 1,
     side: "attacker",
     auto: false,
@@ -139,7 +176,11 @@ export function alive(units: readonly BoardUnit[], side?: Side): BoardUnit[] {
 function clone(state: BoardState): BoardState {
   return {
     ...state,
-    units: state.units.map((unit) => ({ ...unit, cd: { ...unit.cd } })),
+    units: state.units.map((unit) => ({
+      ...unit,
+      cd: { ...unit.cd },
+      general: unit.general ? { ...unit.general, skills: (unit.general.skills ?? []).map((skill) => ({ ...skill })) } : null,
+    })),
     acted: [...state.acted],
     log: [...state.log],
   }
@@ -172,11 +213,18 @@ export function reachable(state: BoardState, unitId: string): Map<string, number
   return out
 }
 
+/** WP-20c 出手排序：兵種速度 ×4 + 武將神速 ÷2（神速高者全軍先動）。 */
+export function initiativeScore(unit: BoardUnit): number {
+  return unit.spd * 4 + Math.round((unit.general?.spd ?? 0) / 2)
+}
+
 function order(side: Side, units: readonly BoardUnit[]): BoardUnit[] {
   return units
     .filter((unit) => unit.side === side && unit.hp > 0)
     .slice()
     .sort((a, b) => {
+      const byScore = initiativeScore(b) - initiativeScore(a)
+      if (byScore !== 0) return byScore
       if (a.spd !== b.spd) return b.spd - a.spd
       if (a.index !== b.index) return a.index - b.index
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
@@ -189,7 +237,7 @@ export function initiative(state: BoardState): BoardUnit[] {
 }
 
 export function activeUnitId(state: BoardState): string | null {
-  const pending = initiative(state).find((unit) => !state.acted.includes(unit.id))
+  const pending = initiative(state).find((unit) => !state.acted.includes(unit.id) && !(unit.confused && unit.confused > 0))
   return pending ? pending.id : null
 }
 
@@ -204,15 +252,47 @@ function checkOver(state: BoardState): BoardState {
 
 /** 一方全部行動完 → 換邊；兩邊都完 → 新回合（士氣／增益在 tickTurn 結算）。 */
 function advance(state: BoardState): BoardState {
-  const finished = initiative(state).every((unit) => state.acted.includes(unit.id))
+  // 混亂單位本輪唔出手，計入「已完成」，否則全員混亂時會卡死。
+  const finished = initiative(state).every((unit) => state.acted.includes(unit.id) || (unit.confused ?? 0) > 0)
   if (!finished) return state
   if (state.side === "attacker") return { ...state, side: "defender", acted: [] }
   const cooled = state.units.map((unit) => {
     const cd: Record<string, number> = {}
     for (const [key, value] of Object.entries(unit.cd)) cd[key] = Math.max(0, value - 1)
-    return { ...unit, cd }
+    const next: BoardUnit = {
+      ...unit,
+      cd,
+      confused: Math.max(0, (unit.confused ?? 0) - 1) || undefined,
+      defBuff: Math.max(0, (unit.defBuff ?? 0) - 1) || undefined,
+      defDebuff: Math.max(0, (unit.defDebuff ?? 0) - 1) || undefined,
+    }
+    // 戰魂光環：武將精神力回復 +2/回合
+    if (next.general && (next.general.skills ?? []).some((skill) => skill.effect === "zhanhun")) {
+      const max = next.general.spiritMax ?? 120
+      next.general = { ...next.general, spirit: Math.min(max, (next.general.spirit ?? max) + 2) }
+    }
+    return next
   })
   return { ...state, units: cooled, side: "attacker", acted: [], turn: state.turn + 1 }
+}
+
+/**
+ * WP-20c：若當前輪到的一方已冇可行動單位（全部已動或混亂），即刻轉邊／轉回合。
+ * 避免「敵我全部混亂」時棋盤卡死。
+ */
+export function settleSides(state: BoardState): BoardState {
+  let current = state
+  for (let guard = 0; guard < 4; guard += 1) {
+    if (current.over) return current
+    const live = initiative(current)
+    const pending = live.find((unit) => !current.acted.includes(unit.id) && (unit.confused ?? 0) <= 0)
+    if (pending) return current
+    if (!live.every((unit) => current.acted.includes(unit.id) || (unit.confused ?? 0) > 0)) return current
+    const next = advance(current)
+    if (next === current) return current
+    current = next
+  }
+  return current
 }
 
 function moraleFor(state: BoardState, side: Side): number {
@@ -221,6 +301,42 @@ function moraleFor(state: BoardState, side: Side): number {
   const ratio = alive(state.units, side).length / Math.max(1, state.units.filter((unit) => unit.side === side).length)
   if (ratio <= 0.5) return base * 0.9
   return base
+}
+
+/** 攻／防修正：武將光環（/200）＋鐵壁固守 ×1.5＋連環妙計降防 ×0.8。 */
+function defenseNow(unit: BoardUnit): number {
+  let def = unit.def * (1 + (unit.generalDef ?? 0) / 200)
+  if ((unit.defBuff ?? 0) > 0) def *= 1.5
+  if ((unit.defDebuff ?? 0) > 0) def *= 0.8
+  return def
+}
+
+function snapshotOf(unit: BoardUnit) {
+  return { id: unit.type, atk: unit.atk, def: defenseNow(unit), spd: unit.spd, range: unit.range, hp: unit.hp, side: unit.side }
+}
+
+/**
+ * WP-20c 技能傷害：
+ * - 物理（奮迅／陷陣）：以 `boardDamage` 同一條公式（乘人數、克制、士氣、武將光環）再乘技能倍率；
+ * - 計策（火攻／連環）：智力 × 倍率 × 人數 ×0.35，唔食兵種克制，食墨家謀略 +10%。
+ */
+function hitDamage(state: BoardState, attacker: BoardUnit, defender: BoardUnit, coef: number, magic: boolean): number {
+  if (magic) {
+    const int = attacker.general?.int ?? 10
+    return Math.max(1, Math.round(int * coef * Math.max(1, attacker.count) * 0.35 * (attacker.skillBoost ?? 1)))
+  }
+  const raw = boardDamage(snapshotOf(attacker), snapshotOf(defender), {
+    count: attacker.count,
+    morale: moraleFor(state, attacker.side),
+    attackerAtk: attacker.generalAtk,
+    defenderDef: 0,
+  })
+  return Math.max(1, Math.round(raw * coef * (attacker.skillBoost ?? 1)))
+}
+
+function applyDamage(unit: BoardUnit, damage: number): void {
+  unit.hp = Math.max(0, unit.hp - damage)
+  if (unit.hp === 0) unit.count = 0
 }
 
 export function applyCommand(state: BoardState, command: Command): ApplyResult {
@@ -247,40 +363,112 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     moving.y = command.to.y
     next.acted.push(unit.id)
     next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "move", to: command.to })
-    return { state: checkOver(advance(next)), ok: true, reason: null }
+    return { state: checkOver(settleSides(next)), ok: true, reason: null }
   }
 
   if (command.type === "skill") {
-    const skill = moving.skills.find((item) => item.id === command.skillId)
+    const skill = moving.skills.find((item) => item.id === command.skillId && (item.kind ?? "active") === "active")
     if (!skill) return { state, ok: false, reason: "no-skill" }
     if ((moving.cd[skill.id] ?? 0) > 0) return { state, ok: false, reason: "cooling" }
-    const target = next.units.find((item) => item.id === command.targetId)
-    if (!target || target.hp <= 0 || target.side === unit.side) return { state, ok: false, reason: "blocked" }
-    if (manhattan(unit, target) > skill.range) return { state, ok: false, reason: "out-of-range" }
-    const raw = boardDamage(
-      { id: unit.type, atk: unit.atk, def: unit.def, spd: unit.spd, range: unit.range, hp: unit.hp, side: unit.side },
-      { id: target.type, atk: target.atk, def: target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
-      {
-        count: unit.count,
-        morale: moraleFor(next, unit.side),
-        attackerAtk: unit.generalAtk,
-        defenderDef: target.generalDef,
-      },
-    )
-    const damage = Math.min(target.hp, Math.round(raw * skill.power))
-    target.hp = Math.max(0, target.hp - damage)
+    const mp = skill.mp ?? 0
+    const spirit = moving.general?.spirit ?? 0
+    if (mp > spirit) return { state, ok: false, reason: "no-mp" }
+    const selfCast = skill.effect === "tiebi"
+    const target = selfCast ? moving : next.units.find((item) => item.id === command.targetId)
+    if (!target || target.hp <= 0) return { state, ok: false, reason: "blocked" }
+    if (!selfCast && target.side === unit.side) return { state, ok: false, reason: "blocked" }
+    if (!selfCast && manhattan(unit, target) > skill.range) return { state, ok: false, reason: "out-of-range" }
+
+    const logs: BoardLog[] = []
+    switch (skill.effect) {
+      case "fenxun": {
+        const damage = hitDamage(next, moving, target, 1.6, false)
+        applyDamage(target, damage)
+        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage })
+        break
+      }
+      case "tiebi": {
+        moving.defBuff = 2
+        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: moving.id, skillId: skill.id, damage: 0 })
+        break
+      }
+      case "xianzhen": {
+        let pos = { x: moving.x, y: moving.y }
+        const occupied = new Set(
+          next.units.filter((item) => item.hp > 0 && item.id !== moving.id).map((item) => cellKey(item.x, item.y)),
+        )
+        for (let step = 0; step < 2; step += 1) {
+          if (manhattan(pos, target) <= 1) break
+          const dx = Math.sign(target.x - pos.x)
+          const dy = dx !== 0 ? 0 : Math.sign(target.y - pos.y)
+          const nextCell = { x: pos.x + dx, y: pos.y + dy }
+          if (!inBounds(nextCell.x, nextCell.y) || occupied.has(cellKey(nextCell.x, nextCell.y))) break
+          pos = nextCell
+        }
+        if (pos.x !== moving.x || pos.y !== moving.y) {
+          moving.x = pos.x
+          moving.y = pos.y
+        }
+        const damage = hitDamage(next, moving, target, 1.3, false)
+        applyDamage(target, damage)
+        // 擊退 1 格（目標後方有空格才退）
+        const dx = Math.sign(target.x - moving.x)
+        const dy = dx !== 0 ? 0 : Math.sign(target.y - moving.y)
+        const back = { x: target.x + dx, y: target.y + dy }
+        if (
+          target.hp > 0 &&
+          (dx !== 0 || dy !== 0) &&
+          inBounds(back.x, back.y) &&
+          !next.units.some((item) => item.hp > 0 && item.id !== target.id && item.x === back.x && item.y === back.y)
+        ) {
+          target.x = back.x
+          target.y = back.y
+        }
+        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage })
+        break
+      }
+      case "huogong": {
+        const burn = next.units.filter(
+          (item) => item.hp > 0 && item.side !== moving.side && Math.abs(item.x - target.x) <= 1 && Math.abs(item.y - target.y) <= 1,
+        )
+        for (const victim of burn) {
+          const damage = hitDamage(next, moving, victim, 1.4, true)
+          applyDamage(victim, damage)
+          logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: victim.id, skillId: skill.id, damage })
+        }
+        break
+      }
+      case "yibing": {
+        target.confused = 2
+        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage: 0 })
+        break
+      }
+      case "lianhuan": {
+        const victims = next.units
+          .filter((item) => item.hp > 0 && item.side !== moving.side)
+          .slice()
+          .sort((a, b) => manhattan(a, target) - manhattan(b, target) || (a.id < b.id ? -1 : 1))
+          .slice(0, 3)
+        for (const victim of victims) {
+          const damage = hitDamage(next, moving, victim, 0.7, true)
+          applyDamage(victim, damage)
+          logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: victim.id, skillId: skill.id, damage })
+        }
+        target.defDebuff = 2
+        break
+      }
+      default: {
+        const damage = hitDamage(next, moving, target, skill.power, false)
+        applyDamage(target, damage)
+        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage })
+      }
+    }
+
+    if (mp > 0 && moving.general) moving.general = { ...moving.general, spirit: Math.max(0, spirit - mp) }
     moving.cd[skill.id] = skill.cooldown
     next.acted.push(unit.id)
-    next.log.push({
-      turn: next.turn,
-      side: next.side,
-      unitId: unit.id,
-      kind: "skill",
-      targetId: target.id,
-      skillId: skill.id,
-      damage,
-    })
-    return { state: checkOver(advance(next)), ok: true, reason: null }
+    next.log.push(...logs)
+    return { state: checkOver(settleSides(next)), ok: true, reason: null }
   }
 
   if (command.type === "attack") {
@@ -304,12 +492,12 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     target.hp = Math.max(0, target.hp - damage)
     next.acted.push(unit.id)
     next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "attack", targetId: target.id, damage })
-    return { state: checkOver(advance(next)), ok: true, reason: null }
+    return { state: checkOver(settleSides(next)), ok: true, reason: null }
   }
 
   next.acted.push(unit.id)
   next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "wait" })
-  return { state: checkOver(advance(next)), ok: true, reason: null }
+  return { state: checkOver(settleSides(next)), ok: true, reason: null }
 }
 
 /** B7 §2.3 撤退：本回合持方認負，士氣與經驗按敗仗結算，但不算全滅。 */
@@ -341,7 +529,7 @@ function nearestEnemy(unit: BoardUnit, enemies: readonly BoardUnit[]): BoardUnit
 /** 貪婪 AI：先打射程內血最低；否則向最近敵人走一格；冇敵人就待機。 */
 export function autoCommands(state: BoardState): Command[] {
   const commands: Command[] = []
-  let working = clone(state)
+  let working = settleSides(clone(state))
   const rounds = alive(working.units, working.side).length + 1
   for (let step = 0; step < rounds; step += 1) {
     const id = activeUnitId(working)
@@ -355,13 +543,22 @@ export function autoCommands(state: BoardState): Command[] {
       working = applyCommand(working, c).state
       continue
     }
-    const usable = unit.skills.filter((skill) => (unit.cd[skill.id] ?? 0) === 0)
+    // WP-20c：託管只揀主動技能，且精神足夠（被動冇 mp 亦唔可施放）。
+    const usable = unit.skills.filter(
+      (skill) =>
+        (skill.kind ?? "active") === "active" &&
+        (unit.cd[skill.id] ?? 0) === 0 &&
+        (skill.mp ?? 0) <= (unit.general?.spirit ?? 0),
+    )
     if (usable.length > 0) {
       const skill = usable[0]
       if (skill) {
-        const target = enemies
-          .filter((enemy) => manhattan(unit, enemy) <= skill.range)
-          .sort((a, b) => (a.hp !== b.hp ? a.hp - b.hp : a.id < b.id ? -1 : 1))[0]
+        const target =
+          skill.range === 0
+            ? unit
+            : enemies
+                .filter((enemy) => manhattan(unit, enemy) <= skill.range)
+                .sort((a, b) => (a.hp !== b.hp ? a.hp - b.hp : a.id < b.id ? -1 : 1))[0]
         if (target) {
           const c: Command = { type: "skill", unitId: unit.id, skillId: skill.id, targetId: target.id }
           commands.push(c)

@@ -1,4 +1,5 @@
 import type { GeneralConfig, GeneralRecord, GeneralStats, RosterState, SkillDef } from "./types.ts"
+import { commandCapByUnit, general2009Of, stats2009, totalCommandCap } from "../config/generals2009.ts"
 
 
 const SAVE_KEY = "mogong.general.v1"
@@ -64,12 +65,10 @@ export function statsOf(record: GeneralRecord, config: GeneralConfig): GeneralSt
     def += item.def
     lead += item.lead
   }
-  let troopPct = 0
   let defPct = 0
   for (const skillId of record.skills) {
     const skill = skillOf(skillId, config)
     if (!skill) continue
-    troopPct += skill.troopPct ?? 0
     defPct += skill.defPct ?? 0
   }
   def = Math.round(def * (1 + defPct))
@@ -77,8 +76,8 @@ export function statsOf(record: GeneralRecord, config: GeneralConfig): GeneralSt
     atk,
     def,
     lead,
-    // WP-20b：兵力數量級仍沿用 lead×capPer（統帥換算見 generals2009，數量級與現有兵制不兼容，等 20c 拍板）
-    troopCap: Math.round((config.lead.capBase + lead * config.lead.capPer) * (1 + troopPct)),
+    // WP-20c（選項 C）：統帥換算 ×16 係帶兵上限唯一準則；lead×capPer 只留作顯示，唔再參與上限。
+    troopCap: totalCommandCap(stats2009(record, config).cmd),
   }
 }
 
@@ -229,7 +228,8 @@ export function setFormation(
   if (next.formation.some((entry, index) => index !== slotIndex && entry.generalId === id)) {
     return { state, ok: false, reason: "general-busy" }
   }
-  const cap = Math.min(statsOf(record, config).troopCap, next.troops[unit ?? ""] ?? 0)
+  // WP-20c：編隊上限同校場調兵同一真相——逐兵種統帥 ×16 換算。
+  const cap = Math.min(commandCapByUnit(stats2009(record, config).cmd)[unit ?? ""] ?? 0, next.troops[unit ?? ""] ?? 0)
   const wanted = Math.floor(count)
   if (wanted < config.formation.minCount || wanted > cap) return { state, ok: false, reason: "bad-count" }
   next.troops[unit ?? ""] = (next.troops[unit ?? ""] ?? 0) - wanted
@@ -253,27 +253,81 @@ export function formationSummary(state: RosterState, config: GeneralConfig): str
 }
 
 /** 給 B2 戰棋用的武將物件（技能已轉成棋盤可用的主動／被動資料）。 */
+/**
+ * 給 12×8 戰場用的武將檔（WP-20c）：2009 六維＋品階＋系別＋精神力（讀 `state.spirit`）＋雙系技能。
+ * 主動技能帶 mp／effect／range／cooldown，交由棋盤做真實結算；被動一併列出供 UI 顯示。
+ */
 export function battleGeneral(
   state: RosterState,
   id: string,
   config: GeneralConfig,
   skillIds?: string[],
-): { id: string; name: string; atk: number; def: number; skills: { id: string; name: string; range: number; power: number; cooldown: number }[] } | null {
+): BattleGeneral | null {
   const record = state.generals.find((item) => item.id === id)
   if (!record) return null
-  const stats = statsOf(record, config)
-  const wanted = skillIds ?? record.skills
-  const skills = wanted
-    .map((skillId) => skillOf(skillId, config))
-    .filter((skill): skill is SkillDef => Boolean(skill) && skill?.kind === "active")
-    .map((skill) => ({
-      id: skill.id,
-      name: skill.name,
-      range: skill.range ?? 1,
-      power: skill.power ?? 1,
-      cooldown: skill.cooldown ?? 1,
-    }))
-  return { id: record.id, name: record.name, atk: stats.atk, def: stats.def, skills }
+  const six = general2009Of(record, config)
+  void skillIds
+  const spiritMax = six.spiritMax
+  const rawSpirit = state.spirit?.[record.id]
+  const spirit = rawSpirit === undefined || rawSpirit === null ? spiritMax : Math.max(0, Math.min(spiritMax, Math.round(rawSpirit)))
+  const skills = six.skills.map((skill) => ({
+    id: skill.id,
+    name: skill.name,
+    kind: skill.kind,
+    mp: skill.mp,
+    effect: skill.effect,
+    range: skill.range ?? 1,
+    cooldown: skill.cooldown ?? 1,
+    power: skill.effect ? 1 : 1,
+    desc: skill.desc,
+  }))
+  return {
+    id: record.id,
+    name: record.name,
+    atk: six.atk,
+    def: six.def,
+    int: six.int,
+    spi: six.spi,
+    spd: six.spd,
+    cmd: six.cmd,
+    sys: six.system,
+    tier: six.tier.id,
+    tierLabel: six.tier.label,
+    tierColor: six.tier.color,
+    level: six.level,
+    spirit,
+    spiritMax,
+    skills,
+  }
+}
+
+export interface BattleGeneral {
+  id: string
+  name: string
+  atk: number
+  def: number
+  int: number
+  spi: number
+  spd: number
+  cmd: number
+  sys: "brawler" | "strategist"
+  tier: string
+  tierLabel: string
+  tierColor: string
+  level: number
+  spirit: number
+  spiritMax: number
+  skills: {
+    id: string
+    name: string
+    kind: "active" | "passive"
+    mp: number
+    effect?: string
+    range: number
+    cooldown: number
+    power: number
+    desc: string
+  }[]
 }
 
 export function serialize(state: RosterState): string {

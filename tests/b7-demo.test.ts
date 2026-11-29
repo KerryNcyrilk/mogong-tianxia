@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { INTERNAL_CONFIG } from "../src/internal/config.ts"
-import { createRoster, makeGeneral, setFormation, statsOf, troopRows, save as saveRoster, load as loadRoster } from "../src/general/engine.ts"
+import { createRoster, makeGeneral, setFormation, troopRows, save as saveRoster, load as loadRoster } from "../src/general/engine.ts"
+import { stats2009 } from "../src/config/generals2009.ts"
 import { createState, save as saveInternal, load as loadInternal } from "../src/internal/engine.ts"
 import { createBoard, autoTurn, retreat, alive } from "../src/combat/board.ts"
 import { STAGE_FILE, assertStageFile, stageById } from "../src/demo/stages.ts"
@@ -73,17 +74,20 @@ describe("GB7-2 出征屬性", () => {
     const built = buildSquads(roster, GENERAL_CONFIG, STAGE_FILE.stages[0], STAGE_FILE)
     const bow = built.squads.find((squad) => squad.type === "bow")
     expect(bow?.general?.name).toBe("禽滑釐")
-    expect(bow?.general?.skills?.map((skill) => skill.id)).toContain("sk_huoji")
+    // WP-20c：出戰武將技能改用 2009 雙系表（智將 火攻焚營，帶 40 精神力）。
+    expect(bow?.general?.skills?.map((skill) => skill.id)).toContain("sk_huogong")
+    expect(bow?.general?.skills?.find((skill) => skill.id === "sk_huogong")?.mp).toBe(40)
+    // WP-20c：戰場武將攻防改讀 2009 六維（stats2009），唔再讀舊 statsOf。
     const record = roster.generals.find((item) => item.id === "g_qinwuyang")
-    expect(bow?.general?.atk).toBe(record ? statsOf(record, GENERAL_CONFIG).atk : -1)
+    expect(bow?.general?.atk).toBe(record ? stats2009(record, GENERAL_CONFIG).atk : -1)
   })
 
   it("兵數與兵力換算：hp＝兵數×每兵 hp", () => {
-    const roster = fillThree(rosterWithThree(), [500, 100, 250])
+    const roster = fillThree(rosterWithThree(), [480, 100, 250])
     const built = buildSquads(roster, GENERAL_CONFIG, STAGE_FILE.stages[0], STAGE_FILE)
     const blade = built.squads.find((squad) => squad.type === "blade" && squad.side === "attacker")
-    expect(blade?.hp).toBe(5000)
-    expect(blade?.maxHp).toBe(5000)
+    expect(blade?.hp).toBe(4800)
+    expect(blade?.maxHp).toBe(4800)
     const unit = createBoard(built.squads).units.find((item) => item.id === "mo-0-blade")
     expect(unit).toBeDefined()
     expect(survivorsOf({ ...unit!, hp: 2600 }, built.deployed, 10)).toBe(260)
@@ -92,7 +96,7 @@ describe("GB7-2 出征屬性", () => {
 
 describe("GB7-3 戰後結算", () => {
   it("打贏：經驗＝敵兵×4（WP-13）、戰利品＝敵兵×2、存活回池、編隊清空", () => {
-    const roster = fillThree(rosterWithThree(), [600, 400, 600])
+    const roster = fillThree(rosterWithThree(), [480, 400, 480])
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
     const stage = stageById("s_yecun")!
     const built = buildSquads(roster, GENERAL_CONFIG, stage, STAGE_FILE)
@@ -109,7 +113,7 @@ describe("GB7-3 戰後結算", () => {
     expect(settled.internal.resources.coin).toBe(internal.resources.coin + 60)
     expect(settled.internal.morale).toBe(internal.morale + 5)
     expect(settled.roster.formation.every((slot) => slot.generalId === null)).toBe(true)
-    expect(report.returned + report.lost).toBe(1600)
+    expect(report.returned + report.lost).toBe(1360)
     expect(report.levels[0]?.to).toBeGreaterThanOrEqual(1)
     expect(settled.internal.eventLog.at(-1)?.id).toBe("battle")
   })
@@ -136,7 +140,7 @@ describe("GB7-3 戰後結算", () => {
 
   it("撤退：判負、保留 70%、不算全滅", () => {
     const roster = rosterWithThree()
-    const one = setFormation(roster, GENERAL_CONFIG, 0, roster.generals[0]!.id, "blade", 500)
+    const one = setFormation(roster, GENERAL_CONFIG, 0, roster.generals[0]!.id, "blade", 480)
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
     const stage = stageById("s_shankou")!
     const built = buildSquads(one.state, GENERAL_CONFIG, stage, STAGE_FILE)
@@ -145,13 +149,13 @@ describe("GB7-3 戰後結算", () => {
     expect(board.retreated).toBe(true)
     expect(outcomeOf(board)).toBe("retreat")
     const settled = settleBattle({ board, roster: one.state, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed })
-    expect(settled.report.returned).toBeGreaterThanOrEqual(350)
-    expect(settled.report.returned + settled.report.lost).toBe(500)
+    expect(settled.report.returned).toBeGreaterThanOrEqual(336)
+    expect(settled.report.returned + settled.report.lost).toBe(480)
     expect(settled.internal.morale).toBe(internal.morale - 8)
   })
 
   it("滿編三格：經驗均分，尾差歸第一位", () => {
-    const roster = fillThree(rosterWithThree(), [900, 700, 600])
+    const roster = fillThree(rosterWithThree(), [480, 400, 480])
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
     const stage = stageById("s_shankou")!
     const built = buildSquads(roster, GENERAL_CONFIG, stage, STAGE_FILE)
