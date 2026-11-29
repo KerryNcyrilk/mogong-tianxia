@@ -61,6 +61,10 @@ export interface GeneralRecord {
   equip: Record<EquipSlot, string | null>
   skills: string[]
   recruitedAt: number
+  /** WP-27C：75 名冊五檔（g75_* 專用）；舊 2009 原型武將無此欄。 */
+  tier75?: "darkgold" | "gold" | "red" | "red2" | "white"
+  /** WP-27C：五檔成長倍率（取代品階哈希；缺項即沿用 `tierOf` 哈希）。 */
+  growth?: number
 }
 
 export interface FormationSlot {
@@ -87,6 +91,8 @@ export interface RosterState {
   loot?: LootBag
   /** WP-21B：武將四格穿戴（與舊 `equip` 三格互不干擾，eid 指 E01–E30）。 */
   gear?: Record<string, GearRow>
+  /** WP-27C：已首通關卡 id（首通聲望只領一次；舊存檔缺欄即補空陣列）。 */
+  clearedStages?: string[]
 }
 
 /** 行囊一件：uid 保證同款多件可分辨。 */

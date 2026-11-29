@@ -1,6 +1,7 @@
 import type { GeneralConfig, GeneralRecord, GeneralStats, RosterState, SkillDef } from "./types.ts"
 import { ensureLoot, emptyGearRow, gearBonusOf } from "../engine/lootTable.ts"
 import { commandCapByUnit, general2009Of, stats2009, totalCommandCap } from "../config/generals2009.ts"
+import { makeGeneral75, tavern75PoolIds } from "./tavern75.ts"
 
 
 const SAVE_KEY = "mogong.general.v1"
@@ -84,7 +85,8 @@ export function statsOf(record: GeneralRecord, config: GeneralConfig): GeneralSt
 
 export function makeGeneral(id: string, config: GeneralConfig, now = Date.now()): GeneralRecord | null {
   const entry = config.pool.find((item) => item.id === id)
-  if (!entry) return null
+  // WP-27C：紅線 pool 冇嘅 id 先查 75 名冊（g75_*），名冊武將自帶五檔成長倍率。
+  if (!entry) return makeGeneral75(id, now)
   return {
     id: entry.id,
     name: entry.name,
@@ -115,6 +117,8 @@ export function createRoster(config: GeneralConfig, now = Date.now()): RosterSta
     // WP-21B：開局行囊空、保底 0、四格全空。
     loot: { items: [], pity: 0, counter: 0, seq: 0 },
     gear: starter ? { [starter.id]: emptyGearRow() } : {},
+    // WP-27C：首通關卡紀錄（首通聲望只領一次）。
+    clearedStages: [],
   }
 }
 
@@ -157,25 +161,36 @@ export function unequip(state: RosterState, id: string, slot: "weapon" | "armor"
   return next
 }
 
-/** 酒館：每日固定三名候選（同日重算結果一致），已招募者不再出現。 */
-export function refreshTavern(state: RosterState, config: GeneralConfig, now = Date.now()): RosterState {
+/**
+ * 酒館：每日固定三名候選（同日重算結果一致），已招募者不再出現。
+ * WP-27C：`tavernLevel` 決定 75 名冊解鎖檔次（白 Lv.1／次紅 Lv.2／紅 Lv.3／金 Lv.5／暗金 Lv.10），
+ * 名冊候選優先入池，紅線 4 原型池補位；同名（開局墨翟 vs 名冊 g75_01）一律剔除。
+ */
+export function refreshTavern(state: RosterState, config: GeneralConfig, now = Date.now(), tavernLevel = 0): RosterState {
   const day = dayKey(now)
   const next = clone(state)
   if (next.tavern.day === day && next.tavern.offers.length === config.tavern.slots) return next
   const taken = new Set(next.generals.map((item) => item.id))
-  const pool = config.pool.filter((item) => !taken.has(item.id))
-  const seed = seedOf(`${day}:${pool.length}`)
+  const takenNames = new Set(next.generals.map((item) => item.name))
+  const legacy = config.pool.filter((item) => !taken.has(item.id) && !takenNames.has(item.name)).map((item) => item.id)
+  const named = tavern75PoolIds(next, tavernLevel)
+  const pool: string[] = [...named, ...legacy]
+  // seedOf 走位運算可能回負數 → 只把負值翻正；正值原樣保留（沿用舊日候選序列，老玩家唔會忽然換人）。
+  // 名冊未解鎖（tavernLevel 0）時沿用舊種子格式，保證舊檔／舊測試候選序列不變。
+  const seedText = named.length > 0 ? `${day}:${pool.length}:${tavernLevel}` : `${day}:${pool.length}`
+  const rawSeed = seedOf(seedText)
+  const seed = rawSeed < 0 ? -rawSeed : rawSeed
   const offers: string[] = []
   let cursor = seed
   while (offers.length < config.tavern.slots && pool.length > 0) {
     cursor = (cursor * 1103515245 + 12345) % 2147483648
     const pick = pool[Math.floor((cursor / 2147483648) * pool.length)]
     if (!pick) break
-    if (offers.includes(pick.id)) {
+    if (offers.includes(pick)) {
       cursor += 1
       continue
     }
-    offers.push(pick.id)
+    offers.push(pick)
   }
   next.tavern = { day, offers }
   return next
@@ -441,6 +456,13 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     spirit: asRecord(body.spirit) ? (body.spirit as Record<string, number>) : {},
     training: asRecord(body.training) ? (body.training as Record<string, number>) : {},
     clock: asNumber(body.clock, merged.clock),
+    // WP-21B／WP-27C：舊存檔保留行囊與四格穿戴（`ensureLoot` 再逐件驗證），掉落唔會因遷移蒸發。
+    loot: asRecord(body.loot) ? (body.loot as unknown as RosterState["loot"]) : undefined,
+    gear: asRecord(body.gear) ? (body.gear as unknown as RosterState["gear"]) : undefined,
+    // WP-27C：舊存檔無 clearedStages 欄 → 安全補空陣列；有就只留字串 id（非字串丟棄）。
+    clearedStages: Array.isArray(body.clearedStages)
+      ? (body.clearedStages as unknown[]).filter((item): item is string => typeof item === "string")
+      : [...(merged.clearedStages ?? [])],
   }
   // WP-21B：舊存檔（無 loot／gear 欄）自動遷移補齊，schema 版本不變。
   return ensureLoot(result)

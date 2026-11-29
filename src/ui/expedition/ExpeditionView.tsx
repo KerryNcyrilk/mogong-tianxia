@@ -5,7 +5,14 @@ import type { FieldId } from "../../art/manifest.ts"
 import { fieldSprites } from "../../art/manifest.ts"
 import { InvasionCurtain, curtainTotal } from "../battle/InvasionCurtain.tsx"
 import type { BoardState } from "../../combat/board.ts"
-import { addPrestige, facilityLevel, STAGE_FIRST_CLEAR_PRESTIGE, STAGE_WIN_PRESTIGE } from "../../config/facilities.ts"
+import { addPrestige, facilityLevel } from "../../config/facilities.ts"
+import {
+  LEGACY_CLEARED_KEY,
+  firstClearPrestigeOf,
+  markStageCleared,
+  mergeLegacyCleared,
+  stagePrestigeGain,
+} from "../../city/prestigeTrack.ts"
 import { towerAura } from "../../config/scenic.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
@@ -27,6 +34,8 @@ type Settled = {
   drops?: string[]
   pityAfter?: number
   pityTriggered?: boolean
+  /** WP-27C：本場是否該關首通（首通聲望已入帳）。 */
+  firstClear?: boolean
 }
 
 /** B7 §2.2–2.5：出征 → 12×8 手動棋盤 → 戰後結算 → 回城。全程不重整頁面。 */
@@ -115,25 +124,32 @@ export function ExpeditionView({
       patched = { ...patched, roster: { ...patched.roster, loot: nextLoot }, drops: roll.drops, pityAfter: roll.pity, pityTriggered: roll.pityTriggered }
     }
 
-    setSettled(patched)
-    onApply(patched)
-    // WP-18 聲望底座：勝場 +30；該關首通再 +60（存 localStorage，唔改存檔格式）。
+    // WP-27C：首通聲望入帳——存檔記 clearedStages，首通領 stage.prestige 一次（重複只領保底 +30）。
+    // 舊 localStorage 紀錄先併入，老玩家唔會因換存檔格式而重複領首通。
     if (result.report.outcome === "win") {
-      let first = false
+      let legacy: string[] = []
       try {
-        const key = "mogong.stages.cleared.v1"
-        const cleared = new Set<string>(JSON.parse(window.localStorage.getItem(key) ?? "[]") as string[])
-        first = !cleared.has(stage.id)
-        if (first) {
-          cleared.add(stage.id)
-          window.localStorage.setItem(key, JSON.stringify([...cleared]))
-        }
+        const parsed: unknown = JSON.parse(window.localStorage.getItem(LEGACY_CLEARED_KEY) ?? "[]")
+        legacy = Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : []
       } catch {
-        first = false
+        legacy = []
       }
-      const gained = STAGE_WIN_PRESTIGE + (first ? STAGE_FIRST_CLEAR_PRESTIGE : 0)
+      const merged = mergeLegacyCleared(patched.roster, legacy)
+      const marked = markStageCleared(merged, stage.id)
+      patched = { ...patched, roster: marked.roster, firstClear: marked.first }
+      try {
+        window.localStorage.setItem(LEGACY_CLEARED_KEY, JSON.stringify(marked.roster.clearedStages ?? []))
+      } catch {
+        // 私隱模式失敗時以存檔為準，唔阻撓結算。
+      }
+      const gained = stagePrestigeGain(stage, marked.first)
+      setSettled(patched)
+      onApply(patched)
       addPrestige(gained)
-      onLog(`聲望 +${gained}${first ? "（首通）" : ""}`)
+      onLog(`聲望 +${gained}${marked.first ? "（首通）" : ""}`)
+    } else {
+      setSettled(patched)
+      onApply(patched)
     }
     onLog(`出征 ${stage.name}：${result.report.outcome === "win" ? "大勝" : result.report.outcome === "retreat" ? "撤退" : "敗退"}`)
   }
@@ -188,7 +204,7 @@ export function ExpeditionView({
             boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
           }}
         >
-          首通聲望 +{stage.prestige ?? 0}
+          首通聲望 +{firstClearPrestigeOf(stage)}
         </span>
         <span style={{ color: STYLE.textMuted, fontSize: 12 }}>
           出戰 {built.deployed.map((slot) => `${slot.unit} ${slot.count}`).join("｜") || "無"}　敵兵{" "}
@@ -310,6 +326,9 @@ function SettlementPanel({
           回兵 {report.returned}　損失 {report.lost}　民心 {Math.round(report.moraleFrom)} → {report.moraleTo}
         </p>
         <p style={{ margin: "6px 0 0", fontSize: 12 }}>刀幣：{before.coin} → {Math.floor(settled.internal.resources.coin)}</p>
+        <p data-ui-id="settle_prestige" style={{ margin: "2px 0 0", fontSize: 12, color: settled.firstClear ? STYLE.gold : STYLE.textMuted }}>
+          {settled.firstClear ? `首通聲望 +${firstClearPrestigeOf(stage)}（已入帳）` : "重複通關：只計保底聲望 +30"}
+        </p>
       </div>
       <div data-ui-id="settle_drops" style={{ minWidth: 300 }}>
         <p style={{ margin: 0, color: STYLE.gold, fontSize: 12 }}>
