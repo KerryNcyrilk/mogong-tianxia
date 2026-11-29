@@ -731,6 +731,16 @@ export function CityScreen() {
   const activeGeneral = roster.generals.find((item) => item.id === roster.activeId) ?? roster.generals[0]
   const activeSix = activeGeneral ? stats2009(activeGeneral, GENERAL_CONFIG) : null
   const commandCaps = activeSix ? commandCapByUnit(activeSix.cmd) : null
+  // WP-29：左下角 4 格頭像槽資料（前 4 位武將）。
+  const leftGenerals = roster.generals.slice(0, 4).map((row) => ({
+    id: row.id,
+    name: row.name,
+    level: row.level,
+    pct: expPct(row, GENERAL_CONFIG),
+    status: roster.training?.[row.id] ? "修煉中" : row.id === roster.activeId ? "在陣" : "閒置",
+    archetype: row.archetype,
+    tier: row.tier75 ?? null,
+  }))
   const generalView = activeGeneral && activeSix
     ? {
         name: activeGeneral.name,
@@ -822,6 +832,26 @@ export function CityScreen() {
       closeModals()
       setScenicKind("shrine")
       notify("寶塔 · 登塔試煉")
+      return
+    }
+    if (message === "MOCK_招賢") {
+      closeModals()
+      setTavernOpen(true)
+      notify("酒館 · 招賢納士")
+      return
+    }
+    if (message === "MOCK_徵兵營") {
+      closeModals()
+      setBarrackOpen(true)
+      notify("徵兵營 · 補充兵力")
+      return
+    }
+    if (message.startsWith("MOCK_選將:")) {
+      const id = message.slice("MOCK_選將:".length)
+      if (rosterRef.current.generals.some((row) => row.id === id)) {
+        patchRoster((row) => ({ ...row, activeId: id }))
+        notify("已切換檢視武將")
+      }
       return
     }
     if (message.startsWith("MOCK_升級:")) {
@@ -1013,6 +1043,8 @@ export function CityScreen() {
               taxLabel={rate.label}
               general={generalView}
               troops={troopView}
+              generals={leftGenerals}
+              activeId={roster.activeId}
             />
           </div>
         </div>
@@ -1073,6 +1105,8 @@ export function CityScreen() {
                   taxLabel={rate.label}
                   general={generalView}
                   troops={troopView}
+                  generals={leftGenerals}
+                  activeId={roster.activeId}
                 />
               </div>
             </div>
