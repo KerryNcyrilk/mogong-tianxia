@@ -135,12 +135,12 @@ export const fieldSprites: Record<FieldId, ArtSprite> = {
   qinying: sprite("field.qinying", "/art/fields/qinying_bg.jpg", 1536, 1024, "jpg", "秦營"),
   hangu: sprite("field.hangu", "/art/fields/hangu_bg.jpg", 1536, 1024, "jpg", "函谷關隘"),
   xianyang: sprite("field.xianyang", "/art/fields/xianyang_bg.jpg", 1536, 1024, "jpg", "咸陽宮庭"),
-  // WP-27A：S6–S10 先借既有地貌（B3／27B 交付正式新圖後只改 src，不動 id）。
-  linzi: sprite("field.linzi", "/art/fields/qinying_bg.jpg", 1536, 1024, "jpg", "臨淄書院（暫借秦營）"),
-  chuishui: sprite("field.chuishui", "/art/fields/shankou_bg.jpg", 1536, 1024, "jpg", "垂沙水寨（暫借山口）"),
-  queu: sprite("field.queu", "/art/fields/hangu_bg.jpg", 1536, 1024, "jpg", "閼與奇襲（暫借函谷）"),
-  julu: sprite("field.julu", "/art/fields/yecun_bg.jpg", 1536, 1024, "jpg", "巨鹿堅城（暫借野村）"),
-  moshou: sprite("field.moshou", "/art/fields/xianyang_bg.jpg", 1536, 1024, "jpg", "墨守咸陽（暫借咸陽宮）"),
+  // WP-27B：S6–S10 正式地貌（1546×1024 統一裁切，水墨紙本）。
+  linzi: sprite("field.linzi", "/art/fields/linzi_bg.jpg", 1536, 1024, "jpg", "臨淄書院"),
+  chuishui: sprite("field.chuishui", "/art/fields/chuishui_bg.jpg", 1536, 1024, "jpg", "垂沙水寨"),
+  queu: sprite("field.queu", "/art/fields/queu_bg.jpg", 1536, 1024, "jpg", "閼與奇襲"),
+  julu: sprite("field.julu", "/art/fields/julu_bg.jpg", 1536, 1024, "jpg", "巨鹿堅城"),
+  moshou: sprite("field.moshou", "/art/fields/moshou_bg.jpg", 1536, 1024, "jpg", "墨守咸陽"),
 }
 
 /** 五關敵將立繪（768×1024，供關卡演出／Boss 條用）。 */
@@ -150,12 +150,12 @@ export const bossSprites: Record<FieldId, ArtSprite> = {
   qinying: sprite("boss.qinying", "/art/sprites/boss_qinying.webp", 768, 1024, "webp", "秦營主帥"),
   hangu: sprite("boss.hangu", "/art/sprites/boss_hangu.webp", 768, 1024, "webp", "函谷關守"),
   xianyang: sprite("boss.xianyang", "/art/sprites/boss_xianyang.webp", 768, 1024, "webp", "咸陽宮衛"),
-  // WP-27A：S6–S10 敵將立繪暫借既有五張，27B 交付正式立繪後換 src。
-  linzi: sprite("boss.linzi", "/art/sprites/boss_qinying.webp", 768, 1024, "webp", "田單（暫借秦營主帥）"),
-  chuishui: sprite("boss.chuishui", "/art/sprites/boss_shankou.webp", 768, 1024, "webp", "莊蹻（暫借山口守將）"),
-  queu: sprite("boss.queu", "/art/sprites/boss_hangu.webp", 768, 1024, "webp", "趙奢（暫借函谷關守）"),
-  julu: sprite("boss.julu", "/art/sprites/boss_yecun.webp", 768, 1024, "webp", "王翦（暫借野村守將）"),
-  moshou: sprite("boss.moshou", "/art/sprites/boss_xianyang.webp", 768, 1024, "webp", "嬴政親衛（暫借咸陽宮衛）"),
+  // WP-27B：S6–S10 敵將正式立繪（768×1024 透明 WebP，alpha bbox 貼底）。
+  linzi: sprite("boss.linzi", "/art/sprites/boss_linzi.webp", 768, 1024, "webp", "田單"),
+  chuishui: sprite("boss.chuishui", "/art/sprites/boss_chuishui.webp", 768, 1024, "webp", "莊蹻"),
+  queu: sprite("boss.queu", "/art/sprites/boss_queu.webp", 768, 1024, "webp", "趙奢"),
+  julu: sprite("boss.julu", "/art/sprites/boss_julu.webp", 768, 1024, "webp", "王翦"),
+  moshou: sprite("boss.moshou", "/art/sprites/boss_moshou.webp", 768, 1024, "webp", "嬴政親衛"),
 }
 
 /** 棋盤實際要載入的精靈（不預載 Boss，避免首屏多拉 400KB）；只按當前關卡載入該張地貌。 */
