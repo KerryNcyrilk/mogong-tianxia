@@ -1,6 +1,6 @@
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture, TilingSprite } from "pixi.js"
 import { useEffect, useRef, useState } from "react"
-import { allArtSlots, allySprites, artManifest, artTheme, boardTile, combatSpriteSlots, fieldSprites, foeSprites, type FieldId } from "../art/manifest.ts"
+import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprites, combatSpriteSlots, fieldSprites, foeSprites, overlaySprites, type FieldId } from "../art/manifest.ts"
 import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS } from "../combat/grid.ts"
 import type { Squad } from "../combat/types.ts"
@@ -57,7 +57,7 @@ export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, atta
       .then(async () => {
         const loaded = new Map<string, Texture>()
         await Promise.all(
-          [...allArtSlots(), ...combatSpriteSlots(field), boardTile]
+          [...allArtSlots(), ...combatSpriteSlots(field), boardTile, ...Object.values(overlaySprites), ...Object.values(chromeSprites)]
             .map(async (entry) => {
             try {
               loaded.set(entry.key, await Assets.load<Texture>(entry.src))
@@ -197,17 +197,41 @@ function paint(
   world.addChild(grid)
 
   if (moveCells || attackCells) {
-    const layer = new Graphics()
+    const layer = new Container()
+    const fallback = new Graphics()
+    const moveTexture = textures.get(overlaySprites.rangeMove.key)
     for (const key of moveCells ?? []) {
       const [mx, my] = key.split(",").map(Number)
       if (mx == null || my == null) continue
-      layer.rect(PAD + mx * CELL + 3, PAD + my * CELL + 3, CELL - 6, CELL - 6).stroke({ width: 2, color: 0x8a6a32 })
+      if (moveTexture) {
+        const node = new Sprite(moveTexture)
+        node.x = PAD + mx * CELL
+        node.y = PAD + my * CELL
+        node.width = CELL
+        node.height = CELL
+        node.alpha = 0.92
+        layer.addChild(node)
+      } else {
+        fallback.rect(PAD + mx * CELL + 3, PAD + my * CELL + 3, CELL - 6, CELL - 6).stroke({ width: 2, color: 0x8a6a32 })
+      }
     }
+    const attackTexture = textures.get(overlaySprites.rangeAttack.key)
     for (const key of attackCells ?? []) {
       const [ax, ay] = key.split(",").map(Number)
       if (ax == null || ay == null) continue
-      layer.rect(PAD + ax * CELL + 3, PAD + ay * CELL + 3, CELL - 6, CELL - 6).stroke({ width: 2, color: 0x7c312c })
+      if (attackTexture) {
+        const node = new Sprite(attackTexture)
+        node.x = PAD + ax * CELL
+        node.y = PAD + ay * CELL
+        node.width = CELL
+        node.height = CELL
+        node.alpha = 0.92
+        layer.addChild(node)
+      } else {
+        fallback.rect(PAD + ax * CELL + 3, PAD + ay * CELL + 3, CELL - 6, CELL - 6).stroke({ width: 2, color: 0x7c312c })
+      }
     }
+    layer.addChildAt(fallback, 0)
     world.addChild(layer)
   }
 
@@ -216,9 +240,20 @@ function paint(
     const cx = PAD + squad.x * CELL + CELL / 2
     const cy = PAD + squad.y * CELL + CELL / 2
     if (squad.id === highlightId) {
-      const mark = new Graphics()
-      mark.rect(cx - CELL / 2 + 4, cy - CELL / 2 + 4, CELL - 8, CELL - 8).stroke({ width: 2, color: 0x8a6a32 })
-      world.addChild(mark)
+      const ov = squad.side === "attacker" ? overlaySprites.selectAlly : overlaySprites.selectFoe
+      const ovTexture = textures.get(ov.key)
+      if (ovTexture) {
+        const halo = new Sprite(ovTexture)
+        halo.x = PAD + squad.x * CELL
+        halo.y = PAD + squad.y * CELL
+        halo.width = CELL
+        halo.height = CELL
+        world.addChild(halo)
+      } else {
+        const mark = new Graphics()
+        mark.rect(cx - CELL / 2 + 4, cy - CELL / 2 + 4, CELL - 8, CELL - 8).stroke({ width: 2, color: 0x8a6a32 })
+        world.addChild(mark)
+      }
     }
     if (squad.general) {
       const auraSlot = artManifest.markers.generalAura
@@ -267,7 +302,7 @@ function paint(
     pip.circle(cx + 20, feetY - 8, 4).fill(Number.parseInt(side.slice(1), 16))
     world.addChild(pip)
 
-    const hpSlot = artManifest.chrome.hp
+    const hpSlot = chromeSprites.hp
     const hpTexture = textures.get(hpSlot.key)
     const ratio = squad.maxHp > 0 ? Math.max(0, Math.min(1, squad.hp / squad.maxHp)) : 0
     if (hpTexture) {
