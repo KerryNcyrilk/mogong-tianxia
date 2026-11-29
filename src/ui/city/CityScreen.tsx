@@ -705,6 +705,9 @@ export function CityScreen() {
 
   // 版面：寬 ≥ 900 用橫向版（左欄 276＋底欄 70）；窄屏地圖鋪滿、左欄收抽屜、底欄兩排。
   const { compact, scale, leftW, barH, mapW, mapH, drawerScale } = cityFrame(vw, vh)
+  // 任何彈窗開住時，入口掣一律讓位（唔好浮在彈窗上面擋住左上角）。
+  const anyModalOpen =
+    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null
   /**
    * HUD 內層永遠用 1280 座標再靠 transform:scale 放大。
    * 之前 vh>950 揀 1920 檔（本身已 ×1.5），落入 276×720 的縮放框就變 2.25 倍，
@@ -758,6 +761,27 @@ export function CityScreen() {
                 boxShadow: `4px 0 10px ${STYLE.border}`,
               }}
             >
+              <button
+                type="button"
+                data-ui-id="city_left_close"
+                onClick={() => setLeftOpen(false)}
+                style={{
+                  position: "absolute",
+                  right: 4,
+                  top: 4,
+                  zIndex: 1,
+                  background: STYLE.border,
+                  color: STYLE.gold,
+                  border: `1px solid ${STYLE.gold}`,
+                  fontFamily: STYLE.fontTitle,
+                  fontSize: 12,
+                  lineHeight: 1,
+                  padding: "6px 9px",
+                  cursor: "pointer",
+                }}
+              >
+                收起
+              </button>
               <div style={{ position: "absolute", left: 0, top: 0, width: 276, height: 720, transform: `scale(${drawerScale})`, transformOrigin: "0 0" }}>
                 <LeftPanel
                   profile={profile}
@@ -773,27 +797,30 @@ export function CityScreen() {
               </div>
             </div>
           ) : null}
-          <button
-            type="button"
-            data-ui-id="city_left_toggle"
-            onClick={() => setLeftOpen(true)}
-            style={{
-              position: "absolute",
-              left: 8,
-              top: 8,
-              zIndex: 26,
-              background: STYLE.panel,
-              color: STYLE.gold,
-              border: `1px solid ${STYLE.gold}`,
-              fontFamily: STYLE.fontTitle,
-              fontSize: 13,
-              lineHeight: 1,
-              padding: "9px 12px",
-              cursor: "pointer",
-            }}
-          >
-            內政
-          </button>
+          {!leftOpen && !anyModalOpen ? (
+            <button
+              type="button"
+              data-ui-id="city_left_toggle"
+              onClick={() => setLeftOpen(true)}
+              style={{
+                position: "absolute",
+                left: 8,
+                top: 8,
+                zIndex: 60,
+                background: STYLE.panel,
+                color: STYLE.gold,
+                border: `2px solid ${STYLE.gold}`,
+                boxShadow: `inset 0 0 0 2px ${STYLE.border}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: 14,
+                lineHeight: 1,
+                padding: "10px 14px",
+                cursor: "pointer",
+              }}
+            >
+              內政
+            </button>
+          ) : null}
         </>
       ) : null}
       <div style={{ position: "absolute", left: leftW, top: 0, width: mapW, height: mapH, overflow: "hidden" }}>
@@ -1042,6 +1069,11 @@ export function CityScreen() {
         {compact ? (
           <CompactBar
             onAction={(message) => {
+              if (message === "MOCK_內政") {
+                closeModals()
+                setLeftOpen(true)
+                return
+              }
               if (message === "MOCK_建築") {
                 openUpgrade("house")
                 return
@@ -1435,6 +1467,7 @@ export function CityScreen() {
 function CompactBar({ onAction }: { onAction: (message: string) => void }) {
   const rows: readonly (readonly { label: string; message: string }[])[] = [
     [
+      { label: "內政", message: "MOCK_內政" },
       { label: "任務", message: "MOCK_任務" },
       { label: "建築", message: "MOCK_建築" },
       { label: "聯盟", message: "MOCK_聯盟" },
@@ -1442,6 +1475,7 @@ function CompactBar({ onAction }: { onAction: (message: string) => void }) {
       { label: "師徒", message: "MOCK_師徒" },
     ],
     [
+      { label: "武將", message: "MOCK_技能" },
       { label: "組隊", message: "MOCK_組隊" },
       { label: "論壇", message: "MOCK_論壇" },
       { label: "幫助", message: "MOCK_幫助" },
