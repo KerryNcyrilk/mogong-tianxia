@@ -93,6 +93,14 @@ export interface RosterState {
   gear?: Record<string, GearRow>
   /** WP-27C：已首通關卡 id（首通聲望只領一次；舊存檔缺欄即補空陣列）。 */
   clearedStages?: string[]
+  /** WP-28A：書院科技等級（techId → 0–5）。 */
+  tech?: Record<string, number>
+  /** WP-28A：裝備強化等級（loot uid → 0–10）。 */
+  forge?: Record<string, number>
+  /** WP-28A：強化祝福值（loot uid → 0–100）。 */
+  bless?: Record<string, number>
+  /** WP-28A：精鐵碎片（定向鍛造材料）。 */
+  shards?: number
 }
 
 /** 行囊一件：uid 保證同款多件可分辨。 */
