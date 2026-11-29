@@ -1,4 +1,5 @@
 import type { GeneralConfig, GeneralRecord, GeneralStats, RosterState, SkillDef } from "./types.ts"
+import { ensureLoot, emptyGearRow, gearBonusOf } from "../engine/lootTable.ts"
 import { commandCapByUnit, general2009Of, stats2009, totalCommandCap } from "../config/generals2009.ts"
 
 
@@ -111,6 +112,9 @@ export function createRoster(config: GeneralConfig, now = Date.now()): RosterSta
     spirit: {},
     training: {},
     grid: Array.from({ length: GRID_CELLS }, () => null),
+    // WP-21B：開局行囊空、保底 0、四格全空。
+    loot: { items: [], pity: 0, counter: 0, seq: 0 },
+    gear: starter ? { [starter.id]: emptyGearRow() } : {},
   }
 }
 
@@ -265,7 +269,8 @@ export function battleGeneral(
 ): BattleGeneral | null {
   const record = state.generals.find((item) => item.id === id)
   if (!record) return null
-  const six = general2009Of(record, config)
+  // WP-21B：四格裝備加成匯入戰場六維（與校場同一口徑）。
+  const six = general2009Of(record, config, gearBonusOf(state, record.id))
   void skillIds
   const spiritMax = six.spiritMax
   const rawSpirit = state.spirit?.[record.id]
@@ -421,7 +426,7 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
   const activeId = asString(body.activeId)
   const tavern = asRecord(body.tavern)
 
-  return {
+  const result: RosterState = {
     ...merged,
     schema: SAVE_VERSION,
     generals: finalGenerals,
@@ -437,6 +442,8 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     training: asRecord(body.training) ? (body.training as Record<string, number>) : {},
     clock: asNumber(body.clock, merged.clock),
   }
+  // WP-21B：舊存檔（無 loot／gear 欄）自動遷移補齊，schema 版本不變。
+  return ensureLoot(result)
 }
 
 export function save(state: RosterState, storage: Pick<Storage, "setItem"> = localStorage): void {

@@ -83,6 +83,35 @@ export interface RosterState {
   training?: Record<string, number>
   /** WP-20b：校場 12×8 開局站位（96 格，武將 id 或 null）。 */
   grid?: (string | null)[]
+  /** WP-21B：行囊（掉落裝備）、20 場保底計數與 uid 序號。 */
+  loot?: LootBag
+  /** WP-21B：武將四格穿戴（與舊 `equip` 三格互不干擾，eid 指 E01–E30）。 */
+  gear?: Record<string, GearRow>
+}
+
+/** 行囊一件：uid 保證同款多件可分辨。 */
+export interface LootItem {
+  uid: string
+  eid: string
+}
+
+/** WP-21B 行囊狀態。 */
+export interface LootBag {
+  items: LootItem[]
+  /** 連續未出金以上場數（20 保底）。 */
+  pity: number
+  /** 累計出戰場數（顯示用）。 */
+  counter: number
+  /** uid 序號，遞增不重用。 */
+  seq: number
+}
+
+/** 四格穿戴（eid 或 null）。 */
+export interface GearRow {
+  weapon: string | null
+  armor: string | null
+  book: string | null
+  mount: string | null
 }
 
 export interface GeneralStats {

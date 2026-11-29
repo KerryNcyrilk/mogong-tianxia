@@ -3,8 +3,11 @@ import { STYLE } from "./tokens.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, formationSummary, statsOf, troopRows } from "../../general/engine.ts"
 import { STAT_LABEL, commandCapByUnit, skillsFor, stats2009, totalCommandCap } from "../../config/generals2009.ts"
+import { frameOf } from "../../art/items.ts"
+import { GEAR_SLOTS, SLOT_LABEL, TIER_LABEL, gearOf, salvageOf, type GearSlot } from "../../config/equipment30.ts"
+import { gearBonusOf, gearRowOf, lootOf, pityLabel } from "../../engine/lootTable.ts"
 
-type Tab = "roster" | "tavern" | "formation" | "equip"
+type Tab = "roster" | "tavern" | "formation" | "equip" | "loot"
 
 const box: CSSProperties = {
   background: STYLE.panel,
@@ -33,6 +36,9 @@ export function GeneralPanel({
   onRecruit,
   onEquip,
   onSlot,
+  onWear,
+  onTakeOff,
+  onSalvage,
 }: {
   roster: RosterState
   config: GeneralConfig
@@ -42,6 +48,10 @@ export function GeneralPanel({
   onRecruit: (id: string) => void
   onEquip: (itemId: string) => void
   onSlot: (index: number, id: string | null, unit: string | null, count: number) => void
+  /** WP-21B：行囊穿戴／卸下／一鍵分解白綠。 */
+  onWear?: (generalId: string, eid: string) => void
+  onTakeOff?: (generalId: string, slot: GearSlot) => void
+  onSalvage?: () => void
 }) {
   const [tab, setTab] = useState<Tab>("roster")
   const active = roster.generals.find((item) => item.id === roster.activeId) ?? roster.generals[0]
@@ -70,6 +80,7 @@ export function GeneralPanel({
             ["tavern", "酒館"],
             ["formation", "編隊"],
             ["equip", "裝備"],
+            ["loot", "行囊"],
           ] as const).map(([id, label]) => (
             <button key={id} type="button" onClick={() => setTab(id)} style={{ ...btn, background: tab === id ? STYLE.gold : STYLE.panelRaise, color: tab === id ? STYLE.border : STYLE.text }}>
               {label}
@@ -110,7 +121,7 @@ export function GeneralPanel({
                 </p>
                 <p data-ui-id="general_six" style={{ margin: "4px 0", color: STYLE.border }}>
                   {(() => {
-                    const six = stats2009(active, config)
+                    const six = stats2009(active, config, gearBonusOf(roster, active.id))
                     const caps = commandCapByUnit(six.cmd)
                     return `${six.tier.label}階 ${six.system === "brawler" ? "猛將" : "智將"}　${(Object.keys(STAT_LABEL) as (keyof typeof STAT_LABEL)[]).map((key) => `${STAT_LABEL[key]} ${six[key]}`).join("　")}　總帶兵 ${totalCommandCap(six.cmd)}（步 ${caps.blade}／騎 ${caps.cavalry}／學 ${caps.scholar}／獸 ${caps.beast}）`
                   })()}
@@ -158,6 +169,106 @@ export function GeneralPanel({
               </div>
             ))}
           {roster.tavern.offers.length === 0 ? <p style={{ margin: 0, color: STYLE.textMuted }}>今日已無新面孔，明日再來。</p> : null}
+        </div>
+      ) : null}
+
+      {tab === "loot" ? (
+        <div data-ui-id="loot_panel" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <div style={box}>
+            <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
+              行囊 {lootOf(roster).items.length} 件　·　金階保底 {pityLabel(lootOf(roster).pity)}
+            </p>
+            {active ? (
+              <>
+                <p style={{ margin: "0 0 4px", color: STYLE.gold }}>{active.name}　四格（同部位自動換裝）</p>
+                {GEAR_SLOTS.map((slot) => {
+                  const eid = gearRowOf(roster, active.id)[slot]
+                  const gear = gearOf(eid)
+                  return (
+                    <div key={slot} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                      <span style={{ width: 52, color: STYLE.textMuted }}>{SLOT_LABEL[slot]}</span>
+                      {gear ? (
+                        <>
+                          <span style={{ position: "relative", width: 28, height: 28, flex: "0 0 auto" }}>
+                            <img src={gear.art.src} width={28} height={28} alt={gear.name} style={{ display: "block", position: "absolute", inset: 0 }} />
+                            <img src={frameOf(gear.tier).src} width={28} height={28} alt="" style={{ display: "block", position: "absolute", inset: 0 }} />
+                          </span>
+                          <span style={{ flex: 1, minWidth: 0 }} data-ui-id={`gear_worn_${slot}`}>
+                            {gear.name}
+                            <span style={{ color: STYLE.textMuted }}>（{TIER_LABEL[gear.tier]}）</span>
+                          </span>
+                          <button type="button" data-ui-id={`gear_takeoff_${slot}`} onClick={() => onTakeOff?.(active.id, slot)} style={btn}>
+                            卸下
+                          </button>
+                        </>
+                      ) : (
+                        <span style={{ color: STYLE.textMuted }}>—　空</span>
+                      )}
+                    </div>
+                  )
+                })}
+                <p style={{ margin: "6px 0 0", color: STYLE.border, fontSize: 12 }}>
+                  裝備六維　
+                  {(() => {
+                    const bonus = gearBonusOf(roster, active.id)
+                    return (Object.keys(bonus) as (keyof typeof bonus)[]).map((key) => `${STAT_LABEL[key as keyof typeof STAT_LABEL]} ${bonus[key] >= 0 ? "+" : ""}${bonus[key]}`).join("　")
+                  })()}
+                </p>
+              </>
+            ) : null}
+          </div>
+          <div style={box}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+              <p style={{ margin: 0, color: STYLE.textMuted }}>掉落裝備（金以上保底 20 場）</p>
+              <button type="button" data-ui-id="loot_salvage" onClick={() => onSalvage?.()} style={{ ...btn, marginLeft: "auto" }}>
+                一鍵分解白／綠
+              </button>
+            </div>
+            {lootOf(roster).items.length === 0 ? (
+              <p style={{ margin: 0, color: STYLE.textMuted }}>行囊空空。出征勝場即有機會掉落。</p>
+            ) : (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {lootOf(roster).items.map((item) => {
+                  const gear = gearOf(item.eid)
+                  if (!gear) return null
+                  const salvage = salvageOf(item.eid)
+                  return (
+                    <div
+                      key={item.uid}
+                      data-ui-id={`loot_item_${item.uid}`}
+                      style={{ width: 108, display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}
+                    >
+                      <span style={{ position: "relative", width: 48, height: 48 }}>
+                        <img src={gear.art.src} width={48} height={48} alt={gear.name} style={{ display: "block", position: "absolute", inset: 0 }} />
+                        <img src={frameOf(gear.tier).src} width={48} height={48} alt="" style={{ display: "block", position: "absolute", inset: 0 }} />
+                      </span>
+                      <span style={{ fontSize: 11, textAlign: "center", lineHeight: 1.3 }}>
+                        {gear.name}
+                        <br />
+                        <span style={{ color: STYLE.textMuted }}>
+                          {TIER_LABEL[gear.tier]}·{SLOT_LABEL[gear.slot]}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        data-ui-id={`loot_wear_${item.uid}`}
+                        disabled={!active}
+                        title={active ? `穿到 ${active.name}` : "先選一名武將"}
+                        onClick={() => active && onWear?.(active.id, item.eid)}
+                        style={{ ...btn, padding: "3px 6px", fontSize: 11 }}
+                      >
+                        穿戴
+                      </button>
+                      <span style={{ fontSize: 10, color: STYLE.textMuted }} data-ui-id={`loot_salvage_hint_${item.uid}`}>
+                        分解 幣{salvage.coin}／鐵{salvage.iron}
+                        {salvage.shard > 0 ? `／碎${salvage.shard}` : ""}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         </div>
       ) : null}
 
