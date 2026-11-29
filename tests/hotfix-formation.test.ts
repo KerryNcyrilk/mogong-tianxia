@@ -185,3 +185,23 @@ describe("HOTFIX-FORMATION-SYMPTOM：校場點擊鏈路", () => {
     expect(drill).toContain("點一下撤回")
   })
 })
+
+/** 「內政」入口被頂部 HUD 蓋住撳唔到：三路可達都要守住。 */
+describe("HOTFIX-LEFT-ENTRY：內政入口必可撳", () => {
+  const screen = readFileSync(new URL("../src/ui/city/CityScreen.tsx", import.meta.url), "utf8")
+
+  test("左上角入口層級要壓過一切 HUD（≥60），彈窗開住時讓位", () => {
+    expect(screen).toContain("zIndex: 60")
+    expect(screen).toContain("!leftOpen && !anyModalOpen")
+    expect(screen).toContain("const anyModalOpen =")
+  })
+
+  test("抽屜自己帶收起掣，唔靠點空白遮罩", () => {
+    expect(screen).toContain("data-ui-id=\"city_left_close\"")
+  })
+
+  test("窄屏底欄有常駐「內政」入口（唔受 HUD 遮擋）", () => {
+    expect(screen).toContain('{ label: "內政", message: "MOCK_內政" }')
+    expect(screen).toContain('if (message === "MOCK_內政") {')
+  })
+})
