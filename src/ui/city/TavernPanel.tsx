@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
+import { Portrait } from "./Portrait.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, statsOf } from "../../general/engine.ts"
 import { stats2009, type GeneralTier } from "../../config/generals2009.ts"
@@ -128,6 +129,7 @@ export function TavernPanel({
                 data-ui-id={`tavern_offer_${id}`}
                 style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4, paddingLeft: 6, borderLeft: `3px solid ${color}` }}
               >
+                <Portrait id={id} system={system} tier={entry ? six!.tier.id : named!.tier} size={40} />
                 <span>
                   {name}　<span style={{ color }}>{label}</span>　{system === "brawler" || system === "commander" ? "猛將" : "智將"}　攻{stats.atk} 防{stats.def} 智{stats.int} 精{stats.spi} 速{stats.spd} 統{stats.cmd}
                   {named ? <span style={{ color: STYLE.textMuted }}>　（{named.state}·{named.title}）</span> : null}
@@ -171,6 +173,7 @@ export function TavernPanel({
           const stat = statsOf(item, config)
           return (
             <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <Portrait id={item.id} system={item.archetype ?? "brawler"} tier={six.tier.id} size={32} />
               <button
                 type="button"
                 onClick={() => setSelected(item.id)}
