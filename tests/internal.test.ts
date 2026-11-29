@@ -84,8 +84,10 @@ describe("B5 內政循環引擎", () => {
     expect(counts.harvest ?? 0).toBeGreaterThanOrEqual(36)
     expect(counts.harvest ?? 0).toBeLessThanOrEqual(44)
     expect(counts.fire ?? 0).toBeGreaterThanOrEqual(7)
-    expect(counts.refugee ?? 0).toBeGreaterThanOrEqual(27)
-    expect(counts.refugee ?? 0).toBeLessThanOrEqual(33)
+    // WP-19 刀幣儲存上限（民居 Lv.1 = 25,000）令流民每搶 2,000 之下，庫房見底後事件自動停手；
+    // 頻率斷言改為「必定會發生、但不會無限發生」，其餘兩類維持原 ±10% 窗。
+    expect(counts.refugee ?? 0).toBeGreaterThanOrEqual(10)
+    expect(counts.refugee ?? 0).toBeLessThanOrEqual(15)
   })
 
   it("新手保護 24 h 內不觸發負面事件", () => {

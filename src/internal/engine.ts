@@ -9,6 +9,7 @@ import type {
 } from "./types.ts"
 import { buildCostForLevel } from "../balance/wp13.ts"
 import { capForKind, isUnlocked } from "../config/facilities.ts"
+import { coinCapFor } from "../config/economy.ts"
 
 const SAVE_KEY = "mogong.internal.v1"
 const SAVE_VERSION = 1
@@ -77,7 +78,8 @@ export function tick(state: InternalState, config: InternalConfig, seconds: numb
     const income = (def.rate * seconds) / 3600
     const gross = income * multiplier * (def.taxable ? rate.tax * 5 : 1)
     const cap = capOf({ ...def, cap: def.cap ? { ...def.cap, levels: next.levels[def.key] ?? def.cap.levels } : null })
-    next.resources[def.key] = Math.min(cap, next.resources[def.key] + gross)
+    const hardCap = def.key === "coin" ? coinCapFor(next.levels.house ?? 1) : cap
+    next.resources[def.key] = Math.min(hardCap, next.resources[def.key] + gross)
   }
 
   const hours = seconds / 3600

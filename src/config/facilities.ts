@@ -57,7 +57,8 @@ export function capFor(id: string, govLevel: number): number {
       // WP-18B：開局官府 Lv.1 時 +2 打底，避免落成即封頂。
       return Math.min(25, gov * 2 + 2)
     case "military":
-      return Math.min(20, Math.floor(gov * 1.5))
+      // WP-19：開局 +1 打底（校場／北門城牆 Lv.1 即可升一級）。
+      return Math.min(20, Math.floor(gov * 1.5) + 1)
     case "special":
       return Math.min(def.maxLevel, gov)
   }
@@ -119,7 +120,7 @@ export function govUnlockTable(): GovUnlockRow[] {
       caps: {
         resource: Math.min(30, level * 3),
         population: Math.min(25, level * 2 + 2),
-        military: Math.min(20, Math.floor(level * 1.5)),
+        military: Math.min(20, Math.floor(level * 1.5) + 1),
         special: Math.min(15, level),
       },
     })
@@ -146,7 +147,7 @@ export function exportFacilitiesConfig(): Record<string, unknown> {
     govMaxLevel: GOV_MAX_LEVEL,
     prestige: { upgradePerLevel: 4, stageWin: STAGE_WIN_PRESTIGE, stageFirstClear: STAGE_FIRST_CLEAR_PRESTIGE },
     production: { formula: "base×(1+0.35×(Lv−1)+0.02×(Lv−1)²)", lv1: { food: 120, wood: 120, iron: 80, stone: 80 } },
-    caps: { resource: "min(30, 官府×3)", population: "min(25, 官府×2+2)", military: "min(20, floor(官府×1.5))", special: "官府Lv" },
+    caps: { resource: "min(30, 官府×3)", population: "min(25, 官府×2+2)", military: "min(20, floor(官府×1.5)+1)", special: "官府Lv" },
     facilities: FACILITIES.map((item) => ({
       ...item,
       capAtGov15: capFor(item.id, GOV_MAX_LEVEL),
@@ -231,4 +232,5 @@ export function facilityBuildings(): { kind: string; label: string; seconds: num
   }))
 }
 
-const NEW_BUILDING_KINDS = ["forest", "mine", "quarry"]
+/** WP-19：其餘 6 棟（酒館／池塘／工坊／亭院／馬廐／寶塔）＋北門城牆亦併入，全部可真升級。 */
+const NEW_BUILDING_KINDS = ["forest", "mine", "quarry", "tavern", "pond", "workshop", "pavilion", "stable", "shrine", "gate_n"]
