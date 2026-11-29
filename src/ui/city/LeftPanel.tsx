@@ -22,6 +22,7 @@ export function LeftPanel({
   log,
   onAction,
   resources,
+  prestige,
   morale,
   taxLabel,
   general,
@@ -31,6 +32,8 @@ export function LeftPanel({
   log: string
   onAction: (message: string) => void
   resources?: Record<string, { value: string; yieldText: string }>
+  /** WP-18：聲望底座實值；未接線時退回 MOCK 1280。 */
+  prestige?: number
   morale?: number
   taxLabel?: string
   general?: { name: string; level: number; expPct: number; stat: string; status: string } | null
@@ -41,7 +44,7 @@ export function LeftPanel({
   const panel = uiNode(profile, "area_left")
   const avatar = uiNode(profile, "avatar")
   const name = uiNode(profile, "monarch_name")
-  const prestige = uiNode(profile, "prestige")
+  const prestigeNode = uiNode(profile, "prestige")
   const peerage = uiNode(profile, "peerage")
   const alliance = uiNode(profile, "alliance")
   const city = uiNode(profile, "city_name")
@@ -81,8 +84,8 @@ export function LeftPanel({
         </span>
       </div>
       <p style={{ ...place(name, panel), ...textFace(name, "title"), display: "flex", alignItems: "center" }}>{MOCK_LORD.name}</p>
-      <p style={{ ...place(prestige, panel), ...textFace(prestige, "value"), display: "flex", alignItems: "center" }}>
-        {MOCK_LORD.prestige}
+      <p style={{ ...place(prestigeNode, panel), ...textFace(prestigeNode, "value"), display: "flex", alignItems: "center" }}>
+        {(prestige ?? Number(MOCK_LORD.prestige)).toLocaleString()}
       </p>
       <p style={{ ...place(peerage, panel), ...textFace(peerage, "title"), display: "flex", alignItems: "center" }}>{MOCK_LORD.peerage}</p>
       <p

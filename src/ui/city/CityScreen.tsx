@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { sysLog } from "@syslog"
 import { BottomBar } from "./BottomBar.tsx"
 import { CornerButtons } from "./CornerButtons.tsx"
@@ -17,6 +17,7 @@ import { underDevOf, underDevText } from "./actions.ts"
 import { muted as sfxMuted, setMuted, sfxBell, sfxClick, sfxHorn } from "./sfx.ts"
 import { markSaved, settleOffline, type OfflineReport } from "./persist.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
+import { addPrestige, FACILITIES, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
 import { claim, createState, enqueue, formatResource, load, moraleMultiplier, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
@@ -170,7 +171,9 @@ export function CityScreen() {
             const result = claim(next, slot.id)
             if (result.ok) {
               next = result.state
-              notify(`${slot.label} 升至 Lv.${slot.levelAtStart + 1}`)
+              const gained = upgradePrestige(slot.levelAtStart + 1)
+              addPrestige(gained)
+              notify(`${slot.label} 升至 Lv.${slot.levelAtStart + 1}　聲望 +${gained}`)
             }
           }
         }
@@ -302,6 +305,7 @@ export function CityScreen() {
   }, [])
 
   const rate = taxRate(internal, INTERNAL_CONFIG)
+  const prestige = useSyncExternalStore(subscribePrestige, readPrestige, readPrestige)
   const resourceView: Record<string, { value: string; yieldText: string }> = {}
   for (const def of INTERNAL_CONFIG.resources) {
     const cap = def.cap ? def.cap.base + def.cap.unit * (internal.levels[def.key] ?? def.cap.levels) : null
@@ -365,7 +369,17 @@ export function CityScreen() {
     if (!upgradeKind) return
     const result = enqueue(internal, INTERNAL_CONFIG, upgradeKind)
     if (!result.ok) {
-      notify(result.reason === "not-enough-resource" ? "資源不足" : result.reason === "queue-full" ? "營造隊列已滿" : "無法升級")
+      notify(
+        result.reason === "not-enough-resource"
+          ? "資源不足"
+          : result.reason === "queue-full"
+            ? "營造隊列已滿"
+            : result.reason === "max-level"
+              ? "已達當前等級上限（需先升官府）"
+              : result.reason === "locked"
+                ? "官府等級未解鎖此設施"
+                : "無法升級",
+      )
       return
     }
     setInternal(result.state)
@@ -382,9 +396,14 @@ export function CityScreen() {
       return
     }
     if (message.startsWith("MOCK_資源:")) {
+      // WP-18：四項資源設施（農田／森林／礦山／石窟）一律開真升級彈窗，睇現階→下階產出。
       const kind = message.slice("MOCK_資源:".length)
-      const name = kind === "forest" ? "森林" : "礦山"
-      notify(`${name} Lv.1 產出：${kind === "forest" ? "木材 +40／時" : "生鐵 +30／時"}（MOCK_示範）`)
+      const facility = FACILITIES.find((item) => item.id === kind)
+      if (facility?.product) {
+        openUpgrade(kind)
+        return
+      }
+      notify(underDevOf(message))
       return
     }
     if (message === "MOCK_列陣" || message === "MOCK_酒館") {
@@ -458,6 +477,7 @@ export function CityScreen() {
               log={log}
               onAction={leftAction}
               resources={resourceView}
+              prestige={prestige}
               morale={Math.round(internal.morale)}
               taxLabel={rate.label}
               general={generalView}
@@ -496,6 +516,7 @@ export function CityScreen() {
                   log={log}
                   onAction={leftAction}
                   resources={resourceView}
+                  prestige={prestige}
                   morale={Math.round(internal.morale)}
                   taxLabel={rate.label}
                   general={generalView}

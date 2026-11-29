@@ -49,7 +49,7 @@ describe("WP-09 森林熱區", () => {
     const xs = forest.polygon.map((point) => point[0])
     expect(forest.badge[0]).toBeGreaterThan(Math.min(...xs))
     expect(forest.badge[0]).toBeLessThan(Math.max(...xs))
-    expect(layout.zones).toHaveLength(15)
+    expect(layout.zones).toHaveLength(16)
   })
 })
 
@@ -68,7 +68,7 @@ describe("WP-09 手繪 Outline", () => {
     const file = JSON.parse(layoutV3Json())
     const zone = file.zones.find((item: { id: string }) => item.id === "forest")
     expect(zone.polygon).toHaveLength(3)
-    expect(file.zones).toHaveLength(15)
+    expect(file.zones).toHaveLength(16)
     expect(readCalibrator().zones.find((item) => item.id === "forest")?.polygon[0]).toEqual([300, 300])
   })
 

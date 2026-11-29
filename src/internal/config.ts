@@ -1,8 +1,19 @@
 import internalJson from "../../data/internal.json"
 import type { InternalConfig } from "./types.ts"
+import { facilityBuildings } from "../config/facilities.ts"
 
-/** The one and only tunable source: data/internal.json (B5 ruling ④). */
-export const INTERNAL_CONFIG = internalJson as unknown as InternalConfig
+/**
+ * The one and only tunable source: data/internal.json (B5 ruling ④).
+ * WP-18：森林／礦山／石窟喺 data/internal.json 冇定義，喺 src/config/facilities.ts 集中補，
+ * 運行時併入（唔改紅線檔，亦唔改 data/internal.json）。
+ */
+const BASE_CONFIG = internalJson as unknown as InternalConfig
+const EXTRA_BUILDINGS = facilityBuildings() as unknown as InternalConfig["buildings"]
+
+export const INTERNAL_CONFIG: InternalConfig = {
+  ...BASE_CONFIG,
+  buildings: [...BASE_CONFIG.buildings, ...EXTRA_BUILDINGS],
+}
 
 export function assertConfig(config: InternalConfig): void {
   if (config.schema !== 1) throw new Error("internal.json schema mismatch")

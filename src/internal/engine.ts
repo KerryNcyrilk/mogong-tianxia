@@ -8,6 +8,7 @@ import type {
   TaxRate,
 } from "./types.ts"
 import { buildCostForLevel } from "../balance/wp13.ts"
+import { capForKind, isUnlocked } from "../config/facilities.ts"
 
 const SAVE_KEY = "mogong.internal.v1"
 const SAVE_VERSION = 1
@@ -124,6 +125,10 @@ export function enqueue(
   const free = next.slots.find((slot) => slot.kind === "" || slot.status === "queued")
   if (!free) return { state, ok: false, reason: "queue-full" }
   const level = next.levels[kind] ?? 1
+  // WP-18：官府未解鎖，或已達官府聯動上限，一律唔准入隊。
+  const gov = next.levels.gov ?? 1
+  if (!isUnlocked(kind, gov)) return { state, ok: false, reason: "locked" }
+  if (level >= capForKind(kind, gov)) return { state, ok: false, reason: "max-level" }
   // WP-13：第 2 次起加價並加生鐵出口（官方表 × 倍率，見 balance/wp13.ts）。
   const cost = buildCostForLevel(building.cost as Record<string, number>, level + 1) as Partial<Record<ResourceKey, number>>
   if (!canPay(next, cost)) return { state, ok: false, reason: "not-enough-resource" }

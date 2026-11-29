@@ -4,6 +4,8 @@ import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { canPay, duration } from "../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../internal/types.ts"
 import { buildCostForLevel } from "../../balance/wp13.ts"
+import { FACILITIES, capFor, facilityLevel, productionDelta, productionPerHour, upgradeBlock } from "../../config/facilities.ts"
+
 
 function fmt(seconds: number): string {
   const h = Math.floor(seconds / 3600)
@@ -39,6 +41,10 @@ export function UpgradeDialog({
   /** 開發預覽用。官方呼叫不傳，仍走資源／隊列判斷。人口滿不是官方升級曲線。 */
   forceReason?: string | null
 }) {
+  const facility = FACILITIES.find((item) => item.id === building.kind || (building.kind === "gate" && item.id === "gate_n"))
+  const gov = facilityLevel(internal.levels, "gov")
+  const cap = facility ? capFor(facility.id, gov) : Number.POSITIVE_INFINITY
+  const capped = facility ? upgradeBlock(building.kind, internal.levels) : ""
   const level = internal.levels[building.kind] ?? 1
   const next = level + 1
   const seconds = duration(building, next)
@@ -47,7 +53,7 @@ export function UpgradeDialog({
   const building2 = internal.slots.some((slot) => slot.kind === building.kind && slot.status !== "queued")
   const queueFull = !internal.slots.some((slot) => slot.kind === "" || slot.status === "queued")
   const computed = building2 ? "同一建築已在施工" : queueFull ? "營造隊列已滿" : affordable ? "" : "資源不足"
-  const reason = forceReason ? forceReason : computed
+  const reason = forceReason ? forceReason : capped || computed
 
   return (
       <section
@@ -85,6 +91,15 @@ export function UpgradeDialog({
             關閉
           </button>
         </div>
+        {facility?.product ? (
+          <p data-ui-id="upgrade_product" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text }}>
+            {facility.label}產出：現 Lv.{level} +{productionPerHour(facility.id, level)}／時 → 下 Lv.{Math.min(next, cap)} +{productionPerHour(facility.id, Math.min(next, cap))}／時（+{productionDelta(facility.id, Math.min(next, cap))}/時）
+          </p>
+        ) : facility ? (
+          <p data-ui-id="upgrade_cap" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.textMuted }}>
+            {facility.popPerLevel ? `人口上限 +${facility.popPerLevel}／級　` : ""}等級上限 Lv.{cap}（官府 Lv.{gov} 支撐）
+          </p>
+        ) : null}
         <div style={{ marginTop: Math.round(10 * scale), borderTop: `1px solid ${STYLE.border}` }}>
           {Object.entries(cost).map(([key, amount]) => {
             const have = Math.floor(internal.resources[key as ResourceKey] ?? 0)
@@ -138,7 +153,7 @@ export function UpgradeDialog({
           {reason ? reason : `確認升級（扣 ${Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0)}）`}
         </button>
         <p style={{ margin: `${Math.round(8 * scale)}px 0 0`, fontSize: Math.round(11 * scale), color: STYLE.textMuted }}>
-          資源曲線：{INTERNAL_CONFIG.buildings.length} 類建築共用 B5 曲線；每次升級 +15% 工期。
+          資源曲線：{INTERNAL_CONFIG.buildings.length} 類建築共用 B5 曲線；每次升級 +15% 工期。上限公式見 WP-18 facilities.ts。
         </p>
       </section>
   )

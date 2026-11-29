@@ -6,6 +6,7 @@ import { V3_LAYOUT, type V3Zone } from "../../demo/cityV3.ts"
 import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibrator.ts"
 import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
 import type { InternalState } from "../../internal/types.ts"
+import { facilityLevel } from "../../config/facilities.ts"
 
 /** v3 世界層：底圖鋪滿 frame，名牌常駐，hover 以同圖裁切提亮做光暈，不再畫方框。 */
 interface Props {
@@ -97,7 +98,9 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
       </svg>
       {zones.map((zone) => {
         const [bx, by] = zone.badge
-        const level = zone.levelKind ? (internal.levels[zone.levelKind] ?? 1) : zone.fixedLevel
+        const level = zone.levelKind
+          ? facilityLevel(internal.levels, zone.levelKind)
+          : (zone.fixedLevel ?? facilityLevel(internal.levels, zone.id))
         const slot = zone.levelKind
           ? internal.slots.find((item) => item.kind === zone.levelKind && item.status !== "queued")
           : undefined
