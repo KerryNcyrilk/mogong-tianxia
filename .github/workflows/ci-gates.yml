@@ -1,0 +1,85 @@
+name: ci-gates
+
+# WP-17 CI-AUTO-GATE：PR 自動六閘門驗證。
+# 任何以 main 為目標的 PR 都自動跑齊六閘；workflow_dispatch 方便手動重跑。
+# 閘綠即可合併，唔再靠人手複跑。
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: 六閘門 + 紅線保護
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout（完整歷史，紅線比對需要 merge-base）
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: 紅線檔案保護
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -eu
+          if [ "${EVENT_NAME}" != "pull_request" ]; then
+            echo "非 PR 觸發（${EVENT_NAME}）；紅線比對只在 PR 有意義，略過。"
+            exit 0
+          fi
+          git fetch --no-tags origin main
+          CHANGED="$(git diff --name-only "origin/main...HEAD")"
+          echo "PR 改動檔案："
+          echo "${CHANGED:-（無）}"
+          REDLINE="$(echo "${CHANGED}" | grep -E '^(data/cityLayout\.json|data/cityLayoutV3\.json|data/units\.json|data/stages\.json|public/art/v3/)' || true)"
+          if [ -z "${REDLINE}" ]; then
+            echo "紅線檔零改動：PASS"
+            exit 0
+          fi
+          echo "動到紅線檔："
+          echo "${REDLINE}"
+          MARK="$(echo "${PR_TITLE} ${PR_LABELS}" | tr '[:upper:]' '[:lower:]' || true)"
+          if echo "${MARK}" | grep -q '\[redline-approved\]'; then
+            echo "PR 標題／標籤已註明 [REDLINE-APPROVED]：PASS"
+            exit 0
+          fi
+          echo "::error::紅線檔被改動，但 PR 標題／標籤未註明 [REDLINE-APPROVED]；請補標記或還原改動。"
+          exit 1
+
+      - name: Gate 1/6 單元測試（vitest）
+        run: npx vitest run
+
+      - name: Gate 2/6 建置（tsc -b + vite build）
+        run: npm run build
+
+      - name: Gate 3/6 城池佈局（city-check）
+        run: node scripts/city-check.mjs
+
+      - name: Gate 4/6 v3 世界層（v3-check）
+        run: node scripts/v3-check.mjs
+
+      - name: Gate 5/6 UI 規範（ui-check）
+        run: node scripts/ui-check.mjs
+
+      - name: Gate 6/6 產物無 syslog（check-no-syslog）
+        run: node scripts/check-no-syslog.mjs dist
