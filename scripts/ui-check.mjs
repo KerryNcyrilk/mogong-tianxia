@@ -131,7 +131,7 @@ function contentIssues() {
     const icon = nodeById(UI_1280, `${resource.id}_icon`)
     const value = nodeById(UI_1280, `${resource.id}_value`)
     const plus = nodeById(UI_1280, `${resource.id}_plus`)
-    if (icon.w !== 18 || icon.h !== 21) issues.push(`${resource.id} icon`)
+    if (icon.w !== 26 || icon.h !== 26) issues.push(`${resource.id} icon`)
     if (value.fontSize !== 12 || value.fontRole !== "value") issues.push(`${resource.id} value font`)
     if (plus.w !== 24 || plus.h !== 20) issues.push(`${resource.id} plus`)
   })

@@ -2,15 +2,18 @@ import { place, textFace } from "./box.ts"
 import { MOCK_GENERAL, MOCK_LORD, MOCK_RESOURCES, MOCK_TROOPS } from "./mock.ts"
 import { FaceButton, Panel } from "./parts.tsx"
 import { STYLE, controlNode, uiNode, type UiProfile } from "./tokens.ts"
+import { HUD } from "./hudAssets.ts"
 
-function Glyph({ name }: { name: string }) {
+/** WP-16：資源小圖標用 `public/art/ui/hud_res_*.png`，未登記就退回單字底托。 */
+function ResIcon({ id, name }: { id: string; name: string }) {
+  const src = HUD.res[id]
+  if (src) {
+    return <img src={src} alt={name} draggable={false} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+  }
   return (
-    <svg viewBox="0 0 18 21" width="100%" height="100%" aria-hidden>
-      <rect x="0.5" y="0.5" width="17" height="20" fill={STYLE.panel} stroke={STYLE.gold} />
-      <text x="9" y="14" textAnchor="middle" fontSize="10" fill={STYLE.text}>
-        {name.slice(0, 1)}
-      </text>
-    </svg>
+    <span style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", background: STYLE.panel, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, fontSize: 10 }}>
+      {name.slice(0, 1)}
+    </span>
   )
 }
 
@@ -53,8 +56,17 @@ export function LeftPanel({
   const generalEquip = uiNode(profile, "general_equip")
 
   return (
-    <Panel node={panel} profile={profile}>
-      <div style={{ ...place(avatar, panel), boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, background: STYLE.panel }}>
+    <Panel node={panel} profile={profile} bg={HUD.leftPanelBg}>
+      <div
+        style={{
+          ...place(avatar, panel),
+          boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+          background: STYLE.panel,
+          backgroundImage: `url(${HUD.avatarFrame})`,
+          backgroundSize: "100% 100%",
+          backgroundRepeat: "no-repeat",
+        }}
+      >
         <span
           style={{
             ...textFace(name, "title"),
@@ -143,7 +155,7 @@ export function LeftPanel({
               style={{ ...place(row, panel), background: index % 2 === 0 ? STYLE.panel : STYLE.panelRaise }}
             />
             <div style={place(icon, panel)}>
-              <Glyph name={resource.name} />
+              <ResIcon id={resource.id} name={resource.name} />
             </div>
             <p style={{ ...place(value, panel), ...textFace(value, "value"), display: "flex", alignItems: "center" }}>
               {resources?.[resource.id]?.value ?? resource.value}
@@ -239,14 +251,23 @@ export function LeftPanel({
                 ...place(icon, row),
                 background: STYLE.panelRaise,
                 boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-                ...textFace(icon, "title"),
                 display: "grid",
                 placeItems: "center",
+                overflow: "hidden",
               }}
             >
-              {troop.name.slice(0, 1)}
+              {HUD.unit[troop.id ?? ""] ? (
+                <img
+                  src={HUD.unit[troop.id ?? ""]}
+                  alt={troop.name}
+                  draggable={false}
+                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                />
+              ) : (
+                <span style={{ ...textFace(icon, "title"), display: "grid", placeItems: "center" }}>{troop.name.slice(0, 1)}</span>
+              )}
             </span>
-            <span style={{ ...textFace(row, "title"), display: "flex", alignItems: "center", height: "100%", paddingLeft: 36 }}>
+            <span style={{ ...textFace(row, "title"), display: "flex", alignItems: "center", height: "100%", paddingLeft: 44 }}>
               {troop.name}
             </span>
             <span

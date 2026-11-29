@@ -1,4 +1,5 @@
 import { STYLE } from "../city/tokens.ts"
+import { HUD } from "../city/hudAssets.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { RECRUIT_BATCH, troopCapOf } from "../../demo/recruit.ts"
@@ -36,8 +37,18 @@ export function RecruitPanel({
         boxSizing: "border-box",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <span style={{ color: STYLE.gold, fontSize: 14 }}>點兵場 ｜ 徵兵</span>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          padding: "2px 8px",
+          backgroundImage: `url(${HUD.modalHeader})`,
+          backgroundSize: "100% 100%",
+          backgroundRepeat: "no-repeat",
+        }}
+      >
+        <span style={{ color: STYLE.border, fontSize: 14 }}>點兵場 ｜ 徵兵</span>
         <button
           type="button"
           onClick={onClose}

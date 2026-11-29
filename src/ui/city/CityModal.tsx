@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react"
 import { STYLE } from "./tokens.ts"
+import { HUD } from "./hudAssets.ts"
 
 /**
  * WP-09 第 3 項：主城主彈窗統一層。
@@ -52,7 +53,12 @@ export function CityModal({
           overflow: "auto",
           background: STYLE.panel,
           color: STYLE.text,
-          boxShadow: `inset 0 0 0 2px ${STYLE.gold}, inset 0 0 0 4px ${STYLE.border}`,
+          borderStyle: "solid",
+          borderWidth: 10,
+          borderImageSource: `url(${HUD.modalFrame})`,
+          borderImageSlice: 64,
+          borderImageRepeat: "stretch",
+          boxShadow: `inset 0 0 0 2px ${STYLE.gold}`,
           boxSizing: "border-box",
           fontFamily: STYLE.fontTitle,
         }}

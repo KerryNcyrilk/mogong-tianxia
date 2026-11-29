@@ -1,4 +1,5 @@
 import { STYLE } from "../city/tokens.ts"
+import { HUD } from "../city/hudAssets.ts"
 import { WIN_EXP_PER_ENEMY_BY_STAGE } from "../../balance/wp13.ts"
 import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
 import type { Stage, StageFile } from "../../demo/types.ts"
@@ -33,9 +34,19 @@ export function StageMap({
         boxSizing: "border-box",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span style={{ color: STYLE.gold, fontSize: 16 }}>出征選關</span>
-        <span style={{ color: STYLE.textMuted, fontSize: 12 }}>大地圖 40×40 ｜ 關卡</span>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          backgroundImage: `url(${HUD.modalHeader})`,
+          backgroundSize: "100% 100%",
+          backgroundRepeat: "no-repeat",
+          padding: "2px 10px",
+        }}
+      >
+        <span style={{ color: STYLE.border, fontSize: 16 }}>出征選關</span>
+        <span style={{ color: STYLE.border, fontSize: 12 }}>大地圖 40×40 ｜ 關卡</span>
         <button
           type="button"
           data-ui-id="stage_close"
@@ -79,7 +90,19 @@ export function StageMap({
                 boxSizing: "border-box",
               }}
             >
-              <span style={{ color: STYLE.gold, fontSize: 14 }}>
+              <span
+                style={{
+                  display: "block",
+                  color: STYLE.border,
+                  fontSize: 13,
+                  lineHeight: 1.4,
+                  padding: "3px 8px",
+                  backgroundImage: `url(${HUD.stageBanner})`,
+                  backgroundSize: "auto 320%",
+                  backgroundPosition: "center",
+                  backgroundRepeat: "no-repeat",
+                }}
+              >
                 {stage.name}　建議 Lv.{stage.level}
               </span>
               <span style={{ color: STYLE.textMuted, fontSize: 11, lineHeight: 1.6 }}>{stage.note}</span>
@@ -98,6 +121,9 @@ export function StageMap({
                   width: "100%",
                   minHeight: 34,
                   background: ready ? STYLE.gold : STYLE.queued,
+                  backgroundImage: `url(${ready ? HUD.btnPrimary : HUD.btnDisabled})`,
+                  backgroundSize: "100% 100%",
+                  backgroundRepeat: "no-repeat",
                   color: ready ? STYLE.border : STYLE.textMuted,
                   border: 0,
                   fontFamily: STYLE.fontTitle,

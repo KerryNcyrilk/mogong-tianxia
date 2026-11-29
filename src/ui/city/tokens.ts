@@ -90,7 +90,7 @@ function resourceNodes(): UiNode[] {
     const y = 144 + index * 32
     nodes.push(
       { id, label: `${label}行`, x: 0, y, w: 276, h: 32, group: "resource" },
-      { id: `${id}_icon`, label: `${label}圖標`, x: 14, y: y + 6, w: 18, h: 21, group: "resource" },
+      { id: `${id}_icon`, label: `${label}圖標`, x: 8, y: y + 3, w: 26, h: 26, group: "resource" },
       {
         id: `${id}_value`,
         label: `${label}數值`,
@@ -127,7 +127,7 @@ function troopNodes(): UiNode[] {
     const id = `troop_${index}`
     nodes.push(
       { id, label, x: 12, y, w: 252, h: 28, group: "troops", fontRole: "body", fontSize: 12 },
-      { id: `${id}_icon`, label: `${label}圖標`, x: 18, y: y + 6, w: 16, h: 16, group: "troops", fontRole: "body", fontSize: 10 },
+      { id: `${id}_icon`, label: `${label}圖標`, x: 10, y: y + 2, w: 24, h: 24, group: "troops", fontRole: "body", fontSize: 10 },
       {
         id: `${id}_count`,
         label: `${label}數量`,
