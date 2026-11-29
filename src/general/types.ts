@@ -103,6 +103,10 @@ export interface RosterState {
   shards?: number
   /** WP-28B：已佔領地格（"x,y" → 佔領時間戳）。 */
   claims?: Record<string, number>
+  /** WP-28C：已領取的卷宗步驟 id（Q01–Q18）。 */
+  claimedQuests?: string[]
+  /** WP-28C：北門烽火進度（已擊退波數＋上一波時間）。 */
+  siege?: { clearedWaves: number; lastAt: number }
 }
 
 /** 行囊一件：uid 保證同款多件可分辨。 */

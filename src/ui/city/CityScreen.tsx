@@ -11,6 +11,7 @@ import { ScenicPanel, type ScenicKind } from "./ScenicPanel.tsx"
 import { TechPanel } from "./TechPanel.tsx"
 import { ForgePanel } from "./ForgePanel.tsx"
 import { WorldMapPanel } from "./WorldMapPanel.tsx"
+import { SectPanel } from "./SectPanel.tsx"
 import { assignTroops, autoFormation, dismiss, feast, formationBlocker, hireRoom, placeOnGrid, trainCollect, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
@@ -23,6 +24,7 @@ import { TECH_TREE, applyTech, techCost, techLevelOf } from "../../config/techTr
 import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type ForgeTier } from "../../config/forge.ts"
 import { GEARS } from "../../config/equipment30.ts"
 import { generateWorld, garrisonYield } from "../../config/worldMap.ts"
+import { QUESTS, defendPower, nextWave, resolveAutoDefend, siegePenalty, siegeUnlocked, type QuestReward } from "../../config/questsAndSiege.ts"
 import { aggregateTech } from "../../config/techTree.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
 import { BarrackPanel } from "./BarrackPanel.tsx"
@@ -155,6 +157,8 @@ export function CityScreen() {
   // WP-28A：書院科技（由寶塔面板進入）與工坊鍛造（由左欄「裝備」進入）。
   const [techOpen, setTechOpen] = useState(false)
   const [forgeOpen, setForgeOpen] = useState(false)
+  // WP-28C：墨門卷宗（左上可收合）；關閉後本局不再彈出。
+  const [sectOpen, setSectOpen] = useState(() => localStorage.getItem("mogong.sect.v1") !== "closed")
 
   /** WP-28A：扣多種資源；不足則整體不扣，回 false。 */
   const spendForStudy = (cost: { coin: number; wood?: number; stone?: number; iron?: number }): boolean => {
@@ -299,6 +303,116 @@ export function CityScreen() {
       return { ...row, claims: next }
     })
     notify(`已撤守 (${x}, ${y})`)
+  }
+
+  // ——— WP-28C：卷宗獎勵與北門烽火 ———
+  const grantQuestReward = (reward: QuestReward) => {
+    let next = internalRef.current
+    const resKeys = ["coin", "food", "wood", "iron", "stone"] as const
+    for (const key of resKeys) {
+      const amount = reward[key]
+      if (amount) next = withResource(next, INTERNAL_CONFIG, key, next.resources[key] + amount)
+    }
+    setInternal(next)
+    save(next)
+    const gear = reward.gear
+    const shards = reward.shards ?? 0
+    const troops = reward.troops ?? 0
+    patchRoster((row) => {
+      const t = { ...row.troops }
+      if (troops > 0) {
+        const unit = Object.keys(t)[0] ?? "blade"
+        t[unit] = (t[unit] ?? 0) + troops
+      }
+      return {
+        ...row,
+        shards: (row.shards ?? 0) + shards,
+        troops: t,
+        loot: gear ? addDrops(row.loot ?? { items: [], pity: 0, counter: 0, seq: 0 }, [gear]) : row.loot,
+      }
+    })
+    if (reward.prestige) addPrestige(reward.prestige)
+    markSaved()
+  }
+
+  const claimQuest = (id: string) => {
+    const quest = QUESTS.find((item) => item.id === id)
+    if (!quest || (rosterRef.current.claimedQuests ?? []).includes(id)) return
+    grantQuestReward(quest.reward)
+    patchRoster((row) => ({ ...row, claimedQuests: [...(row.claimedQuests ?? []), id] }))
+    sfxBell()
+    notify(`卷宗獎勵已入庫：${quest.id} ${quest.title}`)
+  }
+
+  const goZone = (zone: string) => {
+    closeModals()
+    if (zone === "tavern") setTavernOpen(true)
+    else if (zone === "drill") setDrillOpen(true)
+    else if (zone === "barrack") setBarrackOpen(true)
+    else if (zone === "gate_n") setMapOpen(true)
+    else if (zone === "workshop") setForgeOpen(true)
+    else if (zone === "shrine") setTechOpen(true)
+    else openUpgrade(zone)
+    notify(`前往：${zone}`)
+  }
+
+  const siegeOf = () => rosterRef.current.siege ?? { clearedWaves: 0, lastAt: Date.now() }
+
+  const doAutoDefend = () => {
+    const clearedStages = rosterRef.current.clearedStages ?? []
+    if (!siegeUnlocked(clearedStages)) {
+      notify("北門烽火未開：先通關兩場")
+      return
+    }
+    const wave = nextWave(siegeOf().clearedWaves)
+    if (!wave) {
+      notify("五波已盡，北門暫安")
+      return
+    }
+    const level = facilityLevel(internalRef.current.levels, "gate_n")
+    const troopsTotal = Object.values(rosterRef.current.troops).reduce((sum, n) => sum + n, 0)
+    const power = defendPower(troopsTotal, level, wallReduction(level))
+    const win = resolveAutoDefend(power, wave)
+    if (win) {
+      grantQuestReward(wave.reward)
+      patchRoster((row) => ({ ...row, siege: { clearedWaves: (row.siege?.clearedWaves ?? 0) + 1, lastAt: Date.now() } }))
+      sfxHorn()
+      notify(`擊退 ${wave.name}（戰力 ${power} ≥ ${wave.power}）`)
+      return
+    }
+    const res = internalRef.current.resources
+    const cut = siegePenalty({ coin: res.coin, food: res.food, wood: res.wood, stone: res.stone })
+    let next = internalRef.current
+    for (const key of ["coin", "food", "wood", "stone"] as const) {
+      if (cut[key] > 0) next = withResource(next, INTERNAL_CONFIG, key, next.resources[key] - cut[key])
+    }
+    setInternal(next)
+    save(next)
+    markSaved()
+    patchRoster((row) => ({ ...row, siege: { clearedWaves: row.siege?.clearedWaves ?? 0, lastAt: Date.now() } }))
+    notify(`北門失守（戰力 ${power} < ${wave.power}）：扣刀 ${cut.coin} 糧 ${cut.food}`)
+  }
+
+  const doDelaySiege = (cost: number) => {
+    const res = internalRef.current.resources
+    if (res.coin < cost) {
+      notify(`緩兵需刀 ${cost}，現有 ${res.coin}`)
+      return
+    }
+    const next = withResource(internalRef.current, INTERNAL_CONFIG, "coin", res.coin - cost)
+    setInternal(next)
+    save(next)
+    markSaved()
+    patchRoster((row) => ({ ...row, siege: { clearedWaves: row.siege?.clearedWaves ?? 0, lastAt: Date.now() } }))
+    sfxClick()
+    notify(`已賄秦軍緩兵：扣刀 ${cost}，九十刻後再至`)
+  }
+
+  const doDefendInPerson = () => {
+    closeModals()
+    setMapOpen(true)
+    setGateTab("expedition")
+    notify("親自守城：進出征選關，打退當面秦軍")
   }
 
   const [marketNonceState, setMarketNonceState] = useState<number>(() => marketNonce())
@@ -991,7 +1105,40 @@ export function CityScreen() {
       ) : null}
       <div style={{ position: "absolute", left: leftW, top: 0, width: mapW, height: mapH, overflow: "hidden" }}>
           {skin === "v3" ? (
+            <>
             <V3WorldLayer frame={v3frame} internal={internal} onAction={leftAction} scale={scale} focusId={focusId} />
+          {sectOpen ? (
+            <SectPanel
+              ctx={{
+                govLevel: facilityLevel(internal.levels, "gov"),
+                levels: Object.fromEntries(FACILITIES.map((fac) => [fac.id, facilityLevel(internal.levels, fac.id)])),
+                clearedStages: roster.clearedStages ?? [],
+                troops: Object.values(roster.troops).reduce((sum, n) => sum + n, 0),
+                generals: roster.generals.length,
+                techTotal: Object.values(roster.tech ?? {}).reduce((sum, n) => sum + n, 0),
+                forgeMax: Math.max(0, ...Object.values(roster.forge ?? {})),
+              }}
+              claimed={roster.claimedQuests ?? []}
+              siege={roster.siege}
+              now={now}
+              govLevel={facilityLevel(internal.levels, "gov")}
+              power={defendPower(
+                Object.values(roster.troops).reduce((sum, n) => sum + n, 0),
+                facilityLevel(internal.levels, "gate_n"),
+                wallReduction(facilityLevel(internal.levels, "gate_n")),
+              )}
+              onClaim={claimQuest}
+              onGo={goZone}
+              onAutoDefend={doAutoDefend}
+              onDelay={doDelaySiege}
+              onDefendInPerson={doDefendInPerson}
+              onClose={() => {
+                setSectOpen(false)
+                localStorage.setItem("mogong.sect.v1", "closed")
+              }}
+            />
+          ) : null}
+            </>
           ) : (
             <div style={{ position: "absolute", inset: 0, background: STYLE.grass, display: "grid", placeItems: "center", color: STYLE.textMuted }}>
               灰盒預覽已切走；?skin=v3 為主城寫實版
