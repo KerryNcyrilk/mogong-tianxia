@@ -2,6 +2,8 @@ import { useMemo, useState } from "react"
 import { STYLE } from "../city/tokens.ts"
 import { ExpeditionBoard } from "../BattleView.tsx"
 import type { FieldId } from "../../art/manifest.ts"
+import { fieldSprites } from "../../art/manifest.ts"
+import { InvasionCurtain, curtainTotal } from "../battle/InvasionCurtain.tsx"
 import type { BoardState } from "../../combat/board.ts"
 import { addPrestige, facilityLevel, STAGE_FIRST_CLEAR_PRESTIGE, STAGE_WIN_PRESTIGE } from "../../config/facilities.ts"
 import { towerAura } from "../../config/scenic.ts"
@@ -72,6 +74,8 @@ export function ExpeditionView({
     [entry],
   )
   const [settled, setSettled] = useState<Settled | null>(null)
+  // WP-26 第 0 項：入場 1 秒黑幕（?dev=1 快轉）。只擋視覺，棋盤照樣預載。
+  const [curtain, setCurtain] = useState(true)
 
   function finish(board: BoardState) {
     const result = settleBattle({
@@ -132,24 +136,42 @@ export function ExpeditionView({
   return (
     <div
       data-ui-id="expedition_view"
+      data-battle-fullscreen="1"
       style={{
         position: "absolute",
         inset: 0,
-        background: STYLE.panel,
+        // 第 5 項：全屏鋪滿對應關卡大底圖（cover），不留白、不露黑邊。
+        background: "#1A120C",
+        backgroundImage: `url(${fieldSprites[FIELD_OF_STAGE[stage.id] ?? "yecun"].src})`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
         color: STYLE.text,
         fontFamily: STYLE.fontTitle,
-        zIndex: 8,
+        // 第 1 項：壓過主城所有 HUD（left_toggle z60／DevConsole z80），入場即全屏接管。
+        zIndex: 100,
         display: "flex",
         flexDirection: "column",
-        padding: 12,
+        padding: 4,
         boxSizing: "border-box",
-        gap: 8,
-        overflow: "auto",
+        gap: 4,
+        overflow: "hidden",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <span style={{ color: STYLE.gold, fontSize: 14 }}>
-          Lv.{stage.level}　{stage.name}　｜　12×8 手動棋盤
+      {curtain ? (
+        <InvasionCurtain stageName={stage.name} totalMs={curtainTotal(window.location.search)} onDone={() => setCurtain(false)} />
+      ) : null}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span
+          style={{
+            color: STYLE.gold,
+            fontSize: 14,
+            background: "#1A120C",
+            padding: "4px 10px",
+            boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+          }}
+        >
+          {stage.name}　Lv.{stage.level}
         </span>
         <span style={{ color: STYLE.textMuted, fontSize: 12 }}>
           出戰 {built.deployed.map((slot) => `${slot.unit} ${slot.count}`).join("｜") || "無"}　敵兵{" "}
@@ -205,12 +227,14 @@ export function ExpeditionView({
         <div
           data-ui-id="expedition-board"
           style={{
-            background: "#F3EADB",
-            padding: 8,
+            background: "transparent",
+            padding: 0,
             boxSizing: "border-box",
             flex: 1,
             minHeight: 0,
-            overflow: "auto",
+            overflow: "hidden",
+            display: "flex",
+            alignItems: "stretch",
           }}
         >
           <ExpeditionBoard squads={built.squads} onFinish={finish} field={FIELD_OF_STAGE[stage.id] ?? "yecun"} />

@@ -4,6 +4,7 @@ import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprit
 import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS } from "../combat/grid.ts"
 import type { Squad } from "../combat/types.ts"
+import { formatDamage } from "../sandbox/format.ts"
 
 const CELL = 64
 const PAD = 36
@@ -143,13 +144,13 @@ export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, atta
 
   return (
     <div
-      className="relative w-full overflow-hidden rounded-md border border-dashed border-[#7c312c] bg-[#e7dcc6]"
+      className="relative w-full overflow-hidden border border-[#3A2A1C] bg-transparent"
       data-art-slot={artManifest.board.ground.key}
     >
       {failed ? (
         <p className="px-4 py-8 text-sm text-[#7c312c]">畫布沒有鋪開。右邊的戰報仍可單步，看出手順序與傷害。</p>
       ) : null}
-      <div ref={hostRef} className={failed ? "hidden" : "w-full"} aria-label="十二乘八戰場" />
+      <div ref={hostRef} className={failed ? "hidden" : "w-full"} aria-label="戰場棋盤" />
       {overlay}
     </div>
   )
@@ -323,20 +324,41 @@ function paint(
     pip.circle(cx + 20, feetY - 8, 4).fill(Number.parseInt(side.slice(1), 16))
     world.addChild(pip)
 
+    // WP-26 第 2–3 項：兵力數字 + 精簡血條，固定在格底／精靈腳下外側，不遮雙腳。
+    const barY = feetY + 3
+    const barW = 40
+    const ratio = squad.maxHp > 0 ? Math.max(0, Math.min(1, squad.hp / squad.maxHp)) : 0
     const hpSlot = chromeSprites.hp
     const hpTexture = textures.get(hpSlot.key)
-    const ratio = squad.maxHp > 0 ? Math.max(0, Math.min(1, squad.hp / squad.maxHp)) : 0
     if (hpTexture) {
       const track = new Sprite(hpTexture)
-      track.position.set(cx - 18, feetY - 18)
-      track.width = 36
-      track.height = 8
+      track.position.set(cx - barW / 2, barY)
+      track.width = barW
+      track.height = 6
+      world.addChild(track)
+    } else {
+      const track = new Graphics()
+      track.rect(cx - barW / 2, barY, barW, 6).fill({ color: 0x1b1712, alpha: 0.75 })
       world.addChild(track)
     }
     const fill = new Graphics()
     const fillColor = squad.side === "attacker" ? artTheme.hpAttacker : artTheme.hpDefender
-    fill.rect(cx - 18, feetY - 18, 36 * ratio, 8).fill({ color: Number.parseInt(fillColor.slice(1), 16), alpha: 0.85 })
+    fill.rect(cx - barW / 2, barY, barW * ratio, 6).fill({ color: Number.parseInt(fillColor.slice(1), 16), alpha: 0.92 })
     world.addChild(fill)
+
+    // 兵力數字：高對比（淺字深描邊），置於血條正下方，兩行都不壓腳。
+    const count = new Text({
+      text: formatDamage(squad.hp),
+      style: {
+        fill: 0xf6efe2,
+        fontSize: 12,
+        fontFamily: "WenQuanYi Micro Hei, sans-serif",
+        stroke: { color: 0x1b1712, width: 3 },
+      },
+    })
+    count.anchor.set(0.5, 0)
+    count.position.set(cx, barY + 7)
+    world.addChild(count)
   }
 }
 
