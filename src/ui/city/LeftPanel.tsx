@@ -267,7 +267,7 @@ export function LeftPanel({
                 <span style={{ ...textFace(icon, "title"), display: "grid", placeItems: "center" }}>{troop.name.slice(0, 1)}</span>
               )}
             </span>
-            <span style={{ ...textFace(row, "title"), display: "flex", alignItems: "center", height: "100%", paddingLeft: 36 }}>
+            <span style={{ ...textFace(row, "title"), display: "flex", alignItems: "center", height: "100%", paddingLeft: 44 }}>
               {troop.name}
             </span>
             <span

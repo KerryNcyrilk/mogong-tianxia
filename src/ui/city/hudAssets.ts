@@ -19,7 +19,7 @@ export const HUD = {
   buildingBadge: ui("hud_building_badge.png"),
   stageBanner: ui("hud_stage_banner.png"),
   res: {
-    res_population: ui("hud_res_population.png"),
+    res_pop: ui("hud_res_population.png"),
     res_jade: ui("hud_res_jade.png"),
     res_coin: ui("hud_res_coin.png"),
     res_food: ui("hud_res_food.png"),

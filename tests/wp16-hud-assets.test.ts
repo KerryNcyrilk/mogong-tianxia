@@ -64,12 +64,12 @@ describe("WP-16 HUD 素材落盤", () => {
     }
   })
 
-  it("資源 7 枚 48×48、兵種 7 枚 64×64、頂欄 4 枚 48×48", () => {
+  it("資源 7 枚 96×96、兵種 7 枚 96×96、頂欄 4 枚 48×48", () => {
     for (const name of ["population", "jade", "coin", "food", "wood", "iron", "stone"]) {
-      expect(pngSize(resolve(root, `hud_res_${name}.png`))).toEqual({ w: 48, h: 48 })
+      expect(pngSize(resolve(root, `hud_res_${name}.png`))).toEqual({ w: 96, h: 96 })
     }
     for (const name of ["blade", "halberd", "bow", "shield", "cavalry", "scholar", "beast"]) {
-      expect(pngSize(resolve(root, `hud_unit_${name}.png`))).toEqual({ w: 64, h: 64 })
+      expect(pngSize(resolve(root, `hud_unit_${name}.png`))).toEqual({ w: 96, h: 96 })
     }
     for (const name of ["exit", "explore", "intel", "sound"]) {
       expect(pngSize(resolve(root, `hud_top_${name}.png`))).toEqual({ w: 48, h: 48 })

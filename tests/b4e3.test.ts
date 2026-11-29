@@ -26,7 +26,7 @@ describe("B4 E3 五項存在性（靜態檢查，不啟動 React）", () => {
 
   it("E3-3 七行兵力各帶 16×16 圖標", () => {
     for (let index = 0; index < 7; index += 1) {
-      expect(uiNode(UI_1280, `troop_${index}_icon`)).toMatchObject({ w: 16, h: 16 })
+      expect(uiNode(UI_1280, `troop_${index}_icon`)).toMatchObject({ w: 24, h: 24 })
     }
   })
 
