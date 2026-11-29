@@ -11,10 +11,21 @@ import { troopRows } from "../../general/engine.ts"
 import { buildSquads } from "../../demo/squads.ts"
 import { settleBattle } from "../../demo/settle.ts"
 import type { SettleReport, Stage, StageFile } from "../../demo/types.ts"
+import { addDrops, dropRateMultOf, lootOf, pityLabel, rollStageDrops, seedOf } from "../../engine/lootTable.ts"
+import { frameOf } from "../../art/items.ts"
+import { gearOf, SLOT_LABEL, TIER_LABEL } from "../../config/equipment30.ts"
 import type { RosterState } from "../../general/types.ts"
 import type { InternalState } from "../../internal/types.ts"
 
-type Settled = { roster: RosterState; internal: InternalState; report: SettleReport }
+type Settled = {
+  roster: RosterState
+  internal: InternalState
+  report: SettleReport
+  /** WP-21B：本場掉落（eid），只勝場結算。 */
+  drops?: string[]
+  pityAfter?: number
+  pityTriggered?: boolean
+}
 
 /** B7 §2.2–2.5：出征 → 12×8 手動棋盤 → 戰後結算 → 回城。全程不重整頁面。 */
 /** WP-22／WP-25：五關對應戰場地貌；未知關卡退回野村。 */
@@ -78,7 +89,23 @@ export function ExpeditionView({
     for (const unit of board.units) {
       if (unit.general) spirits[unit.general.id] = Math.max(0, Math.round(unit.general.spirit ?? 0))
     }
-    const patched = { ...result, roster: { ...result.roster, spirit: { ...(result.roster.spirit ?? {}), ...spirits } } }
+    let patched: Settled = { ...result, roster: { ...result.roster, spirit: { ...(result.roster.spirit ?? {}), ...spirits } } }
+
+    // WP-21B：勝場結算掉寶（一般 0.65×倍率／Boss 必掉／20 場保底）。敗退與撤退不掉。
+    if (result.report.outcome === "win") {
+      const bag = lootOf(patched.roster)
+      const roll = rollStageDrops({
+        stageId: stage.id,
+        boss: stage.enemy.some((draft) => draft.type === "beast"),
+        pity: bag.pity,
+        counter: bag.counter,
+        seed: seedOf(stage.id, bag.counter, Date.now() % 1000),
+        dropRateMult: dropRateMultOf(),
+      })
+      const nextLoot = addDrops({ ...bag, pity: roll.pity, counter: roll.counter }, roll.drops)
+      patched = { ...patched, roster: { ...patched.roster, loot: nextLoot }, drops: roll.drops, pityAfter: roll.pity, pityTriggered: roll.pityTriggered }
+    }
+
     setSettled(patched)
     onApply(patched)
     // WP-18 聲望底座：勝場 +30；該關首通再 +60（存 localStorage，唔改存檔格式）。
@@ -220,6 +247,36 @@ function SettlementPanel({
           回兵 {report.returned}　損失 {report.lost}　民心 {Math.round(report.moraleFrom)} → {report.moraleTo}
         </p>
         <p style={{ margin: "6px 0 0", fontSize: 12 }}>刀幣：{before.coin} → {Math.floor(settled.internal.resources.coin)}</p>
+      </div>
+      <div data-ui-id="settle_drops" style={{ minWidth: 300 }}>
+        <p style={{ margin: 0, color: STYLE.gold, fontSize: 12 }}>
+          本場掉落（保底 {pityLabel(settled.pityAfter ?? 0)}）
+          {settled.pityTriggered ? "　·　保底觸發" : ""}
+        </p>
+        {settled.drops && settled.drops.length > 0 ? (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+            {settled.drops.map((eid, index) => {
+              const gear = gearOf(eid)
+              if (!gear) return null
+              const frame = frameOf(gear.tier)
+              return (
+                <div
+                  key={`${eid}-${index}`}
+                  data-ui-id={`settle_drop_${eid}`}
+                  title={`${gear.name}　${TIER_LABEL[gear.tier]}·${SLOT_LABEL[gear.slot]}`}
+                  style={{ position: "relative", width: 48, height: 48 }}
+                >
+                  <img src={gear.art.src} width={48} height={48} alt={gear.name} style={{ display: "block", position: "absolute", inset: 0 }} />
+                  <img src={frame.src} width={48} height={48} alt="" style={{ display: "block", position: "absolute", inset: 0 }} />
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <p style={{ margin: "4px 0 0", fontSize: 12, color: STYLE.textMuted }}>
+            {settled.drops ? "本場無掉落，保底進度照計。" : "敗退／撤退不掉寶。"}
+          </p>
+        )}
       </div>
       <div style={{ minWidth: 240 }}>
         <p style={{ margin: 0, color: STYLE.gold, fontSize: 12 }}>武將經驗</p>

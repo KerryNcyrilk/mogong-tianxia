@@ -15,6 +15,7 @@ import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
+import { salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
 import { BarrackPanel } from "./BarrackPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
@@ -1185,6 +1186,44 @@ export function CityScreen() {
                 setRoster(result.state)
                 saveRoster(result.state)
                 notify("校場編隊已更新")
+              }}
+              onWear={(generalId, eid) => {
+                const next = wearGear(roster, generalId, eid)
+                if (next === roster) {
+                  notify("穿戴失敗：行囊內已無此件，或同部位已是同一件")
+                  return
+                }
+                setRoster(next)
+                saveRoster(next)
+                notify("已換裝（同部位舊件已回行囊）")
+              }}
+              onTakeOff={(generalId, slot) => {
+                const next = takeOffGear(roster, generalId, slot)
+                if (next === roster) return
+                setRoster(next)
+                saveRoster(next)
+                notify("已卸下，回行囊")
+              }}
+              onSalvage={() => {
+                const result = salvageUnequipped(roster, ["white", "green"])
+                if (result.count === 0) {
+                  notify("行囊內無可分解的白／綠裝（已穿戴一律保護）")
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                if (result.coin > 0 || result.iron > 0 || result.shard > 0) {
+                  setInternal((current) => {
+                    const next = { ...current, resources: { ...current.resources } }
+                    next.resources.coin += result.coin
+                    next.resources.iron += result.iron
+                    const shards = (next.resources as Record<string, number>).shard ?? 0
+                    ;(next.resources as Record<string, number>).shard = shards + result.shard
+                    save(next)
+                    return next
+                  })
+                }
+                notify(`分解 ${result.count} 件：刀幣 +${result.coin}　生鐵 +${result.iron}${result.shard > 0 ? `　碎片 +${result.shard}` : ""}`)
               }}
             />
           </CityModal>

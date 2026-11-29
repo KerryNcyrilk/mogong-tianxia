@@ -66,21 +66,29 @@ export function tierOf(record: Pick<GeneralRecord, "id">): TierRow {
   return row
 }
 
-/** 六維：底座 + 品階倍率 × 系別成長 × (Lv−1)。 */
-export function stats2009(record: GeneralRecord, config: GeneralConfig): SixStats & { tier: TierRow; system: GeneralSystem; level: number } {
+/**
+ * 六維：底座 + 品階倍率 × 系別成長 × (Lv−1) + 裝備四格加成（WP-21B）。
+ * `gear` 為選填：舊調用（無裝備）行為完全不變。
+ */
+export function stats2009(
+  record: GeneralRecord,
+  config: GeneralConfig,
+  gear?: Partial<SixStats>,
+): SixStats & { tier: TierRow; system: GeneralSystem; level: number } {
   const tier = tierOf(record)
   const system = systemOf(record.archetype)
   const growth = DARKGOLD_GROWTH[system]
   const level = Math.max(1, Math.min(config.level.max || 60, Math.round(record.level)))
   const steps = level - 1
   const scale = (value: number) => Math.round(value * tier.ratio)
+  const add = (key: keyof SixStats) => Math.round(gear?.[key] ?? 0)
   return {
-    atk: BASE_STATS.atk + scale(growth.atk) * steps,
-    def: BASE_STATS.def + scale(growth.def) * steps,
-    int: BASE_STATS.int + scale(growth.int) * steps,
-    spi: BASE_STATS.spi + scale(growth.spi) * steps,
-    spd: BASE_STATS.spd + scale(growth.spd) * steps,
-    cmd: BASE_STATS.cmd + scale(growth.cmd) * steps,
+    atk: Math.max(0, BASE_STATS.atk + scale(growth.atk) * steps + add("atk")),
+    def: Math.max(0, BASE_STATS.def + scale(growth.def) * steps + add("def")),
+    int: Math.max(0, BASE_STATS.int + scale(growth.int) * steps + add("int")),
+    spi: Math.max(0, BASE_STATS.spi + scale(growth.spi) * steps + add("spi")),
+    spd: Math.max(0, BASE_STATS.spd + scale(growth.spd) * steps + add("spd")),
+    cmd: Math.max(0, BASE_STATS.cmd + scale(growth.cmd) * steps + add("cmd")),
     tier,
     system,
     level,
@@ -171,7 +179,7 @@ export function spiritMax2009(spi: number, level: number): number {
 }
 
 /** 2009 武將完整檔：品階、系別、六維、精神力上限、技能。 */
-export function general2009Of(record: GeneralRecord, config: GeneralConfig) {
-  const six = stats2009(record, config)
+export function general2009Of(record: GeneralRecord, config: GeneralConfig, gear?: Partial<SixStats>) {
+  const six = stats2009(record, config, gear)
   return { ...six, spiritMax: spiritMax2009(six.spi, six.level), skills: SKILLS_2009[six.system] }
 }
