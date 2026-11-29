@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, formationSummary, statsOf, troopRows } from "../../general/engine.ts"
+import { STAT_LABEL, commandCapByUnit, skillsFor, stats2009, totalCommandCap } from "../../config/generals2009.ts"
 
 type Tab = "roster" | "tavern" | "formation" | "equip"
 
@@ -106,6 +107,16 @@ export function GeneralPanel({
                 <p style={{ margin: 0 }}>{active.name}　Lv.{active.level}　經驗 {expPct(active, config)}%</p>
                 <p style={{ margin: "4px 0" }}>
                   攻 {stats.atk}　防 {stats.def}　統率 {stats.lead}　帶兵上限 {stats.troopCap}
+                </p>
+                <p data-ui-id="general_six" style={{ margin: "4px 0", color: STYLE.border }}>
+                  {(() => {
+                    const six = stats2009(active, config)
+                    const caps = commandCapByUnit(six.cmd)
+                    return `${six.tier.label}階 ${six.system === "brawler" ? "猛將" : "智將"}　${(Object.keys(STAT_LABEL) as (keyof typeof STAT_LABEL)[]).map((key) => `${STAT_LABEL[key]} ${six[key]}`).join("　")}　總帶兵 ${totalCommandCap(six.cmd)}（步 ${caps.blade}／騎 ${caps.cavalry}／學 ${caps.scholar}／獸 ${caps.beast}）`
+                  })()}
+                </p>
+                <p data-ui-id="general_skills2009" style={{ margin: "4px 0", color: STYLE.textMuted }}>
+                  技能：{skillsFor(active).map((skill) => `${skill.name}${skill.mp > 0 ? `(${skill.mp})` : "·被動"}`).join("　")}
                 </p>
                 <p style={{ margin: "4px 0", color: STYLE.textMuted }}>技能</p>
                 {active.skills.map((skillId) => {
