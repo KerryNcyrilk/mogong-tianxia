@@ -104,11 +104,12 @@ describe("WP-13 平衡層", () => {
     expect(result.state.units.find((row) => row.id === "a")?.cd.sk_huoji).toBe(2)
   })
 
-  it("S1–S3 勝場經驗調到 4/敵，三關合計過 1 升 2", () => {
+  it("S1–S3 勝場經驗調到 4/敵，三關合計過 1 升 2（WP-25 開的五關另計）", () => {
     expect(WIN_EXP_PER_ENEMY_BY_STAGE.s_yecun).toBe(4)
     expect(WIN_EXP_PER_ENEMY_BY_STAGE.s_shankou).toBe(4)
     expect(WIN_EXP_PER_ENEMY_BY_STAGE.s_qinying).toBe(4)
-    const total = STAGE_FILE.stages.reduce((sum, stage) => sum + stage.enemy.reduce((n, draft) => n + draft.count, 0) * 4, 0)
+    const s1to3 = STAGE_FILE.stages.filter((stage) => ["s_yecun", "s_shankou", "s_qinying"].includes(stage.id))
+    const total = s1to3.reduce((sum, stage) => sum + stage.enemy.reduce((n, draft) => n + draft.count, 0) * 4, 0)
     expect(total).toBeGreaterThan(100)
     expect(total).toBe(616)
   })

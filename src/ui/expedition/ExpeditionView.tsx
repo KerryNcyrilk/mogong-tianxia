@@ -17,11 +17,13 @@ import type { InternalState } from "../../internal/types.ts"
 type Settled = { roster: RosterState; internal: InternalState; report: SettleReport }
 
 /** B7 §2.2–2.5：出征 → 12×8 手動棋盤 → 戰後結算 → 回城。全程不重整頁面。 */
-/** WP-22：三關對應戰場地貌；未知關卡退回野村。 */
+/** WP-22／WP-25：五關對應戰場地貌；未知關卡退回野村。 */
 const FIELD_OF_STAGE: Record<string, FieldId> = {
   s_yecun: "yecun",
   s_shankou: "shankou",
   s_qinying: "qinying",
+  s_hangu: "hangu",
+  s_xianyang: "xianyang",
 }
 
 export function ExpeditionView({
