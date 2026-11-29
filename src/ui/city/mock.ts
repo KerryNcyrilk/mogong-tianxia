@@ -83,7 +83,7 @@ export const MOCK_QUEUE: readonly MockQueueSlot[] = [
 ]
 
 export const MOCK_COMBAT_ENTRIES: readonly MockCombatEntry[] = [
-  { id: "combat_drill", name: "校場", disabled: false, note: "B7 已接通" },
+  { id: "combat_drill", name: "點兵校場", disabled: false, note: "B7 已接通" },
   { id: "combat_muster", name: "點兵場", disabled: false, note: "B7 已接通" },
   { id: "action_arena", name: "競技", disabled: false, note: "B7 已接通" },
 ]

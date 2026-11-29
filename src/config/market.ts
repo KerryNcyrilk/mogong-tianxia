@@ -89,6 +89,19 @@ export function quoteDir(rate: number): QuoteDir {
   return rate < MARKET_BASE_RATE ? "down" : "up"
 }
 
+/** P0 白話行情：rate＝換 1 單位要付幾多來源，愈高＝愈貴。 */
+export interface MarketAdvice {
+  tag: "偏貴" | "偏平" | "平價"
+  tip: string
+  tone: "sell" | "buy" | "hold"
+}
+
+export function marketAdviceOf(rate: number): MarketAdvice {
+  if (rate > MARKET_BASE_RATE * 1.05) return { tag: "偏貴", tip: "建議賣出換刀幣", tone: "sell" }
+  if (rate < MARKET_BASE_RATE * 0.95) return { tag: "偏平", tip: "建議買入囤貨", tone: "buy" }
+  return { tag: "平價", tip: "按需要兌換", tone: "hold" }
+}
+
 /** 目前行情時間格（15 分鐘一格），UI 見格變即重算。 */
 export function marketTick(now = Date.now()): number {
   return Math.floor(now / MARKET_TICK_MS)

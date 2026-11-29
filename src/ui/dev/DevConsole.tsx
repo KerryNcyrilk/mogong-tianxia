@@ -454,7 +454,7 @@ function DevConsole({ onClose }: { onClose: () => void }) {
             )
           })}
 
-          <Row label="校場經驗（每小時）" dirty={bag?.drillExp !== undefined}>
+          <Row label="點兵校場經驗（每小時）" dirty={bag?.drillExp !== undefined}>
             <input
               type="number"
               min={0}

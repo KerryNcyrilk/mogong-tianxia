@@ -77,13 +77,13 @@ export function pondRewardAmounts(reward: PondReward, pondLevel: number): { jade
 /* ───────────────────────── 亭院（名士雅集） ───────────────────────── */
 
 export const PAVILION_MAX_LEVEL = 15
-/** 每級校場修煉經驗 +4%。 */
+/** 每級點兵校場修煉經驗 +4%。 */
 export const PAVILION_EXP_BONUS_PER_LEVEL = 0.04
 /** 每 6 小時觸發 1 次名士來訪。 */
 export const PAVILION_INTERVAL_HOURS = 6
 export const PAVILION_INTERVAL_MS = PAVILION_INTERVAL_HOURS * 3_600_000
 
-/** 修煉經驗加成（與校場等級加成相乘，見 camp.trainCollect）。 */
+/** 修煉經驗加成（與點兵校場等級加成相乘，見 camp.trainCollect）。 */
 /** Lv.1 為原經驗，之後每升一級 +4%（Lv.15 = ×1.56）。 */
 export function pavilionExpBonus(pavilionLevel: number): number {
   return 1 + PAVILION_EXP_BONUS_PER_LEVEL * Math.max(0, Math.round(pavilionLevel) - 1)

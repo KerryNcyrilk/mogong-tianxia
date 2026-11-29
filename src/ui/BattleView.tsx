@@ -122,27 +122,29 @@ function BattleCoach({ open, onClose }: { open: boolean; onClose: () => void }) 
     <div
       data-ui-id="battle_coach_modal"
       role="dialog"
-      aria-modal="true"
+      aria-modal="false"
       aria-label="戰場兵法指南"
       style={{
         position: "fixed",
         inset: 0,
         zIndex: 150,
         display: "grid",
-        placeItems: "center",
-        padding: 16,
-        background: "#1A120C",
+        // P0：改為右下浮動卡，不再鋪設實色遮罩，棋盤全程可見。
+        alignItems: "end",
+        justifyItems: "end",
+        padding: "0 16px 132px 16px",
+        pointerEvents: "none",
       }}
-      onClick={onClose}
     >
       <div
         data-ui-id="battle_coach"
         style={{
-          width: 620,
-          maxWidth: "100%",
-          maxHeight: "100%",
+          width: 420,
+          maxWidth: "calc(100% - 8px)",
+          maxHeight: "60vh",
           overflow: "auto",
-          padding: "16px 20px",
+          pointerEvents: "auto",
+          padding: "12px 16px",
           background: "#F3EADB",
           boxShadow: "inset 0 0 0 2px #C8A96B, inset 0 0 0 3px #3A2A1C",
           color: "#2B1F17",
@@ -220,6 +222,10 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   const [skillMode, setSkillMode] = useState<string | null>(null)
   // WP-26 第 8 項：戰報抽屜，預設收合，避免擠佔棋盤。
   const [logOpen, setLogOpen] = useState(false)
+  // P0：場上無敵人（board.over）即自動觸發結算，唔再卡空盤等玩家按鈕。
+  const settledRef = useRef(false)
+  const finishRef = useRef(onFinish)
+  finishRef.current = onFinish
   // WP-26B：視覺事件佇列（受擊震動／傷害飄字／暴擊閃光），由日誌增量派生。
   const [vfx, setVfx] = useState<VfxEvent[]>([])
   const seenLogRef = useRef<number | null>(null)
@@ -356,6 +362,14 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   }
 
   /** 結束回合：把我方未動的部隊逐一「待機」，即刻交棒秦軍（不用逐支點）。 */
+  useEffect(() => {
+    if (!onFinish || !board.over || settledRef.current) return
+    settledRef.current = true
+    // 留 460ms 讓最後一擊的震動／飄字播完，再推結算畫面。
+    const timer = setTimeout(() => finishRef.current?.(board), 460)
+    return () => clearTimeout(timer)
+  }, [board, onFinish])
+
   const endMyTurn = () => {
     setBoard((current) => {
       let working = current
@@ -502,13 +516,9 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
           />
         ) : null}
         {onFinish && board.over ? (
-          <ToolButton
-            id="board-settle"
-            onClick={() => onFinish(board)}
-            label="結算"
-            title="結束戰鬥，回城結算"
-            highlight
-          />
+          <span data-ui-id="battle_auto_settle" style={{ fontFamily: "serif", fontSize: 12, color: "#C9A227" }}>
+            戰畢，自動結算中…
+          </span>
         ) : null}
       </div>
 

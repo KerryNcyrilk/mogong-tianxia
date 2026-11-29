@@ -89,7 +89,7 @@ export function settleBattle(input: {
   nextRoster = {
     ...nextRoster,
     troops,
-    formation: nextRoster.formation.map(() => ({ ...EMPTY_SLOT })),
+    formation: (nextRoster.formation ?? []).map(() => ({ ...EMPTY_SLOT })),
     clock: internal.clock,
   }
 
@@ -107,7 +107,7 @@ export function settleBattle(input: {
     resources: { ...internal.resources, coin: Math.min(coinCap, internal.resources.coin + lootCoin) },
     morale: moraleTo,
     eventLog: [
-      ...internal.eventLog,
+      ...(internal.eventLog ?? []),
       {
         at: internal.clock,
         id: "battle",

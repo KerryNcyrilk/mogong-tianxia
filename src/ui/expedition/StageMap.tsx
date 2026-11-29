@@ -8,7 +8,7 @@ import type { Stage, StageFile } from "../../demo/types.ts"
 /**
  * WP-15 第 1 項：出城入口的「出征選關」彈窗內容。
  * 由 CityScreen 包在 CityModal 內置中顯示（大地圖 40×40 ｜ 關卡），
- * 每關列出敵兵、建議等級、獎勵經驗與「立即出戰」，點即帶校場陣容入 12×8 棋盤。
+ * 每關列出敵兵、建議等級、獎勵經驗與「立即出戰」，點即帶點兵校場陣容入 12×8 棋盤。
  */
 /** 關卡→戰場地貌（與 ExpeditionView 同口徑）；S4／S5 已接 Boss 立繪。 */
 const FIELD_OF_STAGE: Record<string, FieldId> = {
@@ -83,7 +83,7 @@ export function StageMap({
         </button>
       </div>
       <p data-ui-id="stage_formation_line" style={{ margin: "6px 0 10px", color: ready ? STYLE.textMuted : STYLE.cinnabar, fontSize: 12 }}>
-        校場陣容：{formation.join("／") || "空"}
+        點兵校場陣容：{formation.join("／") || "空"}
         {ready ? "" : `　（${blocker ?? "未編隊"}）`}
       </p>
       {ready ? null : (
@@ -104,7 +104,7 @@ export function StageMap({
               cursor: "pointer",
             }}
           >
-            前往校場編隊（有「一鍵自動編隊」）
+            前往點兵校場編隊（有「一鍵自動編隊」）
           </button>
           <span style={{ color: STYLE.textMuted, fontSize: 11 }}>編好即刻回到此頁，各關「立即出戰」會自動解鎖</span>
         </div>
@@ -171,7 +171,7 @@ export function StageMap({
                 data-ui-id={`stage_go_${stage.id}`}
                 disabled={!ready}
                 onClick={() => onPick(stage.id)}
-                title={ready ? `立即出戰 ${stage.name}` : "先到校場編隊"}
+                title={ready ? `立即出戰 ${stage.name}` : "先到點兵校場編隊"}
                 style={{
                   marginTop: 4,
                   width: "100%",

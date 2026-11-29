@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { Component, useMemo, useState, type ReactNode } from "react"
 import { STYLE } from "../city/tokens.ts"
 import { ExpeditionBoard } from "../BattleView.tsx"
 import type { FieldId } from "../../art/manifest.ts"
@@ -61,6 +61,7 @@ export function ExpeditionView({
   onApply,
   onGoDrill,
   onClose,
+  onRetry,
   onLog,
 }: {
   stage: Stage
@@ -68,12 +69,14 @@ export function ExpeditionView({
   roster: RosterState
   internal: InternalState
   onApply: (result: Settled) => void
-  /** HOTFIX：未編隊時回城開校場（一鍵自動編隊）。 */
+  /** HOTFIX：未編隊時回城開點兵校場（一鍵自動編隊）。 */
   onGoDrill?: () => void
   onClose: () => void
+  /** P0：結算畫面「再戰此關」——父層用 key 重開同一關。 */
+  onRetry?: () => void
   onLog: (message: string) => void
 }) {
-  // 出征一開始就把陣容與內政快照凍結：戰後回寫會清空校場，
+  // 出征一開始就把陣容與內政快照凍結：戰後回寫會清空點兵校場，
   // 若用即時 props 重算 buildSquads，結算畫面會誤判 empty-formation。
   const [entry] = useState(() => ({ roster, internal }))
   // WP-21：寶塔（墨家鎮城塔）全軍光環——防禦按級加成、暴擊交棋盤擲骰。
@@ -88,10 +91,13 @@ export function ExpeditionView({
     [entry],
   )
   const [settled, setSettled] = useState<Settled | null>(null)
+  // P0 白屏防護：結算計算本身若拋錯（空欄位／存檔壞），不可成頁死白，改為顯示可返回主城的告示。
+  const [settleError, setSettleError] = useState<string | null>(null)
   // WP-26 第 0 項：入場 1 秒黑幕（?dev=1 快轉）。只擋視覺，棋盤照樣預載。
   const [curtain, setCurtain] = useState(true)
 
   function finish(board: BoardState) {
+    try {
     const result = settleBattle({
       board,
       roster: entry.roster,
@@ -125,7 +131,7 @@ export function ExpeditionView({
     }
 
     // WP-27C：首通聲望入帳——存檔記 clearedStages，首通領 stage.prestige 一次（重複只領保底 +30）。
-    // 舊 localStorage 紀錄先併入，老玩家唔會因換存檔格式而重複領首通。
+    // 舊 localStorage 紀錄先併入，老玩家不會因換存檔格式而重複領首通。
     if (result.report.outcome === "win") {
       let legacy: string[] = []
       try {
@@ -140,7 +146,7 @@ export function ExpeditionView({
       try {
         window.localStorage.setItem(LEGACY_CLEARED_KEY, JSON.stringify(marked.roster.clearedStages ?? []))
       } catch {
-        // 私隱模式失敗時以存檔為準，唔阻撓結算。
+        // 私隱模式失敗時以存檔為準，不阻撓結算。
       }
       const gained = stagePrestigeGain(stage, marked.first)
       setSettled(patched)
@@ -152,6 +158,10 @@ export function ExpeditionView({
       onApply(patched)
     }
     onLog(`出征 ${stage.name}：${result.report.outcome === "win" ? "大勝" : result.report.outcome === "retreat" ? "撤退" : "敗退"}`)
+    } catch (error) {
+      // 任何一步（結算／掉寶／首通入帳）拋錯都不會白屏：顯示告示，資源以存檔為準。
+      setSettleError(error instanceof Error ? error.message : String(error))
+    }
   }
 
   return (
@@ -233,7 +243,7 @@ export function ExpeditionView({
       {!built.ok ? (
         <div data-ui-id="expedition_blocked" style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
           <p style={{ margin: 0, color: STYLE.cinnabar }}>
-            出征條件不足：{built.reason === "empty-formation" ? "校場三格全空，未派兵。" : built.reason === "unknown-unit" ? "編隊內有未知兵種。" : built.reason}
+            出征條件不足：{built.reason === "empty-formation" ? "點兵校場三格全空，未派兵。" : built.reason === "unknown-unit" ? "編隊內有未知兵種。" : built.reason}
           </p>
           <button
             type="button"
@@ -251,11 +261,51 @@ export function ExpeditionView({
               cursor: "pointer",
             }}
           >
-            回城去校場編隊（一鍵自動編隊）
+            回城去點兵校場編隊（一鍵自動編隊）
+          </button>
+        </div>
+      ) : settleError ? (
+        <div
+          data-ui-id="settle_error"
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 120,
+            padding: "14px 18px",
+            background: "#1A120C",
+            borderTop: `2px solid ${STYLE.gold}`,
+            color: STYLE.text,
+            fontFamily: STYLE.fontTitle,
+          }}
+        >
+          <p style={{ margin: "0 0 6px", color: STYLE.gold, fontSize: 15 }}>結算資料異常，已保底處理</p>
+          <p style={{ margin: "0 0 10px", color: STYLE.textMuted, fontSize: 12 }}>
+            戰果已以存檔為準回寫；如數值有出入，請返回主城重新查看。訊息：{settleError}
+          </p>
+          <button
+            type="button"
+            data-ui-id="settle_error_back"
+            onClick={onClose}
+            style={{
+              minHeight: 32,
+              padding: "0 16px",
+              background: "#3A2A1C",
+              color: "#E8DCC0",
+              border: `1px solid ${STYLE.gold}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: 13,
+              cursor: "pointer",
+            }}
+          >
+            返 回 主 城
           </button>
         </div>
       ) : settled ? (
-        <SettlementPanel before={before} settled={settled} stage={stage} onClose={onClose} />
+        <SettleBoundary onClose={onClose}>
+          <SettlementPanel before={before} settled={settled} stage={stage} onClose={onClose} onRetry={onRetry} />
+        </SettleBoundary>
       ) : (
         <>
         {(stage.briefing?.length ?? 0) > 0 ? (
@@ -299,57 +349,178 @@ export function ExpeditionView({
   )
 }
 
+/** P0 安全防護：結算面板資料異常時重試一次，仍失敗就畀「返回主城」，絕不連主城一齊白屏。 */
+class SettleBoundary extends Component<{ onClose: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true }
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <div
+          data-ui-id="settle_fallback"
+          style={{
+            margin: "24px auto",
+            maxWidth: 520,
+            padding: "18px 22px",
+            background: "#1A120C",
+            boxShadow: `inset 0 0 0 2px ${STYLE.gold}, inset 0 0 0 3px ${STYLE.border}`,
+            color: STYLE.text,
+            fontFamily: STYLE.fontTitle,
+            fontSize: 13,
+            lineHeight: 1.9,
+            textAlign: "center",
+          }}
+        >
+          <p style={{ margin: "0 0 10px", color: STYLE.gold, fontSize: 16 }}>戰報顯示異常</p>
+          <p style={{ margin: "0 0 12px", color: STYLE.textMuted }}>戰鬥結果已入帳（經驗／刀幣／掉寶／聲望皆已記錄），可直接返回主城。</p>
+          <button
+            type="button"
+            data-ui-id="settle_fallback_back"
+            onClick={this.props.onClose}
+            style={{
+              minWidth: 132,
+              minHeight: 36,
+              background: STYLE.gold,
+              color: STYLE.border,
+              border: 0,
+              fontFamily: STYLE.fontTitle,
+              fontSize: 14,
+              cursor: "pointer",
+            }}
+          >
+            返回主城
+          </button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
 function SettlementPanel({
   before,
   settled,
   stage,
   onClose,
+  onRetry,
 }: {
   before: { rows: { name: string; count: number }[]; coin: number; levels: { id: string; name: string; level: number }[] }
   settled: Settled
   stage: Stage
   onClose: () => void
+  onRetry?: () => void
 }) {
   const report = settled.report
-  const after = troopRows(settled.roster, GENERAL_CONFIG)
-  const title = report.outcome === "win" ? "大勝" : report.outcome === "retreat" ? "撤退" : "敗退"
+  const win = report.outcome === "win"
+  const retreat = report.outcome === "retreat"
+  const title = win ? "大捷" : retreat ? "全軍撤退" : "惜敗"
+  const coinAfter = Math.floor(settled.internal?.resources?.coin ?? 0)
+  const levels = report.levels ?? []
+  const drops = settled.drops ?? []
+  const card = {
+    background: "#241A12",
+    boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+    padding: "8px 12px",
+    minWidth: 150,
+    flex: "1 1 150px",
+  } as const
+  const label = { margin: 0, color: STYLE.textMuted, fontSize: 11, letterSpacing: "0.08em" } as const
+  const value = { margin: "2px 0 0", color: STYLE.text, fontFamily: STYLE.fontValue, fontSize: 14 } as const
+
   return (
-    <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
-      <div style={{ minWidth: 320 }}>
-        <p style={{ margin: 0, color: report.outcome === "win" ? STYLE.complete : STYLE.cinnabar, fontSize: 16 }}>
-          {stage.name}　{title}
+    <div
+      data-ui-id="settle_panel"
+      style={{
+        margin: "10px auto 0",
+        width: "min(780px, 96%)",
+        maxHeight: "calc(100% - 20px)",
+        overflow: "auto",
+        padding: "16px 18px",
+        background: "#1A120C",
+        boxShadow: `inset 0 0 0 2px ${STYLE.gold}, inset 0 0 0 3px ${STYLE.border}`,
+        color: STYLE.text,
+        fontFamily: STYLE.fontTitle,
+        boxSizing: "border-box",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "baseline", gap: 12, borderBottom: `1px solid ${STYLE.border}`, paddingBottom: 8, marginBottom: 10 }}>
+        <p
+          data-ui-id="settle_title"
+          style={{ margin: 0, fontSize: 26, letterSpacing: "0.16em", color: win ? STYLE.gold : STYLE.cinnabar, textShadow: `0 0 1px ${STYLE.border}` }}
+        >
+          {title}
         </p>
-        <p style={{ margin: "6px 0 0", fontSize: 12, lineHeight: 1.8 }}>
-          殲敵 {report.enemyKilled}／{report.enemyDeployed}　經驗 {report.expPerGeneral}×{report.levels.length}　戰利品{" "}
-          {report.lootCoin} 刀幣
-          <br />
-          回兵 {report.returned}　損失 {report.lost}　民心 {Math.round(report.moraleFrom)} → {report.moraleTo}
-        </p>
-        <p style={{ margin: "6px 0 0", fontSize: 12 }}>刀幣：{before.coin} → {Math.floor(settled.internal.resources.coin)}</p>
-        <p data-ui-id="settle_prestige" style={{ margin: "2px 0 0", fontSize: 12, color: settled.firstClear ? STYLE.gold : STYLE.textMuted }}>
-          {settled.firstClear ? `首通聲望 +${firstClearPrestigeOf(stage)}（已入帳）` : "重複通關：只計保底聲望 +30"}
-        </p>
+        <span style={{ color: STYLE.textMuted, fontSize: 13 }}>
+          {stage.name}　Lv.{stage.level}　·　{settled.firstClear ? "首通" : "再戰"}
+        </span>
       </div>
-      <div data-ui-id="settle_drops" style={{ minWidth: 300 }}>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <div style={card}>
+          <p style={label}>殲敵</p>
+          <p style={value}>{report.enemyKilled} / {report.enemyDeployed}</p>
+        </div>
+        <div style={card}>
+          <p style={label}>經驗（每位／共 {levels.length} 人）</p>
+          <p style={value}>{report.expPerGeneral} × {levels.length}</p>
+        </div>
+        <div style={card}>
+          <p style={label}>刀幣</p>
+          <p style={value}>{before.coin} → {coinAfter}（+{report.lootCoin}）</p>
+        </div>
+        <div style={card}>
+          <p style={label}>兵力</p>
+          <p style={value}>回兵 {report.returned}　損失 {report.lost}</p>
+        </div>
+        <div style={card}>
+          <p style={label}>民心</p>
+          <p style={value}>{Math.round(report.moraleFrom)} → {Math.round(report.moraleTo)}</p>
+        </div>
+        <div style={{ ...card, borderLeft: `3px solid ${STYLE.gold}` }}>
+          <p style={label}>首通聲望</p>
+          <p data-ui-id="settle_prestige" style={{ ...value, color: settled.firstClear ? STYLE.gold : STYLE.textMuted }}>
+            {settled.firstClear ? `+${firstClearPrestigeOf(stage)}（已入帳）` : "已領過 · 只計保底 +30"}
+          </p>
+        </div>
+      </div>
+
+      {levels.length > 0 ? (
+        <div style={{ marginTop: 10, ...card, minWidth: 260 }}>
+          <p style={label}>武將經驗</p>
+          {levels.map((entry) => (
+            <p key={entry.generalId} style={{ margin: "2px 0 0", fontSize: 12 }}>
+              {entry.name}　Lv.{entry.from} → Lv.{entry.to}
+            </p>
+          ))}
+        </div>
+      ) : null}
+
+      <div data-ui-id="settle_drops" style={{ marginTop: 10, ...card, minWidth: 260 }}>
         <p style={{ margin: 0, color: STYLE.gold, fontSize: 12 }}>
-          本場掉落（保底 {pityLabel(settled.pityAfter ?? 0)}）
+          本場掉落 · 金階保底 {pityLabel(settled.pityAfter ?? 0)}
           {settled.pityTriggered ? "　·　保底觸發" : ""}
         </p>
-        {settled.drops && settled.drops.length > 0 ? (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
-            {settled.drops.map((eid, index) => {
+        {drops.length > 0 ? (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
+            {drops.map((eid, index) => {
               const gear = gearOf(eid)
               if (!gear) return null
               const frame = frameOf(gear.tier)
+              const tierLabel = TIER_LABEL[gear.tier] ?? String(gear.tier)
+              const slotLabel = SLOT_LABEL[gear.slot] ?? String(gear.slot)
               return (
                 <div
                   key={`${eid}-${index}`}
                   data-ui-id={`settle_drop_${eid}`}
-                  title={`${gear.name}　${TIER_LABEL[gear.tier]}·${SLOT_LABEL[gear.slot]}`}
-                  style={{ position: "relative", width: 48, height: 48 }}
+                  title={`${gear.name}　${tierLabel}·${slotLabel}`}
+                  style={{ position: "relative", width: 52, height: 52 }}
                 >
-                  <img src={gear.art.src} width={48} height={48} alt={gear.name} style={{ display: "block", position: "absolute", inset: 0 }} />
-                  <img src={frame.src} width={48} height={48} alt="" style={{ display: "block", position: "absolute", inset: 0 }} />
+                  <img src={gear.art.src} width={52} height={52} alt={gear.name} style={{ display: "block", position: "absolute", inset: 0 }} />
+                  <img src={frame.src} width={52} height={52} alt="" style={{ display: "block", position: "absolute", inset: 0 }} />
                 </div>
               )
             })}
@@ -360,39 +531,49 @@ function SettlementPanel({
           </p>
         )}
       </div>
-      <div style={{ minWidth: 240 }}>
-        <p style={{ margin: 0, color: STYLE.gold, fontSize: 12 }}>武將經驗</p>
-        {report.levels.map((entry) => (
-          <p key={entry.generalId} style={{ margin: "2px 0 0", fontSize: 12 }}>
-            {entry.name}　Lv.{entry.from} → Lv.{entry.to}
-          </p>
-        ))}
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 14 }}>
+        <button
+          type="button"
+          data-ui-id="settle-back"
+          onClick={onClose}
+          style={{
+            flex: "1 1 220px",
+            minHeight: 44,
+            background: STYLE.gold,
+            color: STYLE.border,
+            border: 0,
+            boxShadow: `inset 0 0 0 2px ${STYLE.border}`,
+            fontFamily: STYLE.fontTitle,
+            fontSize: 15,
+            letterSpacing: "0.12em",
+            cursor: "pointer",
+          }}
+        >
+          返 回 主 城
+        </button>
+        {onRetry ? (
+          <button
+            type="button"
+            data-ui-id="settle-retry"
+            onClick={onRetry}
+            style={{
+              flex: "1 1 180px",
+              minHeight: 44,
+              background: STYLE.panelRaise,
+              color: STYLE.text,
+              border: 0,
+              boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: 15,
+              letterSpacing: "0.12em",
+              cursor: "pointer",
+            }}
+          >
+            再 戰 此 關
+          </button>
+        ) : null}
       </div>
-      <div style={{ minWidth: 240 }}>
-        <p style={{ margin: 0, color: STYLE.gold, fontSize: 12 }}>兵力七行（前 → 後）</p>
-        {after.map((row, index) => (
-          <p key={row.name} style={{ margin: "2px 0 0", fontSize: 12, fontFamily: STYLE.fontValue }}>
-            {row.name}　{before.rows[index]?.count ?? 0} → {row.count}
-          </p>
-        ))}
-      </div>
-      <button
-        type="button"
-        data-ui-id="settle-back"
-        onClick={onClose}
-        style={{
-          minWidth: 96,
-          minHeight: 32,
-          background: STYLE.gold,
-          color: STYLE.border,
-          border: 0,
-          fontFamily: STYLE.fontValue,
-          fontSize: 12,
-          cursor: "pointer",
-        }}
-      >
-        回城
-      </button>
     </div>
   )
 }

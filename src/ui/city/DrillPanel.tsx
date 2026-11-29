@@ -22,7 +22,7 @@ const btn: CSSProperties = {
   cursor: "pointer",
 }
 
-/** WP-20b 校場（Lv.20）：指派出戰主將／統帥調兵／12×8 開局站位／掛機修煉。 */
+/** WP-20b 點兵校場（Lv.20）：指派出戰主將／統帥調兵／12×8 開局站位／掛機修煉。 */
 export function DrillPanel({
   roster,
   config,
@@ -52,7 +52,7 @@ export function DrillPanel({
   const [countOverride, setCountOverride] = useState<number | null>(null)
   const [slot, setSlot] = useState<number>(0)
   const [pickId, setPickId] = useState<string | null>(null)
-  // HOTFIX-SYMPTOM：入校場自動選中首名可用武將（舊存檔 activeId 失效都唔會變「冇人可揀」）。
+  // HOTFIX-SYMPTOM：入點兵校場自動選中首名可用武將（舊存檔 activeId 失效都唔會變「冇人可揀」）。
   const active =
     roster.generals.find((item) => item.id === pickId) ??
     roster.generals.find((item) => item.id === roster.activeId) ??
@@ -92,7 +92,7 @@ export function DrillPanel({
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
         <p style={{ margin: 0, fontSize: 16, color: STYLE.gold }}>
-          校場　Lv.{drillLevel}
+          點兵校場　Lv.{drillLevel}
           {drillLevel < DRILL_LEVEL_REQUIRED ? <span style={{ color: STYLE.textMuted, fontSize: 12 }}>（需 Lv.{DRILL_LEVEL_REQUIRED} 全功能）</span> : null}
         </p>
         <button type="button" onClick={onClose} style={btn}>關閉</button>
@@ -235,7 +235,7 @@ export function DrillPanel({
       </div>
 
       <div style={box}>
-        <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>掛機修煉（每小時 +{TRAIN_EXP_PER_HOUR} 經驗，校場每級 +3%，封頂 +60%）</p>
+        <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>掛機修煉（每小時 +{TRAIN_EXP_PER_HOUR} 經驗，點兵校場每級 +3%，封頂 +60%）</p>
         {roster.generals.map((item) => {
           const since = roster.training?.[item.id]
           const spirit = spiritOf(roster, item, config)

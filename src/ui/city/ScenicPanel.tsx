@@ -168,7 +168,7 @@ export function ScenicPanel({
       {kind === "pavilion" ? (
         <>
           <p data-ui-id="pavilion_bonus" style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
-            被動：校場修煉經驗 ×{pavilionExpBonus(level).toFixed(2)}（每級 +4%）　六篇奇遇共 {PAVILION_EVENTS.length} 則
+            被動：點兵校場修煉經驗 ×{pavilionExpBonus(level).toFixed(2)}（每級 +4%）　六篇奇遇共 {PAVILION_EVENTS.length} 則
           </p>
           {pendingEvent ? (
             <section data-ui-id="pavilion_event" style={{ border: `1px solid ${STYLE.gold}`, padding: 10, marginBottom: 8 }}>

@@ -1,5 +1,5 @@
 /**
- * WP-20b 酒館／校場行為層：精神力、設宴、解僱、僱用上限、掛機修煉、統帥調兵、12×8 站位。
+ * WP-20b 酒館／點兵校場行為層：精神力、設宴、解僱、僱用上限、掛機修煉、統帥調兵、12×8 站位。
  *
  * 全部以不可變更新（clone → 改 → 回傳新 state），同 engine 既有函式風格一致。
  */
@@ -103,7 +103,7 @@ export function trainStart(state: RosterState, id: string, now = Date.now()): { 
   return { state: next, ok: true }
 }
 
-/** 結束修煉並結算：每小時 +12 經驗，乘以校場等級加成（每級 +3%，封頂 +60%）。 */
+/** 結束修煉並結算：每小時 +12 經驗，乘以點兵校場等級加成（每級 +3%，封頂 +60%）。 */
 export function trainCollect(
   state: RosterState,
   id: string,
@@ -118,7 +118,7 @@ export function trainCollect(
   if (!started) return { state, ok: false, reason: "not-training" }
   const hours = (now - started) / 3_600_000
   if (hours * 60 < TRAIN_MIN_MINUTES) return { state, ok: false, reason: "too-short" }
-  // WP-21 亭院（名士雅集）：每級修煉經驗 +4%，與校場加成相乘。
+  // WP-21 亭院（名士雅集）：每級修煉經驗 +4%，與點兵校場加成相乘。
   const bonus = (1 + Math.min(0.6, Math.max(0, drillLevel - 1) * 0.03)) * pavilionExpBonus(pavilionLevel)
   const exp = Math.floor(hours * TRAIN_EXP_PER_HOUR * bonus)
   const next = clone(state)
@@ -138,7 +138,7 @@ export function trainCollect(
   return { state: next, ok: true, exp, hours: Number(hours.toFixed(2)) }
 }
 
-/** 校場調兵：以統帥上限逐兵種夾住，超限明確攔截。 */
+/** 點兵校場調兵：以統帥上限逐兵種夾住，超限明確攔截。 */
 export function assignTroops(
   state: RosterState,
   config: GeneralConfig,
@@ -217,13 +217,13 @@ export function autoFormation(
   return { state: next, ok: placed > 0, placed, reason: placed === 0 ? "no-troops" : undefined }
 }
 
-/** 未編隊原因（出征按鈕旁／校場提示共用，講清楚下一步做乜）。 */
+/** 未編隊原因（出征按鈕旁／點兵校場提示共用，講清楚下一步做乜）。 */
 export function formationBlocker(state: RosterState, config: GeneralConfig): string {
   if (state.generals.length === 0) return "未有武將：先去酒館僱用"
   const formed = (state.formation ?? []).filter((cell) => cell?.generalId && cell.unit && cell.count > 0)
   if (formed.length === 0) {
     const stock = config.troops.reduce((sum, row) => sum + Math.max(0, state.troops?.[row.id] ?? 0), 0)
-    return stock > 0 ? "校場三格全空：去校場派兵入格" : "兵營 0 兵：先去軍營徵兵"
+    return stock > 0 ? "點兵校場三格全空：去點兵校場派兵入格" : "兵營 0 兵：先去軍營徵兵"
   }
   return ""
 }
@@ -248,7 +248,7 @@ export function troopLinesWithCap(
   config: GeneralConfig,
 ): { id: string; name: string; count: number; cap: number }[] {
   const active = state.activeId ? recordOf(state, state.activeId) : null
-  // WP-20c：逐兵種讀統帥上限（每 4 統＝240 步／80 騎／80 學／40 獸），同校場調兵同一真相。
+  // WP-20c：逐兵種讀統帥上限（每 4 統＝240 步／80 騎／80 學／40 獸），同點兵校場調兵同一真相。
   const caps = active ? commandCapByUnit(stats2009(active, config).cmd) : null
   return config.troops.map((row) => ({
     id: row.id,

@@ -2,7 +2,7 @@ import { BattleView } from "./ui/BattleView.tsx"
 import { CityScreen } from "./ui/city/CityScreen.tsx"
 import { DevConsoleGate } from "./ui/dev/DevConsole.tsx"
 
-/** 根路由直接入主城；戰鬥改由 /battle（及主城「出城／校場」入口）進入。 */
+/** 根路由直接入主城；戰鬥改由 /battle（及主城「出城／點兵校場」入口）進入。 */
 function route(): "city" | "battle" {
   const path = window.location.pathname.replace(/\/+$/, "")
   return path === "/battle" ? "battle" : "city"

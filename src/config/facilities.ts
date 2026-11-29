@@ -57,10 +57,28 @@ export function capFor(id: string, govLevel: number): number {
       // WP-18B：開局官府 Lv.1 時 +2 打底，避免落成即封頂。
       return Math.min(25, gov * 2 + 2)
     case "military":
-      // WP-19：開局 +1 打底（校場／北門城牆 Lv.1 即可升一級）。
+      // WP-19：開局 +1 打底（點兵校場／北門城牆 Lv.1 即可升一級）。
       return Math.min(20, Math.floor(gov * 1.5) + 1)
     case "special":
       return Math.min(def.maxLevel, gov)
+  }
+}
+
+/** 四檔建築上限（官府升級對照用；與 `capFor` 同一公式）。 */
+export interface CapTiers {
+  resource: number
+  population: number
+  military: number
+  special: number
+}
+
+export function capTiersOf(govLevel: number): CapTiers {
+  const gov = Math.max(1, Math.min(GOV_MAX_LEVEL, Math.round(govLevel)))
+  return {
+    resource: Math.min(30, gov * 3),
+    population: Math.min(25, gov * 2 + 2),
+    military: Math.min(20, Math.floor(gov * 1.5) + 1),
+    special: Math.min(15, gov),
   }
 }
 
@@ -165,8 +183,8 @@ export const FACILITIES: readonly FacilityDef[] = [
   { id: "forest", label: "森林", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "wood", base: 120 }, cost: { coin: 900, wood: 200 }, seconds: 120 },
   { id: "mine", label: "礦山", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "iron", base: 80 }, cost: { coin: 1100, stone: 200 }, seconds: 150 },
   { id: "quarry", label: "石窟", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "stone", base: 80 }, cost: { coin: 1100, wood: 250 }, seconds: 180 },
-  { id: "barrack", label: "兵營倉庫", group: "population", maxLevel: 25, unlockGov: 1, cost: { coin: 3000, wood: 500, stone: 300 }, seconds: 240 },
-  { id: "drill", label: "校場", group: "military", maxLevel: 20, unlockGov: 1, cost: { coin: 3000, wood: 500, stone: 300 }, seconds: 240 },
+  { id: "barrack", label: "徵兵營", group: "population", maxLevel: 25, unlockGov: 1, cost: { coin: 3000, wood: 500, stone: 300 }, seconds: 240 },
+  { id: "drill", label: "點兵校場", group: "military", maxLevel: 20, unlockGov: 1, cost: { coin: 3000, wood: 500, stone: 300 }, seconds: 240 },
   { id: "gate_n", label: "北門城牆", group: "military", maxLevel: 20, unlockGov: 1, cost: { coin: 5000, stone: 1200 }, seconds: 360 },
   { id: "market", label: "市集", group: "special", maxLevel: 15, unlockGov: 2, cost: { coin: 2000, wood: 400 }, seconds: 150 },
   { id: "tavern", label: "酒館", group: "special", maxLevel: 15, unlockGov: 2, cost: { coin: 1800, wood: 350 }, seconds: 150 },

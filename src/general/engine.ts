@@ -9,7 +9,7 @@ const SAVE_VERSION = 1
 
 export const EMPTY_SLOT = { generalId: null, unit: null, count: 0 } as const
 
-/** WP-20b：校場開局站位 12×8。 */
+/** WP-20b：點兵校場開局站位 12×8。 */
 export const GRID_COLS = 12
 export const GRID_ROWS = 8
 export const GRID_CELLS = GRID_COLS * GRID_ROWS
@@ -222,7 +222,7 @@ export function setActive(state: RosterState, id: string): { state: RosterState;
   return { state: next, ok: true }
 }
 
-/** 校場編隊：每格一名武將＋一兵種＋兵數；兵數受帶兵上限與兵池限制，離隊即回池。 */
+/** 點兵校場編隊：每格一名武將＋一兵種＋兵數；兵數受帶兵上限與兵池限制，離隊即回池。 */
 export function setFormation(
   state: RosterState,
   config: GeneralConfig,
@@ -247,7 +247,7 @@ export function setFormation(
   if (next.formation.some((entry, index) => index !== slotIndex && entry?.generalId === id)) {
     return { state, ok: false, reason: "general-busy" }
   }
-  // WP-20c：編隊上限同校場調兵同一真相——逐兵種統帥 ×16 換算。
+  // WP-20c：編隊上限同點兵校場調兵同一真相——逐兵種統帥 ×16 換算。
   const cap = Math.min(commandCapByUnit(stats2009(record, config).cmd)[unit ?? ""] ?? 0, next.troops[unit ?? ""] ?? 0)
   const wanted = Math.floor(count)
   if (wanted < config.formation.minCount || wanted > cap) return { state, ok: false, reason: "bad-count" }
@@ -284,7 +284,7 @@ export function battleGeneral(
 ): BattleGeneral | null {
   const record = state.generals.find((item) => item.id === id)
   if (!record) return null
-  // WP-21B：四格裝備加成匯入戰場六維（與校場同一口徑）。
+  // WP-21B：四格裝備加成匯入戰場六維（與點兵校場同一口徑）。
   const six = general2009Of(record, config, gearBonusOf(state, record.id))
   void skillIds
   const spiritMax = six.spiritMax
@@ -372,7 +372,7 @@ function asRecord(value: unknown): Unknown | null {
  * HOTFIX-FORMATION-EXPEDITION：舊存檔逐欄補齊。
  *
  * 舊版（WP-16／WP-19 期）缺 `grid`／`spirit`／`training`，`formation` 亦可能係 `[null, null, null]`；
- * 舊版直接 `...state` 覆蓋會令校場 `.map(cell => cell.generalId)` 拋 TypeError（面板白屏 → 編唔到隊），
+ * 舊版直接 `...state` 覆蓋會令點兵校場 `.map(cell => cell.generalId)` 拋 TypeError（面板白屏 → 編唔到隊），
  * 而 version 不符時會整份丟棄（玩家武將一夜消失）。此處改為：
  * 1) 版本寬容：只要認得 shape 就遷移，唔再因 version 不同而 return null；
  * 2) 逐格 sanitize formation（null／缺欄 → 空格）；

@@ -5,7 +5,7 @@ import { barrackCapFor } from "../../config/economy.ts"
 import type { RosterState } from "../../general/types.ts"
 
 /**
- * WP-19B 兵營倉庫（#14）：表格式整齊排列 7 兵種——
+ * WP-19B 徵兵營（#14）：表格式整齊排列 7 兵種——
  * 圖標｜名稱｜存量／儲兵上限（進度條）｜一鍵收兵。滿倉即示暫停收兵與原因。
  */
 export function BarrackPanel({
@@ -61,7 +61,7 @@ export function BarrackPanel({
           backgroundRepeat: "no-repeat",
         }}
       >
-        <span style={{ color: STYLE.border, fontSize: Math.round(15 * size) }}>兵營倉庫 ｜ 收兵</span>
+        <span style={{ color: STYLE.border, fontSize: Math.round(15 * size) }}>徵兵營 ｜ 收兵</span>
         <span style={{ fontFamily: STYLE.fontValue, color: STYLE.border, fontSize: Math.round(12 * size) }}>
           Lv.{barrackLevel}　儲兵上限 {cap.toLocaleString()}
         </span>
@@ -100,7 +100,7 @@ export function BarrackPanel({
           全軍存量 {total.toLocaleString()}／{cap.toLocaleString()}
         </span>
         <span>徵兵隊列 {pending} 批（已到 {pendingReady} 批可收）</span>
-        {full ? <span>倉庫已滿：暫停收兵（先升級兵營倉庫或出戰消耗）</span> : null}
+        {full ? <span>倉庫已滿：暫停收兵（先升級徵兵營或出戰消耗）</span> : null}
       </div>
 
       <div
