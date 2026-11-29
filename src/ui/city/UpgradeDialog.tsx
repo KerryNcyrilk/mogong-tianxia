@@ -5,7 +5,7 @@ import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { canPay, duration } from "../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../internal/types.ts"
 import { buildCostForLevel } from "../../balance/wp13.ts"
-import { FACILITIES, capFor, capTiersOf, facilityLevel, productionDelta, productionPerHour, upgradeBlock } from "../../config/facilities.ts"
+import { FACILITIES, capFor, capTiersOf, facilityLevel, popCapacity, productionDelta, productionPerHour, upgradeBlock } from "../../config/facilities.ts"
 import { barrackCapFor, coinCapFor, taxPerBatch, wallDurability, wallReduction, type PeerageRow } from "../../config/economy.ts"
 
 
@@ -97,8 +97,29 @@ export function UpgradeDialog({
               style={{ width: Math.round(44 * scale), height: Math.round(44 * scale), objectFit: "contain", flex: "0 0 auto" }}
             />
           ) : null}
-          <h3 style={{ margin: 0, color: STYLE.border, fontSize: Math.round(18 * scale) }}>{building.label}</h3>
-          <span style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.border }}>
+          <h3
+            data-ui-id={facility?.id === "gov" ? "gov_banner" : undefined}
+            style={{
+              margin: 0,
+              color: facility?.id === "gov" ? STYLE.gold : STYLE.border,
+              background: facility?.id === "gov" ? STYLE.panel : undefined,
+              boxShadow: facility?.id === "gov" ? `inset 0 0 0 1px ${STYLE.gold}` : undefined,
+              padding: facility?.id === "gov" ? "2px 10px" : undefined,
+              fontSize: Math.round(18 * scale),
+            }}
+          >
+            {facility?.id === "gov" ? `官府 · ${level}級 → ${next}級` : building.label}
+          </h3>
+          <span
+            data-ui-id={facility?.id === "gov" ? "gov_duration" : undefined}
+            style={{
+              fontFamily: STYLE.fontValue,
+              fontSize: Math.round(12 * scale),
+              color: facility?.id === "gov" ? STYLE.gold : STYLE.border,
+              background: facility?.id === "gov" ? STYLE.border : undefined,
+              padding: facility?.id === "gov" ? "2px 8px" : undefined,
+            }}
+          >
             Lv.{level} → Lv.{next}　工期 {fmt(seconds)}
           </span>
           <button
@@ -123,29 +144,51 @@ export function UpgradeDialog({
             data-ui-id="upgrade_gov_caps"
             style={{ marginTop: Math.round(10 * scale), padding: "8px 10px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}`, color: STYLE.text }}
           >
-            <p style={{ margin: "0 0 4px", color: STYLE.gold, fontSize: Math.round(12 * scale) }}>
-              建築等級上限對照　本級 Lv.{gov} → 下級 Lv.{Math.min(next, capFor("gov", gov))}
-            </p>
             {(() => {
-              const now = capTiersOf(gov)
-              const nextTiers = capTiersOf(Math.min(next, capFor("gov", gov)))
-              const rows: { label: string; a: number; b: number }[] = [
-                { label: "資源類（林／礦／農／石）", a: now.resource, b: nextTiers.resource },
-                { label: "民居／徵兵營", a: now.population, b: nextTiers.population },
-                { label: "軍事／城牆（點兵校場／北門）", a: now.military, b: nextTiers.military },
-                { label: "特殊建築（市集／酒館／池塘等）", a: now.special, b: nextTiers.special },
+              const nowTiers = capTiersOf(gov)
+              const nextGov = Math.min(next, capFor("gov", gov))
+              const nextTiers = capTiersOf(nextGov)
+              const houseLevel = facilityLevel(internal.levels, "house")
+              const popNow = popCapacity(gov, houseLevel)
+              const popNext = popCapacity(nextGov, houseLevel)
+              const maxOther = Math.max(nowTiers.resource, nowTiers.population, nowTiers.military, nowTiers.special)
+              const unlocked = FACILITIES.filter((item) => item.unlockGov === nextGov).map((item) => item.label)
+              const cells = [
+                { id: "gov_cap_resource", label: "資源（林／礦／農／石）", a: nowTiers.resource, b: nextTiers.resource },
+                { id: "gov_cap_pop", label: "民居／徵兵營", a: nowTiers.population, b: nextTiers.population },
+                { id: "gov_cap_military", label: "軍事／城牆", a: nowTiers.military, b: nextTiers.military },
+                { id: "gov_cap_special", label: "市集等", a: nowTiers.special, b: nextTiers.special },
               ]
-              const unlocked = FACILITIES.filter((item) => item.unlockGov === next).map((item) => item.label)
               return (
                 <>
-                  {rows.map((row) => (
-                    <p key={row.label} style={{ margin: "1px 0", fontFamily: STYLE.fontValue, fontSize: Math.round(11 * scale) }}>
-                      {row.label}：Lv.{row.a} → <span style={{ color: row.b > row.a ? STYLE.complete : STYLE.textMuted }}>Lv.{row.b}</span>
-                    </p>
-                  ))}
-                  <p style={{ margin: "4px 0 0", fontSize: Math.round(11 * scale), color: STYLE.textMuted }}>
-                    下級解鎖：{unlocked.length > 0 ? unlocked.join("、") : "無新增建築（上限續升）"}　·　公式：資源 min(30,Gov×3)／民居·徵兵 min(25,Gov×2+2)／軍事 min(20,⌊Gov×1.5⌋+1)／特殊 = Gov
+                  <div data-ui-id="gov_pop_big" style={{ textAlign: "center", marginBottom: Math.round(6 * scale) }}>
+                    <div style={{ color: STYLE.gold, fontSize: Math.round(22 * scale), letterSpacing: 2 }}>
+                      人口上限 {popNow.toLocaleString()} → {popNext.toLocaleString()}
+                    </div>
+                    <div style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.textMuted }}>
+                      +{150}／級（另由民居等級續加）
+                    </div>
+                  </div>
+                  <p data-ui-id="gov_cap_note" style={{ margin: "2px 0", fontSize: Math.round(11 * scale), color: STYLE.text }}>
+                    本級可將其他建築升至 Lv.{maxOther} 級
                   </p>
+                  <p data-ui-id="gov_unlock_note" style={{ margin: "2px 0 6px", fontSize: Math.round(11 * scale), color: STYLE.textMuted }}>
+                    下級解鎖（升級後將解鎖）：{unlocked.length > 0 ? unlocked.join("、") : "無新增建築（上限續升）"}
+                  </p>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
+                    {cells.map((cell) => (
+                      <div
+                        key={cell.id}
+                        data-ui-id={cell.id}
+                        style={{ background: STYLE.panel, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, padding: "5px 7px" }}
+                      >
+                        <div style={{ fontSize: Math.round(10 * scale), color: STYLE.textMuted }}>{cell.label}</div>
+                        <div style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text }}>
+                          Lv.{cell.a} → <span style={{ color: cell.b > cell.a ? STYLE.complete : STYLE.textMuted }}>Lv.{cell.b}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </>
               )
             })()}
@@ -193,13 +236,18 @@ export function UpgradeDialog({
           </div>
         ) : null}
         <div style={{ marginTop: Math.round(10 * scale), borderTop: `1px solid ${STYLE.border}` }}>
-          {Object.entries(cost).map(([key, amount]) => {
-            const have = Math.floor(internal.resources[key as ResourceKey] ?? 0)
+          {(facility?.id === "gov"
+            ? (["coin", "wood", "stone", "iron"] as ResourceKey[])
+            : (Object.keys(cost) as ResourceKey[])
+          ).map((key) => {
+            const amount = cost[key]
+            const have = Math.floor(internal.resources[key] ?? 0)
             const need = amount ?? 0
             const short = have < need
             return (
               <div
                 key={key}
+                data-ui-id={facility?.id === "gov" ? `gov_cost_${key}` : undefined}
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
@@ -209,7 +257,7 @@ export function UpgradeDialog({
                   fontSize: Math.round(13 * scale),
                 }}
               >
-                <span>{LABEL[key as ResourceKey]}</span>
+                <span>{LABEL[key]}</span>
                 <span style={{ color: short ? STYLE.cinnabar : STYLE.text }}>
                   需 {need.toLocaleString()}　庫 {have.toLocaleString()}
                   {short ? "　不足" : ""}
@@ -219,8 +267,16 @@ export function UpgradeDialog({
           })}
         </div>
         <p style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontSize: Math.round(12 * scale), color: reason ? STYLE.cinnabar : STYLE.textMuted }}>
-          {reason || "確認後即時扣資源並入營造隊列；完成後自動升級。"}
+          {reason ||
+            (facility?.id === "gov"
+              ? "確認後會先扣除資源，並加入建造隊列，完成後自動升級。"
+              : "確認後即時扣資源並入營造隊列；完成後自動升級。")}
         </p>
+        {facility?.id === "gov" ? (
+          <p data-ui-id="gov_confirm_sum" style={{ margin: `${Math.round(8 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(11 * scale), color: STYLE.textMuted }}>
+            扣除總額：刀幣 {(cost.coin ?? 0).toLocaleString()} · 木材 {(cost.wood ?? 0).toLocaleString()} · 石頭 {(cost.stone ?? 0).toLocaleString()} · 生鐵 {(cost.iron ?? 0).toLocaleString()}
+          </p>
+        ) : null}
         <button
           type="button"
           data-ui-id="upgrade_confirm"
@@ -242,7 +298,11 @@ export function UpgradeDialog({
             cursor: reason ? "not-allowed" : "pointer",
           }}
         >
-          {reason ? reason : `確認升級（扣 ${Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0)}）`}
+          {reason
+            ? reason
+            : facility?.id === "gov"
+              ? "確認升級"
+              : `確認升級（扣 ${Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0)}）`}
         </button>
         <p style={{ margin: `${Math.round(8 * scale)}px 0 0`, fontSize: Math.round(11 * scale), color: STYLE.textMuted }}>
           資源曲線：{INTERNAL_CONFIG.buildings.length} 類建築共用 B5 曲線；每次升級 +15% 工期。上限公式見 WP-18 facilities.ts。
