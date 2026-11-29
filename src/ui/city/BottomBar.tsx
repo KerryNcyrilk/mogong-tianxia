@@ -158,9 +158,15 @@ export function BottomBar({
             key={slot.id}
             data-ui-id={slot.id}
             data-queue-status={slot.seconds === 0 && slot.status === "building" ? "complete" : slot.status}
+            role={slot.status === "queued" ? "button" : undefined}
+            aria-label={slot.status === "queued" ? `${slot.name} 待建隊列` : undefined}
+            onClick={() => {
+              if (slot.status === "queued") onAction("MOCK_待建")
+            }}
             style={{
               display: "flex",
               alignItems: "center",
+              cursor: slot.status === "queued" ? "pointer" : "default",
               gap: Math.max(3, Math.round(5 * scale)),
               paddingLeft: Math.max(5, Math.round(7 * scale)),
               paddingRight: Math.max(4, Math.round(6 * scale)),

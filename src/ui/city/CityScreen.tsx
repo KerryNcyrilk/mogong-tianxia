@@ -13,9 +13,9 @@ import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
 import { STYLE } from "./tokens.ts"
+import { underDevOf, underDevText } from "./actions.ts"
 import { muted as sfxMuted, setMuted, sfxBell, sfxClick, sfxHorn } from "./sfx.ts"
 import { markSaved, settleOffline, type OfflineReport } from "./persist.ts"
-import { SavePanel } from "./SavePanel.tsx"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { claim, createState, enqueue, formatResource, load, moraleMultiplier, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
@@ -95,13 +95,10 @@ export function CityScreen() {
   const [stageId, setStageId] = useState<string | null>(null)
   const [recruitUnit, setRecruitUnit] = useState<string | null>(null)
   const [recruitNotice, setRecruitNotice] = useState("")
-  const [exploreOn, setExploreOn] = useState(false)
-  const [intelOn, setIntelOn] = useState(false)
   const [log, setLog] = useState("MOCK_待命")
   const [toast, setToast] = useState<{ text: string; at: number } | null>(null)
   const [upgradeKind, setUpgradeKind] = useState<string | null>(param("dialog"))
   const [mute, setMuteState] = useState<boolean>(sfxMuted)
-  const [saveOpen, setSaveOpen] = useState<boolean>(param("save") === "1")
   const [offline, setOffline] = useState<OfflineReport | null>(null)
   const [upgradePreview, setUpgradePreview] = useState<InternalState | null>(null)
   const [upgradeForce, setUpgradeForce] = useState<string | null>(null)
@@ -420,7 +417,8 @@ export function CityScreen() {
       setRecruitNotice("")
       return
     }
-    notify(message)
+    // WP-15：其餘未開放入口（工坊／馬廐／池塘／亭院／寶塔…）一律有回應。
+    notify(underDevOf(message))
   }
 
   function applySettlement(result: { roster: RosterState; internal: InternalState }) {
@@ -540,21 +538,12 @@ export function CityScreen() {
           <CornerButtons
             scale={scale}
             outside={mapOpen}
-            exploreOn={exploreOn}
-            intelOn={intelOn}
             onToggleExit={() => {
               setMapOpen((current) => !current)
-              notify(mapOpen ? "回城" : "出城")
+              notify(mapOpen ? "回城" : "出征選關")
             }}
-            onExplore={() => {
-              setExploreOn((current) => !current)
-              notify("探險")
-            }}
-            onIntel={() => {
-              setIntelOn((current) => !current)
-              notify("情報")
-            }}
-            onSave={() => setSaveOpen((current) => !current)}
+            onExplore={() => notify(underDevText("探險"))}
+            onIntel={() => notify(underDevText("情報"))}
             muted={mute}
             onToggleMute={() => {
               const next = !mute
@@ -565,16 +554,18 @@ export function CityScreen() {
             }}
           />
           {mapOpen ? (
-            <StageMap
-              file={STAGE_FILE}
-              formation={formationSummary(roster, GENERAL_CONFIG)}
-              ready={roster.formation.some((slot) => slot.generalId)}
-              onPick={(id) => {
-                setMapOpen(false)
-                setStageId(id)
-              }}
-              onClose={() => setMapOpen(false)}
-            />
+            <CityModal label="expedition" onClose={() => setMapOpen(false)}>
+              <StageMap
+                file={STAGE_FILE}
+                formation={formationSummary(roster, GENERAL_CONFIG)}
+                ready={roster.formation.some((slot) => slot.generalId)}
+                onPick={(id) => {
+                  setMapOpen(false)
+                  setStageId(id)
+                }}
+                onClose={() => setMapOpen(false)}
+              />
+            </CityModal>
           ) : null}
           {stageId ? (
             <ExpeditionView
@@ -588,32 +579,6 @@ export function CityScreen() {
                 notify("出征結束 回城")
               }}
               onLog={setLog}
-            />
-          ) : null}
-          {saveOpen ? (
-            <SavePanel
-              internal={internal}
-              roster={roster}
-              scale={scale}
-              onLoad={(payload) => {
-                setInternal(payload.internal)
-                setRoster(payload.roster)
-                save(payload.internal)
-                saveRoster(payload.roster)
-                markSaved()
-                notify("存檔已載入")
-              }}
-              onReset={() => {
-                const fresh = createState(INTERNAL_CONFIG)
-                const newRoster = createRoster(GENERAL_CONFIG)
-                setInternal(fresh)
-                setRoster(newRoster)
-                save(fresh)
-                saveRoster(newRoster)
-                markSaved()
-                notify("已重開新局")
-              }}
-              onClose={() => setSaveOpen(false)}
             />
           ) : null}
           {offline ? (
@@ -701,7 +666,7 @@ export function CityScreen() {
                 setPanel(true)
                 return
               }
-              notify(message)
+              notify(underDevOf(message))
             }}
           />
         ) : (
@@ -713,7 +678,8 @@ export function CityScreen() {
           queueSlots={queueView}
           onChatTab={(id) => {
             setChatTab(id as ChatId)
-            notify(`聊天${MOCK_CHAT_TABS.find((item) => item.id === id)?.label ?? ""}`)
+            const label = MOCK_CHAT_TABS.find((item) => item.id === id)?.label ?? ""
+            notify(underDevText(`聊天-${label}`))
           }}
           onDraft={(value) => setDrafts((current) => ({ ...current, [chatTab]: value }))}
           onSend={sendChat}
@@ -739,7 +705,7 @@ export function CityScreen() {
               window.location.assign("/battle")
               return
             }
-            notify(message)
+            notify(underDevOf(message))
           }}
         />
         )}
