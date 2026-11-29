@@ -7,6 +7,7 @@ import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibra
 import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
 import type { InternalState } from "../../internal/types.ts"
 import { facilityLevel } from "../../config/facilities.ts"
+import { zoneDisplayName } from "./zoneName.ts"
 
 /** v3 世界層：底圖鋪滿 frame，名牌常駐，hover 以同圖裁切提亮做光暈，不再畫方框。 */
 interface Props {
@@ -144,7 +145,7 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
                 boxShadow: on ? `0 0 ${Math.round(10 * scale)}px ${STYLE.gold}` : "none",
               }}
             >
-              {level !== undefined ? `${zone.label} Lv.${level}` : zone.label}
+              {level !== undefined ? `${zoneDisplayName(zone.label)} Lv.${level}` : zoneDisplayName(zone.label)}
             </div>
             {slot ? (
               <div

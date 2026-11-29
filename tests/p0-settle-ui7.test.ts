@@ -55,8 +55,8 @@ describe("P0-1 結算白屏根治與安全防護", () => {
 
   it("ManualBoard 有自動結算 effect（board.over 即 onFinish，唔靠手動掣）", () => {
     expect(battleViewSource).toMatch(/settledRef/)
-    expect(battleViewSource).toMatch(/if \(!onFinish \|\| !board\.over \|\| settledRef\.current\) return/)
-    expect(battleViewSource).toMatch(/finishRef\.current\?\.\(board\)/)
+    expect(battleViewSource).toMatch(/if \(!board\.over \|\| settledRef\.current\) return/)
+    expect(battleViewSource).toMatch(/finishRef\.current\?\.\(boardRef\.current\)/)
     expect(battleViewSource).toMatch(/battle_auto_settle/)
     expect(battleViewSource).not.toMatch(/id="board-settle"/)
   })
