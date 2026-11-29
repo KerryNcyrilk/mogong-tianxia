@@ -1,6 +1,6 @@
 import { Component, type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button.tsx"
-import { artManifest } from "../art/manifest.ts"
+import { artManifest, type FieldId } from "../art/manifest.ts"
 import { createBattle, isAlive, sideHp, step, type BattleState } from "../combat/battle.ts"
 import {
   activeUnitId,
@@ -93,7 +93,7 @@ const REASON_TEXT: Record<string, string> = {
 }
 
 /** B2 手動棋盤：一格一步移動／攻擊／待機，另有託管切換。B7 出征時由外部傳入 Squad[] 與結算回呼。 */
-function ManualBoard({ squads, onFinish }: { squads?: readonly Squad[]; onFinish?: (board: BoardState) => void } = {}) {
+function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly Squad[]; onFinish?: (board: BoardState) => void; field?: FieldId } = {}) {
   const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads) : boardWithGeneral()))
   const [selected, setSelected] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
@@ -257,6 +257,7 @@ function ManualBoard({ squads, onFinish }: { squads?: readonly Squad[]; onFinish
             onCellClick={onCellClick}
             moveCells={moveCells}
             attackCells={attackCells}
+            field={field}
           />
         </CanvasBoundary>
         </Board3D>
@@ -402,8 +403,8 @@ function ManualBoard({ squads, onFinish }: { squads?: readonly Squad[]; onFinish
 }
 
 /** B7：出征用棋盤，戰畢回呼把棋盤交給結算。 */
-export function ExpeditionBoard({ squads, onFinish }: { squads: readonly Squad[]; onFinish: (board: BoardState) => void }) {
-  return <ManualBoard squads={squads} onFinish={onFinish} />
+export function ExpeditionBoard({ squads, onFinish, field }: { squads: readonly Squad[]; onFinish: (board: BoardState) => void; field?: FieldId }) {
+  return <ManualBoard squads={squads} onFinish={onFinish} field={field} />
 }
 
 export function BattleView() {

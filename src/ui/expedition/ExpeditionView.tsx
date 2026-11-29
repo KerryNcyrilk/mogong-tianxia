@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 import { STYLE } from "../city/tokens.ts"
 import { ExpeditionBoard } from "../BattleView.tsx"
+import type { FieldId } from "../../art/manifest.ts"
 import type { BoardState } from "../../combat/board.ts"
 import { addPrestige, facilityLevel, STAGE_FIRST_CLEAR_PRESTIGE, STAGE_WIN_PRESTIGE } from "../../config/facilities.ts"
 import { towerAura } from "../../config/scenic.ts"
@@ -16,6 +17,13 @@ import type { InternalState } from "../../internal/types.ts"
 type Settled = { roster: RosterState; internal: InternalState; report: SettleReport }
 
 /** B7 §2.2–2.5：出征 → 12×8 手動棋盤 → 戰後結算 → 回城。全程不重整頁面。 */
+/** WP-22：三關對應戰場地貌；未知關卡退回野村。 */
+const FIELD_OF_STAGE: Record<string, FieldId> = {
+  s_yecun: "yecun",
+  s_shankou: "shankou",
+  s_qinying: "qinying",
+}
+
 export function ExpeditionView({
   stage,
   file,
@@ -153,7 +161,7 @@ export function ExpeditionView({
             overflow: "auto",
           }}
         >
-          <ExpeditionBoard squads={built.squads} onFinish={finish} />
+          <ExpeditionBoard squads={built.squads} onFinish={finish} field={FIELD_OF_STAGE[stage.id] ?? "yecun"} />
         </div>
       )}
     </div>

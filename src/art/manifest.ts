@@ -6,7 +6,7 @@ import type { UnitType } from "../combat/types.ts"
  * Combat and layout read this map only. Replace `src` or the file it points at.
  * Do not rename `key`. Placeholder files are stamped 佔位 and are not final art.
  */
-export type ArtFormat = "svg" | "png" | "webp"
+export type ArtFormat = "svg" | "png" | "webp" | "jpg"
 
 export interface ArtSlot {
   key: string
@@ -80,4 +80,76 @@ export function allArtSlots(): ArtSlot[] {
     boardArt.ground,
     ...Object.values(chromeArt),
   ]
+}
+
+/* ---------------------------------------------------------------------
+ * WP-22A／B1：2.5D 戰棋精靈（我方 7 兵種 ×2 姿態、敵方 7、三關地貌、Boss 3）。
+ * 與上面的 `unitArt` 等佔位 slot 並存：舊 slot 保持 placeholder 狀態與 key 不變
+ * （anchors.test 的斷言完全不動），棋盤優先讀這裡的精靈，讀不到才退回舊 SVG。
+ * 檔案為 WebP（alpha 保留，體積較 PNG 少約 83%），地貌為 JPEG。
+ * ------------------------------------------------------------------- */
+
+export interface ArtSprite {
+  key: string
+  src: string
+  width: number
+  height: number
+  format: ArtFormat
+  label: string
+}
+
+function sprite(key: string, src: string, width: number, height: number, format: ArtFormat, label: string): ArtSprite {
+  return { key, src: asset(src), width, height, format, label }
+}
+
+const UNIT_KEYS = ["blade", "halberd", "bow", "shield", "cavalry", "scholar", "beast"] as const
+
+export type Pose = "idle" | "attack"
+
+/** 我方企立精靈：待機／攻擊前衝。尺寸 512×768（腳底貼畫布底邊）。 */
+export const allySprites = Object.fromEntries(
+  UNIT_KEYS.map((type) => [
+    type,
+    {
+      idle: sprite(`sprite.ally.${type}.idle`, `/art/sprites/ally_${type}_idle.webp`, 512, 768, "webp", `${type}·待機`),
+      attack: sprite(`sprite.ally.${type}.attack`, `/art/sprites/ally_${type}_attack.webp`, 512, 768, "webp", `${type}·攻擊`),
+    },
+  ]),
+) as Record<UnitType, Record<Pose, ArtSprite>>
+
+/** 敵方（秦軍）企立精靈：與我方同構圖、改黑漆暗銅硃紅配色，繪製時水平翻轉為朝左。 */
+export const foeSprites = Object.fromEntries(
+  UNIT_KEYS.map((type) => [
+    type,
+    sprite(`sprite.foe.${type}`, `/art/sprites/foe_${type}.webp`, 512, 768, "webp", `${type}·敵`),
+  ]),
+) as Record<UnitType, ArtSprite>
+
+export type FieldId = "yecun" | "shankou" | "qinying"
+
+/** 三關戰場地貌（1536×1024，45 度緩透視，格線由程式疊）。 */
+export const fieldSprites: Record<FieldId, ArtSprite> = {
+  yecun: sprite("field.yecun", "/art/fields/yecun_bg.jpg", 1536, 1024, "jpg", "野村"),
+  shankou: sprite("field.shankou", "/art/fields/shankou_bg.jpg", 1536, 1024, "jpg", "山口"),
+  qinying: sprite("field.qinying", "/art/fields/qinying_bg.jpg", 1536, 1024, "jpg", "秦營"),
+}
+
+/** 三關敵將立繪（768×1024，供關卡演出／Boss 條用）。 */
+export const bossSprites: Record<FieldId, ArtSprite> = {
+  yecun: sprite("boss.yecun", "/art/sprites/boss_yecun.webp", 768, 1024, "webp", "野村守將"),
+  shankou: sprite("boss.shankou", "/art/sprites/boss_shankou.webp", 768, 1024, "webp", "山口守將"),
+  qinying: sprite("boss.qinying", "/art/sprites/boss_qinying.webp", 768, 1024, "webp", "秦營主帥"),
+}
+
+/** 棋盤實際要載入的精靈（不預載 Boss，避免首屏多拉 400KB）。 */
+export function combatSpriteSlots(field: FieldId = "yecun"): ArtSprite[] {
+  return [
+    ...UNIT_KEYS.flatMap((type) => [allySprites[type].idle, allySprites[type].attack]),
+    ...UNIT_KEYS.map((type) => foeSprites[type]),
+    fieldSprites[field],
+  ]
+}
+
+export function allSpriteSlots(): ArtSprite[] {
+  return [...combatSpriteSlots("yecun"), fieldSprites.shankou, fieldSprites.qinying, ...Object.values(bossSprites)]
 }
