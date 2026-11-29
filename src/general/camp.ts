@@ -3,9 +3,9 @@
  *
  * 全部以不可變更新（clone → 改 → 回傳新 state），同 engine 既有函式風格一致。
  */
-import type { GeneralConfig, GeneralRecord, RosterState } from "./types.ts"
+import type { FormationSlot, GeneralConfig, GeneralRecord, RosterState } from "./types.ts"
 import { commandCapByUnit, hireCapByRank, spiritMax2009, stats2009, skillsFor, tavernOdds, type GeneralTier } from "../config/generals2009.ts"
-import { expToNext } from "./engine.ts"
+import { EMPTY_SLOT, expToNext } from "./engine.ts"
 import { pavilionExpBonus } from "../config/scenic.ts"
 
 export const FEAST_COIN = 300
@@ -96,7 +96,7 @@ export function trainStart(state: RosterState, id: string, now = Date.now()): { 
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.activeId === id) return { state, ok: false, reason: "is-active" }
-  if (state.formation.some((slot) => slot.generalId === id)) return { state, ok: false, reason: "in-formation" }
+  if (state.formation.some((slot) => slot?.generalId === id)) return { state, ok: false, reason: "in-formation" }
   if (state.training?.[id]) return { state, ok: false, reason: "already-training" }
   const next = clone(state)
   next.training = { ...(next.training ?? {}), [id]: now }
@@ -157,7 +157,7 @@ export function assignTroops(
   if (wanted > (state.troops[unit] ?? 0)) return { state, ok: false, reason: "not-enough-troops", cap }
   const slot = state.formation[slotIndex]
   if (!slot) return { state, ok: false, reason: "no-slot" }
-  if (state.formation.some((entry, index) => index !== slotIndex && entry.generalId === id)) {
+  if (state.formation.some((entry, index) => index !== slotIndex && entry?.generalId === id)) {
     return { state, ok: false, reason: "general-busy", cap }
   }
   const next = clone(state)
@@ -170,6 +170,62 @@ export function assignTroops(
   next.troops[unit] = (next.troops[unit] ?? 0) - wanted
   void skillsFor
   return { state: next, ok: true, cap }
+}
+
+/**
+ * HOTFIX：一鍵自動編隊。按武將統帥上限、兵營現存兵力，逐格填滿（每位武將只領一隊，與 assignTroops 同一規則）。
+ * 先把現有編隊回池再重填，所以唔會重複扣兵；唔夠兵就跳過該格並回報 placed。
+ */
+export function autoFormation(
+  state: RosterState,
+  config: GeneralConfig,
+): { state: RosterState; ok: boolean; placed: number; reason?: "no-general" | "no-troops" } {
+  if (state.generals.length === 0) return { state, ok: false, placed: 0, reason: "no-general" }
+  const next = clone(state)
+  const formation: FormationSlot[] = Array.from({ length: config.formation.slots }, () => ({ ...EMPTY_SLOT }))
+  for (const cell of state.formation ?? []) {
+    if (cell?.unit) next.troops[cell.unit] = (next.troops[cell.unit] ?? 0) + (cell.count ?? 0)
+  }
+  const order = [...state.generals].sort((a, b) => {
+    const aActive = a.id === state.activeId ? 1 : 0
+    const bActive = b.id === state.activeId ? 1 : 0
+    if (aActive !== bActive) return bActive - aActive
+    return b.level - a.level
+  })
+  const UNIT_ORDER = config.troops.map((row) => row.id)
+  let placed = 0
+  for (let index = 0; index < formation.length; index += 1) {
+    const general = order[index]
+    if (!general) break
+    const caps = commandCapByUnit(stats2009(general, config).cmd)
+    let chosen: { unit: string; count: number } | null = null
+    for (const unit of UNIT_ORDER) {
+      const stock = next.troops[unit] ?? 0
+      const cap = caps[unit] ?? 0
+      const take = Math.min(stock, cap)
+      if (take >= config.formation.minCount) {
+        chosen = { unit, count: take }
+        break
+      }
+    }
+    if (!chosen) continue
+    formation[index] = { generalId: general.id, unit: chosen.unit, count: chosen.count }
+    next.troops[chosen.unit] = (next.troops[chosen.unit] ?? 0) - chosen.count
+    placed += 1
+  }
+  next.formation = formation
+  return { state: next, ok: placed > 0, placed, reason: placed === 0 ? "no-troops" : undefined }
+}
+
+/** 未編隊原因（出征按鈕旁／校場提示共用，講清楚下一步做乜）。 */
+export function formationBlocker(state: RosterState, config: GeneralConfig): string {
+  if (state.generals.length === 0) return "未有武將：先去酒館僱用"
+  const formed = (state.formation ?? []).filter((cell) => cell?.generalId && cell.unit && cell.count > 0)
+  if (formed.length === 0) {
+    const stock = config.troops.reduce((sum, row) => sum + Math.max(0, state.troops?.[row.id] ?? 0), 0)
+    return stock > 0 ? "校場三格全空：去校場派兵入格" : "兵營 0 兵：先去軍營徵兵"
+  }
+  return ""
 }
 
 /** 12×8 站位：同一武將只能在格上出現一次。 */

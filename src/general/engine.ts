@@ -225,7 +225,7 @@ export function setFormation(
   const record = next.generals.find((item) => item.id === id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (!config.troops.some((row) => row.id === unit)) return { state, ok: false, reason: "unknown-unit" }
-  if (next.formation.some((entry, index) => index !== slotIndex && entry.generalId === id)) {
+  if (next.formation.some((entry, index) => index !== slotIndex && entry?.generalId === id)) {
     return { state, ok: false, reason: "general-busy" }
   }
   // WP-20c：編隊上限同校場調兵同一真相——逐兵種統帥 ×16 換算。
@@ -245,7 +245,7 @@ export function troopRows(state: RosterState, config: GeneralConfig): { name: st
 
 export function formationSummary(state: RosterState, config: GeneralConfig): string[] {
   return state.formation.map((slot, index) => {
-    if (!slot.generalId) return `第 ${index + 1} 格空`
+    if (!slot?.generalId) return `第 ${index + 1} 格空`
     const record = state.generals.find((item) => item.id === slot.generalId)
     const unit = config.troops.find((row) => row.id === slot.unit)
     return `第 ${index + 1} 格 ${record?.name ?? slot.generalId} · ${unit?.name ?? "?"} ${slot.count}`
@@ -334,22 +334,108 @@ export function serialize(state: RosterState): string {
   return JSON.stringify({ version: SAVE_VERSION, state })
 }
 
+type Unknown = Record<string, unknown>
+
+function asNumber(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback
+}
+
+function asString(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null
+}
+
+function asRecord(value: unknown): Unknown | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Unknown) : null
+}
+
+/**
+ * HOTFIX-FORMATION-EXPEDITION：舊存檔逐欄補齊。
+ *
+ * 舊版（WP-16／WP-19 期）缺 `grid`／`spirit`／`training`，`formation` 亦可能係 `[null, null, null]`；
+ * 舊版直接 `...state` 覆蓋會令校場 `.map(cell => cell.generalId)` 拋 TypeError（面板白屏 → 編唔到隊），
+ * 而 version 不符時會整份丟棄（玩家武將一夜消失）。此處改為：
+ * 1) 版本寬容：只要認得 shape 就遷移，唔再因 version 不同而 return null；
+ * 2) 逐格 sanitize formation（null／缺欄 → 空格）；
+ * 3) grid 補足 96 格、spirit／training 補成物件、generals 空則補回開局武將；
+ * 4) troops 逐兵種補回起始值，唔會因為缺一個兵種而 NaN。
+ */
 export function deserialize(raw: string | null, config: GeneralConfig): RosterState | null {
   if (!raw) return null
+  let parsed: unknown
   try {
-    const parsed = JSON.parse(raw) as { version?: number; state?: RosterState }
-    if (!parsed?.version || !parsed.state || parsed.version !== SAVE_VERSION) return null
-    const merged = createRoster(config)
-    const state = parsed.state
-    return {
-      ...merged,
-      ...state,
-      troops: { ...merged.troops, ...state.troops },
-      formation: state.formation?.length === config.formation.slots ? state.formation : merged.formation,
-      schema: SAVE_VERSION,
-    }
+    parsed = JSON.parse(raw)
   } catch {
     return null
+  }
+  const envelope = asRecord(parsed)
+  if (!envelope) return null
+  const body = asRecord(envelope.state) ?? envelope
+  const hasShape = Array.isArray(body.generals) || Array.isArray(body.formation) || asRecord(body.troops) !== null
+  if (!hasShape) return null
+
+  const merged = createRoster(config)
+
+  // generals：逐筆驗 id／name，空陣列或全不合法 → 用開局武將（至少 1 人）
+  const rawGenerals = Array.isArray(body.generals) ? body.generals : []
+  const generals = rawGenerals
+    .map((item) => {
+      const row = asRecord(item)
+      const id = asString(row?.id)
+      if (!row || !id) return null
+      return {
+        ...(row as unknown as RosterState["generals"][number]),
+        id,
+        name: asString(row.name) ?? id,
+        level: Math.max(1, Math.round(asNumber(row.level, 1))),
+        exp: Math.max(0, asNumber(row.exp, 0)),
+      }
+    })
+    .filter((row): row is RosterState["generals"][number] => row !== null)
+  const finalGenerals = generals.length > 0 ? generals : merged.generals
+
+  // formation：逐格 sanitize（舊 null／缺欄 → 空格）
+  const rawFormation = Array.isArray(body.formation) ? body.formation : []
+  const formation = Array.from({ length: config.formation.slots }, (_, index) => {
+    const cell = asRecord(rawFormation[index])
+    if (!cell) return { ...EMPTY_SLOT }
+    const generalId = asString(cell.generalId)
+    const unit = asString(cell.unit)
+    const count = Math.max(0, Math.floor(asNumber(cell.count, 0)))
+    const known = generalId && finalGenerals.some((row) => row.id === generalId) ? generalId : null
+    const unitOk = unit && config.troops.some((row) => row.id === unit) ? unit : null
+    return known && unitOk && count > 0 ? { generalId: known, unit: unitOk, count } : { ...EMPTY_SLOT }
+  })
+
+  // troops：逐兵種補起始值
+  const rawTroops = asRecord(body.troops) ?? {}
+  const troops: Record<string, number> = {}
+  for (const row of config.troops) troops[row.id] = Math.max(0, Math.floor(asNumber(rawTroops[row.id], merged.troops[row.id] ?? 0)))
+
+  // grid：補足 96 格，只保留真實存在的武將
+  const rawGrid = Array.isArray(body.grid) ? body.grid : []
+  const grid = Array.from({ length: GRID_CELLS }, (_, index) => {
+    const id = asString(rawGrid[index])
+    return id && finalGenerals.some((row) => row.id === id) ? id : null
+  })
+
+  const activeId = asString(body.activeId)
+  const tavern = asRecord(body.tavern)
+
+  return {
+    ...merged,
+    schema: SAVE_VERSION,
+    generals: finalGenerals,
+    activeId: activeId && finalGenerals.some((row) => row.id === activeId) ? activeId : finalGenerals[0]?.id ?? null,
+    tavern: {
+      day: asString(tavern?.day) ?? merged.tavern.day,
+      offers: Array.isArray(tavern?.offers) ? (tavern?.offers as string[]).filter((item) => typeof item === "string") : merged.tavern.offers,
+    },
+    troops,
+    formation,
+    grid,
+    spirit: asRecord(body.spirit) ? (body.spirit as Record<string, number>) : {},
+    training: asRecord(body.training) ? (body.training as Record<string, number>) : {},
+    clock: asNumber(body.clock, merged.clock),
   }
 }
 

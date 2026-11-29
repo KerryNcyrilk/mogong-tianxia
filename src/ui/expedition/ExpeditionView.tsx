@@ -30,6 +30,7 @@ export function ExpeditionView({
   roster,
   internal,
   onApply,
+  onGoDrill,
   onClose,
   onLog,
 }: {
@@ -38,6 +39,8 @@ export function ExpeditionView({
   roster: RosterState
   internal: InternalState
   onApply: (result: Settled) => void
+  /** HOTFIX：未編隊時回城開校場（一鍵自動編隊）。 */
+  onGoDrill?: () => void
   onClose: () => void
   onLog: (message: string) => void
 }) {
@@ -144,9 +147,29 @@ export function ExpeditionView({
       </div>
 
       {!built.ok ? (
-        <p style={{ color: STYLE.cinnabar }}>
-          出征條件不足：{built.reason === "empty-formation" ? "校場三格全空，先編隊。" : built.reason}
-        </p>
+        <div data-ui-id="expedition_blocked" style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
+          <p style={{ margin: 0, color: STYLE.cinnabar }}>
+            出征條件不足：{built.reason === "empty-formation" ? "校場三格全空，未派兵。" : built.reason === "unknown-unit" ? "編隊內有未知兵種。" : built.reason}
+          </p>
+          <button
+            type="button"
+            data-ui-id="expedition_go_drill"
+            onClick={() => onGoDrill?.()}
+            style={{
+              minHeight: 34,
+              padding: "0 14px",
+              background: STYLE.gold,
+              color: STYLE.border,
+              border: 0,
+              boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: 13,
+              cursor: "pointer",
+            }}
+          >
+            回城去校場編隊（一鍵自動編隊）
+          </button>
+        </div>
       ) : settled ? (
         <SettlementPanel before={before} settled={settled} stage={stage} onClose={onClose} />
       ) : (

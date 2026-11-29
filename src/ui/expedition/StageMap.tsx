@@ -13,13 +13,18 @@ export function StageMap({
   file,
   formation,
   ready,
+  blocker,
   onPick,
+  onGoDrill,
   onClose,
 }: {
   file: StageFile
   formation: readonly string[]
   ready: boolean
+  /** HOTFIX：未編隊時講清楚差咩（缺武將／0 兵／三格全空）。 */
+  blocker?: string
   onPick: (id: string) => void
+  onGoDrill: () => void
   onClose: () => void
 }) {
   return (
@@ -67,10 +72,33 @@ export function StageMap({
           回城
         </button>
       </div>
-      <p style={{ margin: "6px 0 10px", color: STYLE.textMuted, fontSize: 12 }}>
+      <p data-ui-id="stage_formation_line" style={{ margin: "6px 0 10px", color: ready ? STYLE.textMuted : STYLE.cinnabar, fontSize: 12 }}>
         校場陣容：{formation.join("／") || "空"}
-        {ready ? "" : "　（先在左欄「校場」編隊才可出戰）"}
+        {ready ? "" : `　（${blocker ?? "未編隊"}）`}
       </p>
+      {ready ? null : (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10 }}>
+          <button
+            type="button"
+            data-ui-id="stage_go_drill"
+            onClick={onGoDrill}
+            style={{
+              minHeight: 34,
+              padding: "0 14px",
+              background: STYLE.gold,
+              color: STYLE.border,
+              border: 0,
+              boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: 13,
+              cursor: "pointer",
+            }}
+          >
+            前往校場編隊（有「一鍵自動編隊」）
+          </button>
+          <span style={{ color: STYLE.textMuted, fontSize: 11 }}>編好即刻回到此頁，三關「立即出戰」會自動解鎖</span>
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
         {file.stages.slice(0, 3).map((stage) => {
           const total = stage.enemy.reduce((sum, draft) => sum + draft.count, 0)
