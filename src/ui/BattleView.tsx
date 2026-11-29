@@ -1,6 +1,6 @@
-import { Component, type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react"
+import { Component, type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button.tsx"
-import { artManifest, type FieldId } from "../art/manifest.ts"
+import { chromeSprites, type FieldId } from "../art/manifest.ts"
 import { createBattle, isAlive, sideHp, step, type BattleState } from "../combat/battle.ts"
 import {
   activeUnitId,
@@ -97,12 +97,27 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads) : boardWithGeneral()))
   const [selected, setSelected] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
+  // WP-22D：讓「剛出手」的部隊換攻擊姿態（300ms 後回待機）。
+  const [acting, setActing] = useState<ReadonlySet<string>>(new Set())
+  const actingTimer = useRef<number | null>(null)
+  const flashActing = (id: string) => {
+    setActing(new Set([id]))
+    if (actingTimer.current) window.clearTimeout(actingTimer.current)
+    actingTimer.current = window.setTimeout(() => setActing(new Set()), 300)
+  }
   const [skillMode, setSkillMode] = useState<string | null>(null)
 
   useEffect(() => {
     if (!board.auto || board.over) return
     const timer = window.setInterval(() => {
-      setBoard((current) => (current.over ? current : stepAutoBoard(current)))
+      setBoard((current) => {
+        if (current.over) return current
+        const next = stepAutoBoard(current)
+        const fresh = next.log.slice(current.log.length).filter((entry) => entry.kind === "attack" || entry.kind === "skill")
+        const last = fresh[fresh.length - 1]
+        if (last) window.setTimeout(() => flashActing(last.unitId), 0)
+        return next
+      })
     }, 600)
     return () => window.clearInterval(timer)
   }, [board.auto, board.over])
@@ -138,7 +153,10 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
       return
     }
     setBoard(adjustBoardHit(board, result))
-    if (command.type === "attack" || command.type === "skill") sfxClash()
+    if (command.type === "attack" || command.type === "skill") {
+      sfxClash()
+      flashActing(command.unitId)
+    }
     if (result.state.over) sfxDrum()
     setNotice("")
   }
@@ -258,6 +276,7 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
             moveCells={moveCells}
             attackCells={attackCells}
             field={field}
+            acting={acting}
           />
         </CanvasBoundary>
         </Board3D>
@@ -481,8 +500,8 @@ function AutoBattle({ onManual }: { onManual: () => void }) {
         <p className="text-xs tracking-wide text-[#7c312c]">佔位美術，正式圖由行術替換 src/art/manifest.ts 的 src。</p>
         <ol
           className="flex flex-wrap gap-2 rounded-md border border-dashed border-[#7c312c]/60 p-2 text-sm"
-          data-art-slot={artManifest.chrome.initiative.key}
-          style={slotFrame(artManifest.chrome.initiative.src)}
+          data-art-slot={chromeSprites.initiative.key}
+          style={slotFrame(chromeSprites.initiative.src)}
         >
           {battle.order.map((id, index) => {
             const squad = battle.squads.find((item) => item.id === id)
@@ -512,8 +531,8 @@ function AutoBattle({ onManual }: { onManual: () => void }) {
           <p className="mt-2 text-lg">{formatWinner(battle.winner, battle.reason)}</p>
           <div
             className="mt-4 flex flex-wrap gap-2 rounded-md border border-dashed border-[#7c312c]/60 p-2"
-            data-art-slot={artManifest.chrome.buttons.key}
-            style={slotFrame(artManifest.chrome.buttons.src)}
+            data-art-slot={chromeSprites.buttons.key}
+            style={slotFrame(chromeSprites.buttons.src)}
           >
             <Button
               onClick={() => {
@@ -557,8 +576,8 @@ function AutoBattle({ onManual }: { onManual: () => void }) {
         </div>
         <div
           className="rounded-md border border-dashed border-[#7c312c]/60 bg-[#f3eadb]/80 p-4"
-          data-art-slot={artManifest.chrome.log.key}
-          style={slotFrame(artManifest.chrome.log.src)}
+          data-art-slot={chromeSprites.log.key}
+          style={slotFrame(chromeSprites.log.src)}
         >
           <p className="text-xs tracking-[0.22em] text-[#5c5348]">戰報</p>
           {battle.log.length === 0 ? (
