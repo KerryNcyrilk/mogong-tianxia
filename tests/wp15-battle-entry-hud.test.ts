@@ -65,11 +65,14 @@ describe("WP-15 零死掣", () => {
     expect(underDevOf("MOCK_科技")).toBe("【科技】開發中，敬請期待")
   })
 
-  it("左欄／底欄／探險情報預設分支全部走開發中", () => {
+  it("左欄／底欄／情報走開發中；探險改接編隊導引（HOTFIX-FORMATION-EXPEDITION）", () => {
     expect(screenSource).toMatch(/notify\(underDevOf\(message\)\)/)
-    expect(screenSource).toMatch(/underDevText\("探險"\)/)
     expect(screenSource).toMatch(/underDevText\("情報"\)/)
     expect(bottomSource).toMatch(/MOCK_待建/)
+    // 「探險」唔再係死掣：未編隊送校場、已編隊開出征選關
+    expect(screenSource).not.toMatch(/underDevText\("探險"\)/)
+    expect(screenSource).toMatch(/formationBlocker\(roster, GENERAL_CONFIG\)/)
+    expect(screenSource).toContain("onExplore={() =>")
   })
 
   it("聊天分頁有回應（保留切頁，同時提示頻道開發中）", () => {

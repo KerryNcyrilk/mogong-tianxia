@@ -8,7 +8,7 @@ import { TavernPanel } from "./TavernPanel.tsx"
 import { DrillPanel } from "./DrillPanel.tsx"
 import { MarketPanel } from "./MarketPanel.tsx"
 import { ScenicPanel, type ScenicKind } from "./ScenicPanel.tsx"
-import { assignTroops, dismiss, feast, hireRoom, placeOnGrid, trainCollect, trainStart, troopLinesWithCap } from "../../general/camp.ts"
+import { assignTroops, autoFormation, dismiss, feast, formationBlocker, hireRoom, placeOnGrid, trainCollect, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
@@ -137,6 +137,7 @@ export function CityScreen() {
   const [panel, setPanel] = useState(false)
   const [tavernOpen, setTavernOpen] = useState(false)
   const [drillOpen, setDrillOpen] = useState(false)
+  const [drillAutoNote, setDrillAutoNote] = useState("")
   const [leftOpen, setLeftOpen] = useState(false)
   const [marketOpen, setMarketOpen] = useState(false)
   const [scenicKind, setScenicKind] = useState<ScenicKind | null>(null)
@@ -462,7 +463,7 @@ export function CityScreen() {
         level: activeGeneral.level,
         expPct: expPct(activeGeneral, GENERAL_CONFIG),
         stat: `攻 ${statsOf(activeGeneral, GENERAL_CONFIG).atk} 防 ${statsOf(activeGeneral, GENERAL_CONFIG).def} · ${activeSix.tier.label}階`,
-        status: roster.formation.some((slot) => slot.generalId === activeGeneral.id) ? "校場列陣" : "待命",
+        status: roster.formation.some((slot) => slot?.generalId === activeGeneral.id) ? "校場列陣" : "待命",
         troopLine: `統 ${activeSix.cmd}　帶兵上限 步 ${commandCaps?.blade ?? 0}／騎 ${commandCaps?.cavalry ?? 0}／學 ${commandCaps?.scholar ?? 0}／獸 ${commandCaps?.beast ?? 0}`,
       }
     : null
@@ -804,7 +805,19 @@ export function CityScreen() {
               setMapOpen((current) => !current)
               notify(mapOpen ? "回城" : "出征選關")
             }}
-            onExplore={() => notify(underDevText("探險"))}
+            onExplore={() => {
+              // HOTFIX-FORMATION-EXPEDITION：「探險」唔再只彈「開發中」——
+              // 未編隊直接送玩家去校場（有原因），已編隊直接開出征選關。
+              const blocker = formationBlocker(roster, GENERAL_CONFIG)
+              if (blocker) {
+                setMapOpen(false)
+                setDrillOpen(true)
+                notify(`探險要先編隊：${blocker}`)
+                return
+              }
+              setMapOpen(true)
+              notify("出征選關：揀關卡即刻入 12×8 棋盤")
+            }}
             onIntel={() => notify(underDevText("情報"))}
             muted={mute}
             onToggleMute={() => {
@@ -850,10 +863,16 @@ export function CityScreen() {
                   <StageMap
                     file={STAGE_FILE}
                     formation={formationSummary(roster, GENERAL_CONFIG)}
-                    ready={roster.formation.some((slot) => slot.generalId)}
+                    ready={roster.formation.some((slot) => slot?.generalId)}
+                    blocker={formationBlocker(roster, GENERAL_CONFIG)}
                     onPick={(id) => {
                       setMapOpen(false)
                       setStageId(id)
+                    }}
+                    onGoDrill={() => {
+                      setMapOpen(false)
+                      setDrillOpen(true)
+                      notify("前往校場：揀武將 → 揀兵種 → 按「一鍵自動編隊」")
                     }}
                     onClose={() => setMapOpen(false)}
                   />
@@ -933,6 +952,11 @@ export function CityScreen() {
               roster={roster}
               internal={internal}
               onApply={applySettlement}
+              onGoDrill={() => {
+                setStageId(null)
+                setDrillOpen(true)
+                notify("回城：校場已開，按「一鍵自動編隊」即刻入陣")
+              }}
               onClose={() => {
                 setStageId(null)
                 notify("出征結束 回城")
@@ -1258,6 +1282,22 @@ export function CityScreen() {
                 saveRoster(result.state)
                 notify(`${record?.name ?? "武將"} 修煉 ${result.hours} 小時，+${result.exp} 經驗`)
               }}
+              onAuto={() => {
+                const result = autoFormation(roster, GENERAL_CONFIG)
+                if (!result.ok) {
+                  const note = result.reason === "no-general" ? "未有武將：先去酒館僱用" : "兵營 0 兵：先去軍營徵兵"
+                  setDrillAutoNote(note)
+                  notify(`自動編隊失敗：${note}`)
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                markSaved()
+                const note = `已自動編 ${result.placed}/${GENERAL_CONFIG.formation.slots} 格（每位武將領一隊，兵數按統帥上限）`
+                setDrillAutoNote(note)
+                notify(note)
+              }}
+              autoNote={drillAutoNote}
               onPlace={(index, id) => {
                 const result = placeOnGrid(roster, index, id)
                 if (!result.ok) {

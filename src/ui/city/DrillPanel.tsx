@@ -33,6 +33,8 @@ export function DrillPanel({
   onTrainStart,
   onTrainCollect,
   onPlace,
+  onAuto,
+  autoNote,
 }: {
   roster: RosterState
   config: GeneralConfig
@@ -43,6 +45,8 @@ export function DrillPanel({
   onTrainStart: (id: string) => void
   onTrainCollect: (id: string) => void
   onPlace: (index: number, id: string | null) => void
+  onAuto: () => void
+  autoNote?: string
 }) {
   const [unit, setUnit] = useState<string>(config.troops[0]?.id ?? "blade")
   const [count, setCount] = useState<number>(config.formation.minCount)
@@ -52,6 +56,21 @@ export function DrillPanel({
   const caps = six ? commandCapByUnit(six.cmd) : null
   const unitCap = caps?.[unit] ?? 0
   const grid = roster.grid ?? []
+  const minCount = config.formation.minCount
+  // HOTFIX：唔再靜靜失敗——按鈕 disabled 時要講清楚差咩。
+  const blockReason = !active
+    ? "先揀一位出戰武將"
+    : unitCap <= 0
+      ? `統帥 ${six?.cmd ?? 0} 對${config.troops.find((row) => row.id === unit)?.name ?? unit}上限為 0，換統帥更高嘅武將`
+      : count < minCount
+        ? `兵數需 ≥ ${minCount}`
+        : count > unitCap
+          ? `超出統率上限 ${unitCap}`
+          : (roster.troops[unit] ?? 0) < count
+            ? `兵營存量不足（現有 ${Math.floor(roster.troops[unit] ?? 0)}）`
+            : ""
+  const formationRow = roster.formation.map((cell) => cell ?? { generalId: null, unit: null, count: 0 })
+  const formedCount = formationRow.filter((cell) => cell.generalId && cell.unit && cell.count > 0).length
 
   return (
     <div
@@ -112,18 +131,37 @@ export function DrillPanel({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (!active) return
-              onAssign(slot, active.id, unit, count)
-            }}
-            style={btn}
-          >
-            派兵入格{roster.formation[slot]?.generalId ? `（換走 ${roster.formation[slot]?.count} 兵）` : ""}
-          </button>
+          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              data-ui-id="drill_assign"
+              disabled={Boolean(blockReason)}
+              onClick={() => {
+                if (!active || blockReason) return
+                onAssign(slot, active.id, unit, count)
+              }}
+              style={{ ...btn, background: blockReason ? STYLE.queued : STYLE.panelRaise, color: blockReason ? STYLE.textMuted : STYLE.text, cursor: blockReason ? "not-allowed" : "pointer" }}
+            >
+              派兵入格{formationRow[slot]?.generalId ? `（換走 ${formationRow[slot]?.count} 兵）` : ""}
+            </button>
+            <button
+              type="button"
+              data-ui-id="drill_auto"
+              disabled={roster.generals.length === 0}
+              onClick={() => onAuto()}
+              style={{ ...btn, background: STYLE.gold, color: STYLE.border, cursor: roster.generals.length === 0 ? "not-allowed" : "pointer" }}
+            >
+              一鍵自動編隊
+            </button>
+          </div>
+          <p data-ui-id="drill_block_reason" style={{ margin: "6px 0 0", color: blockReason ? STYLE.cinnabar : STYLE.textMuted, fontSize: 11 }}>
+            {blockReason ? `未能派兵：${blockReason}` : `目前 ${formedCount}/${config.formation.slots} 格有兵（每位武將只可領一隊，多編要去酒館僱將）`}
+          </p>
+          {autoNote ? (
+            <p data-ui-id="drill_auto_note" style={{ margin: "4px 0 0", color: STYLE.gold, fontSize: 11 }}>{autoNote}</p>
+          ) : null}
           <p style={{ margin: "6px 0 0", color: STYLE.textMuted }}>
-            {roster.formation.map((cell, index) => {
+            {formationRow.map((cell, index) => {
               if (!cell.generalId) return `格${index + 1} 空`
               const general = roster.generals.find((item) => item.id === cell.generalId)
               const troop = config.troops.find((row) => row.id === cell.unit)
