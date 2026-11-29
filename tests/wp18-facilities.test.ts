@@ -43,8 +43,8 @@ describe("WP-18 設施登記表", () => {
     expect(capFor("farm", 1)).toBe(3)
     expect(capFor("farm", 10)).toBe(30)
     expect(capFor("forest", 15)).toBe(30)
-    expect(capFor("house", 1)).toBe(2)
-    expect(capFor("barrack", 12)).toBe(24)
+    expect(capFor("house", 1)).toBe(4) // WP-18B：官府×2+2 打底
+    expect(capFor("barrack", 12)).toBe(25)
     expect(capFor("house", 15)).toBe(25)
     expect(capFor("drill", 1)).toBe(1)
     expect(capFor("gate_n", 15)).toBe(20)
@@ -81,7 +81,7 @@ describe("WP-18 設施登記表", () => {
     )
     expect(rows[1].newlyUnlocked.sort()).toEqual(["market", "pond", "tavern"].sort())
     expect(rows[4].newlyUnlocked).toEqual(["shrine"])
-    expect(rows[0].caps).toEqual({ resource: 3, population: 2, military: 1, special: 1 })
+    expect(rows[0].caps).toEqual({ resource: 3, population: 4, military: 1, special: 1 })
     expect(rows[14].caps).toEqual({ resource: 30, population: 25, military: 20, special: 15 })
   })
 
@@ -111,6 +111,7 @@ describe("WP-18 設施登記表", () => {
     }
     expect(json.facilities.length).toBe(16)
     expect(json.caps.resource).toBe("min(30, 官府×3)")
+    expect(json.caps.population).toBe("min(25, 官府×2+2)")
     expect(json.production.formula).toContain("0.35")
     expect(json.facilities.find((item) => item.id === "quarry")?.productLv1).toBe(80)
     expect(json.facilities.find((item) => item.id === "farm")?.capAtGov15).toBe(30)

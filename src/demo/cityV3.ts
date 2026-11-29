@@ -15,6 +15,8 @@ export interface V3Zone {
   tag?: string
   badge: [number, number]
   polygon: [number, number][]
+  /** WP-18B：獨立建築貼圖（覆蓋在底圖之上，透明 PNG）。 */
+  sprite?: { src: string; x: number; y: number; w: number; h: number; anchor?: string }
 }
 
 export interface V3Layout {

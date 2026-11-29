@@ -60,6 +60,25 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
         draggable={false}
         style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none" }}
       />
+      {zones.map((zone) =>
+        zone.sprite ? (
+          <img
+            key={`sprite_${zone.id}`}
+            data-sprite-id={zone.id}
+            src={asset(zone.sprite.src)}
+            alt=""
+            draggable={false}
+            style={{
+              position: "absolute",
+              left: `${(zone.sprite.x / art.w) * 100}%`,
+              top: `${(zone.sprite.y / art.h) * 100}%`,
+              width: `${(zone.sprite.w / art.w) * 100}%`,
+              pointerEvents: "none",
+              filter: `drop-shadow(0 3px 4px ${STYLE.border})`,
+            }}
+          />
+        ) : null,
+      )}
       <svg
         viewBox={`0 0 ${art.w} ${art.h}`}
         preserveAspectRatio="none"
