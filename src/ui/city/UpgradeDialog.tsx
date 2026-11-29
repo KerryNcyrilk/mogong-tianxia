@@ -1,4 +1,5 @@
 import { STYLE } from "./tokens.ts"
+import { HUD } from "./hudAssets.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { canPay, duration } from "../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../internal/types.ts"
@@ -61,9 +62,19 @@ export function UpgradeDialog({
           boxSizing: "border-box",
         }}
       >
-        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-          <h3 style={{ margin: 0, color: STYLE.gold, fontSize: Math.round(18 * scale) }}>{building.label}</h3>
-          <span style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.textMuted }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "baseline",
+            gap: 8,
+            padding: "2px 8px",
+            backgroundImage: `url(${HUD.modalHeader})`,
+            backgroundSize: "100% 100%",
+            backgroundRepeat: "no-repeat",
+          }}
+        >
+          <h3 style={{ margin: 0, color: STYLE.border, fontSize: Math.round(18 * scale) }}>{building.label}</h3>
+          <span style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.border }}>
             Lv.{level} → Lv.{next}　工期 {fmt(seconds)}
           </span>
           <button
@@ -113,9 +124,12 @@ export function UpgradeDialog({
             marginTop: Math.round(10 * scale),
             minHeight: Math.round(34 * scale),
             background: reason ? STYLE.queued : STYLE.gold,
+            backgroundImage: `url(${reason ? HUD.btnDisabled : HUD.btnPrimary})`,
+            backgroundSize: "100% 100%",
+            backgroundRepeat: "no-repeat",
             color: reason ? STYLE.textMuted : STYLE.border,
             border: 0,
-            boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+            boxShadow: reason ? `inset 0 0 0 1px ${STYLE.gold}` : "none",
             fontFamily: STYLE.fontTitle,
             fontSize: Math.round(14 * scale),
             cursor: reason ? "not-allowed" : "pointer",

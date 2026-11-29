@@ -1,6 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react"
 import { asset } from "../../lib/asset.ts"
 import { STYLE } from "./tokens.ts"
+import { HUD } from "./hudAssets.ts"
 import { V3_LAYOUT, type V3Zone } from "../../demo/cityV3.ts"
 import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibrator.ts"
 import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
@@ -113,6 +114,9 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
                 top,
                 fontSize: chipFont,
                 background: on ? STYLE.gold : STYLE.border,
+                backgroundImage: on ? undefined : `url(${HUD.buildingBadge})`,
+                backgroundSize: "100% 100%",
+                backgroundRepeat: "no-repeat",
                 color: on ? STYLE.border : STYLE.text,
                 border: `1px solid ${on ? STYLE.text : STYLE.gold}`,
                 boxShadow: on ? `0 0 ${Math.round(10 * scale)}px ${STYLE.gold}` : "none",

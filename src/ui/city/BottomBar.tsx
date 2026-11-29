@@ -4,6 +4,7 @@ import { place, textFace } from "./box.ts"
 import { MOCK_ACTIONS, MOCK_CHAT_TABS, formatHMS, queueTitle, type MockQueueSlot } from "./mock.ts"
 import { FaceButton } from "./parts.tsx"
 import { STYLE, UI_1280, controlNode, uiNode, type UiNode } from "./tokens.ts"
+import { HUD } from "./hudAssets.ts"
 
 function node(id: string): UiNode {
   return uiNode(UI_1280, id)
@@ -51,7 +52,18 @@ export function BottomBar({
   }
 
   return (
-    <div style={{ display: "flex", width: "100%", height: "100%", background: STYLE.panel, boxShadow: `inset 0 1px 0 ${STYLE.gold}` }}>
+    <div
+      style={{
+        display: "flex",
+        width: "100%",
+        height: "100%",
+        background: STYLE.panel,
+        backgroundImage: `url(${HUD.bottomBarBg})`,
+        backgroundSize: "100% 100%",
+        backgroundRepeat: "no-repeat",
+        boxShadow: `inset 0 1px 0 ${STYLE.gold}`,
+      }}
+    >
       <div style={{ width: 391 * scale, height: "100%", position: "relative", overflow: "hidden", boxShadow: `inset -1px 0 0 ${STYLE.border}` }}>
         <div style={{ position: "absolute", left: 0, top: 0, width: 391, height: 70, transform: `scale(${scale})`, transformOrigin: "0 0" }}>
           {MOCK_CHAT_TABS.map((tab, index) => (
@@ -110,7 +122,7 @@ export function BottomBar({
           gap: 2,
           padding: 2,
           boxSizing: "border-box",
-          background: STYLE.panel,
+          background: "transparent",
         }}
       >
         {MOCK_ACTIONS.map((action) => {

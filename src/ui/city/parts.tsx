@@ -5,10 +5,13 @@ import { STYLE, type UiNode, type UiProfile } from "./tokens.ts"
 export function Panel({
   node,
   profile,
+  bg,
   children,
 }: {
   node: UiNode
   profile: UiProfile
+  /** WP-16：可選底圖（HUD 木紋／金線面板），未傳就沿用原本漸層。 */
+  bg?: string
   children: ReactNode
 }) {
   return (
@@ -20,7 +23,9 @@ export function Panel({
         top: node.y,
         width: node.w,
         height: node.h,
-        background: `linear-gradient(180deg, ${STYLE.panelRaise} 0%, ${STYLE.panel} 100%)`,
+        background: bg ? STYLE.panel : `linear-gradient(180deg, ${STYLE.panelRaise} 0%, ${STYLE.panel} 100%)`,
+        backgroundImage: bg ? `url(${bg})` : undefined,
+        backgroundSize: bg ? "100% 100%" : undefined,
         color: STYLE.text,
         overflow: "hidden",
         zIndex: 1,
