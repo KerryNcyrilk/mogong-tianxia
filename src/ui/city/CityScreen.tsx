@@ -19,6 +19,7 @@ import { underDevOf, underDevText } from "./actions.ts"
 import { muted as sfxMuted, setMuted, sfxBell, sfxClick, sfxHorn } from "./sfx.ts"
 import { markSaved, settleOffline, type OfflineReport } from "./persist.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
+import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
 import { addPrestige, capFor, FACILITIES, facilityLevel, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
 import { cancelRecruitJob, listRecruitQueue, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits } from "../../config/recruitQueue.ts"
@@ -425,16 +426,22 @@ export function CityScreen() {
   }
 
   const activeGeneral = roster.generals.find((item) => item.id === roster.activeId) ?? roster.generals[0]
-  const generalView = activeGeneral
+  const activeSix = activeGeneral ? stats2009(activeGeneral, GENERAL_CONFIG) : null
+  const commandCaps = activeSix ? commandCapByUnit(activeSix.cmd) : null
+  const generalView = activeGeneral && activeSix
     ? {
         name: activeGeneral.name,
         level: activeGeneral.level,
         expPct: expPct(activeGeneral, GENERAL_CONFIG),
-        stat: `攻 ${statsOf(activeGeneral, GENERAL_CONFIG).atk} 防 ${statsOf(activeGeneral, GENERAL_CONFIG).def}`,
+        stat: `攻 ${statsOf(activeGeneral, GENERAL_CONFIG).atk} 防 ${statsOf(activeGeneral, GENERAL_CONFIG).def} · ${activeSix.tier.label}階`,
         status: roster.formation.some((slot) => slot.generalId === activeGeneral.id) ? "校場列陣" : "待命",
+        troopLine: `統 ${activeSix.cmd}　帶兵上限 步 ${commandCaps?.blade ?? 0}／騎 ${commandCaps?.cavalry ?? 0}／學 ${commandCaps?.scholar ?? 0}／獸 ${commandCaps?.beast ?? 0}`,
       }
     : null
-  const troopView = troopRows(roster, GENERAL_CONFIG)
+  const troopView = troopRows(roster, GENERAL_CONFIG).map((row, index) => {
+    const id = GENERAL_CONFIG.troops[index]?.id ?? ""
+    return { ...row, id, cap: commandCaps?.[id] ?? 0 }
+  })
   const wallet = { coin: internal.resources.coin, jade: internal.resources.jade }
 
   /** 主彈窗一次只開一個：開新的先收起舊的，唔會左上／中上／偏右疊三層。 */
@@ -582,7 +589,7 @@ export function CityScreen() {
               morale={Math.round(internal.morale)}
               taxLabel={rate.label}
               general={generalView}
-              troops={troopView.map((row, index) => ({ ...row, id: GENERAL_CONFIG.troops[index]?.id ?? "" }))}
+              troops={troopView}
             />
           </div>
         </div>
@@ -621,7 +628,7 @@ export function CityScreen() {
                   morale={Math.round(internal.morale)}
                   taxLabel={rate.label}
                   general={generalView}
-                  troops={troopView.map((row, index) => ({ ...row, id: GENERAL_CONFIG.troops[index]?.id ?? "" }))}
+                  troops={troopView}
                 />
               </div>
             </div>

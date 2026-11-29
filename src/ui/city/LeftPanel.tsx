@@ -36,8 +36,8 @@ export function LeftPanel({
   prestige?: number
   morale?: number
   taxLabel?: string
-  general?: { name: string; level: number; expPct: number; stat: string; status: string } | null
-  troops?: readonly { id?: string; name: string; count: number | string }[]
+  general?: { name: string; level: number; expPct: number; stat: string; status: string; troopLine?: string } | null
+  troops?: readonly { id?: string; name: string; count: number | string; cap?: number }[]
 }) {
   const generalView = general ?? MOCK_GENERAL
   const troopRows = troops?.length ? troops : MOCK_TROOPS
@@ -204,6 +204,9 @@ export function LeftPanel({
         </div>
         <p style={{ ...place(generalStatus, card), ...textFace(generalStatus, "title"), display: "flex", alignItems: "center" }}>
           狀態：{generalView.status}
+          {"troopLine" in generalView && generalView.troopLine ? (
+            <span style={{ display: "block", color: STYLE.textMuted, fontSize: 10 }}>{generalView.troopLine}</span>
+          ) : null}
           {morale !== undefined ? `　民心 ${morale}` : ""}
         </p>
         <FaceButton
