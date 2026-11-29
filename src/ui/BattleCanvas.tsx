@@ -99,37 +99,58 @@ export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, atta
     paint(app, texturesRef.current, squads, highlightId, moveCells, attackCells, field, acting)
   }, [ready, squads, highlightId, moveCells, attackCells, field, acting])
 
-  useEffect(() => {
-    if (!ready || !onCellClick) return
-    const app = appRef.current
-    if (!app) return
-    const canvas = app.canvas
-    canvas.style.cursor = "crosshair"
-    const handler = (event: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect()
-      const scaleX = WIDTH / rect.width
-      const scaleY = HEIGHT / rect.height
-      const x = Math.floor(((event.clientX - rect.left) * scaleX - PAD) / CELL)
-      const y = Math.floor(((event.clientY - rect.top) * scaleY - PAD) / CELL)
-      if (x < 0 || y < 0 || x >= GRID_COLS || y >= GRID_ROWS) return
-      onCellClick({ x, y })
-    }
-    canvas.addEventListener("pointerdown", handler)
-    return () => {
-      canvas.removeEventListener("pointerdown", handler)
-      canvas.style.cursor = "default"
-    }
-  }, [ready, onCellClick])
+  /**
+   * HOTFIX-MANUAL-CLICK：原本在 canvas 上以 getBoundingClientRect 反算格，
+   * 但整塊棋盤被 Board3D 的 perspective/rotateX 斜放，包圍盒與實際格位對不上，
+   * 點擊會落錯格（玩家體感＝「點極都唔郁」）。改為在畫布上鋪一層 12×8 的
+   * HTML 格層，命中交給瀏覽器處理 transform，逐格準確。
+   */
+  const overlay = ready && onCellClick ? (
+    <div
+      data-ui-id="battle_cell_layer"
+      style={{
+        position: "absolute",
+        left: `${(PAD / WIDTH) * 100}%`,
+        right: `${(PAD / WIDTH) * 100}%`,
+        top: `${(PAD / HEIGHT) * 100}%`,
+        bottom: `${(PAD / HEIGHT) * 100}%`,
+        display: "grid",
+        gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`,
+        gridTemplateRows: `repeat(${GRID_ROWS}, 1fr)`,
+      }}
+    >
+      {Array.from({ length: GRID_ROWS }, (_, y) =>
+        Array.from({ length: GRID_COLS }, (_, x) => (
+          <button
+            key={`${x},${y}`}
+            type="button"
+            data-ui-id={`battle_cell_${x}_${y}`}
+            aria-label={`第 ${y + 1} 行第 ${x + 1} 列`}
+            onPointerDown={() => onCellClick({ x, y })}
+            style={{
+              padding: 0,
+              border: "1px solid transparent",
+              background: "transparent",
+              cursor: "crosshair",
+              borderRadius: 0,
+            }}
+            className="hover:border-[#C8A96B] hover:bg-[#C8A96B]/25"
+          />
+        )),
+      )}
+    </div>
+  ) : null
 
   return (
     <div
-      className="w-full overflow-hidden rounded-md border border-dashed border-[#7c312c] bg-[#e7dcc6]"
+      className="relative w-full overflow-hidden rounded-md border border-dashed border-[#7c312c] bg-[#e7dcc6]"
       data-art-slot={artManifest.board.ground.key}
     >
       {failed ? (
         <p className="px-4 py-8 text-sm text-[#7c312c]">畫布沒有鋪開。右邊的戰報仍可單步，看出手順序與傷害。</p>
       ) : null}
       <div ref={hostRef} className={failed ? "hidden" : "w-full"} aria-label="十二乘八戰場" />
+      {overlay}
     </div>
   )
 }

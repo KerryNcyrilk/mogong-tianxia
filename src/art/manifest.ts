@@ -141,6 +141,22 @@ export const bossSprites: Record<FieldId, ArtSprite> = {
   qinying: sprite("boss.qinying", "/art/sprites/boss_qinying.webp", 768, 1024, "webp", "秦營主帥"),
 }
 
+/**
+ * S4／S5 預留（DEC-03 拍板前的素材存貨）：函谷關、咸陽宮。
+ * 不併入 `FieldId`、不入 `allSpriteSlots()`／`combatSpriteSlots()`，
+ * 因三關主線尚未擴到 S4–S5；日後開關時把 key 加進 FieldId 即可直接接線。
+ */
+export const reserveFieldSprites = {
+  hangu: sprite("field.hangu", "/art/fields/hangu_bg.jpg", 1536, 1024, "jpg", "函谷關隘"),
+  xianyang: sprite("field.xianyang", "/art/fields/xianyang_bg.jpg", 1536, 1024, "jpg", "咸陽宮庭"),
+} as const
+
+/** S4／S5 預留 Boss 立繪（768×1024，透明 webp，與三關 Boss 同構圖）。 */
+export const reserveBossSprites = {
+  hangu: sprite("boss.hangu", "/art/sprites/boss_hangu.webp", 768, 1024, "webp", "函谷關守"),
+  xianyang: sprite("boss.xianyang", "/art/sprites/boss_xianyang.webp", 768, 1024, "webp", "咸陽宮衛"),
+} as const
+
 /** 棋盤實際要載入的精靈（不預載 Boss，避免首屏多拉 400KB）。 */
 export function combatSpriteSlots(field: FieldId = "yecun"): ArtSprite[] {
   return [

@@ -5,9 +5,11 @@ import { createBattle, isAlive, sideHp, step, type BattleState } from "../combat
 import {
   activeUnitId,
   applyCommand,
+  autoCommands,
   createBoard,
   reachable,
   retreat,
+  settleSides,
   type BoardState,
   type BoardUnit,
 } from "../combat/board.ts"
@@ -90,6 +92,41 @@ const REASON_TEXT: Record<string, string> = {
   blocked: "這一步走不過去（超出移動力或被擋）。",
   "no-skill": "這支部隊沒有這個技能。",
   cooling: "技能尚在冷卻。",
+  "no-mp": "精神力不足，先等回合回復。",
+}
+
+const COACH_KEY = "mogong.battle.coach.v1"
+
+/** 三步打法卡：首次入戰場自動展開，之後由「打法」鈕喚回。 */
+function BattleCoach({ open, onClose }: { open: boolean; onClose: () => void }) {
+  if (!open) return null
+  return (
+    <div
+      data-ui-id="battle_coach"
+      className="rounded-md border border-[#7c312c] bg-[#f3eadb] p-4 text-sm leading-6 text-[#3d3832]"
+    >
+      <div className="mb-2 flex items-center justify-between">
+        <p className="font-serif text-base">點樣打（三步）</p>
+        <button type="button" onClick={onClose} className="h-7 rounded-sm border border-[#7c312c] px-2 text-xs">
+          知喇，開始
+        </button>
+      </div>
+      <ol className="space-y-1.5">
+        <li>
+          <strong>一、揀自己人</strong>：點棋盤上你嘅部隊（會有青藍光圈），左邊「編制」會亮起。金框虛線格就係佢<span className="text-[#7c312c]">一步之內可走</span>嘅位（四方向、一次一格）。
+        </li>
+        <li>
+          <strong>二、行埋去或放箭</strong>：點金框格移動；行到敵人隔籬（近戰距離 1，弓兵距離 3）就點敵軍，立即開打。先按技能鈕再點敵軍＝放技能。
+        </li>
+        <li>
+          <strong>三、交回合</strong>：每支部隊一回合只動一次（做過會標「已動」）。你嘅部隊行完，秦軍會<span className="text-[#7c312c]">自動還手</span>，之後就到你下一回合。唔想再動可按「結束回合」即刻交棒。
+        </li>
+      </ol>
+      <p className="mt-2 text-xs text-[#5c5348]">
+        小提示：撳「託管」會交由電腦打埋你嗰邊；「重開」重新列陣；打唔到嘅原因會顯示在按鈕右邊紅字。
+      </p>
+    </div>
+  )
 }
 
 /** B2 手動棋盤：一格一步移動／攻擊／待機，另有託管切換。B7 出征時由外部傳入 Squad[] 與結算回呼。 */
@@ -97,6 +134,22 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads) : boardWithGeneral()))
   const [selected, setSelected] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
+  const [coach, setCoach] = useState(false)
+  useEffect(() => {
+    try {
+      if (!window.localStorage.getItem(COACH_KEY)) setCoach(true)
+    } catch {
+      // 私隱模式禁用 localStorage 時，照樣可手動開「打法」。
+    }
+  }, [])
+  const closeCoach = () => {
+    setCoach(false)
+    try {
+      window.localStorage.setItem(COACH_KEY, "1")
+    } catch {
+      // 同上。
+    }
+  }
   // WP-22D：讓「剛出手」的部隊換攻擊姿態（300ms 後回待機）。
   const [acting, setActing] = useState<ReadonlySet<string>>(new Set())
   const actingTimer = useRef<number | null>(null)
@@ -122,9 +175,45 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
     return () => window.clearInterval(timer)
   }, [board.auto, board.over])
 
+  /**
+   * HOTFIX-MANUAL-FOE：手動模式下，墨方全部動完 → settleSides 已把回合交去秦方，
+   * 但舊版冇任何東西替秦方出手，於是 side 卡在 defender、玩家點咩都回
+   * 「未到這支部隊行動」——體感就係「手動戰鬥唔識郁」。此處逐手代打（480ms 一手）。
+   */
+  const foeTurn = board.side === "defender" && !board.auto && !board.over
+  useEffect(() => {
+    if (!foeTurn) return
+    const tick = () => {
+      setBoard((current) => {
+        if (current.over || current.auto || current.side !== "defender") return current
+        const command = autoCommands(current)[0]
+        if (!command) return settleSides(current)
+        const result = applyCommand(current, command)
+        if (!result.ok) return settleSides(current)
+        const fresh = result.state.log.slice(current.log.length)
+        const hit = fresh.find((entry) => entry.kind === "attack" || entry.kind === "skill")
+        if (hit) {
+          sfxClash()
+          window.setTimeout(() => flashActing(hit.unitId), 0)
+        }
+        if (result.state.over) sfxDrum()
+        return adjustBoardHit(current, result)
+      })
+    }
+    const timer = window.setInterval(tick, 480)
+    return () => window.clearInterval(timer)
+  }, [foeTurn])
+
+  useEffect(() => {
+    if (board.side === "defender") setSelected(null)
+  }, [board.side])
+
   const squadList = useMemo(() => board.units.map(toSquad), [board])
-  const mine = board.units.find((unit) => unit.id === selected && unit.hp > 0)
-  const actor = mine ?? board.units.find((unit) => unit.id === activeUnitId(board) && unit.hp > 0)
+  const activeAllyId = board.side === "attacker" && !board.auto && !board.over ? activeUnitId(board) : null
+  const picked = selected ? board.units.find((unit) => unit.id === selected && unit.hp > 0) : undefined
+  // 未選人時自動掛住「本回合應行動」的墨方部隊，一入場就見金框可行格，不用盲點。
+  const mine = picked ?? board.units.find((unit) => unit.id === activeAllyId && unit.hp > 0)
+  const actor = mine ?? board.units.find((unit) => unit.id === activeAllyId && unit.hp > 0)
   const moveCells = useMemo(() => {
     if (!mine || board.auto) return new Set<string>()
     const set = new Set<string>()
@@ -147,7 +236,7 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   }, [board, mine, skillMode])
 
   const run = (command: Parameters<typeof applyCommand>[1]) => {
-    const result = applyCommand(board.auto ? board : board, command)
+    const result = applyCommand(board, command)
     if (!result.ok) {
       setNotice(REASON_TEXT[result.reason ?? ""] ?? "這一步不成立。")
       return
@@ -162,36 +251,62 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   }
 
   const onCellClick = (cell: { x: number; y: number }) => {
-    if (board.auto || board.over) return
-    const target = board.units.find((unit) => unit.hp > 0 && unit.x === cell.x && unit.y === cell.y)
-    if (target) {
-      if (target.side !== board.side) {
-        if (!selected) {
-          setNotice("先選一支自己的部隊。")
-          return
-        }
-        if (skillMode) {
-          run({ type: "skill", unitId: selected, skillId: skillMode, targetId: target.id })
-          setSkillMode(null)
-          return
-        }
-        run({ type: "attack", unitId: selected, targetId: target.id })
+    if (board.over) return
+    if (board.auto) {
+      setNotice("託管中：按「手動接回」才可以自己落手。")
+      return
+    }
+    if (board.side !== "attacker") {
+      setNotice("秦軍行動中，打埋呢輪就到你。")
+      return
+    }
+    const ally = board.units.find((unit) => unit.hp > 0 && unit.side === "attacker" && unit.x === cell.x && unit.y === cell.y)
+    const foe = board.units.find((unit) => unit.hp > 0 && unit.side !== "attacker" && unit.x === cell.x && unit.y === cell.y)
+    if (ally) {
+      if (board.acted.includes(ally.id)) {
+        setNotice("呢支部隊本回合已行動，換第二支。")
         return
       }
-      if (board.acted.includes(target.id)) {
-        setNotice("這支部隊本回合已行動。")
-        return
-      }
-      setSelected(target.id)
+      setSelected((prev) => (prev === ally.id ? null : ally.id))
       setSkillMode(null)
       setNotice("")
       return
     }
-    if (!selected) {
-      setNotice("先選一支自己的部隊，再點空格移動。")
+    // 未揀人時，直接用「本回合應行動」的墨方部隊，少一步盲點。
+    const moverId = selected ?? (mine && mine.side === "attacker" ? mine.id : null)
+    if (!moverId) {
+      setNotice("未揀到可動部隊：先點一支墨方部隊（青藍光圈）。")
       return
     }
-    run({ type: "move", unitId: selected, to: cell })
+    if (foe) {
+      if (skillMode) {
+        run({ type: "skill", unitId: moverId, skillId: skillMode, targetId: foe.id })
+        setSkillMode(null)
+        return
+      }
+      run({ type: "attack", unitId: moverId, targetId: foe.id })
+      return
+    }
+    run({ type: "move", unitId: moverId, to: cell })
+  }
+
+  /** 結束回合：把我方未動的部隊逐一「待機」，即刻交棒秦軍（不用逐支點）。 */
+  const endMyTurn = () => {
+    setBoard((current) => {
+      let working = current
+      for (let guard = 0; guard < current.units.length + 2; guard += 1) {
+        if (working.side !== "attacker" || working.over) break
+        const pending = activeUnitId(working)
+        if (!pending) break
+        const result = applyCommand(working, { type: "wait", unitId: pending })
+        if (!result.ok) break
+        working = adjustBoardHit(working, result)
+      }
+      return working
+    })
+    setSelected(null)
+    setSkillMode(null)
+    setNotice("")
   }
 
   const shown = mine ?? actor
@@ -200,9 +315,14 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   const spiritMax = general?.spiritMax ?? 1
   const spiritPct = Math.max(0, Math.min(100, Math.round((spirit / Math.max(1, spiritMax)) * 100)))
 
+  const pendingAlly = board.units.filter(
+    (unit) => unit.side === "attacker" && unit.hp > 0 && !board.acted.includes(unit.id),
+  ).length
   const status = board.over
     ? `戰畢：${board.retreated ? "已撤退" : board.over === "attacker" ? "墨方勝" : "秦方勝"}`
-    : `第 ${board.turn} 回合　${board.side === "attacker" ? "墨方" : "秦方"}行動　${board.auto ? "託管中" : "手動"}`
+    : board.side === "defender" && !board.auto
+      ? `第 ${board.turn} 回合　秦軍行動中（自動還手）…`
+      : `第 ${board.turn} 回合　墨方行動　${board.auto ? "託管中" : `手動 · 待動 ${pendingAlly} 支`}`
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,0.7fr)]">
@@ -267,11 +387,12 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
             </div>
           </div>
         ) : null}
+        <BattleCoach open={coach} onClose={closeCoach} />
         <Board3D>
         <CanvasBoundary>
           <BattleCanvas
             squads={squadList}
-            highlightId={selected}
+            highlightId={mine?.id ?? null}
             onCellClick={onCellClick}
             moveCells={moveCells}
             attackCells={attackCells}
@@ -280,6 +401,11 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
           />
         </CanvasBoundary>
         </Board3D>
+        {board.side === "defender" && !board.auto && !board.over ? (
+          <p data-ui-id="foe_turn_banner" className="rounded-sm border border-[#7c312c]/60 bg-[#1b1712] px-3 py-2 text-sm text-[#f6efe2]">
+            秦軍行動中，自動逐支出手（約半秒一手）… 打埋就交返你。
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <button
             type="button"
@@ -291,6 +417,24 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
             aria-label={board.auto ? "切回手動" : "切到託管"}
           >
             {board.auto ? "手動接回" : "託管"}
+          </button>
+          <button
+            type="button"
+            data-ui-id="battle_end_turn"
+            onClick={endMyTurn}
+            disabled={board.auto || Boolean(board.over) || board.side !== "attacker"}
+            className="h-8 rounded-sm border border-[#7c312c] bg-[#f3eadb] px-3 text-[#7c312c]"
+            title="我方未動的部隊全部當作待機，即刻交棒秦軍"
+          >
+            結束回合
+          </button>
+          <button
+            type="button"
+            data-ui-id="battle_coach_open"
+            onClick={() => setCoach(true)}
+            className="h-8 rounded-sm border border-border px-3"
+          >
+            打法
           </button>
           {actor?.skills
             .filter((skill) => (skill.kind ?? "active") === "active")
@@ -371,7 +515,7 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
           <span className="text-[#7c312c]">{notice}</span>
         </div>
         <p className="text-sm leading-6 text-[#4a433b]">
-          金框是可行格（四方向、一格一步、可繞行），朱紅框是射程內敵軍；射程以曼哈頓距離計，不擋視線。
+          點自己一支部隊（青藍光圈）→ 金框虛線格＝一次可走到的位（四方向、一格一步、可繞行）→ 走到敵軍隔籬或射程內，點敵軍即開打。朱紅斜網＝該部隊射程內可攻擊的敵軍；射程以曼哈頓距離計，不擋視線。
         </p>
       </section>
       <aside className="space-y-4">
