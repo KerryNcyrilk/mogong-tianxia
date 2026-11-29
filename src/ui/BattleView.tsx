@@ -23,7 +23,7 @@ import { GENERAL_CONFIG } from "../general/config.ts"
 import { makeGeneral, statsOf } from "../general/engine.ts"
 import { BattleCanvas } from "./BattleCanvas.tsx"
 import { moveEvent, pruneVfx, queueFromLog, type VfxEvent } from "./battle/vfx.ts"
-import { sfxClash, sfxDrum } from "./city/sfx.ts"
+import { sfxClash, sfxCrit, sfxDrum } from "./city/sfx.ts"
 import { adjustBoardHit, stepAutoBoard } from "../dev/boardTune.ts"
 import { PRESET_EVENT, loadPreset, presetToCss, type Board3DPreset } from "../dev/board3dPreset.ts"
 
@@ -462,6 +462,31 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
     setVfx((previous) => [...pruneVfx(previous, now), ...result.events])
   }, [board])
 
+  // WP-26B-GAME-FEEL 2：棋盤容器 Screen Shake（普攻 ±3px／暴擊 ±6px，260ms 衰減）。
+  const boardWrapRef = useRef<HTMLDivElement | null>(null)
+  const shakenIdRef = useRef(0)
+  useEffect(() => {
+    const fresh = vfx.filter((event) => event.id > shakenIdRef.current)
+    if (fresh.length === 0) return
+    shakenIdRef.current = Math.max(...fresh.map((event) => event.id))
+    const hit = fresh.find((event) => event.kind === "hit" || event.kind === "crit" || event.kind === "skill")
+    if (!hit) return
+    if (hit.kind === "crit") sfxCrit()
+    const element = boardWrapRef.current
+    if (!element || typeof element.animate !== "function") return
+    const amp = hit.kind === "crit" ? 6 : 3
+    element.animate(
+      [
+        { transform: "translate(0px, 0px)" },
+        { transform: `translate(${-amp}px, ${amp * 0.4}px)` },
+        { transform: `translate(${amp}px, ${-amp * 0.4}px)` },
+        { transform: `translate(${-amp * 0.6}px, ${amp * 0.2}px)` },
+        { transform: "translate(0px, 0px)" },
+      ],
+      { duration: 260, easing: "ease-out" },
+    )
+  }, [vfx])
+
   // 只負責回收，不動畫：畫面由 BattleCanvas 的 ticker 逐幀更新。
   useEffect(() => {
     if (vfx.length === 0) return
@@ -496,7 +521,7 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
           paddingBottom: barOpen ? 92 : 40,
         }}
       >
-        <div style={{ width: "min(96vw, calc(88vh * 1.4384))", maxWidth: "100%" }}>
+        <div ref={boardWrapRef} style={{ width: "min(96vw, calc(88vh * 1.4384))", maxWidth: "100%" }}>
           <Board3D>
             <CanvasBoundary>
               <BattleCanvas

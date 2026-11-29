@@ -144,6 +144,13 @@ export function sfxClash(): void {
   tone({ freq: 880, duration: 0.12, type: "square", gain: 0.08 })
 }
 
+/** 暴擊：高頻金屬交擊（比普攻更尖、更短）。 */
+export function sfxCrit(): void {
+  noise(0.12, 0.1, 4200)
+  tone({ freq: 1320, duration: 0.09, type: "triangle", gain: 0.09 })
+  window.setTimeout(() => tone({ freq: 660, duration: 0.08, type: "square", gain: 0.05 }), 40)
+}
+
 /** 戰勝：戰鼓兩擊。 */
 export function sfxDrum(): void {
   noise(0.25, 0.2, 500)
