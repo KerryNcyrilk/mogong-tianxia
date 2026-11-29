@@ -1,6 +1,6 @@
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js"
 import { useEffect, useRef, useState } from "react"
-import { allArtSlots, artManifest, artTheme } from "../art/manifest.ts"
+import { allArtSlots, allySprites, artManifest, artTheme, combatSpriteSlots, fieldSprites, foeSprites, type FieldId } from "../art/manifest.ts"
 import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS } from "../combat/grid.ts"
 import type { Squad } from "../combat/types.ts"
@@ -17,9 +17,13 @@ interface BattleCanvasProps {
   onCellClick?: (cell: { x: number; y: number }) => void
   moveCells?: ReadonlySet<string>
   attackCells?: ReadonlySet<string>
+  /** WP-22：戰場地貌（三關各一），缺省野村。 */
+  field?: FieldId
+  /** WP-22：本回合剛出手的部隊 id，該部隊換攻擊姿態。 */
+  acting?: ReadonlySet<string>
 }
 
-export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, attackCells }: BattleCanvasProps) {
+export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, attackCells, field = "yecun", acting }: BattleCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const appRef = useRef<Application | null>(null)
   const texturesRef = useRef<Map<string, Texture>>(new Map())
@@ -53,7 +57,8 @@ export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, atta
       .then(async () => {
         const loaded = new Map<string, Texture>()
         await Promise.all(
-          allArtSlots().map(async (entry) => {
+          [...allArtSlots(), ...combatSpriteSlots(field)]
+            .map(async (entry) => {
             try {
               loaded.set(entry.key, await Assets.load<Texture>(entry.src))
             } catch {
@@ -85,14 +90,14 @@ export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, atta
       release()
       host.replaceChildren()
     }
-  }, [])
+  }, [field])
 
   useEffect(() => {
     if (!ready) return
     const app = appRef.current
     if (!app) return
-    paint(app, texturesRef.current, squads, highlightId, moveCells, attackCells)
-  }, [ready, squads, highlightId, moveCells, attackCells])
+    paint(app, texturesRef.current, squads, highlightId, moveCells, attackCells, field, acting)
+  }, [ready, squads, highlightId, moveCells, attackCells, field, acting])
 
   useEffect(() => {
     if (!ready || !onCellClick) return
@@ -136,14 +141,27 @@ function paint(
   highlightId: string | null,
   moveCells?: ReadonlySet<string>,
   attackCells?: ReadonlySet<string>,
+  field: FieldId = "yecun",
+  acting?: ReadonlySet<string>,
 ) {
   const stage = app.stage
   stage.removeChildren()
   const world = new Container()
   stage.addChild(world)
 
+  const fieldSlot = fieldSprites[field]
+  const fieldTexture = textures.get(fieldSlot.key)
+  if (fieldTexture) {
+    const terrain = new Sprite(fieldTexture)
+    terrain.x = PAD
+    terrain.y = PAD
+    terrain.width = CELL * GRID_COLS
+    terrain.height = CELL * GRID_ROWS
+    world.addChild(terrain)
+  }
+
   const ground = artManifest.board.ground
-  const groundTexture = textures.get(ground.key)
+  const groundTexture = fieldTexture ? undefined : textures.get(ground.key)
   if (groundTexture) {
     const field = new Sprite(groundTexture)
     field.x = PAD
@@ -184,7 +202,7 @@ function paint(
     world.addChild(layer)
   }
 
-  for (const squad of squads) {
+  for (const squad of [...squads].sort((a, b) => a.y - b.y || a.x - b.x)) {
     if (!isAlive(squad)) continue
     const cx = PAD + squad.x * CELL + CELL / 2
     const cy = PAD + squad.y * CELL + CELL / 2
@@ -208,20 +226,36 @@ function paint(
       }
     }
     const unitSlot = artManifest.units[squad.type]
-    const unitTexture = textures.get(unitSlot.key)
-    if (unitTexture) {
-      const token = new Sprite(unitTexture)
-      token.anchor.set(0.5)
-      token.position.set(cx, cy - 4)
-      token.width = CELL - 16
-      token.height = CELL - 16
-      world.addChild(token)
+    const pose = acting?.has(squad.id) ? "attack" : "idle"
+    const spriteEntry = squad.side === "attacker" ? allySprites[squad.type][pose] : foeSprites[squad.type]
+    const spriteTexture = textures.get(spriteEntry.key)
+    const feetY = PAD + (squad.y + 1) * CELL + 4
+    if (spriteTexture) {
+      const fig = new Sprite(spriteTexture)
+      fig.anchor.set(0.5, 1)
+      const figHeight = CELL * 1.62
+      fig.height = figHeight
+      fig.width = figHeight * (spriteEntry.width / spriteEntry.height)
+      fig.position.set(cx, feetY)
+      // 敵方精靈原圖朝右，秦軍在右側要朝左，水平翻轉。
+      if (squad.side === "defender") fig.scale.x *= -1
+      world.addChild(fig)
     } else {
-      world.addChild(labelAt(cx - 36, cy, unitSlot.key))
+      const unitTexture = textures.get(unitSlot.key)
+      if (unitTexture) {
+        const token = new Sprite(unitTexture)
+        token.anchor.set(0.5)
+        token.position.set(cx, cy - 4)
+        token.width = CELL - 16
+        token.height = CELL - 16
+        world.addChild(token)
+      } else {
+        world.addChild(labelAt(cx - 36, cy, unitSlot.key))
+      }
     }
     const pip = new Graphics()
     const side = squad.side === "attacker" ? artTheme.attacker : artTheme.defender
-    pip.circle(cx + 18, cy + 16, 5).fill(Number.parseInt(side.slice(1), 16))
+    pip.circle(cx + 20, feetY - 8, 4).fill(Number.parseInt(side.slice(1), 16))
     world.addChild(pip)
 
     const hpSlot = artManifest.chrome.hp
@@ -229,14 +263,14 @@ function paint(
     const ratio = squad.maxHp > 0 ? Math.max(0, Math.min(1, squad.hp / squad.maxHp)) : 0
     if (hpTexture) {
       const track = new Sprite(hpTexture)
-      track.position.set(cx - 18, cy + 24)
+      track.position.set(cx - 18, feetY - 18)
       track.width = 36
       track.height = 8
       world.addChild(track)
     }
     const fill = new Graphics()
     const fillColor = squad.side === "attacker" ? artTheme.hpAttacker : artTheme.hpDefender
-    fill.rect(cx - 18, cy + 24, 36 * ratio, 8).fill({ color: Number.parseInt(fillColor.slice(1), 16), alpha: 0.85 })
+    fill.rect(cx - 18, feetY - 18, 36 * ratio, 8).fill({ color: Number.parseInt(fillColor.slice(1), 16), alpha: 0.85 })
     world.addChild(fill)
   }
 }
