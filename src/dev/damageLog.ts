@@ -30,10 +30,13 @@ export interface DamageExplainInput {
   defenderType: UnitType
   attackerGeneral?: General | null
   defenderGeneral?: General | null
+  /** 棋盤只留數字光環時用（WP-13）：優先於 attackerGeneral。 */
+  attackerAtk?: number
+  defenderDef?: number
   morale?: number
   retaliation?: boolean
   /**
-   * `grid`＝B2 手動棋盤（`combat/damage.calcDamage`，只乘克制與士氣，不乘人數、不讀武將光環）；
+   * `grid`＝B2 手動棋盤（WP-13 起同 `combat/damage.boardDamage`：乘人數、乘武將光環、乘克制與士氣）；
    * `squad`＝自動引擎（`combat/damage.calculateDamage`，乘人數與光環）。預設 `squad`。
    */
   mode?: "grid" | "squad"
@@ -63,15 +66,17 @@ export interface DamageBreakdown {
 /** 拆解一次傷害；`final` 與 combat/damage.ts calculateDamage 同值。 */
 export function explainDamage(input: DamageExplainInput): DamageBreakdown {
   const mode: DamageEngine = input.mode ?? "squad"
-  const atkPrime = mode === "grid" ? input.atk : input.atk * auraFactor(input.attackerGeneral?.atk)
-  const defPrime = mode === "grid" ? input.def : input.def * auraFactor(input.defenderGeneral?.def)
+  const auraAtk = input.attackerAtk ?? input.attackerGeneral?.atk
+  const auraDef = input.defenderDef ?? input.defenderGeneral?.def
+  const atkPrime = input.atk * auraFactor(auraAtk)
+  const defPrime = input.def * auraFactor(auraDef)
   const counter = input.retaliation ? 1 : counterMultiplier(input.attackerType, input.defenderType, false)
   const morale = input.morale ?? 1
-  const count = mode === "grid" ? 1 : (input.count ?? 1)
+  const count = Math.max(1, input.count ?? 1)
   const atkTerm = atkPrime * count * counter * morale
   const defTerm = defPrime * count
   const raw = atkTerm - defTerm
-  const floorMin = mode === "grid" ? catalog.formula.minDamage : balance.DMG_FLOOR * count
+  const floorMin = mode === "grid" ? catalog.formula.minDamage * count : balance.DMG_FLOOR * count
   const final =
     mode === "grid" ? Math.max(floorMin, Math.floor(raw)) : Math.max(Math.max(raw, floorMin), 0)
   return {

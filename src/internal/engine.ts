@@ -7,6 +7,7 @@ import type {
   ResourceKey,
   TaxRate,
 } from "./types.ts"
+import { buildCostForLevel } from "../balance/wp13.ts"
 
 const SAVE_KEY = "mogong.internal.v1"
 const SAVE_VERSION = 1
@@ -122,12 +123,14 @@ export function enqueue(
   if (!building) return { state, ok: false, reason: "unknown-building" }
   const free = next.slots.find((slot) => slot.kind === "" || slot.status === "queued")
   if (!free) return { state, ok: false, reason: "queue-full" }
-  if (!canPay(next, building.cost)) return { state, ok: false, reason: "not-enough-resource" }
+  const level = next.levels[kind] ?? 1
+  // WP-13：第 2 次起加價並加生鐵出口（官方表 × 倍率，見 balance/wp13.ts）。
+  const cost = buildCostForLevel(building.cost as Record<string, number>, level + 1) as Partial<Record<ResourceKey, number>>
+  if (!canPay(next, cost)) return { state, ok: false, reason: "not-enough-resource" }
 
-  for (const [key, amount] of Object.entries(building.cost)) {
+  for (const [key, amount] of Object.entries(cost)) {
     next.resources[key as ResourceKey] -= amount ?? 0
   }
-  const level = next.levels[kind] ?? 1
   const seconds = duration(building, level + 1)
   const hasBuilder = next.slots.some((slot) => slot.status === "building")
   free.kind = kind
@@ -137,7 +140,7 @@ export function enqueue(
   free.remaining = seconds
   free.elapsed = 0
   free.status = hasBuilder ? "queued" : "building"
-  free.paid = clone(building.cost)
+  free.paid = clone(cost)
   return { state: next, ok: true }
 }
 

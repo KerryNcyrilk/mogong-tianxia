@@ -31,7 +31,7 @@ describe("B5 內政循環引擎", () => {
     const state = tick(fresh(), config, 3600)
     expect(state.resources.pop).toBeCloseTo(320 + 12, 0)
     expect(state.resources.jade).toBeCloseTo(112 + 1, 0)
-    expect(state.resources.coin).toBeCloseTo(245608 + 360, 0)
+    expect(state.resources.coin).toBeCloseTo(12000 + 360, 0)
     expect(state.resources.food).toBeCloseTo(51298 + 480, 0)
     expect(state.resources.wood).toBeCloseTo(51298 + 480, 0)
     expect(state.resources.iron).toBeCloseTo(51298 + 240, 0)

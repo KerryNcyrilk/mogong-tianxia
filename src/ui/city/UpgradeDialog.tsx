@@ -2,6 +2,7 @@ import { STYLE } from "./tokens.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { canPay, duration } from "../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../internal/types.ts"
+import { buildCostForLevel } from "../../balance/wp13.ts"
 
 function fmt(seconds: number): string {
   const h = Math.floor(seconds / 3600)
@@ -40,7 +41,7 @@ export function UpgradeDialog({
   const level = internal.levels[building.kind] ?? 1
   const next = level + 1
   const seconds = duration(building, next)
-  const cost = building.cost as Partial<Record<ResourceKey, number>>
+  const cost = buildCostForLevel(building.cost as Record<string, number>, next) as Partial<Record<ResourceKey, number>>
   const affordable = canPay(internal, cost)
   const building2 = internal.slots.some((slot) => slot.kind === building.kind && slot.status !== "queued")
   const queueFull = !internal.slots.some((slot) => slot.kind === "" || slot.status === "queued")

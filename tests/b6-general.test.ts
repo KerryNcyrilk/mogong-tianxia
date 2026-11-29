@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyCommand, createBoard, type BoardState } from "../src/combat/board.ts"
+import { applyCommand, createBoard } from "../src/combat/board.ts"
 import type { Side, Squad, UnitType } from "../src/combat/types.ts"
 import { GENERAL_CONFIG, assertGeneralConfig } from "../src/general/config.ts"
 import {
@@ -54,10 +54,6 @@ function squad(id: string, side: Side, type: UnitType, x: number, y: number, seq
       skills: [{ id: "sk_huoji", name: "火計", range: 3, power: 1.4, cooldown: 2 }],
     },
   }
-}
-
-function board(): BoardState {
-  return createBoard([squad("a1", "attacker", "bow", 0, 0, 0), squad("d1", "defender", "blade", 2, 0, 0)])
 }
 
 describe("GB6-1 配置與曲線", () => {
@@ -196,14 +192,18 @@ describe("GB6-5 存檔與戰棋技能接口", () => {
   })
 
   it("火計：射程 3、傷害 ×1.4、扣血並進冷卻", () => {
-    const state = board()
+    const state = createBoard([
+      squad("a1", "attacker", "bow", 0, 0, 0),
+      squad("d1", "defender", "blade", 2, 0, 0),
+      squad("d2", "defender", "blade", 3, 0, 1),
+    ])
     const before = state.units.find((unit) => unit.id === "d1")!.hp
     const result = applyCommand(state, { type: "skill", unitId: "a1", skillId: "sk_huoji", targetId: "d1" })
     expect(result.ok).toBe(true)
     const target = result.state.units.find((unit) => unit.id === "d1")!
     expect(before - target.hp).toBeGreaterThan(0)
     expect(result.state.units.find((unit) => unit.id === "a1")!.cd.sk_huoji).toBe(2)
-    const again = applyCommand({ ...result.state, side: "attacker", acted: [] }, { type: "skill", unitId: "a1", skillId: "sk_huoji", targetId: "d1" })
+    const again = applyCommand({ ...result.state, side: "attacker", acted: [] }, { type: "skill", unitId: "a1", skillId: "sk_huoji", targetId: "d2" })
     expect(again.reason).toBe("cooling")
   })
 

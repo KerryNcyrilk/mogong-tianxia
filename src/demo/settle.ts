@@ -5,6 +5,7 @@ import type { InternalConfig, InternalState } from "../internal/types.ts"
 import { EMPTY_SLOT, gainExp } from "../general/engine.ts"
 import { capOf } from "../internal/engine.ts"
 import { overridesIdle, winExpPerEnemyOf } from "../dev/devOverrides.ts"
+import { WIN_EXP_PER_ENEMY_BY_STAGE } from "../balance/wp13.ts"
 import type { DeployedSlot, SettleOutcome, SettleReport, StageFile } from "./types.ts"
 import type { Stage } from "./types.ts"
 
@@ -45,7 +46,9 @@ export function settleBattle(input: {
     enemyKilled += count - alive
   }
 
-  const winPer = overridesIdle() ? rules.winExpPerEnemy : winExpPerEnemyOf(rules.winExpPerEnemy)
+  // WP-13：S1–S3 勝場經驗由平衡層按關卡覆寫（data/stages.json 係紅線，不改）。
+  const stageWinPer = WIN_EXP_PER_ENEMY_BY_STAGE[stage.id] ?? rules.winExpPerEnemy
+  const winPer = overridesIdle() ? stageWinPer : winExpPerEnemyOf(stageWinPer)
   const expTotal = Math.floor(outcome === "win" ? enemyDeployed * winPer : enemyKilled * rules.loseExpPerEnemy)
   const lootCoin = outcome === "win" ? Math.floor(enemyDeployed * rules.winCoinPerEnemy) : 0
 
