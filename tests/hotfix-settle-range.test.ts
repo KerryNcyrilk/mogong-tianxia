@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest"
+import expeditionSource from "../src/ui/expedition/ExpeditionView.tsx?raw"
+import mainSource from "../src/main.tsx?raw"
+import boundarySource from "../src/ui/PaneBoundary.tsx?raw"
+import canvasSource from "../src/ui/BattleCanvas.tsx?raw"
+import battleSource from "../src/ui/BattleView.tsx?raw"
+
+describe("HOTFIX 結算白屏 ＋ 移動範圍可讀性", () => {
+  it("出征頁整棵子樹有祖先級護欄（唔止結算面板）", () => {
+    expect(expeditionSource).toContain("<PaneBoundary")
+    expect(expeditionSource).toContain("</PaneBoundary>")
+    // 護欄要包住 expedition_view，而唔止包 SettlementPanel。
+    expect(expeditionSource.indexOf("<PaneBoundary")).toBeLessThan(expeditionSource.indexOf('data-ui-id="expedition_view"'))
+  })
+
+  it("護欄會顯示錯誤訊息並留住最近一次錯誤（供回報）", () => {
+    expect(boundarySource).toContain("getDerivedStateFromError")
+    expect(boundarySource).toContain("componentDidCatch")
+    expect(boundarySource).toContain("mogong.lastError.v1")
+    expect(boundarySource).toContain("this.state.detail")
+  })
+
+  it("App 根層亦有護欄，任何未接錯誤都唔會全頁白", () => {
+    expect(mainSource).toContain("PaneBoundary")
+    expect(mainSource).toContain("window.location.reload")
+  })
+
+  it("結算面板有實色全屏層，唔會被父層 overflow 切走留白", () => {
+    expect(expeditionSource).toContain('data-ui-id="settle_screen"')
+    expect(expeditionSource).toMatch(/background: "#1A120C"/)
+    expect(expeditionSource).toContain("zIndex: 130")
+  })
+
+  it("可走範圍改為實色青綠＋金邊＋格心點，並整體呼吸", () => {
+    expect(canvasSource).toContain('RANGE_LAYER_LABEL')
+    expect(canvasSource).toMatch(/fallback\.fill\(\{ color: 0x6E8B4F, alpha: 0\.34 \}\)/)
+    expect(canvasSource).toMatch(/stroke\(\{ width: 2\.5, color: 0xC9A227 \}\)/)
+    expect(canvasSource).toMatch(/Math\.sin\(now \/ 340\)/)
+    // 原生 overlay 貼圖降為底紋，不再靠它做主要辨識。
+    expect(canvasSource).toMatch(/node\.alpha = 0\.4\n/)
+  })
+
+  it("攻擊範圍用朱紅實底＋米白描邊，與可走範圍分得開", () => {
+    expect(canvasSource).toMatch(/fill\(\{ color: 0xA5342A, alpha: 0\.4 \}\)/)
+    expect(canvasSource).toMatch(/stroke\(\{ width: 2\.5, color: 0xE8DCC0 \}\)/)
+  })
+
+  it("點兵即有文字圖例：金框＝可行 N 格；紅底＝可打", () => {
+    expect(battleSource).toMatch(/金框＝可行 \$\{Math\.max\(0, steps\)\} 格；紅底＝可打敵軍/)
+  })
+})

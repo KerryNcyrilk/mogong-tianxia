@@ -24,6 +24,7 @@ import {
 
 const EMPTY_VFX: readonly VfxEvent[] = []
 
+const RANGE_LAYER_LABEL = "battle_range_layer"
 const CELL = 64
 const PAD = 36
 const WIDTH = PAD * 2 + CELL * GRID_COLS
@@ -192,6 +193,10 @@ export function BattleCanvas({
         layer.position.set(dx + pivotX * (1 - sx), dy + pivotY * (1 - sy))
         layer.scale.set(sx, sy)
       }
+
+      // HOTFIX-RANGE-CLEAR：範圍層呼吸，令「邊行得、邊打得到」一眼分得出。
+      const rangeLayer = app.stage.children.find((child) => child.label === RANGE_LAYER_LABEL)
+      if (rangeLayer) rangeLayer.alpha = 0.66 + 0.34 * (0.5 + 0.5 * Math.sin(now / 340))
 
       // 2) 特效圖層（閃光底層 + 飄字）掛在 stage 最上，重畫後自動重建。
       let fx = fxLayerRef.current
@@ -444,40 +449,50 @@ function paint(
   }
   world.addChild(grid)
 
+  // HOTFIX-RANGE-CLEAR：可走範圍原本只鋪一張 0.92 的原地貌 overlay 貼圖，
+  // 在深綠地貌上幾乎睇唔出（玩家體感＝「唔知兵可以行去邊」）。
+  // 改為貼圖只留 0.40 作底紋，另用實色青綠底＋2.5px 金邊＋格心亮點，逐格畫死，
+  // 並由 ticker 統一呼吸（alpha 0.66→1.0），任何地貌都一眼睇得到。
   if (moveCells || attackCells) {
     const layer = new Container()
+    layer.label = RANGE_LAYER_LABEL
     const fallback = new Graphics()
     const moveTexture = textures.get(overlaySprites.rangeMove.key)
     for (const key of moveCells ?? []) {
       const [mx, my] = key.split(",").map(Number)
       if (mx == null || my == null) continue
+      const x0 = PAD + mx * CELL
+      const y0 = PAD + my * CELL
       if (moveTexture) {
         const node = new Sprite(moveTexture)
-        node.x = PAD + mx * CELL
-        node.y = PAD + my * CELL
+        node.x = x0
+        node.y = y0
         node.width = CELL
         node.height = CELL
-        node.alpha = 0.92
+        node.alpha = 0.4
         layer.addChild(node)
-      } else {
-        fallback.rect(PAD + mx * CELL + 3, PAD + my * CELL + 3, CELL - 6, CELL - 6).stroke({ width: 2, color: 0x8a6a32 })
       }
+      fallback.fill({ color: 0x6E8B4F, alpha: 0.34 }).rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4)
+      fallback.rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4).stroke({ width: 2.5, color: 0xC9A227 })
+      fallback.circle(x0 + CELL / 2, y0 + CELL / 2, 3.2).fill({ color: 0xF2E3B4, alpha: 0.85 })
     }
     const attackTexture = textures.get(overlaySprites.rangeAttack.key)
     for (const key of attackCells ?? []) {
       const [ax, ay] = key.split(",").map(Number)
       if (ax == null || ay == null) continue
+      const x0 = PAD + ax * CELL
+      const y0 = PAD + ay * CELL
       if (attackTexture) {
         const node = new Sprite(attackTexture)
-        node.x = PAD + ax * CELL
-        node.y = PAD + ay * CELL
+        node.x = x0
+        node.y = y0
         node.width = CELL
         node.height = CELL
-        node.alpha = 0.92
+        node.alpha = 0.4
         layer.addChild(node)
-      } else {
-        fallback.rect(PAD + ax * CELL + 3, PAD + ay * CELL + 3, CELL - 6, CELL - 6).stroke({ width: 2, color: 0x7c312c })
       }
+      fallback.fill({ color: 0xA5342A, alpha: 0.4 }).rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4)
+      fallback.rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4).stroke({ width: 2.5, color: 0xE8DCC0 })
     }
     layer.addChildAt(fallback, 0)
     world.addChild(layer)

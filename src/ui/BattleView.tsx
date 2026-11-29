@@ -365,7 +365,9 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
       }
       setSelected((prev) => (prev === ally.id ? null : ally.id))
       setSkillMode(null)
-      setNotice("")
+      // HOTFIX-RANGE-CLEAR：一選兵就講清楚金框／紅底各代表乜，唔靠玩家自己猜。
+      const steps = reachable(board, ally.id).size - 1
+      setNotice(`金框＝可行 ${Math.max(0, steps)} 格；紅底＝可打敵軍。點格即動。`)
       return
     }
     // 未揀人時，直接用「本回合應行動」的墨方部隊，少一步盲點。
