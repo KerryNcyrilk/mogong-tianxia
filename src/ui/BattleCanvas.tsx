@@ -2,7 +2,7 @@ import { Application, Assets, Container, Graphics, Sprite, Text, Texture, Tiling
 import { useEffect, useRef, useState } from "react"
 import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprites, combatSpriteSlots, fieldSprites, foeSprites, overlaySprites, type FieldId } from "../art/manifest.ts"
 import { isAlive } from "../combat/battle.ts"
-import { GRID_COLS, GRID_ROWS } from "../combat/grid.ts"
+import { GRID_COLS, GRID_ROWS, cellKey } from "../combat/grid.ts"
 import type { Squad } from "../combat/types.ts"
 import { formatDamage } from "../sandbox/format.ts"
 import { VFX_HEX, flashAlpha, floatAlpha, floatY, isVfxAlive, popScale, shakeOffset, trailAlpha, type VfxEvent } from "./battle/vfx.ts"
@@ -21,6 +21,12 @@ interface BattleCanvasProps {
   onCellClick?: (cell: { x: number; y: number }) => void
   moveCells?: ReadonlySet<string>
   attackCells?: ReadonlySet<string>
+  /** WP-26A2：hover 可達格時的最短路徑預覽（含起終點），null 即唔畫。 */
+  previewPath?: readonly { x: number; y: number }[] | null
+  /** WP-26A2：滑入／離開格，父層據此更新路徑預覽。 */
+  onCellHover?: (cell: { x: number; y: number } | null) => void
+  /** WP-26A2：按了「攻擊」鈕，射程內敵格要強力高亮。 */
+  attackHint?: boolean
   /** WP-22：戰場地貌（三關各一），缺省野村。 */
   field?: FieldId
   /** WP-22：本回合剛出手的部隊 id，該部隊換攻擊姿態。 */
@@ -29,7 +35,19 @@ interface BattleCanvasProps {
   vfx?: readonly VfxEvent[]
 }
 
-export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, attackCells, field = "yecun", acting, vfx }: BattleCanvasProps) {
+export function BattleCanvas({
+  squads,
+  highlightId,
+  onCellClick,
+  moveCells,
+  attackCells,
+  previewPath,
+  onCellHover,
+  attackHint = false,
+  field = "yecun",
+  acting,
+  vfx,
+}: BattleCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const appRef = useRef<Application | null>(null)
   const texturesRef = useRef<Map<string, Texture>>(new Map())
@@ -243,17 +261,45 @@ export function BattleCanvas({ squads, highlightId, onCellClick, moveCells, atta
             data-ui-id={`battle_cell_${x}_${y}`}
             aria-label={`第 ${y + 1} 行第 ${x + 1} 列`}
             onPointerDown={() => onCellClick({ x, y })}
+            onPointerEnter={() => onCellHover?.({ x, y })}
+            onPointerLeave={() => onCellHover?.(null)}
+            className={
+              attackHint && attackCells?.has(cellKey(x, y))
+                ? "battle-cell-attack border-[#A5342A] bg-[#A5342A]/30"
+                : "hover:border-[#C8A96B] hover:bg-[#C8A96B]/25"
+            }
             style={{
               padding: 0,
               border: "1px solid transparent",
-              background: "transparent",
+              background: attackHint && attackCells?.has(cellKey(x, y)) ? "rgba(165,52,42,0.30)" : "transparent",
               cursor: "crosshair",
               borderRadius: 0,
             }}
-            className="hover:border-[#C8A96B] hover:bg-[#C8A96B]/25"
           />
         )),
       )}
+      {previewPath && previewPath.length > 1 ? (
+        <svg
+          data-ui-id="battle_path_preview"
+          viewBox={`0 0 ${GRID_COLS} ${GRID_ROWS}`}
+          preserveAspectRatio="none"
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}
+        >
+          <polyline
+            points={previewPath.map((cell) => `${cell.x + 0.5},${cell.y + 0.5}`).join(" ")}
+            fill="none"
+            stroke="#C9A227"
+            strokeWidth={2.5}
+            strokeDasharray="6 4"
+            vectorEffect="non-scaling-stroke"
+          />
+          {(() => {
+            const head = previewPath[previewPath.length - 1]
+            if (!head) return null
+            return <circle cx={head.x + 0.5} cy={head.y + 0.5} r={0.34} fill="none" stroke="#E8DCC0" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          })()}
+        </svg>
+      ) : null}
     </div>
   ) : null
 

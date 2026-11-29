@@ -7,6 +7,7 @@ import {
   applyCommand,
   autoCommands,
   createBoard,
+  pathTo,
   reachable,
   retreat,
   settleSides,
@@ -222,6 +223,9 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   const [skillMode, setSkillMode] = useState<string | null>(null)
   // WP-26 第 8 項：戰報抽屜，預設收合，避免擠佔棋盤。
   const [logOpen, setLogOpen] = useState(false)
+  // WP-26A2：hover 可達格 → 最短路徑預覽；「攻擊」鈕開攻擊模式。
+  const [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(null)
+  const [attackHint, setAttackHint] = useState(false)
   // P0：場上無敵人（board.over）即自動觸發結算，唔再卡空盤等玩家按鈕。
   const settledRef = useRef(false)
   const finishRef = useRef(onFinish)
@@ -315,6 +319,12 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
     return set
   }, [board, mine, skillMode])
 
+  const previewPath = useMemo(() => {
+    if (!mine || board.auto || board.over || board.side !== "attacker" || !hoverCell) return null
+    if (!moveCells.has(cellKey(hoverCell.x, hoverCell.y))) return null
+    return pathTo(board, mine.id, hoverCell)
+  }, [board, mine, hoverCell, moveCells])
+
   const run = (command: Parameters<typeof applyCommand>[1]) => {
     const result = applyCommand(board, command)
     if (!result.ok) {
@@ -331,6 +341,8 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
       flashActing(command.unitId)
     }
     if (result.state.over) sfxDrum()
+    setHoverCell(null)
+    setAttackHint(false)
     setNotice("")
   }
 
@@ -493,6 +505,9 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
                 onCellClick={onCellClick}
                 moveCells={moveCells}
                 attackCells={attackCells}
+                previewPath={previewPath}
+                onCellHover={(cell) => setHoverCell(cell)}
+                attackHint={attackHint}
                 field={field}
                 acting={acting}
                 vfx={vfx}
@@ -526,6 +541,17 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
           }}
           label={board.auto ? "手動" : "託管"}
           title={board.auto ? "切回手動" : "交由軍師託管"}
+        />
+        <ToolButton
+          id="battle_toolbar_attack"
+          active={attackHint}
+          onClick={() => {
+            setAttackHint((current) => !current)
+            setNotice((current) => (current === "" ? "已選攻擊：請點射程內閃紅框的敵軍。" : ""))
+          }}
+          disabled={board.auto || Boolean(board.over) || board.side !== "attacker" || !mine}
+          label="攻擊"
+          title="開攻擊模式：射程內敵格閃紅框，點敵軍即攻"
         />
         <ToolButton
           id="battle_end_turn"
@@ -705,6 +731,18 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
                 </button>
               )
             })}
+          <ToolButton
+            id="battle_btn_attack"
+            active={attackHint}
+            onClick={() => {
+              setAttackHint((current) => !current)
+              setSelected(mine?.id ?? null)
+              setNotice(attackHint ? "" : "已選攻擊：請點射程內閃紅框的敵軍。")
+            }}
+            disabled={!mine || Boolean(board.over)}
+            label="攻擊"
+            title="開攻擊模式：射程內敵格閃紅框，點敵軍即攻"
+          />
           <ToolButton
             id="battle_wait"
             onClick={() => mine && run({ type: "wait", unitId: mine.id })}
