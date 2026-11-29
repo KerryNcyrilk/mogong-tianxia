@@ -17,7 +17,9 @@ import { underDevOf, underDevText } from "./actions.ts"
 import { muted as sfxMuted, setMuted, sfxBell, sfxClick, sfxHorn } from "./sfx.ts"
 import { markSaved, settleOffline, type OfflineReport } from "./persist.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
-import { addPrestige, FACILITIES, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
+import { addPrestige, FACILITIES, facilityLevel, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
+import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp } from "../../config/economy.ts"
+import { cancelRecruitJob, listRecruitQueue, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits } from "../../config/recruitQueue.ts"
 import { claim, createState, enqueue, formatResource, load, moraleMultiplier, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
@@ -38,7 +40,7 @@ import {
 } from "../../general/engine.ts"
 import type { RosterState } from "../../general/types.ts"
 import { STAGE_FILE, stageById } from "../../demo/stages.ts"
-import { recruitTroops } from "../../demo/recruit.ts"
+import { recruitTroops, troopCapOf } from "../../demo/recruit.ts"
 import {
   applyStartResources,
   bindCity,
@@ -304,13 +306,41 @@ export function CityScreen() {
     return () => window.clearInterval(timer)
   }, [])
 
+  // WP-19：徵兵隊列完成即入兵額（受單兵種上限約束）。
+  const recruitJobs = useSyncExternalStore(subscribeRecruitQueue, listRecruitQueue, listRecruitQueue)
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const ready = takeReadyRecruits()
+      if (ready.length === 0) return
+      setRoster((current) => {
+        let next = current
+        for (const job of ready) {
+          const cap = troopCapOf(INTERNAL_CONFIG, job.unit)
+          const have = Math.floor(next.troops[job.unit] ?? 0)
+          const room = Number.isFinite(cap) ? Math.max(0, cap - have) : job.men
+          const add = Math.min(job.men, room)
+          if (add <= 0) continue
+          next = { ...next, troops: { ...next.troops, [job.unit]: have + add } }
+          notify(`徵兵完成：${job.unit} +${add}`)
+        }
+        saveRoster(next)
+        return next
+      })
+      markSaved()
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   const rate = taxRate(internal, INTERNAL_CONFIG)
   const prestige = useSyncExternalStore(subscribePrestige, readPrestige, readPrestige)
   const resourceView: Record<string, { value: string; yieldText: string }> = {}
   for (const def of INTERNAL_CONFIG.resources) {
-    const cap = def.cap ? def.cap.base + def.cap.unit * (internal.levels[def.key] ?? def.cap.levels) : null
+    const cap = def.key === "coin"
+      ? coinCapFor(facilityLevel(internal.levels, "house"))
+      : def.cap ? def.cap.base + def.cap.unit * (internal.levels[def.key] ?? def.cap.levels) : null
     const raw = Math.floor(internal.resources[def.key])
     const shown = formatResource(internal, INTERNAL_CONFIG, def.key).replace(`/${cap} 滿`, "")
+      + (def.key === "coin" && cap !== null ? `/${cap}` : "")
     resourceView[def.id] = {
       value: shown,
       yieldText: `${cap !== null && raw >= cap ? "滿" : `+${Math.round(def.rate * moraleMultiplier(internal, INTERNAL_CONFIG) * (def.taxable ? rate.tax * 5 : 1))}/時`}`,
@@ -325,6 +355,10 @@ export function CityScreen() {
       id: `queue_${["farm", "storage", "wait"][index] ?? index}`,
       name: slot.kind ? slot.label : "空位",
       level: slot.kind ? slot.levelAtStart + 1 : 0,
+      from: slot.kind ? slot.levelAtStart : 0,
+      kind: slot.kind,
+      total: slot.seconds,
+      fraction: slot.seconds > 0 ? Math.min(1, Math.max(0, (slot.seconds - Math.max(0, slot.remaining - drift)) / slot.seconds)) : 0,
       seconds: slot.status === "queued" ? Math.floor(slot.remaining) : Math.max(0, Math.ceil(slot.remaining - drift)),
       status: (slot.status === "queued" ? "queued" : "building") as "building" | "queued",
     }
@@ -333,6 +367,48 @@ export function CityScreen() {
   useEffect(() => {
     if (__SYSLOG__) sysLog.info("city", "camera.move", { skin, vw, vh })
   }, [skin, vw, vh])
+
+  const recruitJobView = recruitJobs.map((job) => {
+    const remaining = remainingOf(job, now)
+    return {
+      id: job.id,
+      unit: job.unit,
+      men: job.men,
+      seconds: remaining,
+      total: job.seconds,
+      fraction: job.seconds > 0 ? Math.min(1, Math.max(0, (job.seconds - remaining) / job.seconds)) : 0,
+    }
+  })
+
+  function collectHouseTax() {
+    const house = facilityLevel(internal.levels, "house")
+    const picked = collectTax(house)
+    if (picked.coin <= 0) {
+      notify("城稅未滿 4 小時，暫無可收")
+      return
+    }
+    const cap = coinCapFor(house)
+    const next = { ...internal, resources: { ...internal.resources, coin: Math.min(cap, internal.resources.coin + picked.coin) } }
+    applySettlement({ roster, internal: next })
+    sfxBell()
+    notify(`收城稅 ${picked.coin} 刀幣（${picked.batches} 筆）`)
+  }
+
+  function claimDailySalary() {
+    const row = peerageOf(prestige)
+    const picked = claimSalary(row.rank)
+    if (!picked.ok) {
+      notify("今日俸祿已領，明日再來")
+      return
+    }
+    const next = {
+      ...internal,
+      resources: { ...internal.resources, coin: internal.resources.coin + picked.coin, jade: internal.resources.jade + picked.jade },
+    }
+    applySettlement({ roster, internal: next })
+    sfxBell()
+    notify(`${row.name} 俸祿：刀幣 +${picked.coin}／玉石 +${picked.jade}`)
+  }
 
   const activeGeneral = roster.generals.find((item) => item.id === roster.activeId) ?? roster.generals[0]
   const generalView = activeGeneral
@@ -697,6 +773,16 @@ export function CityScreen() {
           messages={chats[chatTab]}
           draft={drafts[chatTab]}
           queueSlots={queueView}
+          jobs={queueView.filter((slot) => slot.kind !== "" && slot.status === "building")}
+          recruits={recruitJobView}
+          onCancelRecruit={(id) => {
+            const job = cancelRecruitJob(id)
+            if (!job) return
+            const refund = Math.round((job.men / 100) * 210 * 0.5)
+            const next = { ...internal, resources: { ...internal.resources, coin: internal.resources.coin + refund } }
+            applySettlement({ roster, internal: next })
+            notify(`已取消徵兵 ${job.unit} ×${job.men}，退回刀幣 ${refund}`)
+          }}
           onChatTab={(id) => {
             setChatTab(id as ChatId)
             const label = MOCK_CHAT_TABS.find((item) => item.id === id)?.label ?? ""
@@ -793,11 +879,13 @@ export function CityScreen() {
                   notify("徵兵失敗：資源或人口不足")
                   return
                 }
-                applySettlement({ roster: result.roster, internal: result.internal })
+                const drill = facilityLevel(internal.levels, "drill")
+                const job = pushRecruitQueue(unit, result.added ?? 0, drill)
+                applySettlement({ roster, internal: result.internal })
                 sfxHorn()
                 markSaved()
-                setRecruitNotice(`已徵 ${result.added} 兵，扣刀幣 ${result.cost?.coin}／糧 ${result.cost?.food}／人口 ${result.cost?.pop}`)
-                notify(`徵兵 ${unit} +${result.added ?? 0}`)
+                setRecruitNotice(`已下單 ${result.added} 兵（點兵場 Lv.${drill} 工期 ${Math.round(job.seconds / 60 * 10) / 10} 分），完成後入兵額；扣刀幣 ${result.cost?.coin}／糧 ${result.cost?.food}／人口 ${result.cost?.pop}`)
+                notify(`徵兵 ${unit} ×${result.added ?? 0} 已入隊列（${job.seconds}s）`)
               }}
               onClose={() => setRecruitUnit(null)}
             />
@@ -815,6 +903,10 @@ export function CityScreen() {
               scale={scale}
               forceReason={upgradeForce}
               onConfirm={confirmUpgrade}
+              onCollectTax={collectHouseTax}
+              onClaimSalary={claimDailySalary}
+              taxReady={taxClaimable(facilityLevel(internal.levels, "house"), readTaxStamp()).batches}
+              peerage={peerageOf(prestige)}
               onClose={() => {
                 setUpgradeKind(null)
                 setUpgradePreview(null)

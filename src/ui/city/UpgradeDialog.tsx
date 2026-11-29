@@ -5,6 +5,7 @@ import { canPay, duration } from "../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../internal/types.ts"
 import { buildCostForLevel } from "../../balance/wp13.ts"
 import { FACILITIES, capFor, facilityLevel, productionDelta, productionPerHour, upgradeBlock } from "../../config/facilities.ts"
+import { barrackCapFor, coinCapFor, taxPerBatch, wallDurability, wallReduction, type PeerageRow } from "../../config/economy.ts"
 
 
 function fmt(seconds: number): string {
@@ -32,6 +33,10 @@ export function UpgradeDialog({
   onConfirm,
   onClose,
   forceReason = null,
+  onCollectTax,
+  onClaimSalary,
+  taxReady = 0,
+  peerage,
 }: {
   building: BuildingDef
   internal: InternalState
@@ -40,6 +45,10 @@ export function UpgradeDialog({
   onClose: () => void
   /** 開發預覽用。官方呼叫不傳，仍走資源／隊列判斷。人口滿不是官方升級曲線。 */
   forceReason?: string | null
+  onCollectTax?: () => void
+  onClaimSalary?: () => void
+  taxReady?: number
+  peerage?: PeerageRow
 }) {
   const facility = FACILITIES.find((item) => item.id === building.kind || (building.kind === "gate" && item.id === "gate_n"))
   const gov = facilityLevel(internal.levels, "gov")
@@ -99,6 +108,47 @@ export function UpgradeDialog({
           <p data-ui-id="upgrade_cap" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.textMuted }}>
             {facility.popPerLevel ? `人口上限 +${facility.popPerLevel}／級　` : ""}等級上限 Lv.{cap}（官府 Lv.{gov} 支撐）
           </p>
+        ) : null}
+        {facility?.id === "house" ? (
+          <div data-ui-id="upgrade_house_tax" style={{ marginTop: Math.round(10 * scale), display: "flex", alignItems: "center", gap: Math.round(8 * scale), flexWrap: "wrap" }}>
+            <span style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text }}>
+              城稅 Lv.{level} × 350／4 時（可囤 12 時）　刀幣上限 {coinCapFor(level).toLocaleString()} → {coinCapFor(next).toLocaleString()}
+            </span>
+            <button
+              type="button"
+              data-ui-id="house_collect_tax"
+              disabled={taxReady <= 0}
+              onClick={taxReady > 0 ? onCollectTax : undefined}
+              style={{ background: taxReady > 0 ? STYLE.gold : STYLE.queued, backgroundImage: `url(${taxReady > 0 ? HUD.btnPrimary : HUD.btnDisabled})`, backgroundSize: "100% 100%", color: taxReady > 0 ? STYLE.border : STYLE.textMuted, border: 0, padding: "4px 12px", fontFamily: STYLE.fontTitle, fontSize: Math.round(12 * scale), cursor: taxReady > 0 ? "pointer" : "not-allowed", whiteSpace: "nowrap", minWidth: Math.round(110 * scale) }}
+            >
+              {taxReady > 0 ? `立即收稅 ${(taxReady * taxPerBatch(level)).toLocaleString()}` : "城稅累積中"}
+            </button>
+          </div>
+        ) : null}
+        {facility?.id === "barrack" ? (
+          <p data-ui-id="upgrade_barrack_storage" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text }}>
+            儲兵上限：現 {barrackCapFor(level).toLocaleString()} → 下 {barrackCapFor(next).toLocaleString()}（2,000＋(Lv−1)×1,200）
+          </p>
+        ) : null}
+        {facility?.id === "gate_n" ? (
+          <p data-ui-id="upgrade_wall_defence" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text }}>
+            城牆耐久 {wallDurability(level).toLocaleString()} → {wallDurability(next).toLocaleString()}　守城減傷 {(wallReduction(level) * 100).toFixed(1)}% → {(wallReduction(next) * 100).toFixed(1)}%
+          </p>
+        ) : null}
+        {facility?.id === "gov" ? (
+          <div data-ui-id="upgrade_gov_salary" style={{ marginTop: Math.round(10 * scale), display: "flex", alignItems: "center", gap: Math.round(8 * scale), flexWrap: "wrap" }}>
+            <span style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text }}>
+              {peerage ? `${peerage.name}（第 ${peerage.rank} 階）今日俸祿 刀幣 ${peerage.coin}／玉石 ${peerage.jade}` : "九階俸祿"}
+            </span>
+            <button
+              type="button"
+              data-ui-id="gov_claim_salary"
+              onClick={onClaimSalary}
+              style={{ background: STYLE.gold, backgroundImage: `url(${HUD.btnPrimary})`, backgroundSize: "100% 100%", color: STYLE.border, border: 0, padding: "4px 12px", fontFamily: STYLE.fontTitle, fontSize: Math.round(12 * scale), cursor: "pointer" }}
+            >
+              領今日俸祿
+            </button>
+          </div>
         ) : null}
         <div style={{ marginTop: Math.round(10 * scale), borderTop: `1px solid ${STYLE.border}` }}>
           {Object.entries(cost).map(([key, amount]) => {

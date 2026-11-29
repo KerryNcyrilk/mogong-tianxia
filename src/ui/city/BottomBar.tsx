@@ -1,7 +1,6 @@
 import type { FormEvent } from "react"
-import { sysLog } from "@syslog"
 import { place, textFace } from "./box.ts"
-import { MOCK_ACTIONS, MOCK_CHAT_TABS, formatHMS, queueTitle, type MockQueueSlot } from "./mock.ts"
+import { MOCK_CHAT_TABS, formatHMS, queueTitle, type MockQueueSlot, type RecruitCard } from "./mock.ts"
 import { FaceButton } from "./parts.tsx"
 import { STYLE, UI_1280, controlNode, uiNode, type UiNode } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
@@ -26,6 +25,9 @@ export function BottomBar({
   messages,
   draft,
   queueSlots,
+  jobs = [],
+  recruits = [],
+  onCancelRecruit,
   onChatTab,
   onDraft,
   onSend,
@@ -36,6 +38,11 @@ export function BottomBar({
   messages: readonly string[]
   draft: string
   queueSlots: readonly MockQueueSlot[]
+  /** 工部隊列：進行中的建築升級（帶進度）。 */
+  jobs?: readonly MockQueueSlot[]
+  /** 工部隊列：進行中的徵兵批次。 */
+  recruits?: readonly RecruitCard[]
+  onCancelRecruit?: (id: string) => void
   onChatTab: (id: string) => void
   onDraft: (value: string) => void
   onSend: () => void
@@ -112,47 +119,112 @@ export function BottomBar({
         </div>
       </div>
       <div
+        data-ui-id="works_queue"
         style={{
           flex: 1,
           minWidth: 0,
           height: "100%",
-          display: "grid",
-          gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
-          gridTemplateRows: "1fr 1fr",
-          gap: 2,
-          padding: 2,
+          display: "flex",
+          alignItems: "stretch",
+          gap: Math.max(4, Math.round(6 * scale)),
+          padding: `${Math.max(4, Math.round(6 * scale))}px ${Math.max(6, Math.round(10 * scale))}px`,
           boxSizing: "border-box",
-          background: "transparent",
+          overflow: "hidden",
+          background: STYLE.panelRaise,
+          boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
         }}
       >
-        {MOCK_ACTIONS.map((action) => {
-          const shop = action.id === "action_shop"
-          return (
-            <button
-              key={action.id}
-              type="button"
-              data-ui-id={action.id}
-              onClick={() => {
-                if (__SYSLOG__) sysLog.info("ui", "button.click", { control: action.id })
-                onAction(`MOCK_${action.label}`)
-              }}
+        <span
+          style={{
+            fontFamily: STYLE.fontTitle,
+            fontSize: Math.max(10, Math.round(11 * scale)),
+            color: STYLE.border,
+            writingMode: "vertical-rl",
+            letterSpacing: 2,
+            alignSelf: "center",
+            flex: "0 0 auto",
+          }}
+        >
+          工部營造
+        </span>
+        {jobs.length === 0 && recruits.length === 0 ? (
+          <span style={{ alignSelf: "center", fontFamily: STYLE.fontValue, fontSize: Math.max(10, Math.round(11 * scale)), color: STYLE.text, lineHeight: 1.5 }}>
+            營造與徵兵隊列空閒　·　設施升級／徵兵一經下單即在此倒數
+          </span>
+        ) : null}
+        {jobs.map((job) => (
+          <div
+            key={job.id}
+            data-ui-id={`works_${job.kind ?? job.id}`}
+            style={{
+              flex: "1 1 0",
+              minWidth: 0,
+              maxWidth: 200 * scale,
+              background: STYLE.panelRaise,
+              boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+              padding: `${Math.max(3, Math.round(4 * scale))}px ${Math.max(5, Math.round(7 * scale))}px`,
+              display: "grid",
+              gridTemplateRows: "auto 1fr auto",
+              gap: Math.max(2, Math.round(3 * scale)),
+              overflow: "hidden",
+            }}
+          >
+            <span
               style={{
-                minWidth: 0,
-                background: shop ? STYLE.cinnabar : STYLE.panelRaise,
-                color: STYLE.text,
-                border: 0,
-                boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
                 fontFamily: STYLE.fontTitle,
-                fontSize: Math.round(12 * Math.max(0.85, Math.min(scale, 1.35))),
-                cursor: "pointer",
+                fontSize: Math.max(10, Math.round(11 * scale)),
+                color: STYLE.text,
                 overflow: "hidden",
+                textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
               }}
             >
-              {action.label}
-            </button>
-          )
-        })}
+              {job.name} {job.from ?? job.level - 1} → {job.level}
+            </span>
+            <span style={{ alignSelf: "center", height: Math.max(5, Math.round(7 * scale)), background: STYLE.queued, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}>
+              <span style={{ display: "block", width: `${Math.round((job.fraction ?? 0) * 100)}%`, height: "100%", background: STYLE.building }} />
+            </span>
+            <span style={{ display: "flex", justifyContent: "space-between", fontFamily: STYLE.fontValue, fontSize: Math.max(10, Math.round(10 * scale)), color: STYLE.textMuted, fontVariantNumeric: "tabular-nums" }}>
+              <span>{formatHMS(job.seconds)}</span>
+              <span>{Math.round((job.fraction ?? 0) * 100)}%</span>
+            </span>
+          </div>
+        ))}
+        {recruits.map((card) => (
+          <div
+            key={card.id}
+            data-ui-id={`recruit_${card.unit}`}
+            style={{
+              flex: "1 1 0",
+              minWidth: 0,
+              maxWidth: 200 * scale,
+              background: STYLE.panelRaise,
+              boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+              padding: `${Math.max(3, Math.round(4 * scale))}px ${Math.max(5, Math.round(7 * scale))}px`,
+              display: "grid",
+              gridTemplateRows: "auto 1fr auto",
+              gap: Math.max(2, Math.round(3 * scale)),
+              overflow: "hidden",
+            }}
+          >
+            <span style={{ fontFamily: STYLE.fontTitle, fontSize: Math.max(10, Math.round(11 * scale)), color: STYLE.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              徵兵 · {card.unit} ×{card.men}
+            </span>
+            <span style={{ alignSelf: "center", height: Math.max(5, Math.round(7 * scale)), background: STYLE.queued, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}>
+              <span style={{ display: "block", width: `${Math.round(card.fraction * 100)}%`, height: "100%", background: STYLE.cinnabar }} />
+            </span>
+            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: STYLE.fontValue, fontSize: Math.max(10, Math.round(10 * scale)), color: STYLE.textMuted, fontVariantNumeric: "tabular-nums" }}>
+              <span>{formatHMS(card.seconds)}</span>
+              <button
+                type="button"
+                onClick={() => onCancelRecruit?.(card.id)}
+                style={{ background: "transparent", border: 0, color: STYLE.border, fontFamily: STYLE.fontTitle, fontSize: Math.max(10, Math.round(10 * scale)), cursor: "pointer", padding: 0, textDecoration: "underline" }}
+              >
+                取消退費
+              </button>
+            </span>
+          </div>
+        ))}
       </div>
       <div
         data-ui-id="queue_live"

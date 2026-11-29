@@ -46,7 +46,7 @@ describe("WP-18 設施登記表", () => {
     expect(capFor("house", 1)).toBe(4) // WP-18B：官府×2+2 打底
     expect(capFor("barrack", 12)).toBe(25)
     expect(capFor("house", 15)).toBe(25)
-    expect(capFor("drill", 1)).toBe(1)
+    expect(capFor("drill", 1)).toBe(2) // WP-19：軍備 min(20, floor(×1.5)+1) 打底
     expect(capFor("gate_n", 15)).toBe(20)
     expect(capFor("market", 15)).toBe(15)
     expect(capFor("shrine", 5)).toBe(5)
@@ -81,7 +81,7 @@ describe("WP-18 設施登記表", () => {
     )
     expect(rows[1].newlyUnlocked.sort()).toEqual(["market", "pond", "tavern"].sort())
     expect(rows[4].newlyUnlocked).toEqual(["shrine"])
-    expect(rows[0].caps).toEqual({ resource: 3, population: 4, military: 1, special: 1 })
+    expect(rows[0].caps).toEqual({ resource: 3, population: 4, military: 2, special: 1 })
     expect(rows[14].caps).toEqual({ resource: 30, population: 25, military: 20, special: 15 })
   })
 
@@ -119,12 +119,14 @@ describe("WP-18 設施登記表", () => {
 })
 
 describe("WP-18 引擎接線", () => {
-  it("INTERNAL_CONFIG 補齊森林／礦山／石窟三棟（原本只有 6 棟）", () => {
+  it("INTERNAL_CONFIG 補齊全部設施（WP-19 起 6 棟官方 + 10 棟新增 = 16 棟）", () => {
     const kinds = INTERNAL_CONFIG.buildings.map((item) => item.kind)
-    expect(INTERNAL_CONFIG.buildings.length).toBe(9)
+    expect(INTERNAL_CONFIG.buildings.length).toBe(16)
     expect(kinds).toContain("forest")
     expect(kinds).toContain("mine")
     expect(kinds).toContain("quarry")
+    expect(kinds).toContain("gate_n")
+    expect(kinds).toContain("shrine")
   })
 
   it("官府 Lv.1 時市集未解鎖，入隊被擋", () => {

@@ -14,6 +14,21 @@ export interface MockQueueSlot {
   level: number
   seconds: number
   status: "building" | "queued"
+  /** WP-19 工部隊列：起始級、建築 kind、總工期與進度。 */
+  from?: number
+  kind?: string
+  total?: number
+  fraction?: number
+}
+
+/** WP-19 徵兵卡：兵種、人數、剩餘秒數與進度。 */
+export interface RecruitCard {
+  id: string
+  unit: string
+  men: number
+  seconds: number
+  total: number
+  fraction: number
 }
 
 export interface MockCombatEntry {
