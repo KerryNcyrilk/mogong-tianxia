@@ -12,7 +12,7 @@ import { TechPanel } from "./TechPanel.tsx"
 import { ForgePanel } from "./ForgePanel.tsx"
 import { WorldMapPanel } from "./WorldMapPanel.tsx"
 import { SectPanel } from "./SectPanel.tsx"
-import { assignTroops, dismiss, feast, fillGeneral, formationBlocker, hireRoom, recallGeneral, recallUnit, trainCollect, trainStart, troopLinesWithCap } from "../../general/camp.ts"
+import { assignTroops, dismiss, feast, fillGeneral, formationBlocker, hireRoom, recallGeneral, recallUnit, trainCollect, trainCost, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { applyFormationPref } from "../../general/formationPref.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
@@ -1700,6 +1700,7 @@ export function CityScreen() {
               drillLevel={facilityLevel(internal.levels, "drill")}
               pavilionLevel={facilityLevel(internal.levels, "pavilion")}
               note={drillAutoNote}
+              wallet={{ food: internal.resources.food, coin: internal.resources.coin }}
               onClose={() => setDrillOpen(false)}
               onActive={(id) => {
                 const result = setActive(roster, id)
@@ -1765,15 +1766,26 @@ export function CityScreen() {
                 notify(`補兵 ${result.added ?? 0}`)
               }}
               onTrainStart={(id, hours) => {
-                const result = trainStart(roster, id)
+                const cost = trainCost(hours)
+                const current = internalRef.current
+                if (current.resources.food < cost.food || current.resources.coin < cost.coin) {
+                  notify(`資源不足：${hours} 小時修煉需 ${cost.food} 糧、${cost.coin} 刀幣`)
+                  return
+                }
+                const result = trainStart(rosterRef.current, id, hours)
                 if (!result.ok) {
                   const label = result.reason === "is-active" ? "主將不可修煉" : result.reason === "in-formation" ? "麾下有兵的武將不可修煉（先全部遣返）" : result.reason === "already-training" ? "已在修煉" : "派遣失敗"
                   notify(label)
                   return
                 }
+                let next = withResource(current, INTERNAL_CONFIG, "food", current.resources.food - cost.food)
+                next = withResource(next, INTERNAL_CONFIG, "coin", next.resources.coin - cost.coin)
+                setInternal(next)
+                save(next)
                 setRoster(result.state)
                 saveRoster(result.state)
-                notify(`已派遣修煉 ${hours} 小時`)
+                markSaved()
+                notify(`已派遣修煉 ${hours} 小時，耗 ${cost.food} 糧、${cost.coin} 刀幣`)
               }}
               onTrainCollect={(id) => {
                 const record = roster.generals.find((item) => item.id === id)

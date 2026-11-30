@@ -3,7 +3,7 @@ import { STYLE } from "./tokens.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct } from "../../general/engine.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
-import { DRILL_LEVEL_REQUIRED, TRAIN_EXP_PER_HOUR, spiritOf, troopsOf, troopsTotalOf } from "../../general/camp.ts"
+import { DRILL_LEVEL_REQUIRED, TRAIN_COST_PER_HOUR, TRAIN_EXP_PER_HOUR, spiritOf, trainCost, troopsOf, troopsTotalOf } from "../../general/camp.ts"
 import { FORMATION_PREFS, type FormationPref } from "../../general/formationPref.ts"
 
 const box: CSSProperties = {
@@ -47,6 +47,7 @@ export function DrillPanel({
   onTrainCollect,
   onPref,
   note,
+  wallet,
 }: {
   roster: RosterState
   config: GeneralConfig
@@ -62,6 +63,8 @@ export function DrillPanel({
   onTrainCollect: (id: string) => void
   onPref: (pref: FormationPref) => void
   note?: string
+  /** WP-33：修煉扣費參考之現有糧秣與刀幣。 */
+  wallet: { food: number; coin: number }
 }) {
   const [pickId, setPickId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, number>>({})
@@ -258,12 +261,14 @@ export function DrillPanel({
       {/* ② 掛機修煉 */}
       <div style={box}>
         <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
-          掛機修煉（每小時 +{TRAIN_EXP_PER_HOUR} 經驗；點兵校場＋仙亭合計 +{pavilionPct}%，實際以經過時間結算）
+          掛機修煉（每小時 +{TRAIN_EXP_PER_HOUR} 經驗；每小時耗 {TRAIN_COST_PER_HOUR.food} 糧、{TRAIN_COST_PER_HOUR.coin} 刀幣；點兵校場＋仙亭合計 +{pavilionPct}%，經驗按預付工時封頂）
         </p>
         {roster.generals.map((item) => {
           const since = roster.training?.[item.id]
           const hours = trainHours[item.id] ?? 4
           const estimate = Math.floor(hours * TRAIN_EXP_PER_HOUR * (1 + pavilionPct / 100))
+          const cost = trainCost(hours)
+          const short = wallet.food < cost.food || wallet.coin < cost.coin
           return (
             <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
               <span>
@@ -273,7 +278,7 @@ export function DrillPanel({
               {since ? (
                 <button type="button" data-ui-id={`drill_collect_${item.id}`} onClick={() => onTrainCollect(item.id)} style={btn}>即時領取</button>
               ) : (
-                <span style={{ display: "flex", gap: 4 }}>
+                <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
                   {TRAIN_OPTIONS.map((hoursOption) => (
                     <button
                       key={hoursOption}
@@ -285,7 +290,17 @@ export function DrillPanel({
                       {hoursOption}h
                     </button>
                   ))}
-                  <button type="button" data-ui-id={`drill_train_${item.id}`} onClick={() => onTrainStart(item.id, hours)} style={btn}>派遣修煉</button>
+                  <span data-ui-id={`drill_cost_${item.id}`} style={{ fontSize: 10, color: short ? STYLE.cinnabar : STYLE.textMuted, minWidth: 88, textAlign: "right" }}>
+                    {cost.food} 糧・{cost.coin} 幣
+                  </span>
+                  <button
+                    type="button"
+                    data-ui-id={`drill_train_${item.id}`}
+                    onClick={() => onTrainStart(item.id, hours)}
+                    style={{ ...btn, color: short ? STYLE.cinnabar : STYLE.text }}
+                  >
+                    派遣修煉
+                  </button>
                 </span>
               )}
             </div>

@@ -85,6 +85,8 @@ export interface RosterState {
   spirit?: Record<string, number>
   /** WP-20b：掛機修煉（武將 id → 開始時間戳）。 */
   training?: Record<string, number>
+  /** WP-33：該次修煉預付工時（小時）；結算經驗以此封頂，缺項視為按實際時間。 */
+  trainPlan?: Record<string, number>
   /** WP-20b：點兵校場 12×8 開局站位（96 格，武將 id 或 null）。 */
   grid?: (string | null)[]
   /** WP-21B：行囊（掉落裝備）、20 場保底計數與 uid 序號。 */
