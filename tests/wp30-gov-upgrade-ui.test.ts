@@ -14,15 +14,17 @@ describe("WP-30 官府升級彈窗", () => {
 
   it("人口上限大字＋每級增益＋兩行說明", () => {
     expect(upgradeSource).toContain("gov_pop_big")
-    expect(upgradeSource).toContain("人口上限 {popNow.toLocaleString()} → {popNext.toLocaleString()}")
+    expect(upgradeSource).toContain("人口上限")
+    expect(upgradeSource).toContain("現 {popNow.toLocaleString()} → {popNext.toLocaleString()}")
     expect(upgradeSource).toContain("+{150}／級")
     expect(upgradeSource).toContain("gov_cap_note")
     expect(upgradeSource).toContain("本級可將其他建築升至 Lv.")
     expect(upgradeSource).toContain("gov_unlock_note")
   })
 
-  it("2×2 四檔對照格，含「徵兵營」新名", () => {
-    expect(upgradeSource).toContain('gridTemplateColumns: "1fr 1fr"')
+  it("兩行暗條四檔對照（去金框格線），含「徵兵營」新名", () => {
+    expect(upgradeSource).toContain("gov_cap_row_")
+    expect(upgradeSource).toContain("background: STYLE.border")
     expect(upgradeSource).toContain('id: "gov_cap_resource"')
     expect(upgradeSource).toContain('id: "gov_cap_pop"')
     expect(upgradeSource).toContain('id: "gov_cap_military"')
@@ -41,7 +43,8 @@ describe("WP-30 官府升級彈窗", () => {
   it("四行資源表固定刀／木／石／鐵，需庫右對齊", () => {
     expect(upgradeSource).toContain('? (["coin", "wood", "stone", "iron"] as ResourceKey[])')
     expect(upgradeSource).toContain("gov_cost_${key}")
-    expect(upgradeSource).toContain("需 {need.toLocaleString()}　庫 {have.toLocaleString()}")
+    expect(upgradeSource).toContain("需 {need.toLocaleString()}")
+    expect(upgradeSource).toContain("庫 {have.toLocaleString()}")
   })
 
   it("底部提示＋全寬金色確認＋扣除總額", () => {
