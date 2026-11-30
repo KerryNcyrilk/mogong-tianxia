@@ -1,10 +1,11 @@
+import { useState } from "react"
 import { STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 
 /**
  * 右上圓鈕：出城／探險／情報／音效。
  * WP-15：玩家端「存檔」入口已移除（背景自動保存照舊靜默運作，測試快照留在 ?dev=1）。
- * 探險／情報現時未有下一步動作，點擊由 CityScreen 出統一「開發中」toast。
+ * WP-31：音效鈕改為開「音量浮卡」——一鍵靜音、BGM／SFX 獨立滑桿、開源署名一行。
  */
 export function CornerButtons({
   scale,
@@ -14,6 +15,10 @@ export function CornerButtons({
   onIntel,
   muted,
   onToggleMute,
+  bgm,
+  sfx,
+  onBgmVolume,
+  onSfxVolume,
 }: {
   scale: number
   outside: boolean
@@ -22,8 +27,13 @@ export function CornerButtons({
   onIntel: () => void
   muted: boolean
   onToggleMute: () => void
+  bgm: number
+  sfx: number
+  onBgmVolume: (value: number) => void
+  onSfxVolume: (value: number) => void
 }) {
   const size = Math.round(40 * scale)
+  const [open, setOpen] = useState(false)
   /** WP-16：圓鈕底用 `hud_top_btn_ring.png`，上層疊 48×48 圖標；無文字，靠 title／aria-label 講功能。 */
   const style = (active: boolean) => ({
     width: size,
@@ -42,6 +52,8 @@ export function CornerButtons({
     cursor: "pointer" as const,
   })
   const icon = { width: "62%", height: "62%", objectFit: "contain" as const, display: "block", pointerEvents: "none" as const }
+  const cardW = Math.round(196 * scale)
+  const row = { display: "flex", alignItems: "center", gap: Math.round(6 * scale), marginTop: Math.round(6 * scale) }
 
   return (
     <div style={{ position: "absolute", right: Math.round(10 * scale), top: Math.round(8 * scale), display: "flex", flexDirection: "column", gap: Math.round(4 * scale) }}>
@@ -66,11 +78,87 @@ export function CornerButtons({
         data-ui-id="ring_sound"
         aria-label={muted ? "開啟音效" : "靜音"}
         title={muted ? "開啟音效" : "靜音"}
-        onClick={onToggleMute}
-        style={style(false)}
+        onClick={() => setOpen((value) => !value)}
+        style={style(open)}
       >
         <img src={HUD.top.sound} alt="" draggable={false} style={icon} />
       </button>
+      {open ? (
+        <div
+          data-ui-id="audio_card"
+          style={{
+            position: "absolute",
+            right: size + Math.round(6 * scale),
+            top: size * 3 + Math.round(8 * scale),
+            width: cardW,
+            background: STYLE.panel,
+            border: `1px solid ${STYLE.gold}`,
+            padding: Math.round(8 * scale),
+            boxSizing: "border-box",
+            fontFamily: STYLE.fontValue,
+            fontSize: Math.round(11 * scale),
+            color: STYLE.text,
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: Math.round(4 * scale) }}>
+            <span style={{ color: STYLE.gold, fontWeight: 700 }}>音量</span>
+            <button
+              type="button"
+              data-ui-id="audio_close"
+              onClick={() => setOpen(false)}
+              style={{ background: STYLE.panelRaise, color: STYLE.textMuted, border: `1px solid ${STYLE.border}`, padding: `0 ${Math.round(4 * scale)}px`, cursor: "pointer" }}
+            >
+              ×
+            </button>
+          </div>
+          <button
+            type="button"
+            data-ui-id="audio_mute"
+            onClick={onToggleMute}
+            style={{
+              width: "100%",
+              background: muted ? STYLE.cinnabar : STYLE.panelRaise,
+              color: muted ? STYLE.text : STYLE.gold,
+              border: `1px solid ${muted ? STYLE.cinnabar : STYLE.gold}`,
+              padding: `${Math.round(3 * scale)}px 0`,
+              cursor: "pointer",
+              fontFamily: STYLE.fontValue,
+              fontSize: Math.round(11 * scale),
+            }}
+          >
+            {muted ? "已靜音 · 撳此恢復" : "一鍵靜音"}
+          </button>
+          <div style={row}>
+            <span style={{ width: Math.round(30 * scale), color: STYLE.textMuted }}>BGM</span>
+            <input
+              data-ui-id="audio_bgm_slider"
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(bgm * 100)}
+              onChange={(event) => onBgmVolume(Number(event.target.value) / 100)}
+              style={{ flex: 1, accentColor: STYLE.gold }}
+            />
+            <span style={{ width: Math.round(28 * scale), textAlign: "right" }}>{Math.round(bgm * 100)}%</span>
+          </div>
+          <div style={row}>
+            <span style={{ width: Math.round(30 * scale), color: STYLE.textMuted }}>SFX</span>
+            <input
+              data-ui-id="audio_sfx_slider"
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(sfx * 100)}
+              onChange={(event) => onSfxVolume(Number(event.target.value) / 100)}
+              style={{ flex: 1, accentColor: STYLE.gold }}
+            />
+            <span style={{ width: Math.round(28 * scale), textAlign: "right" }}>{Math.round(sfx * 100)}%</span>
+          </div>
+          <div data-ui-id="audio_credit" style={{ marginTop: Math.round(6 * scale), color: STYLE.textMuted, fontSize: Math.round(9 * scale), lineHeight: 1.35 }}>
+            音訊：Kenney（CC0）／Kevin MacLeod（CC BY 4.0）
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

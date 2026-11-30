@@ -1,0 +1,425 @@
+/**
+ * WP-31 統一音訊管理器。
+ *
+ * 設計原則：
+ * 1. 7 個 BGM 場景 + 23 個 SFX 掛點，檔名約定放 `public/audio/bgm|sfx`，路徑一律用
+ *    `import.meta.env.BASE_URL` 拼接（GitHub Pages 子路徑下唔會走錯）。
+ * 2. 缺檔、載入失敗、瀏覽器未解鎖音訊：全部靜默，退回 `src/ui/city/sfx.ts` 的
+ *    Web Audio 合成音，絕不 throw、亦唔會寫任何除錯訊息。
+ * 3. 音量／靜音持久化在 `localStorage["mogong.audio.v1"]`，同時同步舊 `mogong.sfx.*` 鍵，
+ *    令合成兜底同新音檔用同一條音量。
+ * 4. 首次 pointerdown／keydown 自動解鎖；解鎖前所有播放請求都吞掉（避免瀏覽器警告）。
+ */
+
+import { setSynthBgmVolume, startSynthBgm, stopSynthBgm } from "./synthBgm.ts"
+import {
+  sfxBell,
+  sfxClick,
+  sfxClash,
+  sfxCrit,
+  sfxDrum,
+  sfxHorn,
+  setMuted as setSynthMuted,
+  setSfxVolume as setSynthVolume,
+} from "../ui/city/sfx.ts"
+
+export const BGM_SCENES = ["city", "strategy", "worldmap", "battle", "boss_siege", "victory", "defeat"] as const
+export type BgmScene = (typeof BGM_SCENES)[number]
+
+/** 場景 → 檔案（相對 `public/audio/`）。放檔即生效，唔需要改碼。 */
+export const BGM_FILES: Record<BgmScene, string> = {
+  city: "bgm/city.ogg",
+  strategy: "bgm/strategy.ogg",
+  worldmap: "bgm/worldmap.ogg",
+  battle: "bgm/battle.ogg",
+  boss_siege: "bgm/boss_siege.ogg",
+  victory: "bgm/victory.ogg",
+  defeat: "bgm/defeat.ogg",
+}
+
+/** 單次短樂：播完即停，不 loop。 */
+export const ONE_SHOT_SCENES: readonly BgmScene[] = ["victory", "defeat"]
+
+export const SFX_IDS = [
+  // 14 戰鬥
+  "battle_start",
+  "battle_select",
+  "unit_move_foot",
+  "atk_blade",
+  "atk_archer",
+  "hit_shield",
+  "atk_cavalry",
+  "skill_cast",
+  "atk_beast",
+  "hit_normal",
+  "hit_crit",
+  "skill_buff_heal",
+  "unit_down",
+  "loot_drop",
+  // 9 主城 UI
+  "ui_click",
+  "ui_close",
+  "ui_denied",
+  "city_build",
+  "city_coin",
+  "city_recruit",
+  "equip_toggle",
+  "forge_hit",
+  "quest_complete",
+] as const
+export type SfxId = (typeof SFX_IDS)[number]
+
+export const SFX_FILES: Record<SfxId, string> = Object.fromEntries(
+  SFX_IDS.map((id) => [id, `sfx/${id}.ogg`]),
+) as Record<SfxId, string>
+
+/** 缺檔／失敗時的合成兜底：對應 `sfx.ts` 既有五聲。 */
+export const SFX_SYNTH: Record<SfxId, () => void> = {
+  battle_start: sfxHorn,
+  battle_select: sfxClick,
+  unit_move_foot: sfxClick,
+  atk_blade: sfxClash,
+  atk_archer: sfxClash,
+  hit_shield: sfxDrum,
+  atk_cavalry: sfxDrum,
+  skill_cast: sfxBell,
+  atk_beast: sfxHorn,
+  hit_normal: sfxClash,
+  hit_crit: sfxCrit,
+  skill_buff_heal: sfxBell,
+  unit_down: sfxDrum,
+  loot_drop: sfxBell,
+  ui_click: sfxClick,
+  ui_close: sfxClick,
+  ui_denied: sfxDrum,
+  city_build: sfxHorn,
+  city_coin: sfxBell,
+  city_recruit: sfxHorn,
+  equip_toggle: sfxClick,
+  forge_hit: sfxClash,
+  quest_complete: sfxBell,
+}
+
+export interface AudioSettings {
+  muted: boolean
+  bgm: number
+  sfx: number
+}
+
+export const AUDIO_KEY = "mogong.audio.v1"
+export const DEFAULT_AUDIO: AudioSettings = { muted: false, bgm: 0.55, sfx: 0.75 }
+
+/** 500ms 交叉淡入淡出。 */
+export const FADE_MS = 500
+
+export function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  if (value < 0) return 0
+  if (value > 1) return 1
+  return value
+}
+
+/** 任何殘缺／壞 JSON 都回預設，唔 throw。 */
+export function normalizeAudioSettings(raw: unknown): AudioSettings {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_AUDIO }
+  const source = raw as Partial<Record<keyof AudioSettings, unknown>>
+  return {
+    muted: source.muted === true,
+    bgm: typeof source.bgm === "number" ? clamp01(source.bgm) : DEFAULT_AUDIO.bgm,
+    sfx: typeof source.sfx === "number" ? clamp01(source.sfx) : DEFAULT_AUDIO.sfx,
+  }
+}
+
+export function decodeAudioSettings(text: string | null): AudioSettings {
+  if (!text) return { ...DEFAULT_AUDIO }
+  try {
+    return normalizeAudioSettings(JSON.parse(text))
+  } catch {
+    return { ...DEFAULT_AUDIO }
+  }
+}
+
+export function encodeAudioSettings(settings: AudioSettings): string {
+  return JSON.stringify(normalizeAudioSettings(settings))
+}
+
+/** `BASE_URL` 已帶結尾斜線；再守一層，避免雙斜線。 */
+export function audioUrl(relative: string): string {
+  const base = typeof import.meta !== "undefined" && import.meta.env && import.meta.env.BASE_URL ? import.meta.env.BASE_URL : "/"
+  const prefix = base.endsWith("/") ? base : `${base}/`
+  return `${prefix}audio/${relative.replace(/^\/+/, "")}`
+}
+
+function browser(): boolean {
+  return typeof window !== "undefined" && typeof document !== "undefined" && typeof Audio !== "undefined"
+}
+
+let settings: AudioSettings = readSettings()
+let currentScene: BgmScene | null = null
+let currentAudio: HTMLAudioElement | null = null
+let fadeTimer: ReturnType<typeof setInterval> | null = null
+let unlocked = false
+let hooked = false
+const failedFiles = new Set<string>()
+const listeners = new Set<(state: AudioSettings, scene: BgmScene | null) => void>()
+
+function storage(): Storage | null {
+  try {
+    if (typeof localStorage === "undefined") return null
+    return localStorage
+  } catch {
+    return null
+  }
+}
+
+export function readSettings(): AudioSettings {
+  const store = storage()
+  if (!store) return { ...DEFAULT_AUDIO }
+  return decodeAudioSettings(store.getItem(AUDIO_KEY))
+}
+
+export function getAudioSettings(): AudioSettings {
+  return { ...settings }
+}
+
+export function currentBgmScene(): BgmScene | null {
+  return currentScene
+}
+
+export function isAudioUnlocked(): boolean {
+  return unlocked
+}
+
+export function subscribeAudio(listener: (state: AudioSettings, scene: BgmScene | null) => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+function emit(): void {
+  for (const listener of listeners) listener({ ...settings }, currentScene)
+}
+
+function persist(next: AudioSettings): AudioSettings {
+  settings = normalizeAudioSettings(next)
+  const store = storage()
+  try {
+    if (store) store.setItem(AUDIO_KEY, encodeAudioSettings(settings))
+  } catch {
+    // 私隱模式忽略
+  }
+  // 舊鍵同步：合成兜底跟同一條音量
+  setSynthMuted(settings.muted)
+  setSynthVolume(settings.sfx)
+  setSynthBgmVolume(settings.muted ? 0 : settings.bgm)
+  if (currentAudio) currentAudio.volume = settings.muted ? 0 : clamp01(settings.bgm)
+  emit()
+  return { ...settings }
+}
+
+export function setAudioMuted(value: boolean): AudioSettings {
+  const next = persist({ ...settings, muted: value })
+  if (next.muted) {
+    stopSynthBgm()
+    if (currentAudio) currentAudio.pause()
+  } else if (!currentAudio && currentScene) {
+    synthFallback(currentScene)
+  }
+  return next
+}
+
+export function setBgmVolume(value: number): AudioSettings {
+  return persist({ ...settings, bgm: clamp01(value) })
+}
+
+export function setSfxVolume(value: number): AudioSettings {
+  return persist({ ...settings, sfx: clamp01(value) })
+}
+
+/** 首次手勢：解鎖並補播當前場景。 */
+export function markAudioUnlocked(): void {
+  if (unlocked) return
+  unlocked = true
+  if (currentScene && currentAudio) {
+    void currentAudio.play().catch(() => undefined)
+  }
+}
+
+function ensureUnlockHook(): void {
+  if (hooked || !browser()) return
+  hooked = true
+  const unlock = () => {
+    document.removeEventListener("pointerdown", unlock, true)
+    document.removeEventListener("keydown", unlock, true)
+    markAudioUnlocked()
+  }
+  document.addEventListener("pointerdown", unlock, true)
+  document.addEventListener("keydown", unlock, true)
+  // 已解鎖過（例如開發者手動呼叫）唔留重複 listener
+  if (unlocked) {
+    document.removeEventListener("pointerdown", unlock, true)
+    document.removeEventListener("keydown", unlock, true)
+  }
+}
+
+function stopFade(): void {
+  if (fadeTimer !== null) {
+    clearInterval(fadeTimer)
+    fadeTimer = null
+  }
+}
+
+function fade(from: number, to: number, audio: HTMLAudioElement, done?: () => void): void {
+  stopFade()
+  const started = Date.now()
+  const step = 20
+  fadeTimer = setInterval(() => {
+    const k = Math.min(1, (Date.now() - started) / FADE_MS)
+    audio.volume = clamp01(from + (to - from) * k)
+    if (k >= 1) {
+      stopFade()
+      done?.()
+    }
+  }, step)
+}
+
+/** 缺檔／解碼失敗：同一場景改用五聲音階合成兜底，絕不響錯場景。 */
+function synthFallback(scene: BgmScene, onEnd?: () => void): void {
+  if (currentScene !== scene) return
+  if (settings.muted) return
+  startSynthBgm(scene, settings.bgm, () => {
+    if (currentScene === scene) {
+      currentScene = null
+      currentAudio = null
+      emit()
+    }
+    onEnd?.()
+  })
+}
+
+function quietStop(audio: HTMLAudioElement | null, clear: boolean): void {
+  if (!audio) return
+  const start = audio.volume
+  fade(start, 0, audio, () => {
+    audio.pause()
+    audio.currentTime = 0
+    if (clear) {
+      audio.removeAttribute("src")
+      audio.load()
+    }
+  })
+}
+
+/**
+ * 切場景。同場景重複呼叫唔會重播（除非 one-shot 已停）。
+ * 靜音、未解鎖、缺檔：全部靜默。
+ */
+export function playBgm(scene: BgmScene): void {
+  ensureUnlockHook()
+  if (!browser()) {
+    currentScene = scene
+    return
+  }
+  const oneShot = ONE_SHOT_SCENES.includes(scene)
+  if (scene === currentScene && currentAudio && !oneShot) {
+    if (unlocked && !settings.muted && currentAudio.paused) void currentAudio.play().catch(() => undefined)
+    return
+  }
+  const previous = currentAudio
+  if (previous) quietStop(previous, true)
+  currentScene = scene
+  const file = BGM_FILES[scene]
+  if (failedFiles.has(file)) {
+    currentAudio = null
+    emit()
+    synthFallback(scene, oneShot ? () => undefined : undefined)
+    return
+  }
+  const el = new Audio(audioUrl(file))
+  el.loop = !oneShot
+  el.preload = "auto"
+  el.volume = 0
+  el.addEventListener("error", () => {
+    failedFiles.add(file)
+    el.removeAttribute("src")
+    if (currentAudio === el) {
+      currentAudio = null
+      emit()
+      synthFallback(scene)
+    }
+  })
+  if (oneShot) {
+    el.addEventListener("ended", () => {
+      if (currentAudio === el) {
+        currentAudio = null
+        currentScene = null
+        emit()
+      }
+    })
+  }
+  currentAudio = el
+  stopSynthBgm()
+  emit()
+  if (settings.muted || !unlocked) {
+    // 未解鎖：等首次手勢；靜音：保持靜默，但唔啟動合成（避免白費 CPU）
+    synthFallback(scene)
+    return
+  }
+  void el.play().catch(() => undefined)
+  fade(0, clamp01(settings.bgm), el)
+}
+
+export function stopBgm(): void {
+  stopSynthBgm()
+  const el = currentAudio
+  currentAudio = null
+  currentScene = null
+  stopFade()
+  if (el) {
+    el.pause()
+    el.currentTime = 0
+  }
+  emit()
+}
+
+/** 播 SFX；缺檔／失敗自動退回合成。未解鎖或靜音時直接吞掉。 */
+export function playSfx(id: SfxId, gain = 1): void {
+  ensureUnlockHook()
+  if (!browser()) return
+  if (settings.muted) return
+  if (!unlocked) return
+  const file = SFX_FILES[id]
+  const fallback = SFX_SYNTH[id] ?? sfxClick
+  if (failedFiles.has(file)) {
+    fallback()
+    return
+  }
+  const el = new Audio(audioUrl(file))
+  el.volume = clamp01(settings.sfx * gain)
+  let settled = false
+  const once = () => {
+    if (settled) return
+    settled = true
+    failedFiles.add(file)
+    fallback()
+  }
+  el.addEventListener("error", once)
+  void el.play().catch(once)
+}
+
+/** 測試／DevConsole 用：清掉缺檔快取與內部狀態。 */
+export function resetAudioManagerForTest(): void {
+  stopFade()
+  if (currentAudio) {
+    currentAudio.pause()
+    currentAudio = null
+  }
+  currentScene = null
+  unlocked = false
+  hooked = false
+  failedFiles.clear()
+  listeners.clear()
+  stopSynthBgm()
+  settings = { ...DEFAULT_AUDIO }
+}

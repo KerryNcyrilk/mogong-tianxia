@@ -32,7 +32,7 @@ import { StageMap } from "../expedition/StageMap.tsx"
 import { STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 import { underDevOf, underDevText } from "./actions.ts"
-import { muted as sfxMuted, setMuted, sfxBell, sfxClick, sfxHorn } from "./sfx.ts"
+import { getAudioSettings, playBgm, playSfx, setAudioMuted, setBgmVolume, setSfxVolume, subscribeAudio, type BgmScene } from "../../audio/audioManager.ts"
 import { markSaved, settleOffline, type OfflineReport } from "./persist.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
@@ -140,7 +140,8 @@ export function CityScreen() {
   const [log, setLog] = useState("MOCK_待命")
   const [toast, setToast] = useState<{ text: string; at: number } | null>(null)
   const [upgradeKind, setUpgradeKind] = useState<string | null>(param("dialog"))
-  const [mute, setMuteState] = useState<boolean>(sfxMuted)
+  const [audio, setAudioState] = useState(() => getAudioSettings())
+
   const [offline, setOffline] = useState<OfflineReport | null>(null)
   const [upgradePreview, setUpgradePreview] = useState<InternalState | null>(null)
   const [upgradeForce, setUpgradeForce] = useState<string | null>(null)
@@ -159,6 +160,13 @@ export function CityScreen() {
   const [forgeOpen, setForgeOpen] = useState(false)
   // WP-28C：墨門卷宗（左上可收合）；關閉後本局不再彈出。
   const [sectOpen, setSectOpen] = useState(() => localStorage.getItem("mogong.sect.v1") !== "closed")
+
+  useEffect(() => subscribeAudio((next) => setAudioState(next)), [])
+  /** WP-31：主城／內政彈窗／天下圖三場景互切；戰場場景由 ExpeditionView 獨佔，避免互相覆蓋。 */
+  const townScene: BgmScene = mapOpen && gateTab === "world" ? "worldmap" : tavernOpen || drillOpen || techOpen || forgeOpen || barrackOpen || marketOpen || leftOpen || upgradeKind !== null ? "strategy" : "city"
+  useEffect(() => {
+    if (stageId === null) playBgm(townScene)
+  }, [townScene, stageId])
 
   /** WP-28A：扣多種資源；不足則整體不扣，回 false。 */
   const spendForStudy = (cost: { coin: number; wood?: number; stone?: number; iron?: number }): boolean => {
@@ -194,7 +202,7 @@ export function CityScreen() {
       return
     }
     patchRoster((row) => ({ ...row, tech: applyTech(row.tech, id) }))
-    sfxBell()
+    playSfx("city_build")
     notify(`書院研習：${def.name} → Lv.${level + 1}`)
   }
 
@@ -220,8 +228,8 @@ export function CityScreen() {
       forge: { ...(current.forge ?? {}), [uid]: outcome.level },
       bless: { ...(current.bless ?? {}), [uid]: outcome.bless },
     }))
-    if (outcome.ok) sfxHorn()
-    else sfxClick()
+    if (outcome.ok) playSfx("forge_hit")
+    else playSfx("ui_denied")
     notify(outcome.message)
   }
 
@@ -261,7 +269,7 @@ export function CityScreen() {
       loot: addDrops(current.loot ?? { items: [], pity: 0, counter: 0, seq: 0 }, [eid]),
     }))
     const name = GEARS.find((gear) => gear.eid === eid)?.name ?? eid
-    sfxBell()
+    playSfx("forge_hit")
     notify(`定向鍛造出爐：${name}（${eid}）`)
   }
 
@@ -271,7 +279,7 @@ export function CityScreen() {
   const doClaim = (x: number, y: number) => {
     const key = `${x},${y}`
     patchRoster((row) => ({ ...row, claims: { ...(row.claims ?? {}), [key]: Date.now() } }))
-    sfxClick()
+    playSfx("ui_click")
     notify(`已派兵佔領 (${x}, ${y})，駐守上限 12 小時`)
   }
 
@@ -291,7 +299,7 @@ export function CityScreen() {
     save(next)
     markSaved()
     patchRoster((row) => ({ ...row, claims: { ...(row.claims ?? {}), [key]: Date.now() } }))
-    sfxBell()
+    playSfx("city_coin")
     notify(`駐守收取：糧 ${gain.food} 木 ${gain.wood} 鐵 ${gain.iron} 石 ${gain.stone} 刀 ${gain.coin}`)
   }
 
@@ -340,7 +348,7 @@ export function CityScreen() {
     if (!quest || (rosterRef.current.claimedQuests ?? []).includes(id)) return
     grantQuestReward(quest.reward)
     patchRoster((row) => ({ ...row, claimedQuests: [...(row.claimedQuests ?? []), id] }))
-    sfxBell()
+    playSfx("quest_complete")
     notify(`卷宗獎勵已入庫：${quest.id} ${quest.title}`)
   }
 
@@ -376,7 +384,7 @@ export function CityScreen() {
     if (win) {
       grantQuestReward(wave.reward)
       patchRoster((row) => ({ ...row, siege: { clearedWaves: (row.siege?.clearedWaves ?? 0) + 1, lastAt: Date.now() } }))
-      sfxHorn()
+      playSfx("quest_complete")
       notify(`擊退 ${wave.name}（戰力 ${power} ≥ ${wave.power}）`)
       return
     }
@@ -404,7 +412,7 @@ export function CityScreen() {
     save(next)
     markSaved()
     patchRoster((row) => ({ ...row, siege: { clearedWaves: row.siege?.clearedWaves ?? 0, lastAt: Date.now() } }))
-    sfxClick()
+    playSfx("city_coin")
     notify(`已賄秦軍緩兵：扣刀 ${cost}，九十刻後再至`)
   }
 
@@ -708,7 +716,7 @@ export function CityScreen() {
     const cap = coinCapFor(house)
     const next = { ...internal, resources: { ...internal.resources, coin: Math.min(cap, internal.resources.coin + picked.coin) } }
     applySettlement({ roster, internal: next })
-    sfxBell()
+    playSfx("city_coin")
     notify(`收城稅 ${picked.coin} 刀幣（${picked.batches} 筆）`)
   }
 
@@ -724,7 +732,7 @@ export function CityScreen() {
       resources: { ...internal.resources, coin: internal.resources.coin + picked.coin, jade: internal.resources.jade + picked.jade },
     }
     applySettlement({ roster, internal: next })
-    sfxBell()
+    playSfx("city_coin")
     notify(`${row.name} 俸祿：刀幣 +${picked.coin}／玉石 +${picked.jade}`)
   }
 
@@ -803,7 +811,7 @@ export function CityScreen() {
     setInternal(result.state)
     save(result.state)
     markSaved()
-    sfxBell()
+    playSfx("city_build")
     notify(`${INTERNAL_CONFIG.buildings.find((item) => item.kind === upgradeKind)?.label ?? ""} 開始升級`)
     setUpgradeKind(null)
   }
@@ -956,7 +964,7 @@ export function CityScreen() {
     if (to === "coin") resources.coin = Math.min(coinCapFor(house), resources.coin)
     applySettlement({ roster, internal: { ...internal, resources } })
     addPrestige(tradePrestige(amount))
-    sfxBell()
+    playSfx("city_coin")
     notify(`市集兌換 ${amount} → ${receive}（${rate.toFixed(2)}:1）`)
   }
 
@@ -969,7 +977,7 @@ export function CityScreen() {
     }
     applySettlement({ roster: result.roster, internal: result.internal })
     setLastFish(result.text)
-    sfxBell()
+    playSfx("city_coin")
     notify(result.text)
   }
 
@@ -987,7 +995,7 @@ export function CityScreen() {
     }
     applySettlement({ roster: result.roster, internal: result.internal })
     setLastPavilion(result.text)
-    sfxBell()
+    playSfx("ui_click")
     notify(result.text)
   }
 
@@ -1000,8 +1008,8 @@ export function CityScreen() {
     }
     applySettlement({ roster: result.roster, internal: result.internal })
     setLastTower(result.text)
-    if (result.win) sfxHorn()
-    else sfxClick()
+    if (result.win) playSfx("quest_complete")
+    else playSfx("ui_denied")
     notify(result.text)
   }
 
@@ -1199,12 +1207,15 @@ export function CityScreen() {
               notify("出征選關：揀關卡即刻入 12×8 棋盤")
             }}
             onIntel={() => notify(underDevText("情報"))}
-            muted={mute}
+            muted={audio.muted}
+            bgm={audio.bgm}
+            sfx={audio.sfx}
+            onBgmVolume={(value) => setBgmVolume(value)}
+            onSfxVolume={(value) => setSfxVolume(value)}
             onToggleMute={() => {
-              const next = !mute
-              setMuteState(next)
-              setMuted(next)
-              if (!next) sfxClick()
+              const next = !audio.muted
+              setAudioMuted(next)
+              if (!next) playSfx("ui_click")
               notify(next ? "已靜音" : "音效已開")
             }}
           />
@@ -1332,7 +1343,7 @@ export function CityScreen() {
                 onCollect={() => {
                   const added = collectReadyIntoRoster(false)
                   setBarrackNotice(added > 0 ? `一鍵收兵完成 +${added}` : "暫無到期批次")
-                  if (added > 0) sfxHorn()
+                  if (added > 0) playSfx("city_recruit")
                 }}
                 onClose={() => setBarrackOpen(false)}
               />
@@ -1781,7 +1792,7 @@ export function CityScreen() {
                 const drill = facilityLevel(internal.levels, "drill")
                 const job = pushRecruitQueue(unit, result.added ?? 0, drill)
                 applySettlement({ roster, internal: result.internal })
-                sfxHorn()
+                playSfx("city_recruit")
                 markSaved()
                 setRecruitNotice(`已下單 ${result.added} 兵（點兵場 Lv.${drill} 工期 ${Math.round(job.seconds / 60 * 10) / 10} 分），完成後入兵額；扣刀幣 ${result.cost?.coin}／糧 ${result.cost?.food}／人口 ${result.cost?.pop}`)
                 notify(`徵兵 ${unit} ×${result.added ?? 0} 已入隊列（${job.seconds}s）`)

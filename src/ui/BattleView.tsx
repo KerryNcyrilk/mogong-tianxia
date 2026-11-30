@@ -23,7 +23,7 @@ import { GENERAL_CONFIG } from "../general/config.ts"
 import { makeGeneral, statsOf } from "../general/engine.ts"
 import { BattleCanvas } from "./BattleCanvas.tsx"
 import { moveEvent, pruneVfx, queueFromLog, type VfxEvent } from "./battle/vfx.ts"
-import { sfxClash, sfxCrit, sfxDrum } from "./city/sfx.ts"
+import { playSfx } from "../audio/audioManager.ts"
 import { adjustBoardHit, stepAutoBoard } from "../dev/boardTune.ts"
 import { PRESET_EVENT, loadPreset, presetToCss, type Board3DPreset } from "../dev/board3dPreset.ts"
 
@@ -277,16 +277,21 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
         const fresh = result.state.log.slice(current.log.length)
         const hit = fresh.find((entry) => entry.kind === "attack" || entry.kind === "skill")
         if (hit) {
-          sfxClash()
+          playSfx("atk_blade")
           window.setTimeout(() => flashActing(hit.unitId), 0)
         }
-        if (result.state.over) sfxDrum()
+        if (result.state.over) playSfx("unit_down")
         return adjustBoardHit(current, result)
       })
     }
     const timer = window.setInterval(tick, 480)
     return () => window.clearInterval(timer)
   }, [foeTurn])
+
+  // WP-31：入場戰鬥鼓一次，唔跟回合重播。
+  useEffect(() => {
+    playSfx("battle_start")
+  }, [])
 
   useEffect(() => {
     if (board.side === "defender") setSelected(null)
@@ -337,10 +342,10 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
     }
     setBoard(adjustBoardHit(board, result))
     if (command.type === "attack" || command.type === "skill") {
-      sfxClash()
+      playSfx("atk_blade")
       flashActing(command.unitId)
     }
-    if (result.state.over) sfxDrum()
+    if (result.state.over) playSfx("unit_down")
     setHoverCell(null)
     setAttackHint(false)
     setNotice("")
@@ -473,7 +478,7 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
     shakenIdRef.current = Math.max(...fresh.map((event) => event.id))
     const hit = fresh.find((event) => event.kind === "hit" || event.kind === "crit" || event.kind === "skill")
     if (!hit) return
-    if (hit.kind === "crit") sfxCrit()
+    if (hit.kind === "crit") playSfx("hit_crit") // WP-31：原 sfxCrit 改由 playSfx 統一發聲
     const element = boardWrapRef.current
     if (!element || typeof element.animate !== "function") return
     const amp = hit.kind === "crit" ? 6 : 3

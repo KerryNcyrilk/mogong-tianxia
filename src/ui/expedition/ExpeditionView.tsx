@@ -1,6 +1,7 @@
-import { Component, useMemo, useState, type ReactNode } from "react"
+import { Component, useEffect, useMemo, useState, type ReactNode } from "react"
 import { STYLE } from "../city/tokens.ts"
 import { PaneBoundary } from "../PaneBoundary.tsx"
+import { playBgm } from "../../audio/audioManager.ts"
 import { ExpeditionBoard } from "../BattleView.tsx"
 import type { FieldId } from "../../art/manifest.ts"
 import { fieldSprites } from "../../art/manifest.ts"
@@ -92,6 +93,17 @@ export function ExpeditionView({
     [entry],
   )
   const [settled, setSettled] = useState<Settled | null>(null)
+  /** WP-31：戰場場景由本層獨佔——出征即切 battle／boss_siege，離場回主城。 */
+  useEffect(() => {
+    playBgm(stage.level >= 9 ? "boss_siege" : "battle")
+    return () => {
+      playBgm("city")
+    }
+  }, [stage.level])
+  useEffect(() => {
+    if (!settled) return
+    playBgm(settled.report.outcome === "win" ? "victory" : "defeat")
+  }, [settled])
   // P0 白屏防護：結算計算本身若拋錯（空欄位／存檔壞），不可成頁死白，改為顯示可返回主城的告示。
   const [settleError, setSettleError] = useState<string | null>(null)
   // WP-26 第 0 項：入場 1 秒黑幕（?dev=1 快轉）。只擋視覺，棋盤照樣預載。
