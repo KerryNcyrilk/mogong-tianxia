@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
+import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct } from "../../general/engine.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
@@ -69,7 +70,7 @@ export function DrillPanel({
   const [pickId, setPickId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, number>>({})
   const [trainHours, setTrainHours] = useState<Record<string, number>>({})
-  // 入場自動選中主將（舊存檔 activeId 失效都唔會變「冇人可揀」）。
+  // 入場自動選中主將（舊存檔 activeId 失效亦不會出現「無人可選」）。
   const active =
     roster.generals.find((item) => item.id === pickId) ??
     roster.generals.find((item) => item.id === roster.activeId) ??
@@ -89,13 +90,13 @@ export function DrillPanel({
       data-ui-id="drill_panel"
       style={{ width: 700, maxWidth: "100%", maxHeight: "100%", overflow: "auto", ...box, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
-        <p style={{ margin: 0, fontSize: 16, color: STYLE.gold }}>
-          點兵校場　Lv.{drillLevel}
-          {drillLevel < DRILL_LEVEL_REQUIRED ? <span style={{ color: STYLE.textMuted, fontSize: 12 }}>（需 Lv.{DRILL_LEVEL_REQUIRED} 全功能）</span> : null}
-        </p>
-        <button type="button" onClick={onClose} style={btn}>關閉</button>
-      </div>
+      <PanelHeader
+        dataId="drill_header"
+        title="點兵校場"
+        level={drillLevel}
+        note={drillLevel < DRILL_LEVEL_REQUIRED ? `需 Lv.${DRILL_LEVEL_REQUIRED} 全功能` : undefined}
+        actions={<button type="button" onClick={onClose} style={panelBtn}>關閉</button>}
+      />
 
       {/* ① 武將配兵 */}
       <div style={{ ...box, marginBottom: 8 }}>

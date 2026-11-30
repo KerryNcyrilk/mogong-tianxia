@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import { STYLE } from "../city/tokens.ts"
+import { PanelHeader, panelBtn } from "../city/PanelHeader.tsx"
 import { HUD } from "../city/hudAssets.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
@@ -92,60 +93,34 @@ export function RecruitPanel({
         boxSizing: "border-box",
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          padding: "2px 8px",
-          backgroundImage: `url(${HUD.modalHeader})`,
-          backgroundSize: "100% 100%",
-          backgroundRepeat: "no-repeat",
-        }}
-      >
-        <span style={{ color: STYLE.border, fontSize: 14 }}>徵兵營</span>
-        <span data-ui-id="recruit_store" style={{ fontFamily: STYLE.fontValue, color: STYLE.border, fontSize: 11 }}>
-          Lv.{barrackLevel}　七兵種各自獨立上限
-        </span>
-        <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-          <button
-            type="button"
-            data-ui-id="recruit_upgrade_barrack"
-            disabled={!onUpgradeBarrack}
-            onClick={() => onUpgradeBarrack?.()}
-            style={{
-              minWidth: 88,
-              minHeight: 32,
-              background: STYLE.panelRaise,
-              color: onUpgradeBarrack ? STYLE.text : STYLE.textMuted,
-              border: 0,
-              boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-              fontFamily: STYLE.fontTitle,
-              fontSize: 12,
-              cursor: onUpgradeBarrack ? "pointer" : "not-allowed",
-            }}
-          >
-            升級徵兵營
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              minWidth: 64,
-              minHeight: 32,
-              background: STYLE.panelRaise,
-              color: STYLE.text,
-              border: 0,
-              boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-              fontFamily: STYLE.fontValue,
-              fontSize: 12,
-              cursor: "pointer",
-            }}
-          >
-            關閉
-          </button>
-        </span>
-      </div>
+      <PanelHeader
+        dataId="recruit_header"
+        title="徵兵營"
+        level={barrackLevel}
+        note={<span data-ui-id="recruit_store">七兵種各自獨立上限</span>}
+        actions={
+          <>
+            <button
+              type="button"
+              data-ui-id="recruit_upgrade_barrack"
+              disabled={!onUpgradeBarrack}
+              onClick={() => onUpgradeBarrack?.()}
+              style={{
+                ...panelBtn,
+                minWidth: 88,
+                background: STYLE.panelRaise,
+                color: onUpgradeBarrack ? STYLE.text : STYLE.textMuted,
+                cursor: onUpgradeBarrack ? "pointer" : "not-allowed",
+              }}
+            >
+              升級徵兵營
+            </button>
+            <button type="button" data-ui-id="recruit_close" onClick={onClose} style={{ ...panelBtn, minWidth: 64 }}>
+              關閉
+            </button>
+          </>
+        }
+      />
 
       <div
         data-ui-id="recruit_pending_bar"

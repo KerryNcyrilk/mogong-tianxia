@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
+import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, formationSummary, statsOf, troopRows } from "../../general/engine.ts"
 import { STAT_LABEL, commandCapByUnit, skillsFor, stats2009, totalCommandCap } from "../../config/generals2009.ts"
@@ -72,25 +73,28 @@ export function GeneralPanel({
         overflow: "auto",
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-        <strong style={{ fontSize: 16, color: STYLE.gold }}>武將 · 點兵校場</strong>
-        <div style={{ display: "flex", gap: 6 }}>
-          {([
-            ["roster", "名冊"],
-            ["tavern", "酒館"],
-            ["formation", "編隊"],
-            ["equip", "裝備"],
-            ["loot", "行囊"],
-          ] as const).map(([id, label]) => (
-            <button key={id} type="button" onClick={() => setTab(id)} style={{ ...btn, background: tab === id ? STYLE.gold : STYLE.panelRaise, color: tab === id ? STYLE.border : STYLE.text }}>
-              {label}
+      <PanelHeader
+        dataId="general_header"
+        title="武將 · 點兵校場"
+        actions={
+          <>
+            {([
+              ["roster", "名冊"],
+              ["tavern", "酒館"],
+              ["formation", "編隊"],
+              ["equip", "裝備"],
+              ["loot", "行囊"],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" onClick={() => setTab(id)} style={{ ...panelBtn, background: tab === id ? STYLE.gold : STYLE.panelRaise, color: tab === id ? STYLE.border : STYLE.text }}>
+                {label}
+              </button>
+            ))}
+            <button type="button" onClick={onClose} style={panelBtn}>
+              關閉
             </button>
-          ))}
-          <button type="button" onClick={onClose} style={btn}>
-            關
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {tab === "roster" ? (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>

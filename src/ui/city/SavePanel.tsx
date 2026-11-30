@@ -49,7 +49,7 @@ export function SavePanel({
         </button>
       </div>
       <p style={{ margin: `${Math.round(6 * scale)}px 0`, fontSize, color: STYLE.textMuted, lineHeight: 1.6 }}>
-        匯出後把整段字串保存；匯入會校驗 schema 與欄位，唔會覆蓋紅線資料。
+        匯出後把整段字串保存；匯入會校驗 schema 與欄位，不會覆蓋紅線資料。
       </p>
       <div style={{ display: "flex", gap: 6 }}>
         <button
@@ -83,7 +83,7 @@ export function SavePanel({
           onClick={() => {
             if (!confirmReset) {
               setConfirmReset(true)
-              setMessage("再撳一次確認重開，進度會清空。")
+              setMessage("再點一次確認重開，進度會清空。")
               return
             }
             setConfirmReset(false)

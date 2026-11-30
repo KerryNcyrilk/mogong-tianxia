@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
+import { PanelHeader } from "./PanelHeader.tsx"
 import {
   MARKET_FULL,
   MARKET_KEYS,
@@ -87,7 +88,7 @@ export function MarketPanel({
   now: number
   nonce: number
   dev: boolean
-  /** 官府未到 Lv.2：睇得到行情，但唔准交易。 */
+  /** 官府未到 Lv.2：可查看行情，但不可交易。 */
   locked: boolean
   onTrade: (from: MarketKey, to: MarketKey, amount: number) => void
   onUpgrade: () => void
@@ -125,52 +126,23 @@ export function MarketPanel({
       data-ui-id="market_panel"
       style={{ width: 720, maxWidth: "100%", maxHeight: "100%", overflow: "auto", ...frame, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
     >
-      {/* 木框山水橫幅 */}
-      <header
-        data-ui-id="market_header"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-          padding: "8px 10px",
-          marginBottom: 8,
-          boxShadow: `inset 0 0 0 2px ${STYLE.gold}, inset 0 0 0 4px ${STYLE.border}, inset 0 -3px 0 0 ${STYLE.border}`,
-          backgroundImage: [
-            `radial-gradient(120px 56px at 18% 132%, ${STYLE.grass} 0%, ${STYLE.grass} 62%, ${STYLE.panel} 63%)`,
-            `radial-gradient(160px 72px at 64% 138%, ${STYLE.building} 0%, ${STYLE.building} 58%, ${STYLE.panel} 59%)`,
-            `linear-gradient(180deg, ${STYLE.panelRaise} 0%, ${STYLE.panel} 68%, ${STYLE.border} 100%)`,
-          ].join(", "),
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span
-            data-ui-id="market_plate"
-            style={{
-              background: STYLE.border,
-              color: STYLE.gold,
-              border: `2px solid ${STYLE.gold}`,
-              padding: "3px 12px",
-              fontSize: 16,
-              letterSpacing: 2,
-            }}
-          >
-            市集
-          </span>
-          <span style={{ color: STYLE.text, fontFamily: STYLE.fontValue, fontSize: 13 }}>Lv.{level}</span>
-          <span style={{ color: STYLE.textMuted, fontSize: 11 }}>
-            折耗已減 {(100 - factor * 100).toFixed(1)}%（Lv.15 封頂 65%）
-          </span>
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" data-ui-id="market_upgrade" style={btn} onClick={onUpgrade} disabled={level >= cap}>
-            {level >= cap ? `已達上限 Lv.${cap}` : "升級市集"}
-          </button>
-          <button type="button" data-ui-id="market_close" style={btn} onClick={onClose}>
-            關閉
-          </button>
-        </div>
-      </header>
+      {/* 木框山水橫幅（共用外殼） */}
+      <PanelHeader
+        dataId="market"
+        title="市集"
+        level={level}
+        note={`折耗已減 ${(100 - factor * 100).toFixed(1)}%（Lv.15 封頂 65%）`}
+        actions={
+          <>
+            <button type="button" data-ui-id="market_upgrade" style={btn} onClick={onUpgrade} disabled={level >= cap}>
+              {level >= cap ? `已達上限 Lv.${cap}` : "升級市集"}
+            </button>
+            <button type="button" data-ui-id="market_close" style={btn} onClick={onClose}>
+              關閉
+            </button>
+          </>
+        }
+      />
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         {/* 左欄：行情快報 */}

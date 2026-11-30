@@ -77,7 +77,7 @@ export function ScenicPanel({
   cap: number
   now: number
   dev: boolean
-  /** 官府未達解鎖門檻：睇得到玩法，但唔准啟動。 */
+  /** 官府未達解鎖門檻：可查看玩法，但不可啟動。 */
   locked: boolean
   fishLeft: number
   lastFish: string
@@ -264,7 +264,7 @@ export function ScenicPanel({
             </tbody>
           </table>
           <p style={{ margin: "6px 0 0", color: STYLE.textMuted }}>
-            試煉用幻影兵制，敗陣唔損真實兵馬；通關才發獎，重複通關只給少量鐵玉（無聲望）。
+            試煉用幻影兵制，敗陣不損真實兵馬；通關才發獎，重複通關只給少量鐵玉（無聲望）。
           </p>
         </>
       ) : null}
