@@ -1780,6 +1780,8 @@ export function CityScreen() {
             <RecruitPanel
               roster={roster}
               internal={internal}
+              barrackLevel={facilityLevel(internal.levels, "barrack")}
+              drillLevel={facilityLevel(internal.levels, "drill")}
               notice={recruitNotice}
               onRecruit={(unit, amount) => {
                 const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount)
