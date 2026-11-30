@@ -19,6 +19,8 @@ export function buildSquads(
   /** WP-21 寶塔光環：defBonus 乘我方防禦、crit 交棋盤擲暴擊；WP-34 加書院科技乘數。 */
   aura?: {
     defBonus?: number
+    /** WP-35A-2：墨家典籍收集光環（每 10 將 +2% 全軍攻擊）。 */
+    atkBonus?: number
     crit?: number
     tech?: { bowAtk?: number; cavalryAtk?: number; beastAtk?: number; shieldDef?: number }
   },
@@ -45,7 +47,7 @@ export function buildSquads(
       id: squadId,
       side: "attacker",
       type: unit,
-      atk: Math.round(row.atk * atkMul),
+      atk: Math.round(row.atk * atkMul * (1 + (aura?.atkBonus ?? 0))),
       def,
       count: slot.count,
       hp,

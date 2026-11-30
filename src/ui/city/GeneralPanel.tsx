@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
+import { codexAuraOf, codexSummary } from "../../config/codexAura.ts"
 import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, formationSummary, statsOf, troopRows } from "../../general/engine.ts"
@@ -59,6 +60,8 @@ export function GeneralPanel({
   const active = roster.generals.find((item) => item.id === roster.activeId) ?? roster.generals[0]
   const rows = troopRows(roster, config)
   const stats = active ? statsOf(active, config) : null
+  // WP-35A-2-D：墨家典籍收集光環（每 10 將 +2% 攻、每齊一階裝備 +2% 防）。
+  const codex = codexAuraOf(roster)
 
   return (
     <div
@@ -96,6 +99,13 @@ export function GeneralPanel({
           </>
         }
       />
+
+      <p
+        data-ui-id="codex_aura"
+        style={{ margin: "0 0 8px", color: STYLE.textMuted, fontFamily: STYLE.fontValue, fontSize: 11, lineHeight: 1.5 }}
+      >
+        {codexSummary(codex)}
+      </p>
 
       {tab === "roster" ? (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>

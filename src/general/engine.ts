@@ -471,6 +471,14 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     troops,
     formation,
     formationPref,
+    // WP-35A-2-E：舊存檔無簽到欄 → 從未領過。
+    checkin: (() => {
+      const raw = asRecord(body.checkin)
+      const last = asString(raw?.last)
+      const streakRaw = raw?.streak
+      const streak = typeof streakRaw === "number" && Number.isFinite(streakRaw) && streakRaw > 0 ? Math.floor(streakRaw) : 0
+      return last ? { last, streak } : merged.checkin ?? { last: "", streak: 0 }
+    })(),
     grid,
     spirit: asRecord(body.spirit) ? (body.spirit as Record<string, number>) : {},
     training: asRecord(body.training) ? (body.training as Record<string, number>) : {},
