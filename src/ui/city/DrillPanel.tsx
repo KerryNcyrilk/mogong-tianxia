@@ -29,7 +29,7 @@ const TRAIN_OPTIONS = [1, 4, 8] as const
  * WP-32 點兵校場（Lv.20）三功能：
  * ① 武將配兵（一將多兵種、滑桿撥兵／遣返、一鍵補滿／全部遣返）
  * ② 閒置武將掛機修煉（1／4／8 小時，經驗隨點兵校場等級＋仙亭加成）
- * ③ 三套一鍵陣勢（平衡／鋒矢／守禦），出征自動排左側出發區
+ * ③ 三套出戰陣勢（平衡／鋒矢／守禦），出征自動排左側出發區
  * 12×8 手動格仔已按派單取消。
  */
 export function DrillPanel({
@@ -97,7 +97,7 @@ export function DrillPanel({
       {/* ① 武將配兵 */}
       <div style={{ ...box, marginBottom: 8 }}>
         <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
-          武將配兵（一將可領多兵種；麾下 {mineTotal} 兵，兵營未編入 {Object.values(roster.troops).reduce((sum, value) => sum + Math.floor(value), 0)}）
+          補兵（一將可領多兵種；麾下 {mineTotal} 兵，兵營未編入 {Object.values(roster.troops).reduce((sum, value) => sum + Math.floor(value), 0)}）
         </p>
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 8 }}>
           {roster.generals.map((item) => {
@@ -188,7 +188,7 @@ export function DrillPanel({
                       }}
                       style={{ ...btn, background: blocked || value <= 0 ? STYLE.queued : STYLE.panelRaise, color: blocked || value <= 0 ? STYLE.textMuted : STYLE.text, cursor: blocked || value <= 0 ? "not-allowed" : "pointer" }}
                     >
-                      撥兵
+                      補兵
                     </button>
                     <button
                       type="button"
@@ -216,7 +216,7 @@ export function DrillPanel({
                 onClick={() => active && onFill(active.id)}
                 style={{ ...btn, background: STYLE.gold, color: STYLE.border }}
               >
-                一鍵補滿
+                全部補兵
               </button>
               <button
                 type="button"
@@ -237,7 +237,7 @@ export function DrillPanel({
       {/* ③ 三套陣勢 */}
       <div style={{ ...box, marginBottom: 8 }}>
         <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
-          一鍵陣勢（現用：{prefMeta.name}——{prefMeta.hint}；出征自動排左側出發區）
+          出戰陣勢（現用：{prefMeta.name}——{prefMeta.hint}；出征自動排左側出發區）
         </p>
         <div style={{ display: "flex", gap: 6 }}>
           {FORMATION_PREFS.map((row) => (

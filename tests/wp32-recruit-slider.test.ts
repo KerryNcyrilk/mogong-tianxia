@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import panelSource from "../src/ui/expedition/RecruitPanel.tsx?raw"
 import recruitSource from "../src/demo/recruit.ts?raw"
+import screenSource from "../src/ui/city/CityScreen.tsx?raw"
 import { RECRUIT_BATCH, recruitLimits, recruitPreview, recruitStep } from "../src/demo/recruit.ts"
 import { barrackCapFor } from "../src/config/economy.ts"
 import { createRoster } from "../src/general/engine.ts"
@@ -61,6 +62,18 @@ describe("WP-32 徵兵營自由選量", () => {
     // 無半透明寫法（ui-check 會掃此目錄）
     expect(panelSource.includes("rgba(")).toBe(false)
     expect(panelSource.includes("opacity")).toBe(false)
+  })
+
+  it("主城「徵兵營」入口渲染同一個滑桿面板（唔會再開舊 BarrackPanel）", () => {
+    const start = screenSource.indexOf("barrackOpen ? (")
+    expect(start).toBeGreaterThan(0)
+    const block = screenSource.slice(start, screenSource.indexOf("stageId ? (", start))
+    expect(block).toContain("<RecruitPanel")
+    expect(block).not.toContain("<BarrackPanel")
+    expect(block).toContain("pendingReady")
+    // 面板本體必須有滑桿契約
+    expect(panelSource).toContain('type="range"')
+    expect(panelSource).toContain("recruit-slider-")
   })
 
   it("純函數檔零 console、零 rgba", () => {
