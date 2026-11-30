@@ -3,7 +3,8 @@ import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { assignTroops, fillGeneral, formationBlocker, recallGeneral, recallUnit, troopsOf, troopsTotalOf } from "../src/general/camp.ts"
 import { createRoster, deserialize, GRID_CELLS, GRID_COLS, GRID_ROWS, serialize, setFormation } from "../src/general/engine.ts"
 import type { RosterState } from "../src/general/types.ts"
-import { applyFormationPref, layoutFor } from "../src/general/formationPref.ts"
+import drillSource from "../src/ui/city/DrillPanel.tsx?raw"
+import { applyFormationPref, FORMATION_PREFS, layoutFor } from "../src/general/formationPref.ts"
 import { settleBattle } from "../src/demo/settle.ts"
 import { buildSquads } from "../src/demo/squads.ts"
 import { createBoard, autoTurn } from "../src/combat/board.ts"
@@ -202,5 +203,38 @@ describe("WP-32 舊存檔遷移", () => {
     const fresh = { ...createRoster(GENERAL_CONFIG), formationPref: "spear" as const }
     const migrated = deserialize(JSON.stringify({ version: 1, state: fresh }), GENERAL_CONFIG)
     expect(migrated?.formationPref).toBe("spear")
+  })
+})
+
+describe("WP-32 校場版面定稿（取消預先編排隊伍）", () => {
+  it("無「格1／格2／格3」「派兵入格」「一鍵自動編隊」字樣", () => {
+    for (const word of ["格1", "格2", "格3", "派兵入格", "一鍵自動編隊"]) {
+      expect(drillSource.includes(word)).toBe(false)
+    }
+    expect(drillSource.includes("drill_cell_")).toBe(false)
+  })
+
+  it("每兵種有可拉動滑桿、數量輸入、補兵與全部補兵", () => {
+    expect(drillSource).toContain('type="range"')
+    expect(drillSource).toContain("drill_slider_")
+    expect(drillSource).toContain("drill_input_")
+    expect(drillSource).toContain("drill_assign_")
+    expect(drillSource).toContain("全部補兵")
+    expect(drillSource).toContain("drill_fill")
+    expect(drillSource).toContain("遣返")
+  })
+
+  it("三套出戰陣勢切換卡齊備", () => {
+    expect(drillSource).toContain("出戰陣勢")
+    expect(drillSource).toContain("drill_pref_")
+    expect(drillSource).toContain("FORMATION_PREFS")
+    for (const name of ["平衡陣", "鋒矢陣", "守禦陣"]) expect(FORMATION_PREFS.some((row) => row.name === name)).toBe(true)
+  })
+
+  it("底部掛機修煉橫條支 1／4／8 小時與領取", () => {
+    expect(drillSource).toContain("掛機修煉")
+    expect(drillSource).toContain("TRAIN_OPTIONS")
+    expect(drillSource).toContain("drill_train_")
+    expect(drillSource).toContain("drill_collect_")
   })
 })

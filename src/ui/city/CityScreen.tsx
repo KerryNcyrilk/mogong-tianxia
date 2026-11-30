@@ -28,7 +28,6 @@ import { generateWorld, garrisonYield } from "../../config/worldMap.ts"
 import { QUESTS, defendPower, nextWave, resolveAutoDefend, siegePenalty, siegeUnlocked, type QuestReward } from "../../config/questsAndSiege.ts"
 import { aggregateTech } from "../../config/techTree.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
-import { BarrackPanel } from "./BarrackPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
 import { STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
@@ -134,7 +133,6 @@ export function CityScreen() {
   const [mapOpen, setMapOpen] = useState(false)
   const [gateTab, setGateTab] = useState<"expedition" | "wall" | "world">("expedition")
   const [barrackOpen, setBarrackOpen] = useState(false)
-  const [barrackNotice, setBarrackNotice] = useState("")
   const [stageId, setStageId] = useState<string | null>(null)
   // P0：結算「再戰此關」用 key 重開同一關（重算陣容，唔會沿用舊快照）。
   const [stageNonce, setStageNonce] = useState(0)
@@ -777,8 +775,6 @@ export function CityScreen() {
     setMarketOpen(false)
     setScenicKind(null)
     setPanel(false)
-    setBarrackOpen(false)
-    setBarrackNotice("")
     setRecruitUnit(null)
     setUpgradeKind(null)
     setUpgradePreview(null)
@@ -1335,18 +1331,31 @@ export function CityScreen() {
           ) : null}
           {barrackOpen ? (
             <CityModal label="barrack" onClose={() => setBarrackOpen(false)}>
-              <BarrackPanel
+              <RecruitPanel
                 roster={roster}
+                internal={internal}
                 barrackLevel={facilityLevel(internal.levels, "barrack")}
                 drillLevel={facilityLevel(internal.levels, "drill")}
+                notice={recruitNotice}
                 pending={recruitJobView.length}
                 pendingReady={recruitJobView.filter((job) => job.seconds === 0).length}
-                notice={barrackNotice}
-                scale={scale}
                 onCollect={() => {
                   const added = collectReadyIntoRoster(false)
-                  setBarrackNotice(added > 0 ? `一鍵收兵完成 +${added}` : "暫無到期批次")
+                  notify(added > 0 ? `一鍵收兵完成 +${added}` : "暫無到期批次")
                   if (added > 0) playSfx("city_recruit")
+                }}
+                onRecruit={(unit, amount) => {
+                  const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount)
+                  if (!result.ok) {
+                    notify("徵兵失敗：資源或人口不足")
+                    return
+                  }
+                  const drill = facilityLevel(internal.levels, "drill")
+                  const job = pushRecruitQueue(unit, result.added ?? 0, drill)
+                  applySettlement({ roster, internal: result.internal })
+                  playSfx("city_recruit")
+                  markSaved()
+                  notify(`徵兵 ${unit} ×${result.added ?? 0} 已入隊列（${job.seconds}s）`)
                 }}
                 onClose={() => setBarrackOpen(false)}
               />

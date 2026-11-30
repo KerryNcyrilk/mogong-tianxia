@@ -20,6 +20,9 @@ export function RecruitPanel({
   notice,
   onRecruit,
   onClose,
+  pending = 0,
+  pendingReady = 0,
+  onCollect,
 }: {
   roster: RosterState
   internal: InternalState
@@ -28,6 +31,10 @@ export function RecruitPanel({
   notice: string
   onRecruit: (unit: string, amount: number) => void
   onClose: () => void
+  /** 徵兵隊列（WP-32A-FIX：主城「徵兵營」入口與徵兵入口共用同一面板，收兵條在此）。 */
+  pending?: number
+  pendingReady?: number
+  onCollect?: () => void
 }) {
   const [picks, setPicks] = useState<Record<string, number>>({})
   const total = useMemo(
@@ -63,7 +70,7 @@ export function RecruitPanel({
           backgroundRepeat: "no-repeat",
         }}
       >
-        <span style={{ color: STYLE.border, fontSize: 14 }}>點兵場 ｜ 徵兵</span>
+        <span style={{ color: STYLE.border, fontSize: 14 }}>徵兵營</span>
         <span data-ui-id="recruit_store" style={{ fontFamily: STYLE.fontValue, color: STYLE.border, fontSize: 11 }}>
           徵兵營 Lv.{barrackLevel}　容量 {total.toLocaleString()}／{store.toLocaleString()}
         </span>
@@ -84,6 +91,33 @@ export function RecruitPanel({
           }}
         >
           關閉
+        </button>
+      </div>
+
+      <div
+        data-ui-id="recruit_pending_bar"
+        style={{ display: "flex", alignItems: "center", gap: 10, margin: "2px 0 6px", color: STYLE.textMuted }}
+      >
+        <span>待入列 {pending} 批</span>
+        <span style={{ color: pendingReady > 0 ? STYLE.complete : STYLE.textMuted }}>可收 {pendingReady}</span>
+        <button
+          type="button"
+          data-ui-id="recruit_collect"
+          disabled={pendingReady <= 0 || !onCollect}
+          onClick={() => onCollect?.()}
+          style={{
+            marginLeft: "auto",
+            minWidth: 88,
+            minHeight: 32,
+            background: pendingReady > 0 ? STYLE.gold : STYLE.queued,
+            color: pendingReady > 0 ? STYLE.border : STYLE.textMuted,
+            border: 0,
+            fontFamily: STYLE.fontTitle,
+            fontSize: 12,
+            cursor: pendingReady > 0 ? "pointer" : "not-allowed",
+          }}
+        >
+          一鍵收兵
         </button>
       </div>
 
