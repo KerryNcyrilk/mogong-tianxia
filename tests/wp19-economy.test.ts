@@ -74,12 +74,12 @@ describe("WP-19 economy", () => {
   })
 
   it("徵兵隊列：到期先取、取消即離隊", () => {
-    const job = pushRecruitQueue("blade", 100, 1, 0)
+    const job = pushRecruitQueue("blade", 100, 1, 1, 0)
     expect(remainingOf(job, 100_000)).toBe(50)
     expect(takeReadyRecruits(100_000)).toHaveLength(0)
     expect(takeReadyRecruits(200_000)).toHaveLength(1)
     expect(listRecruitQueue()).toHaveLength(0)
-    const second = pushRecruitQueue("bow", 100, 1, 0)
+    const second = pushRecruitQueue("bow", 100, 1, 1, 0)
     expect(cancelRecruitJob(second.id)?.unit).toBe("bow")
     expect(listRecruitQueue()).toHaveLength(0)
   })

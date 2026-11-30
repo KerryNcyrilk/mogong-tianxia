@@ -6,7 +6,9 @@ import { canPay, duration } from "../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../internal/types.ts"
 import { buildCostForLevel } from "../../balance/wp13.ts"
 import { FACILITIES, capFor, capTiersOf, facilityLevel, popCapacity, productionDelta, productionPerHour, upgradeBlock } from "../../config/facilities.ts"
-import { barrackCapFor, coinCapFor, taxPerBatch, wallDurability, wallReduction, type PeerageRow } from "../../config/economy.ts"
+import { coinCapFor, taxPerBatch, wallDurability, wallReduction, type PeerageRow } from "../../config/economy.ts"
+import { troopCapFor } from "../../config/troopCaps.ts"
+import { GENERAL_CONFIG } from "../../general/config.ts"
 
 
 function fmt(seconds: number): string {
@@ -226,8 +228,13 @@ export function UpgradeDialog({
           </div>
         ) : null}
         {facility?.id === "barrack" ? (
-          <p data-ui-id="upgrade_barrack_storage" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text }}>
-            儲兵上限：現 {barrackCapFor(level).toLocaleString()} → 下 {barrackCapFor(next).toLocaleString()}（2,000＋(Lv−1)×1,200）
+          <p data-ui-id="upgrade_barrack_storage" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text, lineHeight: 1.6 }}>
+            七兵種上限：刀兵 {troopCapFor(GENERAL_CONFIG, "blade", level).toLocaleString()} → {troopCapFor(GENERAL_CONFIG, "blade", next).toLocaleString()}　戟兵{" "}
+            {troopCapFor(GENERAL_CONFIG, "halberd", level).toLocaleString()} → {troopCapFor(GENERAL_CONFIG, "halberd", next).toLocaleString()}　騎兵{" "}
+            {troopCapFor(GENERAL_CONFIG, "cavalry", level).toLocaleString()} → {troopCapFor(GENERAL_CONFIG, "cavalry", next).toLocaleString()}　學者{" "}
+            {troopCapFor(GENERAL_CONFIG, "scholar", level).toLocaleString()} → {troopCapFor(GENERAL_CONFIG, "scholar", next).toLocaleString()}
+            <br />
+            神獸維持 20；每升 1 級徵兵工期再減 3%（最高加速 50%）
           </p>
         ) : null}
         {facility?.id === "gate_n" ? (

@@ -49,10 +49,10 @@ describe("WP-13 平衡層", () => {
     expect(priceRecruit("cavalry", 1).iron).toBe(80)
   })
 
-  it("神獸上限 20，其餘維持人口上限 ×4", () => {
-    expect(troopCapOf(INTERNAL_CONFIG, "beast")).toBe(BEAST_CAP)
+  it("神獸上限 20，其餘為七兵種獨立上限", () => {
+    expect(troopCapOf(GENERAL_CONFIG, "beast", 1)).toBe(BEAST_CAP)
     expect(BEAST_CAP).toBe(20)
-    expect(troopCapOf(INTERNAL_CONFIG, "blade")).toBeGreaterThan(BEAST_CAP)
+    expect(troopCapOf(GENERAL_CONFIG, "blade", 1)).toBeGreaterThan(BEAST_CAP)
   })
 
   it("神獸買唔爆：priced 徵兵撞 20 上限即拒絕", () => {

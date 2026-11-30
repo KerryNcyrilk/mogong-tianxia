@@ -641,7 +641,7 @@ export function CityScreen() {
     setRoster((current) => {
       let next = current
       for (const job of ready) {
-        const cap = troopCapOf(INTERNAL_CONFIG, job.unit)
+        const cap = troopCapOf(GENERAL_CONFIG, job.unit, facilityLevel(internalRef.current.levels, "barrack"))
         const have = Math.floor(next.troops[job.unit] ?? 0)
         const room = Number.isFinite(cap) ? Math.max(0, cap - have) : job.men
         const add = Math.min(job.men, room)
@@ -1337,21 +1337,27 @@ export function CityScreen() {
                 barrackLevel={facilityLevel(internal.levels, "barrack")}
                 drillLevel={facilityLevel(internal.levels, "drill")}
                 notice={recruitNotice}
+                jobs={recruitJobView}
                 pending={recruitJobView.length}
                 pendingReady={recruitJobView.filter((job) => job.seconds === 0).length}
+                onUpgradeBarrack={() => {
+                  setBarrackOpen(false)
+                  setUpgradeKind("barrack")
+                }}
                 onCollect={() => {
                   const added = collectReadyIntoRoster(false)
                   notify(added > 0 ? `一鍵收兵完成 +${added}` : "暫無到期批次")
                   if (added > 0) playSfx("city_recruit")
                 }}
                 onRecruit={(unit, amount) => {
-                  const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount)
+                  const barrack = facilityLevel(internal.levels, "barrack")
+                  const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack)
                   if (!result.ok) {
                     notify("徵兵失敗：資源或人口不足")
                     return
                   }
                   const drill = facilityLevel(internal.levels, "drill")
-                  const job = pushRecruitQueue(unit, result.added ?? 0, drill)
+                  const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack)
                   applySettlement({ roster, internal: result.internal })
                   playSfx("city_recruit")
                   markSaved()
@@ -1824,8 +1830,16 @@ export function CityScreen() {
               barrackLevel={facilityLevel(internal.levels, "barrack")}
               drillLevel={facilityLevel(internal.levels, "drill")}
               notice={recruitNotice}
+              jobs={recruitJobView}
+              pending={recruitJobView.length}
+              pendingReady={recruitJobView.filter((job) => job.seconds === 0).length}
+              onUpgradeBarrack={() => {
+                setRecruitUnit(null)
+                setUpgradeKind("barrack")
+              }}
               onRecruit={(unit, amount) => {
-                const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount)
+                const barrack = facilityLevel(internal.levels, "barrack")
+                const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack)
                 if (!result.ok) {
                   const ironNote = result.cost?.iron ? `／生鐵 ${result.cost.iron}` : ""
                   setRecruitNotice(`徵兵失敗：${result.reason === "no-resource" ? "資源不足" : result.reason === "pop-cap" ? "人口上限" : "未知兵種"}（需刀幣 ${result.cost?.coin ?? 0}／糧 ${result.cost?.food ?? 0}／人口 ${result.cost?.pop ?? 0}${ironNote}）`)
@@ -1833,7 +1847,7 @@ export function CityScreen() {
                   return
                 }
                 const drill = facilityLevel(internal.levels, "drill")
-                const job = pushRecruitQueue(unit, result.added ?? 0, drill)
+                const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack)
                 applySettlement({ roster, internal: result.internal })
                 playSfx("city_recruit")
                 markSaved()
