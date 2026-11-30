@@ -19,6 +19,8 @@ export function CornerButtons({
   sfx,
   onBgmVolume,
   onSfxVolume,
+  checkinReady,
+  onCheckin,
 }: {
   scale: number
   outside: boolean
@@ -31,6 +33,9 @@ export function CornerButtons({
   sfx: number
   onBgmVolume: (value: number) => void
   onSfxVolume: (value: number) => void
+  /** WP-35A-2-E：今日可否簽到（本地日期，未領即亮）。 */
+  checkinReady: boolean
+  onCheckin: () => void
 }) {
   const size = Math.round(40 * scale)
   const [open, setOpen] = useState(false)
@@ -57,6 +62,18 @@ export function CornerButtons({
 
   return (
     <div style={{ position: "absolute", right: Math.round(10 * scale), top: Math.round(8 * scale), display: "flex", flexDirection: "column", gap: Math.round(4 * scale) }}>
+      <button
+        type="button"
+        data-ui-id="ring_checkin"
+        aria-label={checkinReady ? "今日可簽到" : "今日已簽到"}
+        title={checkinReady ? "每日簽到：點此領今日補給" : "今日已簽到，明日再來"}
+        onClick={onCheckin}
+        style={style(checkinReady)}
+      >
+        <span style={{ fontFamily: STYLE.fontTitle, fontSize: Math.round(15 * scale), color: checkinReady ? STYLE.border : STYLE.textMuted, pointerEvents: "none" }}>
+          簽
+        </span>
+      </button>
       <button
         type="button"
         data-ui-id="ring_exit"
@@ -89,7 +106,7 @@ export function CornerButtons({
           style={{
             position: "absolute",
             right: size + Math.round(6 * scale),
-            top: size * 3 + Math.round(8 * scale),
+            top: size * 4 + Math.round(8 * scale),
             width: cardW,
             background: STYLE.panel,
             border: `1px solid ${STYLE.gold}`,

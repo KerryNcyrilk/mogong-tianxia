@@ -16,6 +16,7 @@ import {
   stagePrestigeGain,
 } from "../../city/prestigeTrack.ts"
 import { towerAura } from "../../config/scenic.ts"
+import { codexAuraOf } from "../../config/codexAura.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { troopRows } from "../../general/engine.ts"
@@ -85,8 +86,13 @@ export function ExpeditionView({
   // WP-21：寶塔（墨家鎮城塔）全軍光環——防禦按級加成、暴擊交棋盤擲骰。
   const aura = useMemo(() => {
     const tech = aggregateTech(entry.roster.tech)
+    const tower = towerAura(facilityLevel(entry.internal.levels, "shrine"))
+    // WP-35A-2-D：墨家典籍光環（每 10 將 +2% 攻、每齊一階裝備 +2% 防）與寶塔光環同路徑相乘／相加。
+    const codex = codexAuraOf(entry.roster)
     return {
-      ...towerAura(facilityLevel(entry.internal.levels, "shrine")),
+      crit: tower.crit,
+      defBonus: tower.defBonus + codex.defBonus,
+      atkBonus: codex.atkBonus,
       tech: { bowAtk: tech.bowAtk, cavalryAtk: tech.cavalryAtk, beastAtk: tech.beastAtk, shieldDef: tech.shieldDef },
     }
   }, [entry])
