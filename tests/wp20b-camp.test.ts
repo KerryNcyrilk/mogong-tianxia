@@ -108,14 +108,14 @@ describe("WP-20b camp", () => {
   it("掛機修煉：1 小時結算 +12 經驗，未滿 1 小時攔截；主將／在陣不可派遣", () => {
     const state = roster()
     const rest = state.generals[1].id
-    const started = trainStart(state, rest, T0)
+    const started = trainStart(state, rest, 4, T0)
     expect(started.ok).toBe(true)
-    expect(trainStart(started.state, rest, T0).reason).toBe("already-training")
+    expect(trainStart(started.state, rest, 4, T0).reason).toBe("already-training")
     expect(trainCollect(started.state, rest, GENERAL_CONFIG, 1, T0 + 10 * 60_000).reason).toBe("too-short")
     const done = trainCollect(started.state, rest, GENERAL_CONFIG, 1, T0 + 3 * 3_600_000)
     expect(done.ok).toBe(true)
     expect(done.exp).toBe(TRAIN_EXP_PER_HOUR * 3)
-    expect(trainStart(game(state), state.activeId ?? "", T0).reason).toBe("is-active")
+    expect(trainStart(game(state), state.activeId ?? "", 4, T0).reason).toBe("is-active")
     void setActive
   })
 

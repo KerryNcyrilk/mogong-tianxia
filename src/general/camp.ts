@@ -75,6 +75,7 @@ export function dismiss(state: RosterState, id: string, config: GeneralConfig): 
   if (next.grid) next.grid = next.grid.map((cell) => (cell === id ? null : cell))
   if (next.spirit) delete next.spirit[id]
   if (next.training) delete next.training[id]
+  if (next.trainPlan) delete next.trainPlan[id]
   void config
   return { state: next, ok: true }
 }
@@ -91,15 +92,26 @@ export function oddsFor(tavernLevel: number): Record<GeneralTier, number> {
   return tavernOdds(tavernLevel)
 }
 
-/** 掛機修煉：派遣空閒武將（不可為當前主將、不可在陣）。 */
-export function trainStart(state: RosterState, id: string, now = Date.now()): { state: RosterState; ok: boolean; reason?: string } {
+/** WP-33：掛機修煉按工時收費（糧秣＋刀幣），1／4／8 小時同價率線性計。 */
+export const TRAIN_COST_PER_HOUR = { food: 600, coin: 40 } as const
+
+/** 修煉費用：hours 小時之糧秣與刀幣，取整不少於 1。 */
+export function trainCost(hours: number): { food: number; coin: number } {
+  const safe = Math.max(1, Math.floor(hours))
+  return { food: TRAIN_COST_PER_HOUR.food * safe, coin: TRAIN_COST_PER_HOUR.coin * safe }
+}
+
+/** 掛機修煉：派遣空閒武將（不可為當前主將、不可在陣）；費用由呼叫端扣除，此處只記工時。 */
+export function trainStart(state: RosterState, id: string, hours = 4, now = Date.now()): { state: RosterState; ok: boolean; reason?: string } {
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.activeId === id) return { state, ok: false, reason: "is-active" }
   if (state.formation.some((slot) => slot?.generalId === id)) return { state, ok: false, reason: "in-formation" }
   if (state.training?.[id]) return { state, ok: false, reason: "already-training" }
+  const span = Math.max(1, Math.floor(hours))
   const next = clone(state)
   next.training = { ...(next.training ?? {}), [id]: now }
+  next.trainPlan = { ...(next.trainPlan ?? {}), [id]: span }
   return { state: next, ok: true }
 }
 
@@ -118,9 +130,12 @@ export function trainCollect(
   if (!started) return { state, ok: false, reason: "not-training" }
   const hours = (now - started) / 3_600_000
   if (hours * 60 < TRAIN_MIN_MINUTES) return { state, ok: false, reason: "too-short" }
+  // WP-33：已付工時封頂——超出預付時數的時間不再加經驗（費用不退）。
+  const plan = Math.max(1, Math.floor(state.trainPlan?.[id] ?? Math.floor(hours)))
+  const paid = Math.min(hours, plan)
   // WP-21 亭院（名士雅集）：每級修煉經驗 +4%，與點兵校場加成相乘。
   const bonus = (1 + Math.min(0.6, Math.max(0, drillLevel - 1) * 0.03)) * pavilionExpBonus(pavilionLevel)
-  const exp = Math.floor(hours * TRAIN_EXP_PER_HOUR * bonus)
+  const exp = Math.floor(paid * TRAIN_EXP_PER_HOUR * bonus)
   const next = clone(state)
   const target = next.generals.find((item) => item.id === id)
   if (!target) return { state, ok: false, reason: "unknown-general" }
@@ -134,8 +149,12 @@ export function trainCollect(
   }
   next.training = { ...(next.training ?? {}) }
   delete next.training[id]
+  if (next.trainPlan) {
+    next.trainPlan = { ...next.trainPlan }
+    delete next.trainPlan[id]
+  }
   void skillsFor
-  return { state: next, ok: true, exp, hours: Number(hours.toFixed(2)) }
+  return { state: next, ok: true, exp, hours: Number(paid.toFixed(2)) }
 }
 
 /** 點兵校場調兵：以統帥上限逐兵種夾住，超限明確攔截。 */

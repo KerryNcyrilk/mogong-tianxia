@@ -113,6 +113,7 @@ export function createRoster(config: GeneralConfig, now = Date.now()): RosterSta
     clock: now,
     spirit: {},
     training: {},
+    trainPlan: {},
     grid: Array.from({ length: GRID_CELLS }, () => null),
     // WP-21B：開局行囊空、保底 0、四格全空。
     loot: { items: [], pity: 0, counter: 0, seq: 0 },
@@ -468,6 +469,8 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     grid,
     spirit: asRecord(body.spirit) ? (body.spirit as Record<string, number>) : {},
     training: asRecord(body.training) ? (body.training as Record<string, number>) : {},
+    // WP-33：舊存檔無 trainPlan → 補空（結算時回退按實際時間）。
+    trainPlan: asRecord(body.trainPlan) ? (body.trainPlan as Record<string, number>) : {},
     clock: asNumber(body.clock, merged.clock),
     // WP-21B／WP-27C：舊存檔保留行囊與四格穿戴（`ensureLoot` 再逐件驗證），掉落唔會因遷移蒸發。
     loot: asRecord(body.loot) ? (body.loot as unknown as RosterState["loot"]) : undefined,
