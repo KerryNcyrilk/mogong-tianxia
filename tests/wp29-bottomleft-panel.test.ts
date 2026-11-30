@@ -3,6 +3,8 @@ import leftSource from "../src/ui/city/LeftPanel.tsx?raw"
 import screenSource from "../src/ui/city/CityScreen.tsx?raw"
 import { createRoster, expPct } from "../src/general/engine.ts"
 import { GENERAL_CONFIG } from "../src/general/config.ts"
+import { UI_1280 } from "../src/ui/city/tokens.ts"
+import mockSource from "../src/ui/city/mock.ts?raw"
 
 describe("WP-29 左下角武將與兵力面板", () => {
   it("4 格頭像槽：LV.X 角標、空位 ? 佔位、點空位跳酒館", () => {
@@ -61,5 +63,53 @@ describe("WP-29 左下角武將與兵力面板", () => {
     const slots = ["a", "b", "c", "d", "e"].slice(0, 4)
     expect(slots.length).toBe(4)
     expect(slots.includes("e")).toBe(false)
+  })
+
+  it("WP-29B：左上方君主名／聲望／爵位／資源列完整還原", () => {
+    // 舊版上半部的節點與元件全部回來
+    expect(leftSource).toContain("monarch_name")
+    expect(leftSource).toContain("MOCK_LORD.name")
+    expect(leftSource).toContain("prestige")
+    expect(leftSource).toContain("peerage")
+    expect(leftSource).toContain("MOCK_LORD.peerage")
+    expect(leftSource).toContain("alliance")
+    expect(leftSource).toContain("MOCK_LORD.city")
+    expect(leftSource).toContain("MOCK_RESOURCES.map")
+    expect(mockSource).toContain("res_pop")
+    expect(mockSource).toContain("res_stone")
+    expect(leftSource).toContain("MOCK_領俸祿")
+    expect(leftSource).toContain("MOCK_排行")
+    expect(leftSource).toContain("MOCK_寶庫")
+    // 七行資源列都要有圖標／數值／產量／加號
+    expect(leftSource).toContain("${resource.id}_icon")
+    expect(leftSource).toContain("${resource.id}_value")
+    expect(leftSource).toContain("${resource.id}_yield")
+    expect(leftSource).toContain("${resource.id}_plus")
+  })
+
+  it("WP-29B：新版武將兵力只在左下方，且兵力標題條不再堆資源小圖標", () => {
+    // 下半部用 general_panel（y=368）定位，不再 inset 舖滿整欄
+    expect(leftSource).toContain('uiNode(profile, "general_panel")')
+    expect(leftSource).toContain("place(warPanel, panel)")
+    expect(leftSource).not.toContain("inset: 0")
+    // 上半資源列已還原，標題條保持乾淨
+    expect(leftSource).not.toContain("left_mini_")
+    // 上下共存
+    expect(leftSource).toContain("left_war_panel")
+    expect(leftSource).toContain("left_general_slots")
+    expect(leftSource).toContain("left_troop_matrix")
+  })
+
+  it("WP-29B：幾何——資源列最後一行（y+h）不越過下半部頂邊", () => {
+    const lastRow = UI_1280.nodes.find((node) => node.id === "res_stone")
+    const warPanel = UI_1280.nodes.find((node) => node.id === "general_panel")
+    const cityRow = UI_1280.nodes.find((node) => node.id === "city_name")
+    expect(lastRow).toBeTruthy()
+    expect(warPanel).toBeTruthy()
+    expect(cityRow).toBeTruthy()
+    expect(lastRow!.y + lastRow!.h).toBeLessThanOrEqual(warPanel!.y)
+    // 下半部要貼到左欄底邊
+    expect(warPanel!.y + warPanel!.h).toBe(720)
+    expect(warPanel!.w).toBe(276)
   })
 })
