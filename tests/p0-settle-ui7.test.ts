@@ -7,7 +7,7 @@ import screenSource from "../src/ui/city/CityScreen.tsx?raw"
 import recruitSource from "../src/ui/expedition/RecruitPanel.tsx?raw"
 import drillSource from "../src/ui/city/DrillPanel.tsx?raw"
 import { capTiersOf } from "../src/config/facilities.ts"
-import { MARKET_BASE_RATE, marketAdviceOf, effectiveRate, rotateQuotes, marketTick } from "../src/config/market.ts"
+import { MARKET_BASE_RATE, marketBriefOf, effectiveRate, rotateQuotes, marketTick } from "../src/config/market.ts"
 import { alive, createBoard, type BoardState } from "../src/combat/board.ts"
 import type { Squad } from "../src/combat/types.ts"
 import { outcomeOf } from "../src/demo/settle.ts"
@@ -100,12 +100,12 @@ describe("P0-3 教學卡唔蓋全屏", () => {
 })
 
 describe("P0-4 市集白話行情", () => {
-  it("三檔建議：偏貴賣出／偏平買入／平價", () => {
-    expect(marketAdviceOf(MARKET_BASE_RATE * 1.5).tag).toBe("偏貴")
-    expect(marketAdviceOf(MARKET_BASE_RATE * 1.5).tip).toContain("賣出")
-    expect(marketAdviceOf(MARKET_BASE_RATE * 0.6).tag).toBe("偏平")
-    expect(marketAdviceOf(MARKET_BASE_RATE * 0.6).tip).toContain("買入")
-    expect(marketAdviceOf(MARKET_BASE_RATE).tag).toBe("平價")
+  it("三檔提示（書面語）：價高售出／價廉買入／照常按需", () => {
+    expect(marketBriefOf(MARKET_BASE_RATE * 1.5).label).toBe("價高")
+    expect(marketBriefOf(MARKET_BASE_RATE * 1.5).note).toContain("售出")
+    expect(marketBriefOf(MARKET_BASE_RATE * 0.6).label).toBe("價廉")
+    expect(marketBriefOf(MARKET_BASE_RATE * 0.6).note).toContain("買入")
+    expect(marketBriefOf(MARKET_BASE_RATE).label).toBe("照常")
   })
 
   it("有效匯率夾折耗後仍可判方向（Lv.1 vs Lv.15）", () => {
@@ -116,10 +116,10 @@ describe("P0-4 市集白話行情", () => {
   })
 
   it("市集面板有白話解說、付出→實得預覽與輪換倒數", () => {
-    expect(marketSource).toMatch(/market_advice/)
+    expect(marketSource).toMatch(/market_brief/)
     expect(marketSource).toMatch(/market_preview/)
-    expect(marketSource).toMatch(/偏貴/)
-    expect(marketSource).toMatch(/距下次輪換/)
+    expect(marketSource).toMatch(/market_rumor/)
+    expect(marketSource).toMatch(/距下次改價/)
     expect(marketSource).toMatch(/clockText/)
   })
 })

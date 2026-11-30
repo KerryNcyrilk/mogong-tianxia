@@ -89,19 +89,6 @@ export function quoteDir(rate: number): QuoteDir {
   return rate < MARKET_BASE_RATE ? "down" : "up"
 }
 
-/** P0 白話行情：rate＝換 1 單位要付幾多來源，愈高＝愈貴。 */
-export interface MarketAdvice {
-  tag: "偏貴" | "偏平" | "平價"
-  tip: string
-  tone: "sell" | "buy" | "hold"
-}
-
-export function marketAdviceOf(rate: number): MarketAdvice {
-  if (rate > MARKET_BASE_RATE * 1.05) return { tag: "偏貴", tip: "建議賣出換刀幣", tone: "sell" }
-  if (rate < MARKET_BASE_RATE * 0.95) return { tag: "偏平", tip: "建議買入囤貨", tone: "buy" }
-  return { tag: "平價", tip: "按需要兌換", tone: "hold" }
-}
-
 /** 目前行情時間格（15 分鐘一格），UI 見格變即重算。 */
 export function marketTick(now = Date.now()): number {
   return Math.floor(now / MARKET_TICK_MS)
@@ -183,4 +170,49 @@ export function exportQuoteBook(): Record<string, unknown> {
       rateLv15: effectiveRate(quote.resource, [quote], 15),
     })),
   }
+}
+
+/** 五資源全名（行情表與傳聞用，區別於簡稱）。 */
+export const MARKET_FULL: Readonly<Record<MarketKey, string>> = {
+  food: "糧食",
+  wood: "木材",
+  iron: "生鐵",
+  stone: "石料",
+  coin: "刀幣",
+}
+
+export type BriefTone = "sell" | "buy" | "hold"
+
+/** 行情提示（一律繁體書面語，不得用粵語口語或市井白話）。 */
+export interface MarketBrief {
+  tone: BriefTone
+  label: "價高" | "價廉" | "照常"
+  note: string
+}
+
+export function marketBriefOf(rate: number): MarketBrief {
+  if (rate > MARKET_BASE_RATE * 1.05) return { tone: "sell", label: "價高", note: "今日價高，宜趁高售出" }
+  if (rate < MARKET_BASE_RATE * 0.95) return { tone: "buy", label: "價廉", note: "今日價廉，宜買入囤積" }
+  return { tone: "hold", label: "照常", note: "照常，按需兌換" }
+}
+
+/**
+ * 焦點傳聞句（全書面語）：
+ * `殘垣取石：石料今日價廉，1.80 換 1，宜趁低買入囤積。`
+ */
+export function marketRumor(quote: MarketQuote, rate: number): string {
+  const brief = marketBriefOf(rate)
+  const tail = brief.tone === "buy" ? "宜趁低買入囤積" : brief.tone === "sell" ? "宜趁高售出獲利" : "宜按需兌換"
+  return `${quote.title}：${MARKET_FULL[quote.resource]}今日${brief.label}，${rate.toFixed(2)} 換 1，${tail}。`
+}
+
+/**
+ * 自訂兌換量：只取正整數，並即時夾在持有量之內（上限保護）。
+ * 空白或非數字視為 0。
+ */
+export function clampAmount(raw: string | number, holding: number): number {
+  const cap = Math.max(0, Math.floor(holding))
+  const digits = typeof raw === "number" ? String(Math.max(0, Math.floor(raw))) : raw.replace(/[^0-9]/g, "")
+  const parsed = digits ? Number(digits) : 0
+  return Math.min(cap, Math.max(0, Math.floor(parsed)))
 }

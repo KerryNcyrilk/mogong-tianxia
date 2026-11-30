@@ -1,16 +1,17 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
 import {
-  MARKET_BASE_RATE,
+  MARKET_FULL,
   MARKET_KEYS,
   MARKET_LABEL,
   MARKET_MIN_AMOUNT,
   discountFactor,
   effectiveRate,
-  marketAdviceOf,
+  clampAmount,
+  marketBriefOf,
+  marketRumor,
   marketTick,
   nextQuoteAt,
-  quoteDir,
   rateText,
   rotateQuotes,
   tradePrestige,
@@ -20,7 +21,7 @@ import {
 } from "../../config/market.ts"
 import { capFor, facilityLevel } from "../../config/facilities.ts"
 
-const box: CSSProperties = {
+const frame: CSSProperties = {
   background: STYLE.panel,
   boxShadow: `inset 0 0 0 2px ${STYLE.border}, inset 0 0 0 3px ${STYLE.gold}`,
   padding: 12,
@@ -33,27 +34,41 @@ const btn: CSSProperties = {
   fontFamily: STYLE.fontTitle,
   fontSize: 12,
   lineHeight: 1.2,
-  padding: "5px 8px",
+  padding: "9px 12px",
+  cursor: "pointer",
+}
+
+const field: CSSProperties = {
+  background: STYLE.border,
+  color: STYLE.text,
+  border: `1px solid ${STYLE.gold}`,
+  fontFamily: STYLE.fontTitle,
+  fontSize: 12,
+  lineHeight: 1.2,
+  padding: "9px 8px",
   cursor: "pointer",
 }
 
 const QUICK = [100, 500, 1000, 5000]
 
-/** 白話行情：純邏輯住 `config/market.ts`，此處只配主題色。 */
-function adviceOf(rate: number): { tag: string; tip: string; color: string } {
-  const advice = marketAdviceOf(rate)
-  return { ...advice, color: advice.tone === "sell" ? STYLE.cinnabar : advice.tone === "buy" ? STYLE.complete : STYLE.textMuted }
+function fmt(value: number): string {
+  return Math.max(0, Math.floor(value)).toLocaleString("en-US")
 }
 
+/** 改價倒數：MM:SS。 */
 function clockText(seconds: number): string {
   const m = Math.floor(seconds / 60)
   const s = seconds % 60
   return `${m}:${String(s).padStart(2, "0")}`
 }
 
+function toneColor(tone: "sell" | "buy" | "hold"): string {
+  return tone === "sell" ? STYLE.cinnabar : tone === "buy" ? STYLE.complete : STYLE.textMuted
+}
+
 /**
- * WP-21 市集（2:1 動態行情）：五類資源互兌，行情 15 分鐘輪換，
- * 市集等級按比例減折耗（Lv.15 封頂 65%），每次交易小額加聲望。
+ * WP-33 市集（按參考圖重設）：木框山水橫幅、左欄行情快報（傳聞條＋五資源行情表）、
+ * 右欄兌換（快捷＋自訂量＋深底金框預覽）、底欄持倉；全繁體書面語。
  */
 export function MarketPanel({
   levels,
@@ -88,69 +103,141 @@ export function MarketPanel({
   const factor = discountFactor(level)
   const rate = effectiveRate(to, quotes, level)
   const receive = tradeReceive(amount, rate)
-  const holding = resources[from] ?? 0
+  const holding = Math.max(0, Math.floor(resources[from] ?? 0))
   const second = Math.max(0, Math.ceil((nextQuoteAt(now) - now) / 1000))
+  const focus = quotes[0]
+  const focusRate = focus ? effectiveRate(focus.resource, quotes, level) : rate
 
   function flip() {
     setFrom(to)
     setTo(from)
   }
 
+  /** 自訂量：只收正整數，即時夾在持有量之內（上限保護）。 */
+  function setCustom(raw: string) {
+    setAmount(clampAmount(raw, holding))
+  }
+
+  const canTrade = !locked && from !== to && amount >= MARKET_MIN_AMOUNT && receive > 0 && holding >= amount
+
   return (
     <div
       data-ui-id="market_panel"
-      style={{ width: 720, maxWidth: "100%", maxHeight: "100%", overflow: "auto", ...box, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
+      style={{ width: 720, maxWidth: "100%", maxHeight: "100%", overflow: "auto", ...frame, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
-        <p style={{ margin: 0, fontSize: 16, color: STYLE.gold }}>
-          市集　Lv.{level}
-          <span style={{ color: STYLE.textMuted, fontSize: 12 }}>
-            　基準 {MARKET_BASE_RATE}:1　折耗 {(factor * 100).toFixed(1)}%（Lv.15 封頂 65%）
+      {/* 木框山水橫幅 */}
+      <header
+        data-ui-id="market_header"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          padding: "8px 10px",
+          marginBottom: 8,
+          boxShadow: `inset 0 0 0 2px ${STYLE.gold}, inset 0 0 0 4px ${STYLE.border}, inset 0 -3px 0 0 ${STYLE.border}`,
+          backgroundImage: [
+            `radial-gradient(120px 56px at 18% 132%, ${STYLE.grass} 0%, ${STYLE.grass} 62%, ${STYLE.panel} 63%)`,
+            `radial-gradient(160px 72px at 64% 138%, ${STYLE.building} 0%, ${STYLE.building} 58%, ${STYLE.panel} 59%)`,
+            `linear-gradient(180deg, ${STYLE.panelRaise} 0%, ${STYLE.panel} 68%, ${STYLE.border} 100%)`,
+          ].join(", "),
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span
+            data-ui-id="market_plate"
+            style={{
+              background: STYLE.border,
+              color: STYLE.gold,
+              border: `2px solid ${STYLE.gold}`,
+              padding: "3px 12px",
+              fontSize: 16,
+              letterSpacing: 2,
+            }}
+          >
+            市集
           </span>
-        </p>
-        <div style={{ display: "flex", gap: 6 }}>
-          <button type="button" style={btn} onClick={onUpgrade} disabled={level >= cap}>
-            {level >= cap ? `已達上限 Lv.${cap}` : `升級市集`}
-          </button>
-          <button type="button" onClick={onClose} style={btn}>關閉</button>
+          <span style={{ color: STYLE.text, fontFamily: STYLE.fontValue, fontSize: 13 }}>Lv.{level}</span>
+          <span style={{ color: STYLE.textMuted, fontSize: 11 }}>
+            折耗已減 {(100 - factor * 100).toFixed(1)}%（Lv.15 封頂 65%）
+          </span>
         </div>
-      </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" data-ui-id="market_upgrade" style={btn} onClick={onUpgrade} disabled={level >= cap}>
+            {level >= cap ? `已達上限 Lv.${cap}` : "升級市集"}
+          </button>
+          <button type="button" data-ui-id="market_close" style={btn} onClick={onClose}>
+            關閉
+          </button>
+        </div>
+      </header>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        <section data-ui-id="market_quotes" style={{ ...box, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, padding: 8 }}>
-          <p style={{ margin: "0 0 6px", color: STYLE.gold }}>
-            行情快報（{quotes.length} 條）　<span style={{ color: STYLE.textMuted }}>距下次輪換 {clockText(second)}</span>
+        {/* 左欄：行情快報 */}
+        <section data-ui-id="market_brief" style={{ ...frame, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, padding: 10 }}>
+          <p style={{ margin: "0 0 8px", display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+            <span style={{ color: STYLE.gold, fontSize: 14 }}>行情快報</span>
+            <span data-ui-id="market_next_tick" style={{ color: STYLE.textMuted, fontSize: 11, fontFamily: STYLE.fontValue }}>
+              距下次改價 {clockText(second)}
+            </span>
           </p>
-          {quotes.map((quote) => {
-            const dir = quoteDir(quote.rate)
-            const current = effectiveRate(quote.resource, quotes, level)
-            const advice = adviceOf(current)
-            return (
-              <div key={quote.id} style={{ display: "flex", justifyContent: "space-between", gap: 6, padding: "3px 0" }}>
-                <span>
-                  <span style={{ color: dir === "down" ? STYLE.complete : STYLE.cinnabar }}>{dir === "down" ? "↓" : "↑"}</span>
-                  {" "}{quote.title}
-                </span>
-                <span style={{ color: STYLE.textMuted }}>
-                  {MARKET_LABEL[quote.resource]} {rateText(quote.rate)}　現價 {rateText(current)}
-                  {"　"}<span style={{ color: advice.color }}>{advice.tag}·{advice.tip}</span>
-                </span>
-              </div>
-            )
-          })}
-          <div data-ui-id="market_advice" style={{ marginTop: 6, paddingTop: 6, borderTop: `1px solid ${STYLE.border}`, color: STYLE.textMuted }}>
-            <p style={{ margin: "0 0 3px", color: STYLE.gold }}>白話行情（五類資源）</p>
+
+          {focus ? (
+            <p
+              data-ui-id="market_rumor"
+              style={{
+                margin: "0 0 8px",
+                padding: "7px 9px",
+                background: STYLE.panelRaise,
+                boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                color: STYLE.gold,
+                lineHeight: 1.5,
+              }}
+            >
+              {marketRumor(focus, focusRate)}
+            </p>
+          ) : null}
+
+          <div data-ui-id="market_table">
             {MARKET_KEYS.map((key) => {
               const current = effectiveRate(key, quotes, level)
-              const advice = adviceOf(current)
+              const brief = marketBriefOf(current)
+              const hot = quotes.some((quote) => quote.resource === key)
               return (
-                <p key={key} style={{ margin: "1px 0", fontSize: 12 }}>
-                  {MARKET_LABEL[key]}　{rateText(current)}　<span style={{ color: advice.color }}>{advice.tag}</span>　{advice.tip}
-                </p>
+                <div
+                  key={key}
+                  data-ui-id={`market_row_${key}`}
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "52px 1fr 78px",
+                    alignItems: "baseline",
+                    gap: 6,
+                    padding: "4px 0",
+                    borderBottom: `1px solid ${STYLE.border}`,
+                  }}
+                >
+                  <span style={{ color: hot ? STYLE.gold : STYLE.text, fontWeight: hot ? 700 : 400 }}>
+                    {MARKET_FULL[key]}
+                  </span>
+                  <span style={{ color: toneColor(brief.tone), fontWeight: hot ? 700 : 400 }}>{brief.note}</span>
+                  <span
+                    style={{
+                      textAlign: "right",
+                      fontFamily: STYLE.fontValue,
+                      color: hot ? toneColor(brief.tone) : STYLE.textMuted,
+                      fontWeight: hot ? 700 : 400,
+                    }}
+                  >
+                    {rateText(current)}
+                  </span>
+                </div>
               )
             })}
-            <p style={{ margin: "3px 0 0", fontSize: 11 }}>箭嘴 ↑＝偏貴（宜賣）、↓＝偏平（宜買）；匯率＝「用幾多來源換 1 單位目標」。</p>
           </div>
+
+          <p style={{ margin: "6px 0 0", color: STYLE.textMuted, fontSize: 11 }}>
+            比率＝付出多少來源換入 1 單位；粗體為本輪異動項。每 15 分鐘改價 1–2 條。
+          </p>
           {dev ? (
             <button type="button" data-ui-id="market_refresh" style={{ ...btn, marginTop: 6 }} onClick={onRefreshQuotes}>
               立即刷新行情（測試）
@@ -158,71 +245,129 @@ export function MarketPanel({
           ) : null}
         </section>
 
-        <section data-ui-id="market_trade" style={{ ...box, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, padding: 8 }}>
-          <p style={{ margin: "0 0 6px", color: STYLE.gold }}>兌換</p>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-            <span>付出</span>
-            <select value={from} onChange={(event) => setFrom(event.target.value as MarketKey)} style={btn}>
+        {/* 右欄：兌換 */}
+        <section data-ui-id="market_trade" style={{ ...frame, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, padding: 10 }}>
+          <p style={{ margin: "0 0 8px", color: STYLE.gold, fontSize: 14 }}>兌換</p>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+            <span style={{ color: STYLE.textMuted }}>付出</span>
+            <select
+              data-ui-id="market_from"
+              value={from}
+              onChange={(event) => setFrom(event.target.value as MarketKey)}
+              style={{ ...field, flex: 1, minWidth: 0 }}
+            >
               {MARKET_KEYS.map((key) => <option key={key} value={key}>{MARKET_LABEL[key]}</option>)}
             </select>
-            <span>→ 收到</span>
-            <select value={to} onChange={(event) => setTo(event.target.value as MarketKey)} style={btn}>
+            <button type="button" data-ui-id="market_swap" style={btn} onClick={flip} title="對調付出與收到">
+              換
+            </button>
+            <span style={{ color: STYLE.textMuted }}>收到</span>
+            <select
+              data-ui-id="market_to"
+              value={to}
+              onChange={(event) => setTo(event.target.value as MarketKey)}
+              style={{ ...field, flex: 1, minWidth: 0 }}
+            >
               {MARKET_KEYS.map((key) => <option key={key} value={key}>{MARKET_LABEL[key]}</option>)}
             </select>
-            <button type="button" style={btn} onClick={flip} title="對調">⇄</button>
           </div>
 
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
             {QUICK.map((value) => (
-              <button type="button" key={value} style={btn} onClick={() => setAmount(value)}>{value}</button>
+              <button
+                type="button"
+                key={value}
+                data-ui-id={`market_quick_${value}`}
+                style={btn}
+                onClick={() => setAmount(Math.min(holding, value))}
+              >
+                {value}
+              </button>
             ))}
-            <button type="button" style={btn} onClick={() => setAmount(Math.max(MARKET_MIN_AMOUNT, Math.floor(holding)))}>全部</button>
+            <button type="button" data-ui-id="market_quick_all" style={btn} onClick={() => setAmount(holding)}>
+              全部
+            </button>
           </div>
 
-          <p style={{ margin: "0 0 6px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+            <span style={{ color: STYLE.textMuted, whiteSpace: "nowrap" }}>自訂兌換量</span>
             <input
-              data-ui-id="market_amount"
-              type="number"
-              value={amount}
-              min={MARKET_MIN_AMOUNT}
-              onChange={(event) => setAmount(Math.max(0, Math.floor(Number(event.target.value) || 0)))}
-              style={{ width: 110, background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, padding: 3 }}
+              data-ui-id="market_custom"
+              type="text"
+              inputMode="numeric"
+              value={String(amount)}
+              onChange={(event) => setCustom(event.target.value)}
+              style={{ ...field, width: 92, textAlign: "right", fontFamily: STYLE.fontValue, cursor: "text" }}
             />
-            {" "}{MARKET_LABEL[from]}（持有 {Math.floor(holding)}）
-          </p>
+            <span style={{ color: STYLE.textMuted, fontSize: 11 }}>上限 {fmt(holding)}</span>
+          </div>
 
-          <p data-ui-id="market_rate" style={{ margin: "0 0 4px", color: STYLE.gold }}>
-            匯率 {rateText(rate)}　可換 {receive} {MARKET_LABEL[to]}　聲望 +{tradePrestige(amount)}
-          </p>
-          <p data-ui-id="market_preview" style={{ margin: "0 0 6px", color: STYLE.text }}>
-            付出 <span style={{ fontFamily: STYLE.fontValue }}>{Math.max(0, Math.floor(amount))}</span> {MARKET_LABEL[from]} → 實得{" "}
-            <span style={{ fontFamily: STYLE.fontValue }}>{receive}</span> {MARKET_LABEL[to]}
-            <br />
-            <span style={{ color: STYLE.textMuted }}>
-              市集 Lv.{level}：折耗已減至 {(factor * 100).toFixed(1)}%（相對基準 2:1，省 {(100 - factor * 100).toFixed(1)}%）；距行情輪換 {clockText(second)}
-            </span>
-          </p>
+          <div
+            data-ui-id="market_preview"
+            style={{
+              background: STYLE.border,
+              boxShadow: `inset 0 0 0 2px ${STYLE.gold}`,
+              padding: "10px 8px",
+              marginBottom: 8,
+              textAlign: "center",
+              lineHeight: 1.7,
+            }}
+          >
+            <p style={{ margin: 0, color: STYLE.textMuted, fontSize: 11 }}>
+              持有 <span style={{ color: STYLE.text, fontFamily: STYLE.fontValue }}>{fmt(holding)}</span> {MARKET_FULL[from]}
+            </p>
+            <p style={{ margin: "4px 0 0", color: STYLE.text }}>
+              付出 <span style={{ color: STYLE.gold, fontFamily: STYLE.fontValue }}>{fmt(amount)}</span> {MARKET_FULL[from]}
+              {" → "}實得 <span style={{ color: STYLE.gold, fontFamily: STYLE.fontValue }}>{fmt(receive)}</span> {MARKET_FULL[to]}
+              <span style={{ color: STYLE.textMuted }}>　聲望 +{tradePrestige(amount)}</span>
+            </p>
+          </div>
 
           <button
             type="button"
             data-ui-id="market_confirm"
-            style={{ ...btn, borderColor: STYLE.gold }}
-            disabled={locked || from === to || amount < MARKET_MIN_AMOUNT || receive <= 0 || holding < amount}
+            style={{
+              ...btn,
+              width: "100%",
+              background: STYLE.gold,
+              color: STYLE.border,
+              border: `1px solid ${STYLE.complete}`,
+              fontSize: 14,
+              fontWeight: 700,
+              cursor: canTrade ? "pointer" : "not-allowed",
+            }}
+            disabled={!canTrade}
             onClick={() => onTrade(from, to, amount)}
           >
             確認兌換
           </button>
-          {locked ? <span style={{ color: STYLE.textMuted }}>　需官府 Lv.2 解鎖市集</span> : null}
-          {from === to ? <span style={{ color: STYLE.textMuted }}>　同一種資源唔可以互兌</span> : null}
-          {holding < amount ? <span style={{ color: STYLE.cinnabar }}>　{ MARKET_LABEL[from] }不足</span> : null}
+          <p style={{ margin: "6px 0 0", color: STYLE.textMuted, fontSize: 11 }}>
+            匯率 {rateText(rate)}
+            {locked ? "　需官府 Lv.2 解鎖市集" : ""}
+            {!locked && from === to ? "　同一資源不可互兌" : ""}
+            {!locked && from !== to && holding < amount ? `　${MARKET_FULL[from]}不足` : ""}
+            {!locked && from !== to && amount > 0 && amount < MARKET_MIN_AMOUNT ? `　最少兌換 ${MARKET_MIN_AMOUNT}` : ""}
+          </p>
         </section>
       </div>
 
-      <p style={{ margin: "8px 0 0", color: STYLE.textMuted }}>
-        持倉：{MARKET_KEYS.map((key) => `${MARKET_LABEL[key]} ${Math.floor(resources[key] ?? 0)}`).join("　")}
+      {/* 底欄：持倉總覽 */}
+      <p
+        data-ui-id="market_holdings"
+        style={{
+          margin: "8px 0 0",
+          padding: "7px 10px",
+          background: STYLE.panelRaise,
+          boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+          textAlign: "center",
+          color: STYLE.textMuted,
+        }}
+      >
+        持倉：{MARKET_KEYS.map((key) => `${MARKET_LABEL[key]} ${fmt(resources[key] ?? 0)}`).join("　")}
       </p>
-      <p style={{ margin: "4px 0 0", color: STYLE.textMuted }}>
-        行情每 15 分鐘輪換 1–2 條，只影響被點名嘅資源；未上榜資源照基準 2:1 再減折耗。兌換只影響你手上嘅來源資源，實得按向下取整。
+      <p style={{ margin: "6px 0 0", color: STYLE.textMuted, fontSize: 11 }}>
+        行情每 15 分鐘輪換 1–2 條，只影響被點名資源；未上榜資源照基準 2:1 再減折耗。實得按向下取整，每次交易最少 10 單位。
       </p>
     </div>
   )
