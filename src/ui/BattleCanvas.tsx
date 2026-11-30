@@ -1,4 +1,5 @@
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture, TilingSprite } from "pixi.js"
+import { addTickerSafe, removeTickerSafe } from "./battle/tickerGuard.ts"
 import { useEffect, useRef, useState } from "react"
 import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprites, combatSpriteSlots, fieldSprites, foeSprites, overlaySprites, type FieldId } from "../art/manifest.ts"
 import { isAlive } from "../combat/battle.ts"
@@ -66,6 +67,13 @@ export function BattleCanvas({
 }: BattleCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const appRef = useRef<Application | null>(null)
+  /**
+   * P0-TICKER-NULL：PixiJS 的 `app.destroy()` 會把 `app.ticker` 直接設成 `null`。
+   * 結算切換時兩個 effect 的 cleanup 順序係「先 destroy、後 ticker.remove」，
+   * 後者對 `null` 取 `.remove` 就拋 `TypeError: can't access property "remove", e.ticker is null`。
+   * 用旗標記低「已 destroy」，ticker 側一律先查再動，杜絕同類連鎖。
+   */
+  const destroyedRef = useRef(false)
   const texturesRef = useRef<Map<string, Texture>>(new Map())
   // WP-26B：每個部隊一個圖層容器，震動只位移該層，不動選格／地貌。
   const layersRef = useRef<Map<string, Container>>(new Map())
@@ -82,10 +90,13 @@ export function BattleCanvas({
     if (!host) return
     let cancelled = false
     let initialized = false
+    destroyedRef.current = false
     const app = new Application()
     const release = () => {
       if (!initialized) return
       initialized = false
+      // P0-TICKER-NULL：先立旗標，令所有 ticker 相關 cleanup 知難而退，再 destroy。
+      destroyedRef.current = true
       try {
         app.destroy(true)
       } catch {
@@ -156,6 +167,8 @@ export function BattleCanvas({
     if (!app) return
 
     const tick = () => {
+      // P0-TICKER-NULL：destroy 之後 ticker 可能仲有一格殘留回呼，一律即刻收手。
+      if (destroyedRef.current || !appRef.current) return
       const now = performance.now()
       const events = vfxRef.current
 
@@ -291,9 +304,13 @@ export function BattleCanvas({
       }
     }
 
-    app.ticker.add(tick)
+    // P0-TICKER-NULL：add 亦要防 ticker 已被 destroy 清空（Strict Mode 重掛競態）。
+    if (!addTickerSafe(app.ticker, tick)) return
     return () => {
-      app.ticker.remove(tick)
+      // P0-TICKER-NULL：卸載順序係「init cleanup 先 destroy、本 cleanup 後執行」，
+      // 此時 app.ticker 已係 null，故先查旗標、再 try 兜底，絕不讓 TypeError 冒出去。
+      if (destroyedRef.current) return
+      removeTickerSafe(app.ticker, tick)
     }
   }, [ready, field])
 

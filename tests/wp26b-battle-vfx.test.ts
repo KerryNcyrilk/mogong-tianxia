@@ -194,7 +194,9 @@ describe("WP-26B 接線：手動與託管共用、畫布不吃 console.log", () 
   })
 
   test("BattleCanvas 有 ticker 消費 shake／flash／飄字，且每幀歸位", () => {
-    expect(canvas).toContain("app.ticker.add(tick)")
+    // P0-TICKER-NULL：ticker 掛載改經 tickerGuard 安全封裝（ticker 可被 destroy 清成 null）。
+    expect(canvas).toContain("addTickerSafe(app.ticker, tick)")
+    expect(canvas).toContain("removeTickerSafe(app.ticker, tick)")
     expect(canvas).toContain("shakeOffset(event, now)")
     expect(canvas).toContain("flashAlpha(event, now)")
     expect(canvas).toContain("node.position.set(px, baseY + floatY(event, now))")
