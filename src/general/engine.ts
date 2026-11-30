@@ -200,7 +200,8 @@ export function refreshTavern(state: RosterState, config: GeneralConfig, now = D
     }
     offers.push(pick)
   }
-  next.tavern = { day, offers }
+  // WP-35A：只換候選，保留免費冷卻／付費次數／保底計數。
+  next.tavern = { ...next.tavern, day, offers }
   return next
 }
 
@@ -462,6 +463,10 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     tavern: {
       day: asString(tavern?.day) ?? merged.tavern.day,
       offers: Array.isArray(tavern?.offers) ? (tavern?.offers as string[]).filter((item) => typeof item === "string") : merged.tavern.offers,
+      // WP-35A：舊存檔無此三欄 → 0（即「可免費尋訪／未計過付費／未累計保底」）。
+      nextFreeAt: typeof tavern?.nextFreeAt === "number" && Number.isFinite(tavern.nextFreeAt) ? tavern.nextFreeAt : 0,
+      paid: typeof tavern?.paid === "number" && Number.isFinite(tavern.paid) ? tavern.paid : 0,
+      pity: typeof tavern?.pity === "number" && Number.isFinite(tavern.pity) ? tavern.pity : 0,
     },
     troops,
     formation,

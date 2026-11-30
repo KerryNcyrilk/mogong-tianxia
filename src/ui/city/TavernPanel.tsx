@@ -8,6 +8,7 @@ import { stats2009, type GeneralTier } from "../../config/generals2009.ts"
 import { FEAST_COIN, TAVERN_LEVEL_REQUIRED, hireRoom, oddsFor, spiritMax, spiritOf } from "../../general/camp.ts"
 import { GENERALS75, TIER75_META, TIERS75, general75Of, pool75ForTavern, stats75Of } from "../../config/generals75.ts"
 import { recruited75, recruited75Count } from "../../general/tavern75.ts"
+import { TAVERN_PITY, formatCooldown, freeRemainMs, pityRemain } from "../../general/tavernRefresh.ts"
 
 const box: CSSProperties = {
   background: STYLE.panel,
@@ -49,6 +50,7 @@ export function TavernPanel({
   wallet,
   rank,
   tavernLevel,
+  now,
   onClose,
   onRefresh,
   onRefreshPaid,
@@ -61,6 +63,8 @@ export function TavernPanel({
   wallet: { coin: number; jade: number }
   rank: number
   tavernLevel: number
+  /** WP-35A：當前時間戳（免費尋訪倒數用）。 */
+  now: number
   onClose: () => void
   onRefresh: () => void
   onRefreshPaid: () => void
@@ -71,6 +75,7 @@ export function TavernPanel({
   const [selected, setSelected] = useState<string | null>(null)
   const room = hireRoom(roster, rank)
   const odds = oddsFor(tavernLevel)
+  const freeRemain = freeRemainMs(roster, now)
   const locked = tavernLevel < TAVERN_LEVEL_REQUIRED
   const owned = roster.generals
   const picked = owned.find((item) => item.id === selected) ?? owned[0] ?? null
@@ -97,14 +102,28 @@ export function TavernPanel({
         {TIER_ORDER.map((tier) => `${TIER_LABEL[tier]} ${odds[tier]}%`).join("　")}
       </p>
 
-      <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap" }}>
-        <button type="button" onClick={onRefresh} disabled={locked} style={{ ...btn, background: locked ? STYLE.panel : STYLE.gold, color: locked ? STYLE.textMuted : STYLE.border }}>
-          免費尋訪（4 小時一次）
+      <div style={{ display: "flex", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>
+        <button
+          type="button"
+          data-ui-id="tavern_free"
+          onClick={onRefresh}
+          disabled={locked || freeRemain > 0}
+          style={{
+            ...btn,
+            background: locked || freeRemain > 0 ? STYLE.panel : STYLE.gold,
+            color: locked || freeRemain > 0 ? STYLE.textMuted : STYLE.border,
+            fontFamily: STYLE.fontValue,
+          }}
+        >
+          {freeRemain > 0 ? `下次免費尋訪 ${formatCooldown(freeRemain)}` : "免費尋訪（4 小時一次）"}
         </button>
-        <button type="button" onClick={onRefreshPaid} disabled={locked} style={btn}>
+        <button type="button" data-ui-id="tavern_paid" onClick={onRefreshPaid} disabled={locked} style={btn}>
           花刀幣即刷（{config.tavern.cost.coin} 幣）
         </button>
       </div>
+      <p data-ui-id="tavern_pity" style={{ margin: "0 0 8px", color: STYLE.textMuted, fontFamily: STYLE.fontValue, fontSize: 11 }}>
+        付費已刷 {roster.tavern.paid ?? 0} 次 · 保底：再刷 {pityRemain(roster)} 次必得紅將以上（每 {TAVERN_PITY} 刷）
+      </p>
 
       <div style={{ ...box, background: STYLE.panelRaise, marginBottom: 8 }}>
         <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>今日候選 {roster.tavern.offers.length} 人</p>
