@@ -136,7 +136,7 @@ describe("P0-5 官府本級→下級上限對照", () => {
     expect(upgradeSource).toMatch(/upgrade_gov_caps/)
     expect(upgradeSource).toMatch(/capTiersOf/)
     expect(upgradeSource).toMatch(/民居／徵兵營/)
-    expect(upgradeSource).toMatch(/下級解鎖/)
+    expect(upgradeSource).toMatch(/升級後將解鎖/)
   })
 })
 

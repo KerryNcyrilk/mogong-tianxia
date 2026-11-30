@@ -252,56 +252,100 @@ export function BottomBar({
           boxShadow: `inset 1px 0 0 ${STYLE.border}`,
         }}
       >
-        {queueSlots.slice(0, 3).map((slot, index) => (
-          <div
-            key={slot.id}
-            data-ui-id={slot.id}
-            data-queue-status={slot.seconds === 0 && slot.status === "building" ? "complete" : slot.status}
-            role={slot.status === "queued" ? "button" : undefined}
-            aria-label={slot.status === "queued" ? `${slot.name} 待建隊列` : undefined}
-            onClick={() => {
-              if (slot.status === "queued") onAction("MOCK_待建")
-            }}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              cursor: slot.status === "queued" ? "pointer" : "default",
-              gap: Math.max(3, Math.round(5 * scale)),
-              paddingLeft: Math.max(5, Math.round(7 * scale)),
-              paddingRight: Math.max(4, Math.round(6 * scale)),
-              boxShadow: index > 0 ? `inset 0 1px 0 ${STYLE.border}` : "none",
-              overflow: "hidden",
-            }}
-          >
-            <span style={{ width: Math.max(3, Math.round(4 * scale)), alignSelf: "stretch", background: barColor(slot), flex: "0 0 auto" }} />
-            <span
+        {queueSlots.slice(0, 3).map((slot) => {
+          const status = slot.seconds === 0 && slot.status === "building" ? "complete" : slot.status
+          const fraction =
+            typeof slot.fraction === "number"
+              ? Math.max(0, Math.min(1, slot.fraction))
+              : slot.total && slot.total > 0
+                ? Math.max(0, Math.min(1, 1 - slot.seconds / slot.total))
+                : slot.status === "queued"
+                  ? 0
+                  : null
+          return (
+            <div
+              key={slot.id}
+              data-ui-id={slot.id}
+              data-queue-status={status}
+              role={slot.status === "queued" ? "button" : undefined}
+              aria-label={slot.status === "queued" ? `${slot.name} 待建隊列` : undefined}
               title={queueTitle(slot)}
+              onClick={() => {
+                if (slot.status === "queued") onAction("MOCK_待建")
+              }}
               style={{
-                flex: 1,
-                minWidth: 0,
+                display: "flex",
+                alignItems: "center",
+                cursor: slot.status === "queued" ? "pointer" : "default",
+                gap: Math.max(3, Math.round(4 * scale)),
+                margin: `${Math.max(1, Math.round(1.5 * scale))}px ${Math.max(2, Math.round(3 * scale))}px`,
+                paddingLeft: Math.max(3, Math.round(4 * scale)),
+                paddingRight: Math.max(4, Math.round(6 * scale)),
+                borderRadius: Math.max(2, Math.round(3 * scale)),
+                background: slot.status === "queued" ? STYLE.panel : STYLE.panelRaise,
+                boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
                 overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                fontFamily: STYLE.fontTitle,
-                fontSize: Math.max(10, Math.round(11 * scale)),
-                color: slot.status === "queued" ? STYLE.textMuted : STYLE.text,
+                minHeight: 0,
               }}
             >
-              {queueTitle(slot)}
-            </span>
-            <span
-              style={{
-                fontFamily: STYLE.fontValue,
-                fontSize: Math.max(10, Math.round(10 * scale)),
-                fontVariantNumeric: "tabular-nums",
-                color: slot.status === "queued" ? STYLE.textMuted : STYLE.text,
-                flex: "0 0 auto",
-              }}
-            >
-              {slot.status === "queued" ? "待建" : formatHMS(slot.seconds)}
-            </span>
-          </div>
-        ))}
+              <span
+                style={{
+                  width: Math.max(3, Math.round(4 * scale)),
+                  alignSelf: "stretch",
+                  margin: `${Math.max(2, Math.round(3 * scale))}px 0`,
+                  borderRadius: Math.max(1, Math.round(2 * scale)),
+                  background: barColor(slot),
+                  flex: "0 0 auto",
+                }}
+              />
+              <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: Math.max(1, Math.round(2 * scale)), justifyContent: "center" }}>
+                <div style={{ display: "flex", alignItems: "baseline", gap: Math.max(2, Math.round(3 * scale)), minWidth: 0 }}>
+                  <span
+                    style={{
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                      fontFamily: STYLE.fontTitle,
+                      fontSize: Math.max(10, Math.round(11 * scale)),
+                      lineHeight: 1.1,
+                      color: slot.status === "queued" ? STYLE.textMuted : STYLE.text,
+                    }}
+                  >
+                    {slot.name}
+                  </span>
+                  <span
+                    style={{
+                      flex: "0 0 auto",
+                      fontFamily: STYLE.fontValue,
+                      fontSize: Math.max(9, Math.round(9 * scale)),
+                      lineHeight: 1.1,
+                      color: slot.status === "queued" ? STYLE.textMuted : STYLE.complete,
+                    }}
+                  >
+                    {slot.level}級
+                  </span>
+                </div>
+                <span style={{ display: "block", height: Math.max(2, Math.round(3 * scale)), background: STYLE.border, borderRadius: 1 }}>
+                  {fraction !== null ? (
+                    <span style={{ display: "block", height: "100%", width: `${Math.round(fraction * 100)}%`, background: barColor(slot), borderRadius: 1 }} />
+                  ) : null}
+                </span>
+              </div>
+              <span
+                style={{
+                  fontFamily: STYLE.fontValue,
+                  fontSize: Math.max(9, Math.round(10 * scale)),
+                  fontVariantNumeric: "tabular-nums",
+                  color: slot.status === "queued" ? STYLE.textMuted : STYLE.building,
+                  flex: "0 0 auto",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {slot.status === "queued" ? "排隊中" : formatHMS(slot.seconds)}
+              </span>
+            </div>
+          )
+        })}
       </div>
     </div>
   )

@@ -140,59 +140,74 @@ export function UpgradeDialog({
           </p>
         ) : null}
         {facility?.id === "gov" ? (
-          <div
-            data-ui-id="upgrade_gov_caps"
-            style={{ marginTop: Math.round(10 * scale), padding: "8px 10px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}`, color: STYLE.text }}
-          >
-            {(() => {
-              const nowTiers = capTiersOf(gov)
-              const nextGov = Math.min(next, capFor("gov", gov))
-              const nextTiers = capTiersOf(nextGov)
-              const houseLevel = facilityLevel(internal.levels, "house")
-              const popNow = popCapacity(gov, houseLevel)
-              const popNext = popCapacity(nextGov, houseLevel)
-              const maxOther = Math.max(nowTiers.resource, nowTiers.population, nowTiers.military, nowTiers.special)
-              const unlocked = FACILITIES.filter((item) => item.unlockGov === nextGov).map((item) => item.label)
-              const cells = [
-                { id: "gov_cap_resource", label: "資源（林／礦／農／石）", a: nowTiers.resource, b: nextTiers.resource },
+          (() => {
+            const nowTiers = capTiersOf(gov)
+            const nextGov = Math.min(next, capFor("gov", gov))
+            const nextTiers = capTiersOf(nextGov)
+            const houseLevel = facilityLevel(internal.levels, "house")
+            const popNow = popCapacity(gov, houseLevel)
+            const popNext = popCapacity(nextGov, houseLevel)
+            const maxOther = Math.max(nowTiers.resource, nowTiers.population, nowTiers.military, nowTiers.special)
+            const unlocked = FACILITIES.filter((item) => item.unlockGov === nextGov).map((item) => item.label)
+            const capRows: { id: string; label: string; a: number; b: number }[][] = [
+              [
+                { id: "gov_cap_resource", label: "資源", a: nowTiers.resource, b: nextTiers.resource },
                 { id: "gov_cap_pop", label: "民居／徵兵營", a: nowTiers.population, b: nextTiers.population },
+              ],
+              [
                 { id: "gov_cap_military", label: "軍事／城牆", a: nowTiers.military, b: nextTiers.military },
                 { id: "gov_cap_special", label: "市集等", a: nowTiers.special, b: nextTiers.special },
-              ]
-              return (
-                <>
-                  <div data-ui-id="gov_pop_big" style={{ textAlign: "center", marginBottom: Math.round(6 * scale) }}>
-                    <div style={{ color: STYLE.gold, fontSize: Math.round(22 * scale), letterSpacing: 2 }}>
-                      人口上限 {popNow.toLocaleString()} → {popNext.toLocaleString()}
-                    </div>
-                    <div style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.textMuted }}>
-                      +{150}／級（另由民居等級續加）
-                    </div>
+              ],
+            ]
+            return (
+              <div data-ui-id="upgrade_gov_caps" style={{ marginTop: Math.round(4 * scale), color: STYLE.text }}>
+                <div data-ui-id="gov_pop_big" style={{ textAlign: "center" }}>
+                  <div style={{ fontSize: Math.round(11 * scale), color: STYLE.textMuted, letterSpacing: 4, lineHeight: 1.6 }}>人口上限</div>
+                  <div style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(27 * scale), color: STYLE.gold, lineHeight: 1.15, letterSpacing: 1 }}>
+                    +{150}／級
                   </div>
-                  <p data-ui-id="gov_cap_note" style={{ margin: "2px 0", fontSize: Math.round(11 * scale), color: STYLE.text }}>
-                    本級可將其他建築升至 Lv.{maxOther} 級
-                  </p>
-                  <p data-ui-id="gov_unlock_note" style={{ margin: "2px 0 6px", fontSize: Math.round(11 * scale), color: STYLE.textMuted }}>
-                    下級解鎖（升級後將解鎖）：{unlocked.length > 0 ? unlocked.join("、") : "無新增建築（上限續升）"}
-                  </p>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
-                    {cells.map((cell) => (
+                  <div data-ui-id="gov_pop_now" style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(10 * scale), color: STYLE.textMuted, lineHeight: 1.7 }}>
+                    現 {popNow.toLocaleString()} → {popNext.toLocaleString()}
+                  </div>
+                </div>
+                <p data-ui-id="gov_cap_note" style={{ margin: `${Math.round(5 * scale)}px 0 0`, textAlign: "center", fontSize: Math.round(11 * scale), color: STYLE.text }}>
+                  本級可將其他建築升至 Lv.{maxOther}
+                </p>
+                <p data-ui-id="gov_unlock_note" style={{ margin: `${Math.round(3 * scale)}px 0 ${Math.round(9 * scale)}px`, textAlign: "center", fontSize: Math.round(11 * scale), color: STYLE.complete }}>
+                  升級後將解鎖　{unlocked.length > 0 ? unlocked.join(" · ") : "上限續升"}
+                </p>
+                {capRows.map((row, rowIndex) => (
+                  <div
+                    key={`gov_cap_row_${rowIndex}`}
+                    style={{ display: "flex", gap: 0, marginBottom: rowIndex === 0 ? Math.round(2 * scale) : 0 }}
+                  >
+                    {row.map((cell, cellIndex) => (
                       <div
                         key={cell.id}
                         data-ui-id={cell.id}
-                        style={{ background: STYLE.panel, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, padding: "5px 7px" }}
+                        style={{
+                          flex: 1,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: Math.round(6 * scale),
+                          padding: `${Math.round(6 * scale)}px ${Math.round(8 * scale)}px`,
+                          background: STYLE.border,
+                          borderLeft: cellIndex === 1 ? `1px solid ${STYLE.panelRaise}` : undefined,
+                        }}
                       >
-                        <div style={{ fontSize: Math.round(10 * scale), color: STYLE.textMuted }}>{cell.label}</div>
-                        <div style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text }}>
-                          Lv.{cell.a} → <span style={{ color: cell.b > cell.a ? STYLE.complete : STYLE.textMuted }}>Lv.{cell.b}</span>
-                        </div>
+                        <span style={{ fontSize: Math.round(11 * scale), color: STYLE.textMuted, whiteSpace: "nowrap" }}>{cell.label}</span>
+                        <span style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), whiteSpace: "nowrap" }}>
+                          {cell.a} <span style={{ color: STYLE.textMuted }}>→</span>{" "}
+                          <span style={{ color: cell.b > cell.a ? STYLE.complete : STYLE.textMuted }}>{cell.b}</span>
+                        </span>
                       </div>
                     ))}
                   </div>
-                </>
-              )
-            })()}
-          </div>
+                ))}
+              </div>
+            )
+          })()
         ) : null}
         {facility?.id === "house" ? (
           <div data-ui-id="upgrade_house_tax" style={{ marginTop: Math.round(10 * scale), display: "flex", alignItems: "center", gap: Math.round(8 * scale), flexWrap: "wrap" }}>
@@ -221,17 +236,17 @@ export function UpgradeDialog({
           </p>
         ) : null}
         {facility?.id === "gov" ? (
-          <div data-ui-id="upgrade_gov_salary" style={{ marginTop: Math.round(10 * scale), display: "flex", alignItems: "center", gap: Math.round(8 * scale), flexWrap: "wrap" }}>
-            <span style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text }}>
-              {peerage ? `${peerage.name}（第 ${peerage.rank} 階）今日俸祿 刀幣 ${peerage.coin}／玉石 ${peerage.jade}` : "九階俸祿"}
+          <div data-ui-id="upgrade_gov_salary" style={{ marginTop: Math.round(9 * scale), display: "flex", alignItems: "center", gap: Math.round(8 * scale) }}>
+            <span style={{ flex: 1, minWidth: 0, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {peerage ? `${peerage.name} · 第 ${peerage.rank} 階　今日俸祿 刀幣 ${peerage.coin}　玉石 ${peerage.jade}` : "九階俸祿"}
             </span>
             <button
               type="button"
               data-ui-id="gov_claim_salary"
               onClick={onClaimSalary}
-              style={{ background: STYLE.gold, backgroundImage: `url(${HUD.btnPrimary})`, backgroundSize: "100% 100%", color: STYLE.border, border: 0, padding: "4px 12px", fontFamily: STYLE.fontTitle, fontSize: Math.round(12 * scale), cursor: "pointer" }}
+              style={{ flex: "0 0 auto", background: STYLE.gold, backgroundImage: `url(${HUD.btnPrimary})`, backgroundSize: "100% 100%", color: STYLE.border, border: 0, padding: `${Math.round(3 * scale)}px ${Math.round(14 * scale)}px`, fontFamily: STYLE.fontTitle, fontSize: Math.round(12 * scale), cursor: "pointer", whiteSpace: "nowrap" }}
             >
-              領今日俸祿
+              領取俸祿
             </button>
           </div>
         ) : null}
@@ -250,16 +265,19 @@ export function UpgradeDialog({
                 data-ui-id={facility?.id === "gov" ? `gov_cost_${key}` : undefined}
                 style={{
                   display: "flex",
-                  justifyContent: "space-between",
-                  padding: `${Math.round(6 * scale)}px 0`,
-                  borderBottom: `1px solid ${STYLE.border}`,
+                  alignItems: "baseline",
+                  padding: `${Math.round(4 * scale)}px 0`,
                   fontFamily: STYLE.fontValue,
                   fontSize: Math.round(13 * scale),
                 }}
               >
-                <span>{LABEL[key]}</span>
-                <span style={{ color: short ? STYLE.cinnabar : STYLE.text }}>
-                  需 {need.toLocaleString()}　庫 {have.toLocaleString()}
+                <span style={{ flex: "0 0 auto", fontFamily: STYLE.fontTitle, fontSize: Math.round(12 * scale), color: STYLE.text }}>{LABEL[key]}</span>
+                <span style={{ flex: 1 }} />
+                <span style={{ flex: "0 0 auto", color: short ? STYLE.cinnabar : STYLE.text, minWidth: Math.round(118 * scale), textAlign: "right" }}>
+                  需 {need.toLocaleString()}
+                </span>
+                <span style={{ flex: "0 0 auto", color: short ? STYLE.cinnabar : STYLE.textMuted, minWidth: Math.round(104 * scale), textAlign: "right" }}>
+                  庫 {have.toLocaleString()}
                   {short ? "　不足" : ""}
                 </span>
               </div>
@@ -284,8 +302,13 @@ export function UpgradeDialog({
           onClick={reason ? undefined : onConfirm}
           style={{
             width: "100%",
-            marginTop: Math.round(10 * scale),
-            minHeight: Math.round(34 * scale),
+            marginTop: Math.round(9 * scale),
+            minHeight: Math.round(facility?.id === "gov" ? 52 * scale : 34 * scale),
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 1,
             background: reason ? STYLE.queued : STYLE.gold,
             backgroundImage: `url(${reason ? HUD.btnDisabled : HUD.btnPrimary})`,
             backgroundSize: "100% 100%",
@@ -294,15 +317,23 @@ export function UpgradeDialog({
             border: 0,
             boxShadow: reason ? `inset 0 0 0 1px ${STYLE.gold}` : "none",
             fontFamily: STYLE.fontTitle,
-            fontSize: Math.round(14 * scale),
+            fontSize: Math.round(facility?.id === "gov" ? 17 * scale : 14 * scale),
+            letterSpacing: facility?.id === "gov" ? 3 : 0,
             cursor: reason ? "not-allowed" : "pointer",
           }}
         >
-          {reason
-            ? reason
-            : facility?.id === "gov"
-              ? "確認升級"
-              : `確認升級（扣 ${Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0)}）`}
+          <span>
+            {reason
+              ? reason
+              : facility?.id === "gov"
+                ? "確認升級"
+                : `確認升級（扣 ${Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0)}）`}
+          </span>
+          {!reason && facility?.id === "gov" ? (
+            <span data-ui-id="gov_confirm_sub" style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(11 * scale), letterSpacing: 0 }}>
+              扣 {Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0).toLocaleString()}
+            </span>
+          ) : null}
         </button>
         <p style={{ margin: `${Math.round(8 * scale)}px 0 0`, fontSize: Math.round(11 * scale), color: STYLE.textMuted }}>
           資源曲線：{INTERNAL_CONFIG.buildings.length} 類建築共用 B5 曲線；每次升級 +15% 工期。上限公式見 WP-18 facilities.ts。
