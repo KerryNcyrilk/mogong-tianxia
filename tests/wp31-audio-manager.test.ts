@@ -157,7 +157,7 @@ describe("WP-31 UI 與場景接線", () => {
   })
 
   it("戰鬥／S9 以上／勝敗短樂各自掛對場景與打擊聲", () => {
-    expect(expeditionSource).toContain('playBgm(stage.level >= 9 ? "boss_siege" : "battle")')
+    expect(expeditionSource).toContain('stage.id === "s_julu" || stage.id === "s_moshou" || stage.level >= 16 ? "boss_siege" : "battle"')
     expect(expeditionSource).toContain('playBgm("city")')
     expect(expeditionSource).toContain('settled.report.outcome === "win" ? "victory" : "defeat"')
     expect(battleSource).toContain('playSfx("atk_blade")')
