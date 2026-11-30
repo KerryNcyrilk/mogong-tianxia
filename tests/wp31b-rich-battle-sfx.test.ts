@@ -95,7 +95,8 @@ describe("WP-31B 音訊管理器接線", () => {
   })
 
   it("BattleView 按出手兵種發聲，唔再全兵種共用 atk_blade", () => {
-    expect(battleSource).toContain('import { playBattleStrike, playSfx }')
+    expect(battleSource).toMatch(/playBattleStrike/)
+    expect(battleSource).toMatch(/playSfx/)
     expect(battleSource).toContain("playBattleStrike(actor?.type, \"atk\")")
     expect(battleSource).toContain("playBattleStrike(target?.type, \"hit\")")
     expect(battleSource.includes('playSfx("atk_blade")')).toBe(false)

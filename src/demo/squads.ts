@@ -16,8 +16,12 @@ export function buildSquads(
   config: GeneralConfig,
   stage: Stage,
   file: StageFile,
-  /** WP-21 寶塔光環：defBonus 乘我方防禦、crit 交棋盤擲暴擊。 */
-  aura?: { defBonus?: number; crit?: number },
+  /** WP-21 寶塔光環：defBonus 乘我方防禦、crit 交棋盤擲暴擊；WP-34 加書院科技乘數。 */
+  aura?: {
+    defBonus?: number
+    crit?: number
+    tech?: { bowAtk?: number; cavalryAtk?: number; beastAtk?: number; shieldDef?: number }
+  },
 ): { ok: boolean; reason?: ExpeditionReason; squads: Squad[]; deployed: DeployedSlot[] } {
   const squads: Squad[] = []
   const deployed: DeployedSlot[] = []
@@ -32,13 +36,16 @@ export function buildSquads(
     if (!row) return { ok: false, reason: "unknown-unit", squads: [], deployed: [] }
     const record = withGeneralOverride(battleGeneral(roster, slot.generalId, config))
     const hp = slot.count * row.hpPer
-    const def = Math.round(row.def * (1 + (aura?.defBonus ?? 0)))
+    const tech = aura?.tech
+    const atkMul = unit === "bow" ? (tech?.bowAtk ?? 1) : unit === "cavalry" ? (tech?.cavalryAtk ?? 1) : unit === "beast" ? (tech?.beastAtk ?? 1) : 1
+    const defMul = unit === "shield" ? (tech?.shieldDef ?? 1) : 1
+    const def = Math.round(row.def * (1 + (aura?.defBonus ?? 0)) * defMul)
     const squadId = `mo-${index}-${unit}`
     squads.push({
       id: squadId,
       side: "attacker",
       type: unit,
-      atk: row.atk,
+      atk: Math.round(row.atk * atkMul),
       def,
       count: slot.count,
       hp,

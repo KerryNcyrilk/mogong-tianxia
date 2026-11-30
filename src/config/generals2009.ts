@@ -7,6 +7,8 @@
 
 import type { GeneralRecord, GeneralConfig } from "../general/types.ts"
 
+import { darkGoldSkillOf } from "./skillsDarkGold.ts"
+
 export type GeneralSystem = "brawler" | "strategist"
 export type GeneralTier = "white" | "red" | "gold" | "darkgold"
 
@@ -113,8 +115,8 @@ export const COMMAND_UNITS_PER_4 = { infantry: 15, cavalry: 5, scholar: 5, beast
 /** WP-20c 選項 C：統帥換算統一倍率。 */
 export const CMD_SCALE = 16
 
-export function commandCapByUnit(cmd: number): Record<string, number> {
-  const base = (Math.max(0, Math.round(cmd)) / 4) * CMD_SCALE
+export function commandCapByUnit(cmd: number, techMul = 1): Record<string, number> {
+  const base = (Math.max(0, Math.round(cmd)) / 4) * CMD_SCALE * Math.max(0.1, techMul)
   return {
     blade: Math.floor(base * COMMAND_UNITS_PER_4.infantry),
     halberd: Math.floor(base * COMMAND_UNITS_PER_4.infantry),
@@ -127,8 +129,9 @@ export function commandCapByUnit(cmd: number): Record<string, number> {
 }
 
 /** 帶兵總和上限（步兵基準，用於左欄「當前帶兵 / 上限」的粗算）。 */
-export function totalCommandCap(cmd: number): number {
-  return commandCapByUnit(cmd).blade * 4 + commandCapByUnit(cmd).cavalry + commandCapByUnit(cmd).scholar
+export function totalCommandCap(cmd: number, techMul = 1): number {
+  const caps = commandCapByUnit(cmd, techMul)
+  return caps.blade * 4 + caps.cavalry + caps.scholar
 }
 
 /** 爵位可僱用武將上限：平民 1 → 始皇帝 4。 */
@@ -153,8 +156,10 @@ export interface Skill2009 {
   kind: "active" | "passive"
   mp: number
   desc: string
-  /** 戰場結算效果代號（WP-20c）；被動不設。 */
-  effect?: "fenxun" | "tiebi" | "xianzhen" | "huogong" | "yibing" | "lianhuan" | "zhanhun" | "mouyi"
+  /** 戰場結算效果代號（WP-20c；WP-34 加 jianai／shashen）；被動不設。 */
+  effect?: "fenxun" | "tiebi" | "xianzhen" | "huogong" | "yibing" | "lianhuan" | "zhanhun" | "mouyi" | "jianai" | "shashen"
+  /** 招式倍率（WP-34；未填沿用各 effect 預設）。 */
+  power?: number
   /** 冷卻回合數。 */
   cooldown?: number
   /** 施放距離（曼哈頓）。 */
@@ -177,6 +182,8 @@ export const SKILLS_2009: Readonly<Record<GeneralSystem, readonly Skill2009[]>> 
 }
 
 export function skillsFor(record: GeneralRecord): readonly Skill2009[] {
+  const exclusive = darkGoldSkillOf(record)
+  if (exclusive) return [exclusive, ...SKILLS_2009[systemOf(record.archetype)]]
   return SKILLS_2009[systemOf(record.archetype)]
 }
 

@@ -484,7 +484,7 @@ export function CityScreen() {
     const timer = window.setInterval(() => {
       setInternal((current) => {
         const seconds = scaledTickSeconds(INTERNAL_CONFIG.tickSeconds)
-        let next = tick(current, INTERNAL_CONFIG, seconds)
+        let next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech))
         ticks += 1
         for (const slot of next.slots) {
           if (slot.status === "done") {
@@ -579,7 +579,7 @@ export function CityScreen() {
       },
       simulateOffline: (seconds) => {
         const current = internalRef.current
-        const next = tick(current, INTERNAL_CONFIG, seconds)
+        const next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech))
         const rows = INTERNAL_CONFIG.resources
           .map((def) => ({
             key: def.key,
@@ -739,7 +739,7 @@ export function CityScreen() {
 
   const activeGeneral = roster.generals.find((item) => item.id === roster.activeId) ?? roster.generals[0]
   const activeSix = activeGeneral ? stats2009(activeGeneral, GENERAL_CONFIG) : null
-  const commandCaps = activeSix ? commandCapByUnit(activeSix.cmd) : null
+  const commandCaps = activeSix ? commandCapByUnit(activeSix.cmd, aggregateTech(roster.tech).command) : null
   // WP-29：左下角 4 格頭像槽資料（前 4 位武將）。
   const leftGenerals = roster.generals.slice(0, 4).map((row) => ({
     id: row.id,
@@ -1874,6 +1874,7 @@ export function CityScreen() {
               onClaimSalary={claimDailySalary}
               taxReady={taxClaimable(facilityLevel(internal.levels, "house"), readTaxStamp()).batches}
               peerage={peerageOf(prestige)}
+              tech={aggregateTech(roster.tech)}
               onClose={() => {
                 setUpgradeKind(null)
                 setUpgradePreview(null)

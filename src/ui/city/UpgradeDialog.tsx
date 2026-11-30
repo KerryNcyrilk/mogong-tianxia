@@ -40,6 +40,7 @@ export function UpgradeDialog({
   onClaimSalary,
   taxReady = 0,
   peerage,
+  tech,
 }: {
   building: BuildingDef
   internal: InternalState
@@ -52,6 +53,8 @@ export function UpgradeDialog({
   onClaimSalary?: () => void
   taxReady?: number
   peerage?: PeerageRow
+  /** WP-34：書院科技乘數，用於「科技加成」標示。 */
+  tech?: { farm: number; forest: number; mine: number; tax: number; command: number }
 }) {
   const facility = FACILITIES.find((item) => item.id === building.kind || (building.kind === "gate" && item.id === "gate_n"))
   const gov = facilityLevel(internal.levels, "gov")
@@ -136,7 +139,24 @@ export function UpgradeDialog({
           <p data-ui-id="upgrade_product" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text }}>
             {facility.label}產出：現 Lv.{level} +{productionPerHour(facility.id, level)}／時 → 下 Lv.{Math.min(next, cap)} +{productionPerHour(facility.id, Math.min(next, cap))}／時（+{productionDelta(facility.id, Math.min(next, cap))}/時）
           </p>
-        ) : facility ? (
+        ) : null}
+        {facility && tech ? (
+          <p data-ui-id="upgrade_tech" style={{ margin: `${Math.round(6 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(11 * scale), color: STYLE.gold }}>
+            科技加成：
+            {facility.id === "farm"
+              ? `水利屯田 產量 +${Math.round((tech.farm - 1) * 100)}%`
+              : facility.id === "forest"
+                ? `伐木巧械 產量 +${Math.round((tech.forest - 1) * 100)}%`
+                : facility.id === "mine" || facility.id === "quarry"
+                  ? `鼓風冶礦 產量 +${Math.round((tech.mine - 1) * 100)}%`
+                  : facility.id === "house"
+                    ? `均輸稅法 稅收 +${Math.round((tech.tax - 1) * 100)}%`
+                    : facility.id === "drill" || facility.id === "barrack" || facility.id === "tavern"
+                      ? `兵法統御 帶兵 +${Math.round((tech.command - 1) * 100)}%`
+                      : "本建築無對應科技"}
+          </p>
+        ) : null}
+        {facility ? (
           <p data-ui-id="upgrade_cap" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.textMuted }}>
             {facility.popPerLevel ? `人口上限 +${facility.popPerLevel}／級　` : ""}等級上限 Lv.{cap}（官府 Lv.{gov} 支撐）
           </p>

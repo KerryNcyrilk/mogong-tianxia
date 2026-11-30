@@ -429,7 +429,7 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     const mp = skill.mp ?? 0
     const spirit = moving.general?.spirit ?? 0
     if (mp > spirit) return { state, ok: false, reason: "no-mp" }
-    const selfCast = skill.effect === "tiebi"
+    const selfCast = skill.effect === "tiebi" || skill.effect === "jianai"
     const target = selfCast ? moving : next.units.find((item) => item.id === command.targetId)
     if (!target || target.hp <= 0) return { state, ok: false, reason: "blocked" }
     if (!selfCast && target.side === unit.side) return { state, ok: false, reason: "blocked" }
@@ -438,9 +438,33 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     const logs: BoardLog[] = []
     switch (skill.effect) {
       case "fenxun": {
-        const damage = hitDamage(next, moving, target, 1.6, false)
+        const damage = hitDamage(next, moving, target, skill.power ?? 1.6, false)
         applyDamage(target, damage)
         logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage })
+        break
+      }
+      case "jianai": {
+        // WP-34 墨翟「兼愛非攻」：全軍回復 25% 兵力，並自身減傷 1 回合。
+        moving.defBuff = 2
+        let healed = 0
+        for (const ally of next.units) {
+          if (ally.side !== moving.side || ally.hp <= 0) continue
+          const before = ally.hp
+          ally.hp = Math.min(ally.maxHp, ally.hp + Math.round(ally.maxHp * 0.25))
+          const gain = ally.hp - before
+          healed += gain
+          logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: ally.id, skillId: skill.id, damage: 0, heal: gain })
+        }
+        if (healed === 0) {
+          logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: moving.id, skillId: skill.id, damage: 0, heal: 0 })
+        }
+        break
+      }
+      case "shashen": {
+        // WP-34 白起「殺神降臨」：單體重擊且必定暴擊。
+        const damage = hitDamage(next, moving, target, skill.power ?? 2.8, true)
+        applyDamage(target, damage)
+        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage, crit: true })
         break
       }
       case "tiebi": {

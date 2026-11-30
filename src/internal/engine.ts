@@ -69,7 +69,31 @@ export function createState(config: InternalConfig, now = Date.now(), seed = 202
   }
 }
 
-export function tick(state: InternalState, config: InternalConfig, seconds: number): InternalState {
+/** WP-34：書院科技帶入的時產乘數（未研習時全為 1）。 */
+export interface TechYieldMods {
+  farm: number
+  forest: number
+  mine: number
+  tax: number
+}
+
+export const NEUTRAL_TECH_YIELD: TechYieldMods = { farm: 1, forest: 1, mine: 1, tax: 1 }
+
+/** 資源鍵 → 對應科技乘數（石與鐵同吃「鼓風冶礦」，刀幣吃「均輸稅法」）。 */
+export function techYieldOf(key: ResourceKey, tech: TechYieldMods = NEUTRAL_TECH_YIELD): number {
+  if (key === "food") return tech.farm
+  if (key === "wood") return tech.forest
+  if (key === "iron" || key === "stone") return tech.mine
+  if (key === "coin") return tech.tax
+  return 1
+}
+
+export function tick(
+  state: InternalState,
+  config: InternalConfig,
+  seconds: number,
+  tech: TechYieldMods = NEUTRAL_TECH_YIELD,
+): InternalState {
   const next = clone(state)
   next.clock += seconds
   const multiplier = moraleMultiplier(next, config)
@@ -78,7 +102,7 @@ export function tick(state: InternalState, config: InternalConfig, seconds: numb
   // WP-21 池塘（水韻聚福）：每級農田糧產 +2.5%（只作用於糧）。
   const pondBonus = 1 + pondFarmBonus(next.levels.pond ?? 1)
   for (const def of config.resources) {
-    const income = ((def.rate * seconds) / 3600) * (def.key === "food" ? pondBonus : 1)
+    const income = ((def.rate * seconds) / 3600) * (def.key === "food" ? pondBonus : 1) * techYieldOf(def.key, tech)
     const gross = income * multiplier * (def.taxable ? rate.tax * 5 : 1)
     const cap = capOf({ ...def, cap: def.cap ? { ...def.cap, levels: next.levels[def.key] ?? def.cap.levels } : null })
     const hardCap = def.key === "coin" ? coinCapFor(next.levels.house ?? 1) : cap
