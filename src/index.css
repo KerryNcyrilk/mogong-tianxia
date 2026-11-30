@@ -67,3 +67,22 @@ body {
 .city-frame input::placeholder {
   color: #9c8f78;
 }
+
+/* WP-35B：建築升級中錘仔敲擊（寫實青銅木柄，無 Q 版）。 */
+@keyframes mg-hammer-swing {
+  0% { transform: rotate(-16deg); }
+  6% { transform: rotate(-34deg); }
+  20% { transform: rotate(28deg); }
+  26% { transform: rotate(24deg); }
+  100% { transform: rotate(-16deg); }
+}
+
+.mg-hammer {
+  animation: mg-hammer-swing 1.15s ease-in-out infinite;
+  transform-origin: 46% 88%;
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-hammer { animation: none; }
+}

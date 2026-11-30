@@ -147,6 +147,27 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
             >
               {level !== undefined ? `${zoneDisplayName(zone.label)} Lv.${level}` : zoneDisplayName(zone.label)}
             </div>
+            {slot && slot.status === "building" && slot.remaining > 0 ? (
+              <div
+                data-ui-id={`build_hammer_${zone.id}`}
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  left: `calc(${left} + ${Math.round(34 * scale)}px)`,
+                  top: `calc(${top} - ${Math.round(16 * scale)}px)`,
+                  width: `${Math.max(12, Math.round(20 * scale))}px`,
+                  height: `${Math.max(13, Math.round(22 * scale))}px`,
+                  transform: "translate(-50%, -50%)",
+                  pointerEvents: "none",
+                }}
+              >
+                <svg className="mg-hammer" viewBox="0 0 24 26" width="100%" height="100%">
+                  <rect x="10.4" y="8.4" width="3" height="16" rx="1.2" fill="#3A2A1C" stroke="#1A120C" strokeWidth="0.9" />
+                  <path d="M3.6 2.6h16.8l-1.8 6.6H5.4z" fill="#C8A96B" stroke="#1A120C" strokeWidth="0.9" />
+                  <path d="M5.4 9.2h13.2l-.5 1.6H5.9z" fill="#9C8F78" stroke="#1A120C" strokeWidth="0.5" />
+                </svg>
+              </div>
+            ) : null}
             {slot ? (
               <div
                 style={{

@@ -1,5 +1,6 @@
-import { useState, type CSSProperties } from "react"
+import { useRef, useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
+import { DEFAULT_SECT_POS, SECT_POS_KEY, decodePanelPos, dragPanelPos, encodePanelPos, type PanelPos } from "./panelDrag.ts"
 import {
   QUESTS,
   QUEST_COUNT,
@@ -16,8 +17,8 @@ import {
 
 const wrap: CSSProperties = {
   position: "absolute",
-  left: 12,
-  top: 96,
+  left: DEFAULT_SECT_POS.x,
+  top: DEFAULT_SECT_POS.y,
   width: 300,
   background: STYLE.panel,
   boxShadow: `inset 0 0 0 2px ${STYLE.border}, inset 0 0 0 3px ${STYLE.gold}`,
@@ -69,6 +70,60 @@ export interface SectPanelProps {
 /** WP-28C 主城左上「墨門卷宗」：可收合 18 步主線＋北門烽火入口。 */
 export function SectPanel({ ctx, claimed, siege, now, govLevel, power, onClaim, onGo, onAutoDefend, onDelay, onDefendInPerson, onClose }: SectPanelProps) {
   const [open, setOpen] = useState(true)
+  const [pos, setPos] = useState<PanelPos>(() => {
+    try {
+      return decodePanelPos(localStorage.getItem(SECT_POS_KEY))
+    } catch {
+      return { ...DEFAULT_SECT_POS }
+    }
+  })
+  const dragRef = useRef<{ startX: number; startY: number; origin: PanelPos } | null>(null)
+
+  const savePos = (next: PanelPos) => {
+    setPos(next)
+    try {
+      localStorage.setItem(SECT_POS_KEY, encodePanelPos(next))
+    } catch {
+      /* 私隱模式寫不入 localStorage 時只失去跨次記憶，不報錯 */
+    }
+  }
+
+  const beginDrag = (event: React.PointerEvent) => {
+    if (pos.pinned) return
+    dragRef.current = { startX: event.clientX, startY: event.clientY, origin: pos }
+    const size = { width: 300, height: open ? 360 : 44 }
+    const move = (ev: PointerEvent) => {
+      const start = dragRef.current
+      if (!start) return
+      const next = dragPanelPos(
+        start.origin,
+        { dx: ev.clientX - start.startX, dy: ev.clientY - start.startY },
+        size,
+        { width: window.innerWidth, height: window.innerHeight },
+      )
+      setPos(next)
+    }
+    const up = () => {
+      const start = dragRef.current
+      dragRef.current = null
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      if (!start) return
+      setPos((current) => {
+        const clamped = dragPanelPos(current, { dx: 0, dy: 0 }, size, { width: window.innerWidth, height: window.innerHeight })
+        try {
+          localStorage.setItem(SECT_POS_KEY, encodePanelPos(clamped))
+        } catch {
+          /* 同上：只失去記憶 */
+        }
+        return clamped
+      })
+    }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+  }
+
+  const togglePin = () => savePos({ ...pos, pinned: !pos.pinned })
   const current = currentQuest(ctx)
   const ready = claimableQuests(claimed, ctx)
   const unlocked = siegeUnlocked(ctx.clearedStages)
@@ -84,7 +139,17 @@ export function SectPanel({ ctx, claimed, siege, now, govLevel, power, onClaim, 
         type="button"
         data-ui-id="sect_collapsed"
         onClick={() => setOpen(true)}
-        style={{ ...wrap, width: 148, padding: "5px 8px", cursor: "pointer", fontSize: 12, color: STYLE.gold, letterSpacing: 1 }}
+        style={{
+          ...wrap,
+          left: pos.x,
+          top: pos.y,
+          width: 148,
+          padding: "5px 8px",
+          cursor: "pointer",
+          fontSize: 12,
+          color: STYLE.gold,
+          letterSpacing: 1,
+        }}
       >
         墨門卷宗 {done}/{QUEST_COUNT}
       </button>
@@ -92,11 +157,28 @@ export function SectPanel({ ctx, claimed, siege, now, govLevel, power, onClaim, 
   }
 
   return (
-    <div data-ui-id="sect_panel" style={{ ...wrap, maxHeight: "62vh", overflow: "auto", padding: 10 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+    <div
+      data-ui-id="sect_panel"
+      data-pinned={pos.pinned ? "1" : "0"}
+      style={{ ...wrap, left: pos.x, top: pos.y, maxHeight: "62vh", overflow: "auto", padding: 10 }}
+    >
+      <div
+        data-ui-id="sect_drag"
+        onPointerDown={beginDrag}
+        style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", cursor: pos.pinned ? "default" : "grab", touchAction: "none" }}
+      >
         <span style={{ color: STYLE.gold, fontSize: 13, letterSpacing: 2 }}>墨門卷宗</span>
         <span style={{ display: "flex", gap: 6 }}>
           <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.textMuted }}>{done}/{QUEST_COUNT}</span>
+          <button
+            type="button"
+            data-ui-id="sect_pin"
+            style={{ ...btn, padding: "1px 5px", color: pos.pinned ? STYLE.border : STYLE.gold, background: pos.pinned ? STYLE.gold : STYLE.panelRaise }}
+            onClick={togglePin}
+            title={pos.pinned ? "解鎖拖曳" : "釘住位置"}
+          >
+            {pos.pinned ? "解鎖" : "釘住"}
+          </button>
           <button type="button" data-ui-id="sect_collapse" style={{ ...btn, padding: "1px 5px" }} onClick={() => setOpen(false)}>
             收
           </button>
