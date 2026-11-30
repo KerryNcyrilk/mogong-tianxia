@@ -20,6 +20,7 @@ import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { troopRows } from "../../general/engine.ts"
 import { buildSquads } from "../../demo/squads.ts"
+import { aggregateTech } from "../../config/techTree.ts"
 import { settleBattle } from "../../demo/settle.ts"
 import type { SettleReport, Stage, StageFile } from "../../demo/types.ts"
 import { addDrops, dropRateMultOf, lootOf, pityLabel, rollStageDrops, seedOf } from "../../engine/lootTable.ts"
@@ -82,7 +83,13 @@ export function ExpeditionView({
   // 若用即時 props 重算 buildSquads，結算畫面會誤判 empty-formation。
   const [entry] = useState(() => ({ roster, internal }))
   // WP-21：寶塔（墨家鎮城塔）全軍光環——防禦按級加成、暴擊交棋盤擲骰。
-  const aura = useMemo(() => towerAura(facilityLevel(entry.internal.levels, "shrine")), [entry])
+  const aura = useMemo(() => {
+    const tech = aggregateTech(entry.roster.tech)
+    return {
+      ...towerAura(facilityLevel(entry.internal.levels, "shrine")),
+      tech: { bowAtk: tech.bowAtk, cavalryAtk: tech.cavalryAtk, beastAtk: tech.beastAtk, shieldDef: tech.shieldDef },
+    }
+  }, [entry])
   const built = useMemo(() => buildSquads(entry.roster, GENERAL_CONFIG, stage, file, aura), [entry, stage, file, aura])
   const before = useMemo(
     () => ({

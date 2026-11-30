@@ -4,6 +4,7 @@ import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct } from "../../general/engine.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
+import { aggregateTech } from "../../config/techTree.ts"
 import { DRILL_LEVEL_REQUIRED, TRAIN_COST_PER_HOUR, TRAIN_EXP_PER_HOUR, spiritOf, trainCost, troopsOf, troopsTotalOf } from "../../general/camp.ts"
 import { FORMATION_PREFS, type FormationPref } from "../../general/formationPref.ts"
 
@@ -77,7 +78,8 @@ export function DrillPanel({
     roster.generals[0] ??
     null
   const six = active ? stats2009(active, config) : null
-  const caps = six ? commandCapByUnit(six.cmd) : null
+  const commandMul = aggregateTech(roster.tech).command
+  const caps = six ? commandCapByUnit(six.cmd, commandMul) : null
   const mine = active ? troopsOf(roster, active.id) : {}
   const mineTotal = active ? troopsTotalOf(roster, active.id) : 0
   const minCount = config.formation.minCount
@@ -128,7 +130,7 @@ export function DrillPanel({
         {active ? (
           <>
             <p data-ui-id="drill_active_line" style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
-              {active.name}　統帥 {six?.cmd ?? 0}　麾下 {mineTotal}　精神 {spiritOf(roster, active, config)}
+              {active.name}　統帥 {six?.cmd ?? 0}（科技 +{Math.round((commandMul - 1) * 100)}%）　麾下 {mineTotal}　精神 {spiritOf(roster, active, config)}
             </p>
             {config.troops.map((row) => {
               const cap = caps?.[row.id] ?? 0

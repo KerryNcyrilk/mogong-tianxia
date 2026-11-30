@@ -4,6 +4,7 @@ import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, formationSummary, statsOf, troopRows } from "../../general/engine.ts"
 import { STAT_LABEL, commandCapByUnit, skillsFor, stats2009, totalCommandCap } from "../../config/generals2009.ts"
+import { aggregateTech } from "../../config/techTree.ts"
 import { frameOf } from "../../art/items.ts"
 import { GEAR_SLOTS, SLOT_LABEL, TIER_LABEL, gearOf, salvageOf, type GearSlot } from "../../config/equipment30.ts"
 import { gearBonusOf, gearRowOf, lootOf, pityLabel } from "../../engine/lootTable.ts"
@@ -126,8 +127,9 @@ export function GeneralPanel({
                 <p data-ui-id="general_six" style={{ margin: "4px 0", color: STYLE.border }}>
                   {(() => {
                     const six = stats2009(active, config, gearBonusOf(roster, active.id))
-                    const caps = commandCapByUnit(six.cmd)
-                    return `${six.tier.label}階 ${six.system === "brawler" ? "猛將" : "智將"}　${(Object.keys(STAT_LABEL) as (keyof typeof STAT_LABEL)[]).map((key) => `${STAT_LABEL[key]} ${six[key]}`).join("　")}　總帶兵 ${totalCommandCap(six.cmd)}（步 ${caps.blade}／騎 ${caps.cavalry}／學 ${caps.scholar}／獸 ${caps.beast}）`
+                    const commandMul = aggregateTech(roster.tech).command
+                    const caps = commandCapByUnit(six.cmd, commandMul)
+                    return `${six.tier.label}階 ${six.system === "brawler" ? "猛將" : "智將"}　${(Object.keys(STAT_LABEL) as (keyof typeof STAT_LABEL)[]).map((key) => `${STAT_LABEL[key]} ${six[key]}`).join("　")}　總帶兵 ${totalCommandCap(six.cmd, commandMul)}（步 ${caps.blade}／騎 ${caps.cavalry}／學 ${caps.scholar}／獸 ${caps.beast}）`
                   })()}
                 </p>
                 <p data-ui-id="general_skills2009" style={{ margin: "4px 0", color: STYLE.textMuted }}>

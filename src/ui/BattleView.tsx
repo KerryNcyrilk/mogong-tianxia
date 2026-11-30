@@ -23,7 +23,7 @@ import { GENERAL_CONFIG } from "../general/config.ts"
 import { makeGeneral, statsOf } from "../general/engine.ts"
 import { BattleCanvas } from "./BattleCanvas.tsx"
 import { moveEvent, pruneVfx, queueFromLog, type VfxEvent } from "./battle/vfx.ts"
-import { playBattleStrike, playSfx } from "../audio/audioManager.ts"
+import { getAudioSettings, playBattleStrike, playSfx, setAudioMuted, subscribeAudio } from "../audio/audioManager.ts"
 import { adjustBoardHit, stepAutoBoard } from "../dev/boardTune.ts"
 import { PRESET_EVENT, loadPreset, presetToCss, type Board3DPreset } from "../dev/board3dPreset.ts"
 
@@ -226,6 +226,25 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   // WP-26A2：hover 可達格 → 最短路徑預覽；「攻擊」鈕開攻擊模式。
   const [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(null)
   const [attackHint, setAttackHint] = useState(false)
+  // WP-34：戰場倍速（1×／2×）與即場靜音，倍速同步縮短託管與敵軍回合節奏。
+  const [speed, setSpeed] = useState<1 | 2>(() => {
+    try {
+      return localStorage.getItem("mogong.battle.speed") === "2" ? 2 : 1
+    } catch {
+      return 1
+    }
+  })
+  const [muted, setMuted] = useState(() => getAudioSettings().muted)
+  useEffect(() => subscribeAudio((next) => setMuted(next.muted)), [])
+  const toggleSpeed = () => {
+    const next: 1 | 2 = speed === 1 ? 2 : 1
+    setSpeed(next)
+    try {
+      localStorage.setItem("mogong.battle.speed", String(next))
+    } catch {
+      /* 私隱模式寫不得入 localStorage 時只影響記憶，不報錯 */
+    }
+  }
   // P0：場上無敵人（board.over）即自動觸發結算，唔再卡空盤等玩家按鈕。
   const settledRef = useRef(false)
   const finishRef = useRef(onFinish)
@@ -251,9 +270,9 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
         if (last) window.setTimeout(() => flashActing(last.unitId), 0)
         return next
       })
-    }, 600)
+    }, Math.round(600 / speed))
     return () => window.clearInterval(timer)
-  }, [board.auto, board.over])
+  }, [board.auto, board.over, speed])
 
   /**
    * HOTFIX-MANUAL-FOE：手動模式下，墨方全部動完 → settleSides 已把回合交去秦方，
@@ -286,9 +305,9 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
         return adjustBoardHit(current, result)
       })
     }
-    const timer = window.setInterval(tick, 480)
+    const timer = window.setInterval(tick, Math.round(480 / speed))
     return () => window.clearInterval(timer)
-  }, [foeTurn])
+  }, [foeTurn, speed])
 
   // WP-31：入場戰鬥鼓一次，唔跟回合重播。
   useEffect(() => {
@@ -601,6 +620,20 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
           disabled={board.auto || Boolean(board.over) || board.side !== "attacker"}
           label="待機"
           title="我方未動部隊全部待機，即刻交棒秦軍"
+        />
+        <ToolButton
+          id="battle_speed_toggle"
+          active={speed === 2}
+          onClick={toggleSpeed}
+          label={`${speed}×`}
+          title={speed === 1 ? "切換 2 倍速（託管與敵軍回合同步加快）" : "切回 1 倍速"}
+        />
+        <ToolButton
+          id="battle_audio_toggle"
+          active={muted}
+          onClick={() => setAudioMuted(!muted)}
+          label={muted ? "靜音" : "有聲"}
+          title={muted ? "取消靜音（與主城音量設定同步）" : "即場靜音"}
         />
         <ToolButton id="battle_coach_open" onClick={() => setCoach(true)} label="教學" title="戰場兵法指南" />
         {onFinish ? (
