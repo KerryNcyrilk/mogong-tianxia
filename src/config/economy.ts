@@ -4,6 +4,7 @@
  * 一次定義：徵兵工期、刀幣儲存上限、民居城稅、徵兵營儲兵上限、北門城牆耐久／減傷、九階俸祿。
  * 全部係純函數 + 兩個 localStorage 時間戳，唔改任何紅線檔。
  */
+import { barrackSpeedMul } from "./troopCaps.ts"
 
 /** 單兵基礎耗時（秒）：步／戟／弓 1.5、盾 2、騎 3、學者 4、神獸 15。 */
 export const RECRUIT_SECONDS: Readonly<Record<string, number>> = {
@@ -25,10 +26,11 @@ export function drillSpeed(drillLevel: number): number {
   return Math.max(DRILL_SPEED_FLOOR, 1 - DRILL_SPEED_PER_LEVEL * (lv - 1))
 }
 
-/** 徵兵總工期（秒，最少 1 秒）。 */
-export function recruitSeconds(unit: string, men: number, drillLevel = 1): number {
+/** 徵兵總工期（秒，最少 1 秒）；WP-32C：徵兵營每級再縮 3%，封頂 −50%。 */
+export function recruitSeconds(unit: string, men: number, drillLevel = 1, barrackLevel = 1): number {
   const per = RECRUIT_SECONDS[unit] ?? 2
-  return Math.max(1, Math.round((per * Math.max(0, Math.floor(men))) / drillSpeed(drillLevel)))
+  const base = (per * Math.max(0, Math.floor(men))) / drillSpeed(drillLevel)
+  return Math.max(1, Math.round(base * barrackSpeedMul(barrackLevel)))
 }
 
 /** 民居每升 1 級 +25,000 刀幣儲存上限（Lv.1 即有 25,000）。 */

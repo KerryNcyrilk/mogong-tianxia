@@ -32,9 +32,9 @@ export function listRecruitQueue(): readonly RecruitJob[] {
   return jobs
 }
 
-export function pushRecruitQueue(unit: string, men: number, drillLevel = 1, now = Date.now()): RecruitJob {
+export function pushRecruitQueue(unit: string, men: number, drillLevel = 1, barrackLevel = 1, now = Date.now()): RecruitJob {
   seq += 1
-  const seconds = recruitSeconds(unit, men, drillLevel)
+  const seconds = recruitSeconds(unit, men, drillLevel, barrackLevel)
   const job: RecruitJob = { id: `rq_${seq}`, unit, men, drillLevel, seconds, startedAt: now, status: "building" }
   jobs = [...jobs, job]
   bump()

@@ -4,7 +4,7 @@ import expeditionSource from "../src/ui/expedition/ExpeditionView.tsx?raw"
 import marketSource from "../src/ui/city/MarketPanel.tsx?raw"
 import upgradeSource from "../src/ui/city/UpgradeDialog.tsx?raw"
 import screenSource from "../src/ui/city/CityScreen.tsx?raw"
-import barrackSource from "../src/ui/city/BarrackPanel.tsx?raw"
+import recruitSource from "../src/ui/expedition/RecruitPanel.tsx?raw"
 import drillSource from "../src/ui/city/DrillPanel.tsx?raw"
 import { capTiersOf } from "../src/config/facilities.ts"
 import { MARKET_BASE_RATE, marketAdviceOf, effectiveRate, rotateQuotes, marketTick } from "../src/config/market.ts"
@@ -142,7 +142,7 @@ describe("P0-5 官府本級→下級上限對照", () => {
 
 describe("P0-6／7 統一改名", () => {
   it("校場顯示名一律「點兵校場」，唔再有裸「校場」", () => {
-    for (const source of [screenSource, drillSource, barrackSource, marketSource]) {
+    for (const source of [screenSource, drillSource, recruitSource, marketSource]) {
       expect(source).not.toMatch(/(?<!點兵)校場/)
     }
     expect(screenSource).toMatch(/點兵校場/)
@@ -150,10 +150,10 @@ describe("P0-6／7 統一改名", () => {
   })
 
   it("兵營倉庫一律「徵兵營」，id 與紅線檔零改", () => {
-    for (const source of [screenSource, barrackSource, drillSource]) {
+    for (const source of [screenSource, recruitSource, drillSource]) {
       expect(source).not.toMatch(/兵營倉庫/)
     }
-    expect(barrackSource).toMatch(/徵兵營/)
+    expect(recruitSource).toMatch(/徵兵營/)
     expect(screenSource).toMatch(/徵兵營/)
   })
 })

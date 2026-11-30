@@ -233,7 +233,7 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     expect(priceRecruit("cavalry", 1).iron).toBe(40)
     expect(priceRecruit("shield", 1).iron).toBe(25)
     expect(priceRecruit("blade", 1).iron).toBe(0)
-    const cavalry = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "cavalry", 100)
+    const cavalry = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "cavalry", 100, 3)
     expect(cavalry.ok).toBe(true)
     expect(cavalry.internal.resources.iron).toBe(internal.resources.iron - 40)
     const broke = { ...internal, resources: { ...internal.resources, iron: 10 } }
