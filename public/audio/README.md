@@ -1,21 +1,24 @@
-# 音訊素材對照表（WP-31）
+# 音訊素材對照表（WP-31 建立，WP-31B 落真檔）
 
-`public/audio/` 係 WP-31 音訊系統嘅素材落點。**放檔即生效，唔需要改任何程式碼**：
+`public/audio/` 係音訊系統嘅素材落點。**放檔即生效，唔需要改任何程式碼**：
 `src/audio/audioManager.ts` 按下面檔名去 `import.meta.env.BASE_URL + "audio/…"` 取檔，
 檔案唔存在或解碼失敗時自動退回 Web Audio 合成（BGM 走 `src/audio/synthBgm.ts`，
-SFX 走 `src/ui/city/sfx.ts` 五聲），唔會拋錯、唔會刷 console。
+SFX 走 `src/audio/richBattleSfx.ts` 多層次擬音引擎），唔會拋錯、唔會刷 console。
 
-## BGM（7 場景，建議 `.ogg`，每首 ≤ 1.5MB，44.1kHz 單聲道或立體聲）
+## BGM（7 場景，`.ogg`，每首 ≤ 1.5MB，44.1kHz 立體聲）
 
-| 場景 id | 檔名 | 用途 |
-| --- | --- | --- |
-| `city` | `bgm/city.ogg` | 主城（默認循環） |
-| `strategy` | `bgm/strategy.ogg` | 校場／酒館／書院／工坊等內政彈窗 |
-| `worldmap` | `bgm/worldmap.ogg` | 出征選關、40×40 天下圖 |
-| `battle` | `bgm/battle.ogg` | 一般戰鬥 S1–S8、古塔 |
-| `boss_siege` | `bgm/boss_siege.ogg` | S9–S10、北門烽火 |
-| `victory` | `bgm/victory.ogg` | 大捷短樂（單次，唔循環） |
-| `defeat` | `bgm/defeat.ogg` | 惜敗短樂（單次，唔循環） |
+| 場景 id | 檔名 | 現狀 | 來源 |
+| --- | --- | --- | --- |
+| `city` | `bgm/city.ogg` | **已落真檔** 526KB／48s | Kevin MacLeod《Heroic Age》CC BY 4.0 |
+| `strategy` | `bgm/strategy.ogg` | **已落真檔** 492KB／48s | Kevin MacLeod《Eastminster》CC BY 4.0 |
+| `worldmap` | `bgm/worldmap.ogg` | 合成兜底 | 待補（暫共用 strategy 質感） |
+| `battle` | `bgm/battle.ogg` | **已落真檔** 515KB／48s | Kevin MacLeod《Cartoon Battle》CC BY 4.0 |
+| `boss_siege` | `bgm/boss_siege.ogg` | **已落真檔** 441KB／48s | Kevin MacLeod《Asian Drums》CC BY 4.0 |
+| `victory` | `bgm/victory.ogg` | 合成兜底（單次） | 待補 |
+| `defeat` | `bgm/defeat.ogg` | 合成兜底（單次） | 待補 |
+
+四首真檔皆以 `ffmpeg` 由 incompetech.com 原始 MP3 截 48 秒、加 1.2s 淡入／1.5s 淡出
+（循環接縫自然），轉 `libvorbis` 104kbps 立體聲。
 
 ## SFX（23 掛點，建議 `.ogg`，每檔 ≤ 40KB）
 
@@ -28,21 +31,46 @@ SFX 走 `src/ui/city/sfx.ts` 五聲），唔會拋錯、唔會刷 console。
 
 檔名 = 掛點 id，例如 `sfx/atk_blade.ogg`。
 
-## 建議開源來源（CC0／CC BY 4.0，可商用）
+### 兵種專屬打擊聲（WP-31B 新增，優先級高於上面 14 個通用掛點）
 
-- Kenney `Music Jingles`（CC0）→ `victory` / `defeat`
-- Kenney `RPG Audio`、`Impact Sounds`、`Interface Sounds`（CC0）→ SFX 大部分
-- Kevin MacLeod `Shenyang` / `Eastminster` / `Heroic Age` / `Asian Drums`（CC BY 4.0）→ BGM
-  （CC BY 需在遊戲內署名，署名行已放在音量浮卡底部）
-- BiteMe Games `Chinese Game Music`（免費商用免署名）→ `city` / `battle`
+`sfx/strike/<role>_<phase>.ogg`，`role` ∈ `blade` `spear` `archer` `shield` `cavalry`
+`scholar` `beast`，`phase` ∈ `atk` `hit`。共 14 個檔。
+
+例：`sfx/strike/blade_atk.ogg`、`sfx/strike/shield_hit.ogg`、`sfx/strike/beast_atk.ogg`。
+缺檔即落 `src/audio/richBattleSfx.ts` 對應合成音色，唔會靜音。
+
+## 合成兜底（`src/audio/richBattleSfx.ts`）
+
+| 兵種 | 出擊 | 受擊 |
+| --- | --- | --- |
+| 刀 `blade` | 帶通噪聲破空 1400→3400Hz ＋ 2800Hz 金屬高頻交擊 | 3200Hz 高通擦擊 ＋ 2200Hz 方波 |
+| 戟 `spear` | 900→2100Hz 帶通（Q2.2）＋ 木桿低頻 260Hz ＋ 金屬短鳴 | 820Hz 低通 ＋ 1700→900Hz |
+| 弓 `archer` | 430Hz 弦震 ＋ 2000→4200Hz 箭風 | 620Hz 低通 ＋ 340Hz 木聲 |
+| 盾 `shield` | 92Hz 厚實前撞 ＋ 430Hz 低通 | 68Hz 正弦 ＋ 380Hz 低通 ＋ 240→150Hz |
+| 騎 `cavalry` | 四連踏蹄（280Hz 低通 ×4，間隔 56ms）＋ 88Hz 重撞 | 320→150Hz 鋸齒馬嘶 ＋ 520Hz 撞擊 |
+| 學者 `scholar` | 180→1400Hz 掃頻蓄力 ＋ 1800Hz 雷火 ＋ 880/1320Hz 鐘鳴 | 900→300Hz 濾波下沉 |
+| 神獸 `beast` | 62→38Hz 鋸齒咆哮 ＋ 190Hz 低通重震 | 52Hz 重鼓 0.7s ＋ 160Hz 低通 |
+| 暴擊 `hit_crit` | — | 5200Hz 鈸響 ＋ 55Hz 重鼓 ＋ 880Hz |
+| 進場 `battle_start` | — | 雙連 62Hz 大鼓（間隔 240ms） |
+
+## 授權署名（CC BY 4.0 必需）
+
+本專案已內嵌四首 Kevin MacLeod 曲目，依 CC BY 4.0 需署名：
+
+> Music by Kevin MacLeod (incompetech.com)
+> Licensed under Creative Commons: By Attribution 4.0 License
+> http://creativecommons.org/licenses/by/4.0/
+>
+> 《Heroic Age》《Eastminster》《Cartoon Battle》《Asian Drums》
+
+署名行已放在主城右上音量浮卡（`data-ui-id="audio_credit"`）。任何新增 CC BY 素材都要同步更新本表與署名行。
 
 ## 轉檔
 
 ```bash
+# 一般 BGM：截段＋淡入淡出＋ogg
+ffmpeg -ss 15 -t 48 -i in.mp3 -af "afade=t=in:st=0:d=1.2,afade=t=out:st=46.5:d=1.5" \
+  -ac 2 -ar 44100 -c:a libvorbis -b:a 104k out.ogg
+# 短音效
 ffmpeg -i in.wav -c:a libvorbis -q:a 4 -ar 44100 out.ogg
 ```
-
-## 授權署名
-
-現時專案未內嵌第三方音檔，全部走合成兜底，故無需署名。
-一旦放入 CC BY 4.0 素材，請在音量浮卡署名行補上作者與曲名，並更新本表。

@@ -156,3 +156,13 @@ export function sfxDrum(): void {
   noise(0.25, 0.2, 500)
   window.setTimeout(() => noise(0.3, 0.16, 420), 260)
 }
+
+/** WP-31B：供多層次擬音引擎（`src/audio/richBattleSfx.ts`）共用同一個 AudioContext 與音量閘門。 */
+export function sfxContext(): AudioContext | null {
+  return audio()
+}
+
+/** WP-31B：統一的音量閘門（已計入靜音與 sfx 音量）。 */
+export function sfxPeak(base: number): number {
+  return heardGain(base)
+}

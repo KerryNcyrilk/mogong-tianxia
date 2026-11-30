@@ -160,7 +160,7 @@ describe("WP-31 UI 與場景接線", () => {
     expect(expeditionSource).toContain('stage.id === "s_julu" || stage.id === "s_moshou" || stage.level >= 16 ? "boss_siege" : "battle"')
     expect(expeditionSource).toContain('playBgm("city")')
     expect(expeditionSource).toContain('settled.report.outcome === "win" ? "victory" : "defeat"')
-    expect(battleSource).toContain('playSfx("atk_blade")')
+    expect(battleSource).toContain("playBattleStrike(actor?.type")
     expect(battleSource).toContain('playSfx("hit_crit")')
     expect(battleSource).toContain('playSfx("unit_down")')
     expect(battleSource).toContain('playSfx("battle_start")')

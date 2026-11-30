@@ -12,11 +12,11 @@
  */
 
 import { setSynthBgmVolume, startSynthBgm, stopSynthBgm } from "./synthBgm.ts"
+import { RICH_BATTLE_SFX, playStrike, roleOf, type StrikePhase } from "./richBattleSfx.ts"
 import {
   sfxBell,
   sfxClick,
   sfxClash,
-  sfxCrit,
   sfxDrum,
   sfxHorn,
   setMuted as setSynthMuted,
@@ -75,20 +75,20 @@ export const SFX_FILES: Record<SfxId, string> = Object.fromEntries(
 
 /** 缺檔／失敗時的合成兜底：對應 `sfx.ts` 既有五聲。 */
 export const SFX_SYNTH: Record<SfxId, () => void> = {
-  battle_start: sfxHorn,
-  battle_select: sfxClick,
-  unit_move_foot: sfxClick,
-  atk_blade: sfxClash,
-  atk_archer: sfxClash,
-  hit_shield: sfxDrum,
-  atk_cavalry: sfxDrum,
-  skill_cast: sfxBell,
-  atk_beast: sfxHorn,
-  hit_normal: sfxClash,
-  hit_crit: sfxCrit,
-  skill_buff_heal: sfxBell,
-  unit_down: sfxDrum,
-  loot_drop: sfxBell,
+  battle_start: RICH_BATTLE_SFX.battle_start,
+  battle_select: RICH_BATTLE_SFX.battle_select,
+  unit_move_foot: RICH_BATTLE_SFX.unit_move_foot,
+  atk_blade: RICH_BATTLE_SFX.atk_blade,
+  atk_archer: RICH_BATTLE_SFX.atk_archer,
+  hit_shield: RICH_BATTLE_SFX.hit_shield,
+  atk_cavalry: RICH_BATTLE_SFX.atk_cavalry,
+  skill_cast: RICH_BATTLE_SFX.skill_cast,
+  atk_beast: RICH_BATTLE_SFX.atk_beast,
+  hit_normal: RICH_BATTLE_SFX.hit_normal,
+  hit_crit: RICH_BATTLE_SFX.hit_crit,
+  skill_buff_heal: RICH_BATTLE_SFX.skill_buff_heal,
+  unit_down: RICH_BATTLE_SFX.unit_down,
+  loot_drop: RICH_BATTLE_SFX.loot_drop,
   ui_click: sfxClick,
   ui_close: sfxClick,
   ui_denied: sfxDrum,
@@ -391,6 +391,39 @@ export function playSfx(id: SfxId, gain = 1): void {
   if (!unlocked) return
   const file = SFX_FILES[id]
   const fallback = SFX_SYNTH[id] ?? sfxClick
+  if (failedFiles.has(file)) {
+    fallback()
+    return
+  }
+  const el = new Audio(audioUrl(file))
+  el.volume = clamp01(settings.sfx * gain)
+  let settled = false
+  const once = () => {
+    if (settled) return
+    settled = true
+    failedFiles.add(file)
+    fallback()
+  }
+  el.addEventListener("error", once)
+  void el.play().catch(once)
+}
+
+/** 兵種專屬音效檔：`sfx/strike/<role>_<phase>.ogg`。放檔即生效，缺檔落多層次擬音。 */
+export function strikeFile(role: string, phase: StrikePhase): string {
+  return `sfx/strike/${role}_${phase}.ogg`
+}
+
+/** 兵種出擊／受擊：先試真音檔，缺檔即走 `playStrike` 多層次擬音。 */
+export function playBattleStrike(role: string | undefined | null, phase: StrikePhase, gain = 1): void {
+  ensureUnlockHook()
+  if (!browser()) return
+  if (settings.muted) return
+  if (!unlocked) return
+  const resolved = roleOf(role)
+  const file = strikeFile(resolved ?? "blade", phase)
+  const fallback = () => {
+    if (resolved) playStrike(resolved, phase)
+  }
   if (failedFiles.has(file)) {
     fallback()
     return
