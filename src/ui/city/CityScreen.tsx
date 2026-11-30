@@ -12,7 +12,8 @@ import { TechPanel } from "./TechPanel.tsx"
 import { ForgePanel } from "./ForgePanel.tsx"
 import { WorldMapPanel } from "./WorldMapPanel.tsx"
 import { SectPanel } from "./SectPanel.tsx"
-import { assignTroops, autoFormation, dismiss, feast, formationBlocker, hireRoom, placeOnGrid, trainCollect, trainStart, troopLinesWithCap } from "../../general/camp.ts"
+import { assignTroops, dismiss, feast, fillGeneral, formationBlocker, hireRoom, recallGeneral, recallUnit, trainCollect, trainStart, troopLinesWithCap } from "../../general/camp.ts"
+import { applyFormationPref } from "../../general/formationPref.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
@@ -65,6 +66,8 @@ import {
   formationSummary,
   gainExp,
   load as loadRoster,
+  GRID_COLS,
+  GRID_ROWS,
   recruit,
   refreshTavern,
   save as saveRoster,
@@ -1686,6 +1689,8 @@ export function CityScreen() {
               roster={roster}
               config={GENERAL_CONFIG}
               drillLevel={facilityLevel(internal.levels, "drill")}
+              pavilionLevel={facilityLevel(internal.levels, "pavilion")}
+              note={drillAutoNote}
               onClose={() => setDrillOpen(false)}
               onActive={(id) => {
                 const result = setActive(roster, id)
@@ -1703,11 +1708,11 @@ export function CityScreen() {
                 if (!result.ok) {
                   const reason =
                     result.reason === "over-cap"
-                      ? `帶兵上限不足：${record?.name ?? "武將"} 上限 ${result.cap ?? 0}`
+                      ? `統率上限不足：${record?.name ?? "武將"} 上限 ${result.cap ?? 0}`
                       : result.reason === "not-enough-troops"
                         ? "兵營存量不足"
-                        : result.reason === "general-busy"
-                          ? "該武將已在其他格"
+                        : result.reason === "unit-busy"
+                          ? "該將已有同兵種一隊"
                           : result.reason === "bad-count"
                             ? `兵數需 ≥ ${GENERAL_CONFIG.formation.minCount}`
                             : `派兵失敗：${result.reason}`
@@ -1718,16 +1723,48 @@ export function CityScreen() {
                 saveRoster(result.state)
                 notify("調兵完成")
               }}
-              onTrainStart={(id) => {
+              onRecallUnit={(id, unit) => {
+                const result = recallUnit(roster, id, unit)
+                if (!result.ok) {
+                  notify("此兵種未有麾下兵力")
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify(`已遣返 ${result.returned ?? 0} 兵回兵營`)
+              }}
+              onRecallAll={(id) => {
+                const result = recallGeneral(roster, id)
+                if (!result.ok) {
+                  notify("遣返失敗")
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify(`已遣返 ${result.returned ?? 0} 兵回兵營`)
+              }}
+              onFill={(id) => {
+                const result = fillGeneral(roster, id, GENERAL_CONFIG)
+                if (!result.ok) {
+                  setDrillAutoNote("兵營無可撥兵力：先去軍營徵兵")
+                  notify("一鍵補滿失敗：兵營無兵")
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                setDrillAutoNote(`已為該將補入 ${result.added ?? 0} 兵（按統率上限）`)
+                notify(`補兵 ${result.added ?? 0}`)
+              }}
+              onTrainStart={(id, hours) => {
                 const result = trainStart(roster, id)
                 if (!result.ok) {
-                  const label = result.reason === "is-active" ? "主將不可修煉" : result.reason === "in-formation" ? "在陣武將不可修煉" : result.reason === "already-training" ? "已在修煉" : "派遣失敗"
+                  const label = result.reason === "is-active" ? "主將不可修煉" : result.reason === "in-formation" ? "麾下有兵的武將不可修煉（先全部遣返）" : result.reason === "already-training" ? "已在修煉" : "派遣失敗"
                   notify(label)
                   return
                 }
                 setRoster(result.state)
                 saveRoster(result.state)
-                notify("已派遣修煉")
+                notify(`已派遣修煉 ${hours} 小時`)
               }}
               onTrainCollect={(id) => {
                 const record = roster.generals.find((item) => item.id === id)
@@ -1747,30 +1784,13 @@ export function CityScreen() {
                 saveRoster(result.state)
                 notify(`${record?.name ?? "武將"} 修煉 ${result.hours} 小時，+${result.exp} 經驗`)
               }}
-              onAuto={() => {
-                const result = autoFormation(roster, GENERAL_CONFIG)
-                if (!result.ok) {
-                  const note = result.reason === "no-general" ? "未有武將：先去酒館僱用" : "兵營 0 兵：先去軍營徵兵"
-                  setDrillAutoNote(note)
-                  notify(`自動編隊失敗：${note}`)
-                  return
-                }
+              onPref={(pref) => {
+                const result = applyFormationPref(roster, pref, { cols: GRID_COLS, rows: GRID_ROWS })
                 setRoster(result.state)
                 saveRoster(result.state)
                 markSaved()
-                const note = `已自動編 ${result.placed}/${GENERAL_CONFIG.formation.slots} 格（每位武將領一隊，兵數按統帥上限）`
-                setDrillAutoNote(note)
-                notify(note)
-              }}
-              autoNote={drillAutoNote}
-              onPlace={(index, id) => {
-                const result = placeOnGrid(roster, index, id)
-                if (!result.ok) {
-                  notify(`站位失敗：${result.reason}`)
-                  return
-                }
-                setRoster(result.state)
-                saveRoster(result.state)
+                setDrillAutoNote(result.placed > 0 ? `已套用陣勢並排定 ${result.placed} 人出發位` : "已記下陣勢；未有麾下兵力，出征前先補兵")
+                notify("已套用陣勢")
               }}
             />
           </CityModal>

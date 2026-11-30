@@ -157,9 +157,11 @@ export function assignTroops(
   if (wanted > (state.troops[unit] ?? 0)) return { state, ok: false, reason: "not-enough-troops", cap }
   const slot = state.formation[slotIndex]
   if (!slot) return { state, ok: false, reason: "no-slot" }
-  if (state.formation.some((entry, index) => index !== slotIndex && entry?.generalId === id)) {
-    return { state, ok: false, reason: "general-busy", cap }
-  }
+  // WP-32 方案 A：一將可領多格多兵種（此前 `general-busy` 只准一人一隊）。
+  const sameUnit = state.formation.some(
+    (entry, index) => index !== slotIndex && entry?.generalId === id && entry?.unit === unit,
+  )
+  if (sameUnit) return { state, ok: false, reason: "unit-busy", cap }
   const next = clone(state)
   const target = next.formation[slotIndex]
   if (!target) return { state: next, ok: false, reason: "no-slot" }
@@ -217,13 +219,113 @@ export function autoFormation(
   return { state: next, ok: placed > 0, placed, reason: placed === 0 ? "no-troops" : undefined }
 }
 
+/** 該將麾下（已編入編隊）逐兵種合計 —— 方案 A 的「獨立兵力池」讀數。 */
+export function troopsOf(state: RosterState, id: string): Record<string, number> {
+  const bag: Record<string, number> = {}
+  for (const slot of state.formation ?? []) {
+    if (slot?.generalId !== id || !slot.unit || slot.count <= 0) continue
+    bag[slot.unit] = (bag[slot.unit] ?? 0) + Math.floor(slot.count)
+  }
+  return bag
+}
+
+/** 該將麾下總兵力。 */
+export function troopsTotalOf(state: RosterState, id: string): number {
+  return Object.values(troopsOf(state, id)).reduce((sum, value) => sum + value, 0)
+}
+
+/** 單一兵種遣返：該將該兵種的格全數回兵營池並清格。 */
+export function recallUnit(
+  state: RosterState,
+  id: string,
+  unit: string,
+): { state: RosterState; ok: boolean; reason?: string; returned?: number } {
+  if (!recordOf(state, id)) return { state, ok: false, reason: "unknown-general" }
+  const next = clone(state)
+  let returned = 0
+  for (const slot of next.formation) {
+    if (slot.generalId !== id || slot.unit !== unit) continue
+    if (slot.count > 0) {
+      next.troops[unit] = (next.troops[unit] ?? 0) + Math.floor(slot.count)
+      returned += Math.floor(slot.count)
+    }
+    Object.assign(slot, EMPTY_SLOT)
+  }
+  return { state: next, ok: returned > 0, reason: returned > 0 ? undefined : "no-troops", returned }
+}
+
+/** 一鍵全部遣返：該將所有格回兵營池、清空位（其他武將不受影響）。 */
+export function recallGeneral(
+  state: RosterState,
+  id: string,
+): { state: RosterState; ok: boolean; reason?: string; returned?: number } {
+  if (!recordOf(state, id)) return { state, ok: false, reason: "unknown-general" }
+  const next = clone(state)
+  let returned = 0
+  for (const slot of next.formation) {
+    if (slot.generalId !== id) continue
+    if (slot.unit && slot.count > 0) {
+      next.troops[slot.unit] = (next.troops[slot.unit] ?? 0) + Math.floor(slot.count)
+      returned += Math.floor(slot.count)
+    }
+    Object.assign(slot, EMPTY_SLOT)
+  }
+  return { state: next, ok: true, returned }
+}
+
+/**
+ * 一鍵補滿：按統帥上限逐兵種，先補既有格、再開新格，兵源只取兵營池（未編入）。
+ * 超出編隊格數即停；回報 added（實際撥出兵力）與 skipped。
+ */
+export function fillGeneral(
+  state: RosterState,
+  id: string,
+  config: GeneralConfig,
+): { state: RosterState; ok: boolean; reason?: string; added?: number } {
+  const record = recordOf(state, id)
+  if (!record) return { state, ok: false, reason: "unknown-general" }
+  const caps = commandCapByUnit(stats2009(record, config).cmd)
+  const next = clone(state)
+  let added = 0
+  const minCount = config.formation.minCount
+
+  // ① 既有格：先補到上限
+  for (const slot of next.formation) {
+    if (slot.generalId !== id || !slot.unit) continue
+    const cap = caps[slot.unit] ?? 0
+    const stock = Math.floor(next.troops[slot.unit] ?? 0)
+    const take = Math.min(cap - Math.floor(slot.count), stock)
+    if (take <= 0) continue
+    slot.count = Math.floor(slot.count) + take
+    next.troops[slot.unit] = stock - take
+    added += take
+  }
+
+  // ② 未持有的兵種：開新格（受剩餘格數限制）
+  for (const row of config.troops) {
+    const cap = caps[row.id] ?? 0
+    if (cap < minCount) continue
+    if (next.formation.some((slot) => slot.generalId === id && slot.unit === row.id)) continue
+    const stock = Math.floor(next.troops[row.id] ?? 0)
+    const take = Math.min(cap, stock)
+    if (take < minCount) continue
+    const free = next.formation.findIndex((slot) => !slot.generalId && !slot.unit)
+    if (free < 0) break
+    next.formation[free] = { generalId: id, unit: row.id, count: take }
+    next.troops[row.id] = stock - take
+    added += take
+  }
+
+  return { state: next, ok: added > 0, reason: added > 0 ? undefined : "no-troops", added }
+}
+
 /** 未編隊原因（出征按鈕旁／點兵校場提示共用，講清楚下一步做乜）。 */
 export function formationBlocker(state: RosterState, config: GeneralConfig): string {
   if (state.generals.length === 0) return "未有武將：先去酒館僱用"
   const formed = (state.formation ?? []).filter((cell) => cell?.generalId && cell.unit && cell.count > 0)
   if (formed.length === 0) {
     const stock = config.troops.reduce((sum, row) => sum + Math.max(0, state.troops?.[row.id] ?? 0), 0)
-    return stock > 0 ? "點兵校場三格全空：去點兵校場派兵入格" : "兵營 0 兵：先去軍營徵兵"
+    return stock > 0 ? "主戰武將麾下無兵：去點兵校場「一鍵補滿」" : "兵營 0 兵：先去軍營徵兵"
   }
   return ""
 }
@@ -250,10 +352,12 @@ export function troopLinesWithCap(
   const active = state.activeId ? recordOf(state, state.activeId) : null
   // WP-20c：逐兵種讀統帥上限（每 4 統＝240 步／80 騎／80 學／40 獸），同點兵校場調兵同一真相。
   const caps = active ? commandCapByUnit(stats2009(active, config).cmd) : null
+  // WP-32 方案 A：左欄讀「主將麾下（已編隊）＋兵營未編入」，唔會因出征撥兵而突然見 0。
+  const own = active ? troopsOf(state, active.id) : {}
   return config.troops.map((row) => ({
     id: row.id,
     name: row.name,
-    count: Math.floor(state.troops[row.id] ?? 0),
+    count: Math.floor(state.troops[row.id] ?? 0) + Math.floor(own[row.id] ?? 0),
     cap: caps ? (caps[row.id] ?? 0) : 0,
   }))
 }

@@ -97,7 +97,7 @@ describe("GB7-2 出征屬性", () => {
 })
 
 describe("GB7-3 戰後結算", () => {
-  it("打贏：經驗＝敵兵×4（WP-13）、戰利品＝敵兵×2、存活回池、編隊清空", () => {
+  it("打贏：經驗＝敵兵×4（WP-13）、戰利品＝敵兵×2、存活回該將麾下（WP-32 方案 A）", () => {
     const roster = fillThree(rosterWithThree(), [480, 400, 480])
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
     const stage = stageById("s_yecun")!
@@ -114,7 +114,8 @@ describe("GB7-3 戰後結算", () => {
     expect(report.lootCoin).toBe(60)
     expect(settled.internal.resources.coin).toBe(internal.resources.coin + 60)
     expect(settled.internal.morale).toBe(internal.morale + 5)
-    expect(settled.roster.formation.every((slot) => slot.generalId === null)).toBe(true)
+    // WP-32 方案 A：戰後唔再清空編隊——殘兵留在該將原格，只扣戰損。
+    expect(settled.roster.formation.some((slot) => slot.generalId !== null && slot.count > 0)).toBe(true)
     expect(report.returned + report.lost).toBe(1360)
     expect(report.levels[0]?.to).toBeGreaterThanOrEqual(1)
     expect(settled.internal.eventLog.at(-1)?.id).toBe("battle")

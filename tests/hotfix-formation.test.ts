@@ -44,13 +44,15 @@ describe("HOTFIX-FORMATION-EXPEDITION：編隊→出征全鏈路", () => {
     expect(withTroops(twice.state)).toBe(before)
   })
 
-  test("手動派兵：第二位以後嘅武將才可再開一格（同一人唔可分身）", () => {
+  test("一將可領多兵種多格（WP-32 方案 A），但同一兵種不可重複佔兩格", () => {
     const fresh = createRoster(GENERAL_CONFIG)
     const first = assignTroops(fresh, GENERAL_CONFIG, fresh.activeId!, "blade", 300, 0)
     expect(first.ok).toBe(true)
-    const same = assignTroops(first.state, GENERAL_CONFIG, fresh.activeId!, "bow", 200, 1)
-    expect(same.ok).toBe(false)
-    expect(same.reason).toBe("general-busy")
+    const other = assignTroops(first.state, GENERAL_CONFIG, fresh.activeId!, "bow", 200, 1)
+    expect(other.ok).toBe(true)
+    const dup = assignTroops(other.state, GENERAL_CONFIG, fresh.activeId!, "blade", 100, 2)
+    expect(dup.ok).toBe(false)
+    expect(dup.reason).toBe("unit-busy")
   })
 
   test("舊存檔（WP-16 期）缺 grid／spirit／training → 遷移後可編隊可出征", () => {
@@ -169,20 +171,23 @@ describe("HOTFIX-FORMATION-SYMPTOM：校場點擊鏈路", () => {
     expect(closeFn).toContain("setDrillOpen(false)")
   })
 
-  test("入校場自動選中首名武將、首個有庫存兵種、兵數自動預設", () => {
+  test("入校場自動選中主將（pickId → activeId → 首位），三功能齊備", () => {
     expect(drill).toContain("const [pickId, setPickId]")
     expect(drill).toContain("roster.generals.find((item) => item.id === pickId)")
-    expect(drill).toContain("firstStockUnit")
-    expect(drill).toContain("const autoCount")
+    expect(drill).toContain("item.id === roster.activeId")
+    expect(drill).toContain("一鍵補滿")
+    expect(drill).toContain("全部遣返")
   })
 
-  test("格仔有可放高亮與撤回語意、必要按鈕帶 data-ui-id 方便實測", () => {
-    expect(drill).toContain("drill_cell_")
-    expect(drill).toContain("1px dashed")
-    expect(drill).toContain("data-ui-id=\"drill_auto\"")
-    expect(drill).toContain("data-ui-id=\"drill_assign\"")
-    expect(drill).toContain("drill_unit_")
-    expect(drill).toContain("點一下撤回")
+  test("配兵滑桿／遣返／補滿／陣勢都帶 data-ui-id（WP-32 取消 12×8 手動格仔）", () => {
+    expect(drill).toContain("drill_slider_")
+    expect(drill).toContain("drill_input_")
+    expect(drill).toContain("drill_assign_")
+    expect(drill).toContain("drill_return_")
+    expect(drill).toContain("data-ui-id=\"drill_fill\"")
+    expect(drill).toContain("data-ui-id=\"drill_recall_all\"")
+    expect(drill).toContain("drill_pref_")
+    expect(drill.includes("drill_cell_")).toBe(false)
   })
 })
 
