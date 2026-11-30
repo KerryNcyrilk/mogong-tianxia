@@ -95,7 +95,8 @@ export function ExpeditionView({
   const [settled, setSettled] = useState<Settled | null>(null)
   /** WP-31：戰場場景由本層獨佔——出征即切 battle／boss_siege，離場回主城。 */
   useEffect(() => {
-    playBgm(stage.level >= 9 ? "boss_siege" : "battle")
+    // S9 巨鹿／S10 墨守（level 16／20）與北門烽火屬 boss 場；其餘一般戰鬥。
+    playBgm(stage.id === "s_julu" || stage.id === "s_moshou" || stage.level >= 16 ? "boss_siege" : "battle")
     return () => {
       playBgm("city")
     }
