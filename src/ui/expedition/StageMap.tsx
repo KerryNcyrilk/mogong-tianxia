@@ -4,6 +4,8 @@ import { WIN_EXP_PER_ENEMY_BY_STAGE } from "../../balance/wp13.ts"
 import { bossSprites, type FieldId } from "../../art/manifest.ts"
 import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
 import type { Stage, StageFile } from "../../demo/types.ts"
+import type { GeneralConfig, RosterState } from "../../general/types.ts"
+import { stageCompare } from "../../config/battleCompare.ts"
 
 /**
  * WP-15 第 1 項：出城入口的「出征選關」彈窗內容。
@@ -24,6 +26,8 @@ export function StageMap({
   formation,
   ready,
   blocker,
+  roster,
+  config,
   onPick,
   onGoDrill,
   onClose,
@@ -33,6 +37,9 @@ export function StageMap({
   ready: boolean
   /** HOTFIX：未編隊時講清楚差咩（缺武將／0 兵／三格全空）。 */
   blocker?: string
+  /** WP-35A：我方編隊（算戰力用）；缺項即顯示 0。 */
+  roster?: RosterState | null
+  config?: GeneralConfig | null
   onPick: (id: string) => void
   onGoDrill: () => void
   onClose: () => void
@@ -114,6 +121,8 @@ export function StageMap({
           const total = stage.enemy.reduce((sum, draft) => sum + draft.count, 0)
           const kinds = stage.enemy.map((draft) => `${UNIT_NAME[draft.type]}${draft.count}`).join("　")
           const per = stageWinExp(stage)
+          // WP-35A-A：戰前敵我戰力對比＋兵種克制。
+          const cmp = stageCompare(stage, roster ?? null, config ?? null)
           // WP-25：每關卡片顯示自家敵將立繪，Boss 圖不再只做素材存貨。
           const boss = bossSprites[FIELD_OF_STAGE[stage.id] ?? "yecun"]
           return (
@@ -163,6 +172,21 @@ export function StageMap({
               </span>
               <span style={{ color: STYLE.textMuted, fontSize: 11, lineHeight: 1.6 }}>{stage.note}</span>
               <span style={{ fontSize: 11 }}>敵兵 {total}　{kinds}</span>
+              <span
+                data-ui-id={`stage_compare_${stage.id}`}
+                style={{
+                  fontSize: 11,
+                  color:
+                    cmp.verdict.tone === "win" ? STYLE.building : cmp.verdict.tone === "even" ? STYLE.gold : STYLE.cinnabar,
+                }}
+              >
+                我方 {cmp.ours} · 敵軍 {cmp.theirs} · <b>{ready ? cmp.verdict.label : "尚未編隊"}</b>
+              </span>
+              {cmp.hint ? (
+                <span data-ui-id={`stage_counter_${stage.id}`} style={{ color: STYLE.textMuted, fontSize: 11, lineHeight: 1.5 }}>
+                  {cmp.hint.note}
+                </span>
+              ) : null}
               <span style={{ color: STYLE.complete, fontSize: 11 }}>
                 獎勵經驗 {per * total}（{per}／敵）· 戰利品 {total * 2} 刀幣
               </span>

@@ -77,7 +77,8 @@ export interface RosterState {
   schema: number
   generals: GeneralRecord[]
   activeId: string | null
-  tavern: { day: string; offers: string[] }
+  /** WP-35A：免費尋訪冷卻（`nextFreeAt`）、付費次數（`paid`）與 10 刷保底計數（`pity`）。 */
+  tavern: { day: string; offers: string[]; nextFreeAt?: number; paid?: number; pity?: number }
   troops: Record<string, number>
   formation: FormationSlot[]
   clock: number

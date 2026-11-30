@@ -74,6 +74,7 @@ import {
   setFormation,
   statsOf,
 } from "../../general/engine.ts"
+import { TAVERN_PITY, formatCooldown, freeRefresh, freeRemainMs, paidRefresh } from "../../general/tavernRefresh.ts"
 import type { RosterState } from "../../general/types.ts"
 import { STAGE_FILE, stageById } from "../../demo/stages.ts"
 import { recruitTroops, troopCapOf } from "../../demo/recruit.ts"
@@ -1256,6 +1257,8 @@ export function CityScreen() {
                     formation={formationSummary(roster, GENERAL_CONFIG)}
                     ready={roster.formation.some((slot) => slot?.generalId)}
                     blocker={formationBlocker(roster, GENERAL_CONFIG)}
+                    roster={roster}
+                    config={GENERAL_CONFIG}
                     onPick={(id) => {
                       setMapOpen(false)
                       setStageId(id)
@@ -1642,22 +1645,38 @@ export function CityScreen() {
               wallet={wallet}
               rank={peerageOf(prestige).rank}
               tavernLevel={facilityLevel(internal.levels, "tavern")}
+              now={now}
               onClose={() => setTavernOpen(false)}
               onRefresh={() => {
-                const next = refreshTavern(roster, GENERAL_CONFIG, Date.now(), facilityLevel(internal.levels, "tavern"))
+                const level = facilityLevel(internal.levels, "tavern")
+                const next = freeRefresh(rosterRef.current, GENERAL_CONFIG, Date.now(), level)
+                if (!next) {
+                  notify(`免費尋訪冷卻中（${formatCooldown(freeRemainMs(rosterRef.current, Date.now()))}）`)
+                  return
+                }
                 setRoster(next)
                 saveRoster(next)
                 notify("酒館已尋訪新候選")
               }}
               onRefreshPaid={() => {
-                if (wallet.coin < GENERAL_CONFIG.tavern.cost.coin) {
+                const cost = GENERAL_CONFIG.tavern.cost.coin
+                if (internalRef.current.resources.coin < cost) {
+                  notify(`刀幣不足（需 ${cost}），無法即刷`)
+                  return
+                }
+                if (!spendForStudy({ coin: cost })) {
                   notify("刀幣不足，無法即刷")
                   return
                 }
-                const next = { ...refreshTavern({ ...roster, tavern: { day: "", offers: [] } }, GENERAL_CONFIG, Date.now(), facilityLevel(internal.levels, "tavern")) }
-                setRoster(next)
-                saveRoster(next)
-                notify(`花 ${GENERAL_CONFIG.tavern.cost.coin} 刀幣刷新（刀幣以家庫結算）`)
+                const level = facilityLevel(internalRef.current.levels, "tavern")
+                const result = paidRefresh(rosterRef.current, GENERAL_CONFIG, Date.now(), level)
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify(
+                  result.pityHit
+                    ? `花 ${cost} 刀幣刷新 · 十刷保底觸發，必出紅將以上`
+                    : `花 ${cost} 刀幣刷新 · 已累計 ${result.state.tavern.pity ?? 0}/${TAVERN_PITY} 刷未見紅`,
+                )
               }}
               onRecruit={(id) => {
                 const room = hireRoom(roster, peerageOf(prestige).rank)
