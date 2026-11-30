@@ -23,7 +23,7 @@ import { GENERAL_CONFIG } from "../general/config.ts"
 import { makeGeneral, statsOf } from "../general/engine.ts"
 import { BattleCanvas } from "./BattleCanvas.tsx"
 import { moveEvent, pruneVfx, queueFromLog, type VfxEvent } from "./battle/vfx.ts"
-import { playSfx } from "../audio/audioManager.ts"
+import { playBattleStrike, playSfx } from "../audio/audioManager.ts"
 import { adjustBoardHit, stepAutoBoard } from "../dev/boardTune.ts"
 import { PRESET_EVENT, loadPreset, presetToCss, type Board3DPreset } from "../dev/board3dPreset.ts"
 
@@ -277,7 +277,9 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
         const fresh = result.state.log.slice(current.log.length)
         const hit = fresh.find((entry) => entry.kind === "attack" || entry.kind === "skill")
         if (hit) {
-          playSfx("atk_blade")
+          // WP-31B：按出手兵種發聲，唔再全兵種共用 atk_blade。
+          const actor = current.units.find((unit) => unit.id === hit.unitId)
+          playBattleStrike(actor?.type, "atk")
           window.setTimeout(() => flashActing(hit.unitId), 0)
         }
         if (result.state.over) playSfx("unit_down")
@@ -342,7 +344,9 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
     }
     setBoard(adjustBoardHit(board, result))
     if (command.type === "attack" || command.type === "skill") {
-      playSfx("atk_blade")
+      // WP-31B：刀／戟／弓／盾／騎／學者／神獸各自音色。
+      const actor = board.units.find((unit) => unit.id === command.unitId)
+      playBattleStrike(actor?.type, "atk")
       flashActing(command.unitId)
     }
     if (result.state.over) playSfx("unit_down")
@@ -478,7 +482,13 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
     shakenIdRef.current = Math.max(...fresh.map((event) => event.id))
     const hit = fresh.find((event) => event.kind === "hit" || event.kind === "crit" || event.kind === "skill")
     if (!hit) return
-    if (hit.kind === "crit") playSfx("hit_crit") // WP-31：原 sfxCrit 改由 playSfx 統一發聲
+    if (hit.kind === "crit") {
+      playSfx("hit_crit") // WP-31：原 sfxCrit 改由 playSfx 統一發聲
+    } else {
+      // WP-31B：受擊方兵種決定 hit 音色（盾厚悶、騎重撞、學者濾波…）。
+      const target = board.units.find((unit) => unit.id === hit.unitId)
+      playBattleStrike(target?.type, "hit")
+    }
     const element = boardWrapRef.current
     if (!element || typeof element.animate !== "function") return
     const amp = hit.kind === "crit" ? 6 : 3
@@ -492,7 +502,7 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
       ],
       { duration: 260, easing: "ease-out" },
     )
-  }, [vfx])
+  }, [vfx, board])
 
   // 只負責回收，不動畫：畫面由 BattleCanvas 的 ticker 逐幀更新。
   useEffect(() => {
