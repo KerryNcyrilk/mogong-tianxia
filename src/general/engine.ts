@@ -445,6 +445,11 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     return id && finalGenerals.some((row) => row.id === id) ? id : null
   })
 
+  // WP-32：陣勢偏好（舊存檔缺欄 → balance）。
+  const prefRaw = asString(body.formationPref)
+  const formationPref: RosterState["formationPref"] =
+    prefRaw === "spear" || prefRaw === "guard" || prefRaw === "balance" ? prefRaw : "balance"
+
   const activeId = asString(body.activeId)
   const tavern = asRecord(body.tavern)
 
@@ -459,6 +464,7 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     },
     troops,
     formation,
+    formationPref,
     grid,
     spirit: asRecord(body.spirit) ? (body.spirit as Record<string, number>) : {},
     training: asRecord(body.training) ? (body.training as Record<string, number>) : {},

@@ -73,7 +73,9 @@ export function settleBattle(input: {
   })
 
   const keepPct = outcome === "win" ? 1 : outcome === "retreat" ? rules.retreatKeepPct : rules.woundPctOnLose
+  // WP-32 方案 A：殘兵只扣戰損、留在該將原格（不回兵營池、不清空編隊）。
   const troops: Record<string, number> = { ...nextRoster.troops }
+  const formation = (nextRoster.formation ?? []).map((cell) => ({ ...cell }))
   let returned = 0
   let lost = 0
   for (const slot of deployed) {
@@ -81,7 +83,19 @@ export function settleBattle(input: {
     const survivors = unit ? survivorsOf(unit, deployed, slot.hpPer) : 0
     const kept = Math.max(survivors, Math.floor(slot.count * keepPct))
     const back = Math.min(slot.count, kept)
-    troops[slot.unit] = (troops[slot.unit] ?? 0) + back
+    const cell = formation[slot.slotIndex]
+    if (cell && cell.generalId === slot.generalId) {
+      // 麾下編隊格：存活者續留（全滅才空格），未出征的格與其他武將的格原樣不動。
+      if (back > 0) {
+        cell.unit = slot.unit
+        cell.count = back
+      } else {
+        Object.assign(cell, EMPTY_SLOT)
+      }
+    } else {
+      // 兼容：格位已對不上（例如舊存檔／中途改隊）→ 退回兵營池，唔會蒸發。
+      troops[slot.unit] = (troops[slot.unit] ?? 0) + back
+    }
     returned += back
     lost += slot.count - back
   }
@@ -89,7 +103,7 @@ export function settleBattle(input: {
   nextRoster = {
     ...nextRoster,
     troops,
-    formation: (nextRoster.formation ?? []).map(() => ({ ...EMPTY_SLOT })),
+    formation,
     clock: internal.clock,
   }
 
