@@ -57,11 +57,12 @@ describe("WP-33 市集：版面與數量鈕", () => {
   })
 
   it("頂欄有市集牌匾、升級市集、關閉", () => {
-    expect(marketSource).toMatch(/market_plate/)
-    expect(marketSource).toMatch(/市場|市集/)
+    expect(marketSource).toMatch(/dataId="market"/)
+    expect(marketSource).toMatch(/title="市集"/)
+    expect(marketSource).toMatch(/PanelHeader/)
     expect(marketSource).toMatch(/升級市集/)
     expect(marketSource).toMatch(/market_close/)
-    expect(marketSource).toMatch(/Lv\.\{level\}/)
+    expect(marketSource).toMatch(/level=\{level\}/)
   })
 
   it("左欄行情快報：改價倒數、傳聞條、五資源行情表", () => {

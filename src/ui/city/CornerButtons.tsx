@@ -126,7 +126,7 @@ export function CornerButtons({
               fontSize: Math.round(11 * scale),
             }}
           >
-            {muted ? "已靜音 · 撳此恢復" : "一鍵靜音"}
+            {muted ? "已靜音 · 點此恢復" : "一鍵靜音"}
           </button>
           <div style={row}>
             <span style={{ width: Math.round(30 * scale), color: STYLE.textMuted }}>BGM</span>

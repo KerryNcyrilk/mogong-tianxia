@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
+import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import { Portrait } from "./Portrait.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, statsOf } from "../../general/engine.ts"
@@ -79,13 +80,13 @@ export function TavernPanel({
       data-ui-id="tavern_panel"
       style={{ width: 660, maxWidth: "100%", maxHeight: "100%", overflow: "auto", ...box, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
-        <p style={{ margin: 0, fontSize: 16, color: STYLE.gold }}>
-          酒館　Lv.{tavernLevel}
-          {locked ? <span style={{ color: STYLE.textMuted, fontSize: 12 }}>（需 Lv.{TAVERN_LEVEL_REQUIRED} 才可尋訪）</span> : null}
-        </p>
-        <button type="button" onClick={onClose} style={btn}>關閉</button>
-      </div>
+      <PanelHeader
+        dataId="tavern_header"
+        title="酒館"
+        level={tavernLevel}
+        note={locked ? `需 Lv.${TAVERN_LEVEL_REQUIRED} 才可尋訪` : undefined}
+        actions={<button type="button" onClick={onClose} style={panelBtn}>關閉</button>}
+      />
 
       <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
         僱用 {room.used}/{room.cap}（爵位限制）　刀幣 {wallet.coin}　玉 {wallet.jade}

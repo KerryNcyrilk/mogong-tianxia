@@ -942,7 +942,7 @@ export function CityScreen() {
 
   function tradeMarket(from: MarketKey, to: MarketKey, amount: number) {
     if (from === to) {
-      notify("同一種資源唔可以互兌")
+      notify("同一種資源不可互兌")
       return
     }
     const level = facilityLevel(internal.levels, "market")
@@ -1319,7 +1319,7 @@ export function CityScreen() {
                               cursor: blocked ? "not-allowed" : "pointer",
                             }}
                           >
-                            {blocked || "前往升級（睇費用與工期）"}
+                            {blocked || "前往升級（查看費用與工期）"}
                           </button>
                         </>
                       )

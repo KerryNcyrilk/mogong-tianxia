@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
+import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import { gearOf, TIER_LABEL } from "../../config/equipment30.ts"
 import { FORGE_MAX, forgeChance, forgeCost, TARGET_TIER_COST, TARGET_TIER_LABEL, type ForgeTier } from "../../config/forge.ts"
 import { frameOf } from "../../art/items.ts"
@@ -42,14 +43,12 @@ const TIERS: ForgeTier[] = ["red", "gold", "darkgold"]
 export function ForgePanel({ items, forge, bless, shards, iron, coin, onForge, onTarget, onClose }: ForgePanelProps) {
   return (
     <div data-ui-id="forge_panel" style={{ ...box, width: "min(560px, 94vw)", maxHeight: "86vh", overflow: "auto" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-        <strong data-ui-id="forge_title" style={{ fontFamily: STYLE.fontTitle, color: STYLE.gold, fontSize: 15, letterSpacing: 2 }}>
-          工坊 · 鍛造
-        </strong>
-        <span data-ui-id="forge_mats" style={{ fontFamily: STYLE.fontValue, color: STYLE.textMuted, fontSize: 11 }}>
-          碎片 {shards} · 鐵 {iron} · 刀 {coin}
-        </span>
-      </div>
+      <PanelHeader
+        dataId="forge_header"
+        title="工坊 · 鍛造"
+        note={<span data-ui-id="forge_mats">碎片 {shards} · 鐵 {iron} · 刀 {coin}</span>}
+        actions={<button type="button" data-ui-id="forge_close_head" style={panelBtn} onClick={onClose}>關閉</button>}
+      />
       {items.length === 0 ? (
         <div data-ui-id="forge_empty" style={{ fontFamily: STYLE.fontValue, color: STYLE.textMuted, fontSize: 12, padding: "10px 0" }}>
           行囊暫無裝備。出征掉落或自工坊定向鍛造後，於此強化。
