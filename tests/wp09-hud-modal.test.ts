@@ -15,7 +15,8 @@ describe("WP-09 HUD 貼邊", () => {
       const frame = cityFrame(vw, vh)
       expect(frame.compact).toBe(false)
       expect(Math.round(frame.leftW / frame.scale)).toBe(276)
-      expect(Math.round(frame.barH / frame.scale)).toBe(70)
+      // WP-39A：底欄 160（720 基準）
+      expect(Math.round(frame.barH / frame.scale)).toBe(160)
       expect(Math.round(720 * frame.scale)).toBe(vh)
       expect(Math.round(frame.barH + frame.mapH)).toBe(vh)
       expect(Math.round(frame.leftW + frame.mapW)).toBe(vw)

@@ -96,6 +96,11 @@ export const MOCK_CHAT_TABS = [
   { id: "chat_dm", label: "私聊" },
 ] as const
 
+/** WP-39A：暫時隱藏「聯盟」「組隊」頁籤（資料結構保留，隨時可重開）。 */
+export const VISIBLE_CHAT_TABS: readonly (typeof MOCK_CHAT_TABS)[number][] = MOCK_CHAT_TABS.filter(
+  (tab) => tab.id !== "chat_alliance" && tab.id !== "chat_party",
+)
+
 export const MOCK_CHAT_SEED = ["MOCK_主城頻道已開啟"] as const
 
 export const MOCK_ACTIONS = [

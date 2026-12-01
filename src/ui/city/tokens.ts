@@ -87,16 +87,16 @@ const SMALL_CELLS = [
 function resourceNodes(): UiNode[] {
   const nodes: UiNode[] = []
   RESOURCE_ROWS.forEach(([id, label], index) => {
-    const y = 180 + index * 30
+    const y = 156 + index * 28
     nodes.push(
-      { id, label: `${label}行`, x: 0, y, w: 276, h: 30, group: "resource" },
-      { id: `${id}_icon`, label: `${label}圖標`, x: 8, y: y + 2, w: 26, h: 26, group: "resource" },
+      { id, label: `${label}行`, x: 0, y, w: 276, h: 28, group: "resource" },
+      { id: `${id}_icon`, label: `${label}圖標`, x: 8, y: y + 1, w: 26, h: 26, group: "resource" },
       {
         id: `${id}_value`,
         label: `${label}數值`,
-        x: 42,
-        y: y + 3,
-        w: 110,
+        x: 40,
+        y: y + 2,
+        w: 180,
         h: 18,
         group: "resource",
         fontRole: "value",
@@ -105,16 +105,16 @@ function resourceNodes(): UiNode[] {
       {
         id: `${id}_yield`,
         label: `${label}存量條`,
-        x: 42,
-        y: y + 21,
-        w: 110,
-        h: 5,
+        x: 40,
+        y: y + 22,
+        w: 180,
+        h: 4,
         group: "resource",
         fontRole: "body",
         fontSize: 10,
       },
-      { id: `${id}_plus`, label: `${label}加號`, x: 232, y: y + 5, w: 24, h: 20, group: "resource" },
-      { id: `${id}_plus_hit`, label: `${label}加號點擊`, x: 228, y: y - 1, w: 32, h: 32, group: "resource", hit: "control" },
+      { id: `${id}_plus`, label: `${label}加號`, x: 232, y: y + 4, w: 24, h: 20, group: "resource" },
+      { id: `${id}_plus_hit`, label: `${label}加號點擊`, x: 224, y: y - 2, w: 38, h: 32, group: "resource", hit: "control" },
     )
   })
   return nodes
@@ -234,9 +234,9 @@ function queueNodes(): UiNode[] {
 function baselineNodes(): UiNode[] {
   return [
     { id: "area_left", label: "左直欄", x: 0, y: 0, w: 276, h: 720, group: "area" },
-    { id: "area_chat", label: "聊天列", x: 276, y: 650, w: 391, h: 70, group: "area" },
-    { id: "area_actions", label: "功能格", x: 667, y: 650, w: 455, h: 70, group: "area" },
-    { id: "area_queue", label: "建造隊列", x: 1122, y: 650, w: 158, h: 70, group: "area" },
+    { id: "area_chat", label: "聊天列", x: 276, y: 560, w: 391, h: 160, group: "area" },
+    { id: "area_actions", label: "功能格", x: 667, y: 560, w: 455, h: 160, group: "area" },
+    { id: "area_queue", label: "建造隊列", x: 1122, y: 560, w: 158, h: 160, group: "area" },
     { id: "corner_cluster", label: "右上圓鈕區", x: 1206, y: 8, w: 44, h: 152, group: "corner" },
     { id: "ring_exit", label: "出城回城", x: 1208, y: 8, w: 40, h: 40, group: "corner", fontRole: "body", fontSize: 12 },
     { id: "ring_exit_hit", label: "出城回城點擊", x: 1206, y: 6, w: 44, h: 44, group: "corner", hit: "ring" },
@@ -263,7 +263,7 @@ function baselineNodes(): UiNode[] {
     { id: "city_name", label: "城池名列", x: 0, y: 148, w: 276, h: 30, group: "left", fontRole: "body", fontSize: 16 },
     { id: "city_name_arrow", label: "城池名下拉箭頭", x: 250, y: 153, w: 12, h: 20, group: "left" },
     ...resourceNodes(),
-    { id: "general_panel", label: "武將面板", x: 0, y: 390, w: 276, h: 330, group: "left" },
+    { id: "general_panel", label: "武將面板", x: 0, y: 352, w: 276, h: 208, group: "left" },
     // WP-09 第 4 項：刪掉「武將」「兵力」兩粒切換鈕，武將卡上移 34px、兵種列攤開到 720 底邊。
     { id: "general_card", label: "武將卡", x: 12, y: 396, w: 252, h: 120, group: "left" },
     { id: "general_name", label: "武將名", x: 24, y: 406, w: 220, h: 22, group: "left", fontRole: "body", fontSize: 16 },
@@ -285,7 +285,7 @@ function baselineNodes(): UiNode[] {
 export const UI_1280: UiProfile = {
   screenW: 1280,
   screenH: 720,
-  safe: { x: 276, y: 0, w: 1004, h: 650 },
+  safe: { x: 276, y: 0, w: 1004, h: 560 },
   camera: { offsetX: 96, offsetY: 0 },
   borderOuter: 2,
   borderInner: 1,

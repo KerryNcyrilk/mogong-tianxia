@@ -1,13 +1,7 @@
 import type { FormEvent } from "react"
-import { place, textFace } from "./box.ts"
-import { MOCK_CHAT_TABS, formatHMS, queueTitle, type MockQueueSlot, type RecruitCard } from "./mock.ts"
-import { FaceButton } from "./parts.tsx"
-import { STYLE, UI_1280, controlNode, uiNode, type UiNode } from "./tokens.ts"
+import { VISIBLE_CHAT_TABS, formatHMS, queueTitle, type MockQueueSlot, type RecruitCard } from "./mock.ts"
+import { STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
-
-function node(id: string): UiNode {
-  return uiNode(UI_1280, id)
-}
 
 function barColor(slot: MockQueueSlot): string {
   if (slot.status === "building" && slot.seconds === 0) return STYLE.complete
@@ -57,10 +51,7 @@ export function BottomBar({
   /** 寶庫現存急築令數量。 */
   rushCount?: number
 }) {
-  const chat = node("area_chat")
-  const field = node("chat_field")
-  const input = node("chat_input")
-  const activeLabel = MOCK_CHAT_TABS.find((tab) => tab.id === chatTab)?.label ?? ""
+  const activeLabel = VISIBLE_CHAT_TABS.find((tab) => tab.id === chatTab)?.label ?? ""
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -80,52 +71,128 @@ export function BottomBar({
         boxShadow: `inset 0 1px 0 ${STYLE.gold}`,
       }}
     >
-      <div style={{ width: 391 * scale, height: "100%", position: "relative", overflow: "hidden", boxShadow: `inset -1px 0 0 ${STYLE.border}` }}>
-        <div style={{ position: "absolute", left: 0, top: 0, width: 391, height: 70, transform: `scale(${scale})`, transformOrigin: "0 0" }}>
-          {MOCK_CHAT_TABS.map((tab, index) => (
+      <div
+        data-ui-id="bottom_chat"
+        style={{
+          width: 391 * scale,
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          gap: Math.max(2, Math.round(4 * scale)),
+          padding: Math.max(3, Math.round(5 * scale)),
+          boxSizing: "border-box",
+          overflow: "hidden",
+          boxShadow: `inset -1px 0 0 ${STYLE.border}`,
+        }}
+      >
+        <div
+          data-ui-id="chat_tabs"
+          style={{
+            display: "grid",
+            gridTemplateColumns: `repeat(${VISIBLE_CHAT_TABS.length}, minmax(0, 1fr))`,
+            gap: Math.max(2, Math.round(4 * scale)),
+            flex: "0 0 auto",
+          }}
+        >
+          {VISIBLE_CHAT_TABS.map((tab) => (
             <button
               key={tab.id}
               type="button"
               data-ui-id={tab.id}
               onClick={() => onChatTab(tab.id)}
               style={{
-                position: "absolute",
-                left: 4 + index * 76,
-                top: 2,
-                width: 74,
-                height: 24,
+                height: Math.max(20, Math.round(24 * scale)),
                 background: chatTab === tab.id ? STYLE.gold : STYLE.panelRaise,
                 color: chatTab === tab.id ? STYLE.border : STYLE.text,
                 border: 0,
                 boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
                 fontFamily: STYLE.fontTitle,
-                fontSize: 10,
+                fontSize: Math.max(10, Math.round(11 * scale)),
                 cursor: "pointer",
+                padding: 0,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
               }}
             >
               {tab.label}
             </button>
           ))}
-          <form onSubmit={submit} style={{ ...place(input, chat), margin: 0 }}>
-            <input
-              aria-label={`${activeLabel}輸入`}
-              value={draft}
-              placeholder={messages[messages.length - 1] ?? ""}
-              onChange={(event) => onDraft(event.target.value)}
-              style={{
-                ...place(field, input),
-                ...textFace(field, "title"),
-                background: STYLE.panel,
-                border: 0,
-                outline: "none",
-                padding: "0 8px",
-              }}
-            />
-            <FaceButton origin={input} face={node("chat_send")} hit={controlNode(UI_1280, "chat_send")} onClick={onSend}>
-              發送
-            </FaceButton>
-          </form>
         </div>
+        <div
+          data-ui-id="chat_log"
+          aria-label={`${activeLabel}頻道訊息`}
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "flex-end",
+            gap: Math.max(1, Math.round(1 * scale)),
+            padding: `${Math.max(2, Math.round(3 * scale))}px ${Math.max(4, Math.round(6 * scale))}px`,
+            background: STYLE.panelRaise,
+            boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+          }}
+        >
+          {(messages.length > 0 ? messages.slice(-8) : ["（暫無訊息）"]).map((line, index) => (
+            <div
+              key={`${index}_${line.slice(0, 6)}`}
+              style={{
+                fontFamily: STYLE.fontTitle,
+                fontSize: Math.max(10, Math.round(11 * scale)),
+                lineHeight: 1.35,
+                color: index === messages.length - 1 && messages.length > 0 ? STYLE.gold : STYLE.text,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                flex: "0 0 auto",
+              }}
+            >
+              {line}
+            </div>
+          ))}
+        </div>
+        <form onSubmit={submit} style={{ display: "flex", gap: Math.max(3, Math.round(4 * scale)), flex: "0 0 auto" }}>
+          <input
+            aria-label={`${activeLabel}輸入`}
+            value={draft}
+            placeholder="輸入訊息…"
+            onChange={(event) => onDraft(event.target.value)}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              height: Math.max(22, Math.round(26 * scale)),
+              boxSizing: "border-box",
+              fontFamily: STYLE.fontTitle,
+              fontSize: Math.max(10, Math.round(12 * scale)),
+              color: STYLE.text,
+              background: STYLE.panel,
+              border: 0,
+              outline: "none",
+              boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+              padding: "0 8px",
+            }}
+          />
+          <button
+            type="submit"
+            data-ui-id="chat_send"
+            onClick={onSend}
+            style={{
+              flex: "0 0 auto",
+              minWidth: Math.max(44, Math.round(52 * scale)),
+              height: Math.max(22, Math.round(26 * scale)),
+              background: STYLE.gold,
+              color: STYLE.border,
+              border: 0,
+              fontFamily: STYLE.fontTitle,
+              fontSize: Math.max(10, Math.round(12 * scale)),
+              cursor: "pointer",
+            }}
+          >
+            發送
+          </button>
+        </form>
       </div>
       <div
         data-ui-id="works_queue"

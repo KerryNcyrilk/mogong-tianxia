@@ -109,7 +109,8 @@ describe("WP-29 左下角武將與兵力面板", () => {
     expect(cityRow).toBeTruthy()
     expect(lastRow!.y + lastRow!.h).toBeLessThanOrEqual(warPanel!.y)
     // 下半部要貼到左欄底邊
-    expect(warPanel!.y + warPanel!.h).toBe(720)
+    // WP-39A：原底欄 70 佔 650 起，拉高到 160 後武將面板收在 560 底
+    expect(warPanel!.y + warPanel!.h).toBe(560)
     expect(warPanel!.w).toBe(276)
   })
 })
