@@ -139,12 +139,12 @@ describe("主城 v3 校準器", () => {
     const source = JSON.stringify(V3_LAYOUT.zones.map((zone) => ({ polygon: zone.polygon, badge: zone.badge })))
     const gov = readCalibrator().zones.find((zone) => zone.id === "gov")
     expect(gov).toBeTruthy()
-    expect(V3_LAYOUT.zones).toHaveLength(16)
+    expect(V3_LAYOUT.zones).toHaveLength(17)
     expect(moveVertex("gov", 0, -20, 10)).toBe(true)
     expect(moveBadge("gov", (gov?.badge[0] ?? 0) + 4, (gov?.badge[1] ?? 0) - 6)).toBe(true)
     const ids = batchBuildingLevel(PROVISIONAL_MAX_LEVEL)
-    // WP-18：8 棟設施＋石窟補了 levelKind，滿級批次由 6 區擴到 15 區。
-    expect(ids).toEqual(["gov", "drill", "market", "barrack", "workshop", "stable", "tavern", "house", "farm", "pond", "pavilion", "shrine", "forest", "mine", "quarry"])
+    // WP-18／WP-36B：8 棟設施＋石窟＋書院（academy）補了 levelKind，滿級批次 16 區。
+    expect(ids).toEqual(["gov", "drill", "market", "barrack", "workshop", "stable", "tavern", "house", "farm", "pond", "pavilion", "shrine", "forest", "mine", "quarry", "academy"])
     expect(readCalibrator().zones.find((zone) => zone.id === "forest")?.level).toBe(10)
     // 北門塔冇 levelKind（城門唔跟內政等級），批次唔會掂到。
     expect(readCalibrator().zones.find((zone) => zone.id === "gate_n")?.level).toBeNull()

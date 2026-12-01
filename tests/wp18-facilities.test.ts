@@ -23,11 +23,11 @@ import { createState, enqueue } from "../src/internal/engine.ts"
 const ids = FACILITIES.map((item) => item.id)
 
 describe("WP-18 設施登記表", () => {
-  it("正好 16 棟，id 唯一，同 cityLayoutV3 的 16 個 zone 一一對應", () => {
-    expect(FACILITIES.length).toBe(16)
-    expect(new Set(ids).size).toBe(16)
+  it("正好 17 棟，id 唯一，同 cityLayoutV3 的 17 個 zone 一一對應", () => {
+    expect(FACILITIES.length).toBe(17)
+    expect(new Set(ids).size).toBe(17)
     const zoneIds = (layout as { zones: { id: string }[] }).zones.map((zone) => zone.id)
-    expect(zoneIds.length).toBe(16)
+    expect(zoneIds.length).toBe(17)
     expect([...ids].sort()).toEqual([...zoneIds].sort())
   })
 
@@ -64,11 +64,13 @@ describe("WP-18 設施登記表", () => {
     expect(productionPerHour("gov", 10)).toBe(0)
   })
 
-  it("官府未達門檻即未解鎖；官府 1 只有 10 棟可用（WP-36B 書院提前解鎖）", () => {
+  it("官府未達門檻即未解鎖；官府 1 有 10 棟可用（書院獨立開局可用）", () => {
     expect(isUnlocked("market", 1)).toBe(false)
     expect(isUnlocked("market", 2)).toBe(true)
-    // WP-36B：stable（墨家書院）是 12 項墨經唯一入口，unlockGov 由 4 下調至 1。
-    expect(isUnlocked("stable", 1)).toBe(true)
+    // WP-36B 覆寫：書院獨立第 17 區 academy，開局 unlockGov 1；stable（馬廐）回復 4。
+    expect(isUnlocked("academy", 1)).toBe(true)
+    expect(isUnlocked("stable", 1)).toBe(false)
+    expect(isUnlocked("stable", 4)).toBe(true)
     expect(isUnlocked("shrine", 5)).toBe(true)
     expect(FACILITIES.filter((item) => item.unlockGov <= 1).length).toBe(10)
   })
@@ -77,9 +79,11 @@ describe("WP-18 設施登記表", () => {
     const rows = govUnlockTable()
     expect(rows.length).toBe(15)
     expect(rows[0].newlyUnlocked.sort()).toEqual(
-      ["barrack", "drill", "farm", "forest", "gate_n", "gov", "house", "mine", "quarry", "stable"].sort(),
+      ["academy", "barrack", "drill", "farm", "forest", "gate_n", "gov", "house", "mine", "quarry"].sort(),
     )
     expect(rows[1].newlyUnlocked.sort()).toEqual(["market", "pond", "tavern"].sort())
+    // stable 馬廐回復官府 4 級解鎖
+    expect(rows[3].newlyUnlocked).toEqual(["stable"])
     expect(rows[4].newlyUnlocked).toEqual(["shrine"])
     expect(rows[0].caps).toEqual({ resource: 3, population: 4, military: 2, special: 1 })
     expect(rows[14].caps).toEqual({ resource: 30, population: 25, military: 20, special: 15 })
@@ -103,13 +107,13 @@ describe("WP-18 設施登記表", () => {
     resetPrestigeForTest(1280)
   })
 
-  it("匯出 facilities-config.json：16 棟、四段上限公式、產出公式", () => {
+  it("匯出 facilities-config.json：17 棟、四段上限公式、產出公式", () => {
     const json = exportFacilitiesConfig() as {
       facilities: { id: string; capAtGov15: number; productLv1: number | null }[]
       caps: Record<string, string>
       production: { formula: string }
     }
-    expect(json.facilities.length).toBe(16)
+    expect(json.facilities.length).toBe(17)
     expect(json.caps.resource).toBe("min(30, 官府×3)")
     expect(json.caps.population).toBe("min(25, 官府×2+2)")
     expect(json.production.formula).toContain("0.35")
@@ -119,9 +123,9 @@ describe("WP-18 設施登記表", () => {
 })
 
 describe("WP-18 引擎接線", () => {
-  it("INTERNAL_CONFIG 補齊全部設施（WP-19 起 6 棟官方 + 10 棟新增 = 16 棟）", () => {
+  it("INTERNAL_CONFIG 補齊全部設施（WP-19 起 6 棟官方 + 11 棟新增 = 17 棟）", () => {
     const kinds = INTERNAL_CONFIG.buildings.map((item) => item.kind)
-    expect(INTERNAL_CONFIG.buildings.length).toBe(16)
+    expect(INTERNAL_CONFIG.buildings.length).toBe(17)
     expect(kinds).toContain("forest")
     expect(kinds).toContain("mine")
     expect(kinds).toContain("quarry")

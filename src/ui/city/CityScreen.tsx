@@ -207,7 +207,7 @@ export function CityScreen() {
   const studyTech = (id: string) => {
     const def = TECH_TREE.find((item) => item.id === id)
     if (!def) return
-    const academy = facilityLevel(internalRef.current.levels, "stable")
+    const academy = facilityLevel(internalRef.current.levels, "academy")
     const need = techUnlockLevel(def)
     if (academy < need) {
       notify(`${def.name} 需書院 Lv.${need}（現 Lv.${academy}）`)
@@ -377,7 +377,7 @@ export function CityScreen() {
     else if (zone === "barrack") setBarrackOpen(true)
     else if (zone === "gate_n") setMapOpen(true)
     else if (zone === "workshop") setForgeOpen(true)
-    // WP-36B：stable（馬廐／驛站）熱區已拍板指派為「墨家書院」，點熱區直接開科技樹。
+    // WP-36B：獨立第 17 區 `academy`（墨家書院）熱區，點擊直接開科技樹。
     else if (isAcademyZone(zone)) setTechOpen(true)
     else if (zone === "shrine") setScenicKind("shrine")
     else openUpgrade(zone)
@@ -862,8 +862,8 @@ export function CityScreen() {
       notify("墨城寶庫 · 道具庫")
       return
     }
-    if (message === "MOCK_馬廐" || message === "MOCK_墨家書院") {
-      // WP-36B：書院熱區（原馬廐／驛站）點擊直接開墨家書院科技樹。
+    if (message === "MOCK_書院" || message === "MOCK_墨家書院") {
+      // WP-36B：獨立第 17 區 `academy` 熱區，點擊直接開墨家書院科技樹。
       closeModals()
       setTechOpen(true)
       notify("墨家書院 · 研習墨經")
@@ -2232,11 +2232,11 @@ export function CityScreen() {
               stone={internal.resources.stone}
               iron={internal.resources.iron}
               onStudy={studyTech}
-              academyLevel={facilityLevel(internal.levels, "stable")}
-              academyCap={FACILITIES.find((item) => item.id === "stable")?.maxLevel ?? 15}
+              academyLevel={facilityLevel(internal.levels, "academy")}
+              academyCap={FACILITIES.find((item) => item.id === "academy")?.maxLevel ?? 15}
               onUpgradeAcademy={() => {
                 setTechOpen(false)
-                openUpgrade("stable")
+                openUpgrade("academy")
               }}
               onClose={() => setTechOpen(false)}
             />

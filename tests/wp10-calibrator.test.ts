@@ -97,7 +97,7 @@ describe("WP-10 手繪寫入", () => {
   it("名牌匯出帶新座標，還原名牌回原點", () => {
     setBadge("gov", 1600, 1000)
     const out = JSON.parse(layoutV3Json()) as { zones: { id: string; badge: [number, number] }[] }
-    expect(out.zones.length).toBe(16)
+    expect(out.zones.length).toBe(17)
     expect(out.zones.find((item) => item.id === "gov")?.badge).toEqual([1600, 1000])
     expect(resetBadge("gov")).toBe(true)
     const back = JSON.parse(layoutV3Json()) as { zones: { id: string; badge: [number, number] }[] }

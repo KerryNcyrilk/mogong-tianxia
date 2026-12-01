@@ -177,7 +177,7 @@ export function exportFacilitiesConfig(): Record<string, unknown> {
   }
 }
 
-/** 16 棟設施（次序即官府解鎖次序，方便 UI 表照排）。 */
+/** 17 棟設施（次序即官府解鎖次序，方便 UI 表照排）。 */
 export const FACILITIES: readonly FacilityDef[] = [
   { id: "gov", label: "官府", group: "gov", maxLevel: GOV_MAX_LEVEL, unlockGov: 1, popPerLevel: 150, cost: { coin: 8000, wood: 900, stone: 600 }, seconds: 300 },
   { id: "house", label: "民居", group: "population", maxLevel: 25, unlockGov: 1, popPerLevel: 180, cost: { coin: 1200, wood: 300 }, seconds: 120 },
@@ -193,10 +193,10 @@ export const FACILITIES: readonly FacilityDef[] = [
   { id: "pond", label: "池塘", group: "special", maxLevel: 15, unlockGov: 2, cost: { coin: 1200, wood: 300 }, seconds: 140 },
   { id: "workshop", label: "工坊", group: "special", maxLevel: 15, unlockGov: 3, cost: { coin: 2200, wood: 450, stone: 200 }, seconds: 180 },
   { id: "pavilion", label: "亭院", group: "special", maxLevel: 15, unlockGov: 3, cost: { coin: 1600, wood: 350 }, seconds: 160 },
-  // WP-36B：馬廐／驛站熱區指派為「墨家書院」（id 仍為 stable，舊存檔零遷移）。
-  // 書院是 12 項墨經科技唯一入口，故 unlockGov 由 4 下調至 1（開局即有），成本／工期／上限不變。
+  // WP-36B 覆寫（2026-12-02）：馬廐還原原樣，墨家書院改為獨立第 17 區 `academy`。
+  { id: "stable", label: "馬廐", group: "special", maxLevel: 15, unlockGov: 4, cost: { coin: 2600, wood: 500, iron: 100 }, seconds: 200 },
   {
-    id: "stable",
+    id: "academy",
     label: "墨家書院",
     group: "special",
     maxLevel: 15,
@@ -264,4 +264,4 @@ export function facilityBuildings(): { kind: string; label: string; seconds: num
 }
 
 /** WP-19：其餘 6 棟（酒館／池塘／工坊／亭院／馬廐／寶塔）＋北門城牆亦併入，全部可真升級。 */
-const NEW_BUILDING_KINDS = ["forest", "mine", "quarry", "tavern", "pond", "workshop", "pavilion", "stable", "shrine", "gate_n"]
+const NEW_BUILDING_KINDS = ["forest", "mine", "quarry", "tavern", "pond", "workshop", "pavilion", "stable", "academy", "shrine", "gate_n"]

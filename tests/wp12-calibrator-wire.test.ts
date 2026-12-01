@@ -22,9 +22,9 @@ describe("WP-12 校準多邊形接去主城", () => {
     resetCalibrator()
   })
 
-  it("冇校準覆寫時同原檔一模一樣（16 區）", () => {
+  it("冇校準覆寫時同原檔一模一樣（17 區）", () => {
     const zones = zonesWithCalibration(V3_LAYOUT.zones, readCalibrator() as CalSnapshotLike)
-    expect(zones.length).toBe(16)
+    expect(zones.length).toBe(17)
     zones.forEach((zone, index) => {
       expect(zone.polygon).toEqual(layout.zones[index].polygon)
       expect(zone.badge).toEqual(layout.zones[index].badge)
