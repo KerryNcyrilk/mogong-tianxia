@@ -1919,7 +1919,7 @@ export function CityScreen() {
                 return
               }
               if (message === "MOCK_競技") {
-                window.location.assign("/battle")
+                window.location.assign(`${import.meta.env.BASE_URL}#battle`)
                 return
               }
               if (message === "MOCK_裝備") {
@@ -2025,7 +2025,7 @@ export function CityScreen() {
               return
             }
             if (message === "MOCK_競技") {
-              window.location.assign("/battle")
+              window.location.assign(`${import.meta.env.BASE_URL}#battle`)
               return
             }
             notify(underDevOf(message))
