@@ -59,19 +59,27 @@ export function artboardFrame(zoom: number, profile: UiProfile): ScreenBox {
   }
 }
 
+/** v3 底圖原生尺寸（2496×1440，比例 1.733）。 */
+export const V3_ART_SIZE = { w: 2496, h: 1440 } as const
+
 /**
- * v3 base-map frame. The 2496×1440 art is 1.733 aspect, the safe area is 1.545,
- * so a uniform zoom can never fill both edges: at 0.4 the map is 998×576 and
- * leaves a 6px / 74px band (at 1920 the band is 8px / 111px). Keep the uniform
- * frame once it is at least as big as the safe area (zoom steps above 0.4), and
- * otherwise stretch the map onto the safe rect so no band shows and no zone is
- * cropped away. Zones sit in percentages, so they stretch with the map.
+ * v3 base-map frame：**contain**（2026-12-02 Kerry 拍板）。
+ *
+ * 舊版 cover／stretch 在 1512×982 會左右各裁約 139 底圖 px，`shrine`（x 8–98）
+ * 整塊被裁走；改成在安全區內等比縮放至最大並居中，四邊露出的帶用同色漸變補
+ * （見 CityScreen 世界層容器）。熱區用百分比定位，隨 frame 一齊縮放，不會變形。
  */
-export function v3CoverFrame(zoom: number, profile: UiProfile): ScreenBox {
-  const world = artboardFrame(zoom, profile)
+export function v3CoverFrame(_zoom: number, profile: UiProfile): ScreenBox {
   const safe = profile.safe
-  if (world.w >= safe.w && world.h >= safe.h) return { ...world, x: safe.x }
-  return { x: safe.x, y: safe.y, w: safe.w, h: safe.h }
+  const k = Math.min(safe.w / V3_ART_SIZE.w, safe.h / V3_ART_SIZE.h)
+  const w = V3_ART_SIZE.w * k
+  const h = V3_ART_SIZE.h * k
+  return {
+    x: safe.x + (safe.w - w) / 2,
+    y: safe.y + (safe.h - h) / 2,
+    w,
+    h,
+  }
 }
 
 /** Artboard pixel box → screen pixel box. Same formula as artboardFrame. */
