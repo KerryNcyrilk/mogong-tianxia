@@ -64,20 +64,20 @@ describe("WP-18 設施登記表", () => {
     expect(productionPerHour("gov", 10)).toBe(0)
   })
 
-  it("官府未達門檻即未解鎖；官府 1 只有 9 棟可用", () => {
+  it("官府未達門檻即未解鎖；官府 1 只有 10 棟可用（WP-36B 書院提前解鎖）", () => {
     expect(isUnlocked("market", 1)).toBe(false)
     expect(isUnlocked("market", 2)).toBe(true)
-    expect(isUnlocked("stable", 3)).toBe(false)
-    expect(isUnlocked("stable", 4)).toBe(true)
+    // WP-36B：stable（墨家書院）是 12 項墨經唯一入口，unlockGov 由 4 下調至 1。
+    expect(isUnlocked("stable", 1)).toBe(true)
     expect(isUnlocked("shrine", 5)).toBe(true)
-    expect(FACILITIES.filter((item) => item.unlockGov <= 1).length).toBe(9)
+    expect(FACILITIES.filter((item) => item.unlockGov <= 1).length).toBe(10)
   })
 
   it("官府 Lv.1–15 解鎖總覽每級遞增，上限同步", () => {
     const rows = govUnlockTable()
     expect(rows.length).toBe(15)
     expect(rows[0].newlyUnlocked.sort()).toEqual(
-      ["barrack", "drill", "farm", "forest", "gate_n", "gov", "house", "mine", "quarry"].sort(),
+      ["barrack", "drill", "farm", "forest", "gate_n", "gov", "house", "mine", "quarry", "stable"].sort(),
     )
     expect(rows[1].newlyUnlocked.sort()).toEqual(["market", "pond", "tavern"].sort())
     expect(rows[4].newlyUnlocked).toEqual(["shrine"])

@@ -48,6 +48,22 @@ export function techByGroup(group: TechGroup): TechDef[] {
 
 export const TECH_MAX_LEVEL = 5
 
+/**
+ * WP-36B：書院等級解鎖門檻。
+ * 12 項科技按組內序位逐級解鎖——內政 Lv.1–4、軍事 Lv.1–5、城防 Lv.1–3，
+ * 故書院 Lv.1 只開三組各自首項，滿 12 項需書院 Lv.5。純函數，UI 與測試共用。
+ */
+export function techUnlockLevel(def: TechDef): number {
+  const sameGroup = TECH_TREE.filter((item) => item.group === def.group)
+  const index = sameGroup.findIndex((item) => item.id === def.id)
+  return Math.max(1, index + 1)
+}
+
+/** 該科技在書院 `academyLevel` 級時是否已解鎖（未解鎖只可看說明）。 */
+export function techUnlockedAt(def: TechDef, academyLevel: number): boolean {
+  return Math.max(1, Math.floor(academyLevel)) >= techUnlockLevel(def)
+}
+
 /** Lv `level` 升 Lv `level+1` 的成本（level 為現級，0 表未研）。 */
 export function techCost(def: TechDef, level: number): { coin: number; wood: number; stone: number; iron: number } {
   const factor = 1.65 ** level

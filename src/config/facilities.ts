@@ -24,6 +24,8 @@ export interface FacilityDef {
   cost: Record<string, number>
   /** Lv.1 → Lv.2 基準工期（秒），每級 +15%（engine duration()）。 */
   seconds: number
+  /** 用途說明（選填；目前供墨家書院等特殊建築在彈窗／隊列補充一句）。 */
+  note?: string
 }
 
 /** 官府滿級。 */
@@ -191,7 +193,18 @@ export const FACILITIES: readonly FacilityDef[] = [
   { id: "pond", label: "池塘", group: "special", maxLevel: 15, unlockGov: 2, cost: { coin: 1200, wood: 300 }, seconds: 140 },
   { id: "workshop", label: "工坊", group: "special", maxLevel: 15, unlockGov: 3, cost: { coin: 2200, wood: 450, stone: 200 }, seconds: 180 },
   { id: "pavilion", label: "亭院", group: "special", maxLevel: 15, unlockGov: 3, cost: { coin: 1600, wood: 350 }, seconds: 160 },
-  { id: "stable", label: "馬廐", group: "special", maxLevel: 15, unlockGov: 4, cost: { coin: 2600, wood: 500, iron: 100 }, seconds: 200 },
+  // WP-36B：馬廐／驛站熱區指派為「墨家書院」（id 仍為 stable，舊存檔零遷移）。
+  // 書院是 12 項墨經科技唯一入口，故 unlockGov 由 4 下調至 1（開局即有），成本／工期／上限不變。
+  {
+    id: "stable",
+    label: "墨家書院",
+    group: "special",
+    maxLevel: 15,
+    unlockGov: 1,
+    cost: { coin: 2600, wood: 500, iron: 100 },
+    seconds: 200,
+    note: "研習內政、軍事、城防 12 項墨經科技，書院等級決定高階科技解鎖門檻",
+  },
   { id: "shrine", label: "寶塔", group: "special", maxLevel: 15, unlockGov: 5, cost: { coin: 4000, stone: 800, iron: 150 }, seconds: 300 },
 ] as const
 

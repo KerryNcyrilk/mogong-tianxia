@@ -59,7 +59,7 @@ export const QUESTS: readonly QuestDef[] = [
   { id: "Q10", step: 10, title: "再戰山口", brief: "弓騎混合扼守山道，取之練膽。", zone: "gate_n", goal: { kind: "stageClear", target: "s_shankou", value: 1 }, reward: { coin: 4000, shards: 8, prestige: 30 } },
   { id: "Q11", step: 11, title: "興修工坊", brief: "工坊立，兵器可鍛。", zone: "workshop", goal: { kind: "facilityLevel", target: "workshop", value: 1 }, reward: { iron: 700, coin: 2200 } },
   { id: "Q12", step: 12, title: "礦脈開採", brief: "鐵礦入庫，鍛造不斷。", zone: "mine", goal: { kind: "facilityLevel", target: "mine", value: 1 }, reward: { iron: 900, shards: 6 } },
-  { id: "Q13", step: 13, title: "學宮初研", brief: "墨家書院研習任一科技。", zone: "shrine", goal: { kind: "techAny", value: 1 }, reward: { coin: 3000, shards: 10 } },
+  { id: "Q13", step: 13, title: "學宮初研", brief: "墨家書院研習任一科技。", zone: "stable", goal: { kind: "techAny", value: 1 }, reward: { coin: 3000, shards: 10 } },
   { id: "Q14", step: 14, title: "三戰秦營", brief: "秦營在前，破之則北門震動。", zone: "gate_n", goal: { kind: "stageClear", target: "s_qinying", value: 1 }, reward: { gear: "E12", shards: 12, prestige: 40 } },
   { id: "Q15", step: 15, title: "城牆加固", brief: "北門城牆 Lv.2，守土有據。", zone: "gate_n", goal: { kind: "facilityLevel", target: "gate_n", value: 2 }, reward: { stone: 1200, coin: 4000 } },
   { id: "Q16", step: 16, title: "精鐵試鍛", brief: "將任一件兵器強化至 +2。", zone: "workshop", goal: { kind: "forgeLevel", value: 2 }, reward: { shards: 14, iron: 800 } },
