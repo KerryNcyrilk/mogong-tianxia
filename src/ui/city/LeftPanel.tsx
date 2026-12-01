@@ -507,12 +507,15 @@ export function LeftPanel({
             </div>
 
             {/* ② 技能｜裝備（等寬雙鈕） */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 5 }}>
               <button type="button" data-ui-id="left_btn_skill" style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_技能")}>
                 技能
               </button>
               <button type="button" data-ui-id="left_btn_equip" style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_裝備")}>
                 裝備
+              </button>
+              <button type="button" data-ui-id="left_btn_roster" style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_麾下")}>
+                麾下
               </button>
             </div>
 

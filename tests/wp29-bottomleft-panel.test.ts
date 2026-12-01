@@ -46,7 +46,7 @@ describe("WP-29 左下角武將與兵力面板", () => {
   })
 
   it("CityScreen 傳 4 槽資料並即時切換", () => {
-    expect(screenSource).toContain("const leftGenerals = roster.generals.slice(0, 4)")
+    expect(screenSource).toContain("const leftGenerals = Array.from({ length: 4 }")
     expect(screenSource).toContain("generals={leftGenerals}")
     expect(screenSource).toContain("activeId={roster.activeId}")
     expect(screenSource).toContain("setTavernOpen(true)")

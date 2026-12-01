@@ -81,8 +81,8 @@ export function TreasuryPanel({
   return (
     <section data-ui-id="treasury_panel" style={{ ...frame, width: 780, maxWidth: "96vw" }}>
       <PanelHeader
-        title="墨城寶庫"
-        note={`共 ${owned} 件`}
+        title="寶庫（消耗品）"
+        note={`共 ${owned} 件 · 武將裝備在「武將裝備」頁物品箱`}
         dataId="treasury_header"
         actions={
           <button type="button" data-ui-id="treasury_close" onClick={onClose} style={tabBase}>
