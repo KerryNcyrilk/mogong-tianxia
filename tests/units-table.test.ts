@@ -9,16 +9,18 @@ const IDENTITY = ["id", "name", "tier"] as const
 const UNITS = [
   ["dao", "刀兵", "base", 420, 260, 60, 1, 1000],
   ["ji", "戟兵", "base", 380, 320, 55, 2, 1100],
-  ["gong", "弓兵", "base", 460, 180, 65, 4, 800],
+  ["gong", "弓兵", "base", 460, 180, 65, 5, 800],
   ["dun", "盾兵", "base", 240, 480, 45, 1, 1400],
-  ["qi", "騎兵", "base", 520, 300, 90, 2, 1200],
+  ["qi", "騎兵", "base", 520, 300, 90, 1, 1200],
   ["xuezhe", "學者", "base", 500, 200, 70, 3, 700],
   ["rui-dao", "銳刀", "elite", 630, 340, 60, 1, 1200],
   ["chang-ji", "長戟衛", "elite", 570, 420, 55, 2, 1320],
   ["qiang-nu", "強弩", "elite", 690, 235, 65, 5, 960],
   ["tie-dun", "鐵盾", "elite", 360, 625, 45, 1, 1680],
-  ["zhong-qi", "重騎", "elite", 780, 390, 90, 2, 1440],
+  ["zhong-qi", "重騎", "elite", 780, 390, 90, 1, 1440],
 ] as const
+
+// WP-36B（[REDLINE-APPROVED]）：弓兵射程 4→5、騎兵射程 2→1、重騎 2→1。
 
 describe("v4.0 H data", () => {
   test("H1 11 units are complete and the empty slots are gone", () => {
