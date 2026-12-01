@@ -16,7 +16,7 @@ import { SectPanel } from "./SectPanel.tsx"
 import { assignTroops, dismiss, feast, fillGeneral, formationBlocker, recallGeneral, recallUnit, trainCollect, trainCost, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { applyFormationPref } from "../../general/formationPref.ts"
 import { applyStartProfile } from "../../general/startProfile.ts"
-import { STABLE_DRAW_FOOD, stableDraw, stableDrawLeft, stableDrawTaken } from "../../config/stable.ts"
+import { STABLE_DRAW_FOOD, stableAura, stableDraw, stableDrawLeft, stableDrawTaken } from "../../config/stable.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
@@ -1696,7 +1696,7 @@ export function CityScreen() {
                     world={world}
                     claims={roster.claims ?? {}}
                     govLevel={facilityLevel(internal.levels, "gov")}
-                    supplyFactor={aggregateTech(roster.tech).marchFactor}
+                    supplyFactor={aggregateTech(roster.tech).marchFactor * (1 - stableAura(facilityLevel(internal.levels, "stable")).marchCut)}
                     now={now}
                     onClaim={doClaim}
                     onCollect={doCollect}
