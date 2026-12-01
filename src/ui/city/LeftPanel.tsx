@@ -108,6 +108,7 @@ export function LeftPanel({
   troops,
   generals,
   activeId,
+  monarch = null,
 }: {
   profile: UiProfile
   log: string
@@ -123,6 +124,8 @@ export function LeftPanel({
   generals?: readonly LeftGeneralView[]
   /** 當前檢視武將 id（對應其中一格）。 */
   activeId?: string | null
+  /** WP-39C：自訂君主名號與頭像。 */
+  monarch?: { name: string; avatarId: string; system: string } | null
 }) {
   const generalView = general ?? MOCK_GENERAL
   const troopRows = troops?.length ? troops : MOCK_TROOPS
@@ -157,20 +160,28 @@ export function LeftPanel({
           backgroundRepeat: "no-repeat",
         }}
       >
-        <span
-          style={{
-            ...textFace(name, "title"),
-            display: "grid",
-            placeItems: "center",
-            width: "100%",
-            height: "100%",
-            fontSize: Math.min(name.fontSize ?? 22, avatar.h * 0.4),
-          }}
-        >
-          {MOCK_LORD.name.slice(0, 1)}
-        </span>
+        {monarch ? (
+          <span data-ui-id="monarch_avatar" style={{ display: "grid", placeItems: "center", width: "100%", height: "100%" }}>
+            <Portrait id={monarch.avatarId} system={monarch.system} size={Math.round(avatar.w) - 4} />
+          </span>
+        ) : (
+          <span
+            style={{
+              ...textFace(name, "title"),
+              display: "grid",
+              placeItems: "center",
+              width: "100%",
+              height: "100%",
+              fontSize: Math.min(name.fontSize ?? 22, avatar.h * 0.4),
+            }}
+          >
+            {MOCK_LORD.name.slice(0, 1)}
+          </span>
+        )}
       </div>
-      <p style={{ ...place(name, panel), ...textFace(name, "title"), display: "flex", alignItems: "center" }}>{MOCK_LORD.name}</p>
+      <p data-ui-id="monarch_name_view" style={{ ...place(name, panel), ...textFace(name, "title"), display: "flex", alignItems: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        {monarch?.name ?? MOCK_LORD.name}
+      </p>
       <div style={{ ...place(prestigeNode, panel), display: "flex", alignItems: "center", gap: 6, fontFamily: STYLE.fontValue, fontSize: 12 }}>
         <span style={{ color: STYLE.textMuted }}>聲望</span>
         <span style={{ flex: 1, height: 1, background: STYLE.border }} />

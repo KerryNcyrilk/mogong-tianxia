@@ -2,6 +2,7 @@ import type { FormEvent } from "react"
 import { VISIBLE_CHAT_TABS, formatHMS, queueTitle, type MockQueueSlot, type RecruitCard } from "./mock.ts"
 import { STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
+import { jadeRushCost } from "../../config/jadeSink.ts"
 
 function barColor(slot: MockQueueSlot): string {
   if (slot.status === "building" && slot.seconds === 0) return STYLE.complete
@@ -29,6 +30,11 @@ export function BottomBar({
   onCollectAll,
   onRush,
   rushCount = 0,
+  jade = 0,
+  onJadeRush,
+  onJadeRushRecruit,
+  queueCap = 1,
+  onUnlockQueue,
 }: {
   scale: number
   chatTab: string
@@ -50,7 +56,29 @@ export function BottomBar({
   onRush?: () => void
   /** 寶庫現存急築令數量。 */
   rushCount?: number
+  /** WP-39C：現有玉石（速成是否可按）。 */
+  jade?: number
+  /** WP-39C：玉石速成——營造槽 id 與剩餘秒。 */
+  onJadeRush?: (slotId: string, seconds: number) => void
+  /** WP-39C：玉石速成——徵兵批次 id 與剩餘秒。 */
+  onJadeRushRecruit?: (jobId: string, seconds: number) => void
+  /** WP-39C：現時建造佇列上限（1 或 2）。 */
+  queueCap?: number
+  /** WP-39C：100 玉永久增開第 2 條佇列。 */
+  onUnlockQueue?: () => void
 }) {
+  /** 玉石速成小鈕（沿用底欄既有字級，唔搶版面）。 */
+  const jadeBtn = (enabled: boolean, size: number) => ({
+    background: "transparent" as const,
+    border: 0,
+    padding: 0,
+    color: enabled ? STYLE.gold : STYLE.textMuted,
+    fontFamily: STYLE.fontTitle,
+    fontSize: Math.max(10, Math.round(10 * size)),
+    cursor: enabled ? "pointer" as const : "not-allowed" as const,
+    textDecoration: "underline" as const,
+    whiteSpace: "nowrap" as const,
+  })
   const activeLabel = VISIBLE_CHAT_TABS.find((tab) => tab.id === chatTab)?.label ?? ""
 
   function submit(event: FormEvent) {
@@ -245,6 +273,29 @@ export function BottomBar({
             一鍵全收
           </button>
         ) : null}
+        {onUnlockQueue && queueCap < 2 ? (
+          <button
+            type="button"
+            data-ui-id="works_queue_unlock"
+            onClick={onUnlockQueue}
+            title="以 100 玉永久增開第 2 條營造佇列，可同時升級兩座建築"
+            style={{
+              alignSelf: "center",
+              flex: "0 0 auto",
+              background: STYLE.panelRaise,
+              color: STYLE.gold,
+              border: `1px solid ${STYLE.gold}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: Math.max(10, Math.round(10 * scale)),
+              lineHeight: 1.2,
+              padding: `${Math.max(3, Math.round(4 * scale))}px ${Math.max(4, Math.round(6 * scale))}px`,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
+            增開佇列 100玉
+          </button>
+        ) : null}
         {onRush ? (
           <button
             type="button"
@@ -312,8 +363,20 @@ export function BottomBar({
             <span style={{ alignSelf: "center", height: Math.max(5, Math.round(7 * scale)), background: STYLE.queued, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}>
               <span style={{ display: "block", width: `${Math.round((job.fraction ?? 0) * 100)}%`, height: "100%", background: STYLE.building }} />
             </span>
-            <span style={{ display: "flex", justifyContent: "space-between", fontFamily: STYLE.fontValue, fontSize: Math.max(10, Math.round(10 * scale)), color: STYLE.textMuted, fontVariantNumeric: "tabular-nums" }}>
+            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: Math.max(2, Math.round(4 * scale)), fontFamily: STYLE.fontValue, fontSize: Math.max(10, Math.round(10 * scale)), color: STYLE.textMuted, fontVariantNumeric: "tabular-nums" }}>
               <span>{formatHMS(job.seconds)}</span>
+              {onJadeRush && job.seconds > 0 ? (
+                <button
+                  type="button"
+                  data-ui-id={`works_jade_${job.id}`}
+                  title={`玉石速成：按剩餘 ${formatHMS(job.seconds)} 計 ${jadeRushCost(job.seconds)} 玉（每 10 分鐘 2 玉，未滿 10 分鐘仍計 2 玉）`}
+                  disabled={jade < jadeRushCost(job.seconds)}
+                  onClick={() => onJadeRush(job.slotId ?? job.id, job.seconds)}
+                  style={jadeBtn(jade >= jadeRushCost(job.seconds), scale)}
+                >
+                  玉速成 {jadeRushCost(job.seconds)}
+                </button>
+              ) : null}
               <span>{Math.round((job.fraction ?? 0) * 100)}%</span>
             </span>
           </div>
@@ -349,7 +412,21 @@ export function BottomBar({
               <span style={{ display: "block", width: `${Math.round(card.fraction * 100)}%`, height: "100%", background: STYLE.cinnabar }} />
             </span>
             <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: STYLE.fontValue, fontSize: Math.max(10, Math.round(10 * scale)), color: STYLE.textMuted, fontVariantNumeric: "tabular-nums" }}>
-              <span>{formatHMS(card.seconds)}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: Math.max(2, Math.round(4 * scale)) }}>
+                <span>{formatHMS(card.seconds)}</span>
+                {onJadeRushRecruit && card.seconds > 0 ? (
+                  <button
+                    type="button"
+                    data-ui-id={`recruit_jade_${card.id}`}
+                    title={`玉石速成：按剩餘 ${formatHMS(card.seconds)} 計 ${jadeRushCost(card.seconds)} 玉（每 10 分鐘 2 玉，未滿 10 分鐘仍計 2 玉）`}
+                    disabled={jade < jadeRushCost(card.seconds)}
+                    onClick={() => onJadeRushRecruit(card.id, card.seconds)}
+                    style={jadeBtn(jade >= jadeRushCost(card.seconds), scale)}
+                  >
+                    玉速成 {jadeRushCost(card.seconds)}
+                  </button>
+                ) : null}
+              </span>
               <button
                 type="button"
                 data-ui-id={`recruit_cancel_${card.id}`}

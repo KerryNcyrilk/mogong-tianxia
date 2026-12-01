@@ -190,3 +190,68 @@ export function paidRefresh(
     bestTier,
   }
 }
+
+/** WP-39C：玉石尋訪——30 玉一次（玉價住 config/jadeSink，此處只做流程）。 */
+export const JADE_SCOUT_COST = 30
+
+/** 在金／暗金池補一格（drawOffers 未抽中高階時）。 */
+function ensureHighTier(offers: string[], pool: readonly string[], slots: number, seedText: string): string[] {
+  const isHigh = (id: string) => {
+    const tier = tierOfOffer(id)
+    return tier === "gold" || tier === "darkgold"
+  }
+  if (offers.some(isHigh)) return offers
+  const highPool = pool.filter(isHigh)
+  if (highPool.length === 0) return offers
+  const raw = seedOf(`${seedText}:high`)
+  let cursor = raw < 0 ? -raw : raw
+  cursor = (cursor * 1103515245 + 12345) % 2147483648
+  const pick = highPool[Math.floor((cursor / 2147483648) * highPool.length)]
+  if (!pick) return offers
+  const head = offers[0] ?? pick
+  return [head, pick, ...offers.slice(1)].filter((id, index, arr) => arr.indexOf(id) === index).slice(0, slots)
+}
+
+/**
+ * 玉石重金尋訪：必出紅將以上、大幅提高金／暗金名將機率，並照常累計 10 刷保底。
+ * 扣 30 玉由 caller 處理；本函式只負責候選與保底計數。
+ */
+export function jadeRefresh(
+  state: RosterState,
+  config: GeneralConfig,
+  now: number,
+  tavernLevel: number,
+): PaidRefreshResult {
+  const meta = tavernMetaOf(state)
+  const paid = meta.paid + 1
+  const pool = poolOf(state, config, tavernLevel)
+  const seedText = `${now}:jade:${paid}:${tavernLevel}:${pool.length}`
+  let offers = drawOffers(pool, config.tavern.slots, seedText)
+  offers = ensureHighTier(offers, pool, config.tavern.slots, seedText)
+
+  const willPity = meta.pity + 1 >= TAVERN_PITY
+  // 玉尋訪本身保證「紅將以上」：抽唔中都強制把當前最高階候選推上首位。
+  if (willPity || !offersHaveRedOrAbove(offers)) {
+    const top = topTierOffer(state, tavernLevel)
+    if (top) offers = [top, ...offers.filter((id) => id !== top)].slice(0, config.tavern.slots)
+  }
+
+  const red = offersHaveRedOrAbove(offers)
+  const bestTier = offers.reduce<Tier75 | null>((best, id) => {
+    const tier = tierOfOffer(id)
+    if (!tier) return best
+    if (!best) return tier
+    return TIERS75.findIndex((item) => item.id === tier) < TIERS75.findIndex((item) => item.id === best) ? tier : best
+  }, null)
+
+  return {
+    state: withTavern(state, {
+      day: new Date(now).toISOString().slice(0, 10),
+      offers,
+      paid,
+      pity: red ? 0 : meta.pity + 1,
+    }),
+    pityHit: willPity && red,
+    bestTier,
+  }
+}

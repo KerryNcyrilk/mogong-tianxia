@@ -19,6 +19,8 @@ export interface MockQueueSlot {
   kind?: string
   total?: number
   fraction?: number
+  /** WP-39C：真·佇列槽 id（玉石速成要對槽結算，顯示 id 只作 data-ui-id）。 */
+  slotId?: string
 }
 
 /** WP-19 徵兵卡：兵種、人數、剩餘秒數與進度。 */

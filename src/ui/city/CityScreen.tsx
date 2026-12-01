@@ -25,7 +25,7 @@ import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { addDrops, lootOf, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
 import { TECH_TREE, applyTech, techCost, techLevelOf, techUnlockLevel } from "../../config/techTree.ts"
-import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type ForgeTier } from "../../config/forge.ts"
+import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type ForgeOutcome, type ForgeTier } from "../../config/forge.ts"
 import { GEARS } from "../../config/equipment30.ts"
 import { generateWorld, garrisonYield } from "../../config/worldMap.ts"
 import { QUESTS, defendPower, nextWave, resolveAutoDefend, siegePenalty, siegeUnlocked, type QuestReward } from "../../config/questsAndSiege.ts"
@@ -46,6 +46,9 @@ import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxSt
 import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits } from "../../config/recruitQueue.ts"
 import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, type MarketKey } from "../../config/market.ts"
 import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
+import { loadMonarch, resolveMonarch, saveMonarch, type Monarch } from "../../config/monarch.ts"
+import { GameStartPanel } from "./GameStartPanel.tsx"
+import { BUILD_QUEUE_JADE_COST, BUILD_QUEUE_MAX, JADE_SCOUT_COST, jadeRushCost, treasureGoodOf } from "../../config/jadeSink.ts"
 import {
   bumpMarketNonce,
   choosePavilion,
@@ -79,7 +82,7 @@ import {
   setFormation,
   statsOf,
 } from "../../general/engine.ts"
-import { TAVERN_PITY, formatCooldown, freeRefresh, freeRemainMs, paidRefresh } from "../../general/tavernRefresh.ts"
+import { TAVERN_PITY, formatCooldown, freeRefresh, freeRemainMs, jadeRefresh, paidRefresh } from "../../general/tavernRefresh.ts"
 import { canCheckin, checkinOf, claimCheckin } from "../../general/dailyCheckin.ts"
 import type { RosterState } from "../../general/types.ts"
 import { STAGE_FILE, stageById } from "../../demo/stages.ts"
@@ -167,9 +170,12 @@ export function CityScreen() {
     const fresh = !savedInternal && !savedRoster
     const firstInternal = savedInternal ?? createState(INTERNAL_CONFIG)
     const baseRoster = savedRoster ?? createRoster(GENERAL_CONFIG)
-    if (!fresh) return { internal: firstInternal, roster: baseRoster }
-    return applyStartProfile(baseRoster, firstInternal, "formal")
+    if (!fresh) return { internal: firstInternal, roster: baseRoster, fresh }
+    return { ...applyStartProfile(baseRoster, firstInternal, "formal"), fresh }
   })
+  // WP-39C：開局立號——君主名號／頭像，只在真·新檔且未立號時彈面板。
+  const [monarch, setMonarch] = useState<Monarch>(() => resolveMonarch(!boot.fresh))
+  const [startOpen, setStartOpen] = useState<boolean>(() => boot.fresh && !loadMonarch())
   const [internal, setInternal] = useState<InternalState>(boot.internal)
   const [roster, setRoster] = useState<RosterState>(() =>
     refreshTavern(boot.roster, GENERAL_CONFIG, Date.now(), facilityLevel(boot.internal.levels, "tavern")),
@@ -259,12 +265,17 @@ export function CityScreen() {
       notify(`資源不足：強化 +${level + 1} 需鐵 ${cost.iron} · 刀 ${cost.coin}`)
       return
     }
-    const outcome = forgeOnce(level, bless, Math.random)
+    // WP-39C ④：工坊祝福符——有存量時本次必成（消耗 1 枚）。
+    const favor = row.forgeFavor ?? 0
+    const outcome: ForgeOutcome = favor > 0
+      ? { ok: true, level: level + 1, bless: 0, guaranteed: true, message: `祝福符保底：必成 +${level + 1}` }
+      : forgeOnce(level, bless, Math.random)
     patchRoster((current) => ({
       ...current,
       shards: Math.max(0, (current.shards ?? 0) - cost.shard),
       forge: { ...(current.forge ?? {}), [uid]: outcome.level },
       bless: { ...(current.bless ?? {}), [uid]: outcome.bless },
+      forgeFavor: favor > 0 ? favor - 1 : (current.forgeFavor ?? 0),
     }))
     if (outcome.ok) playSfx("forge_hit")
     else playSfx("ui_denied")
@@ -639,6 +650,8 @@ export function CityScreen() {
         save(fresh)
         saveRoster(nextRoster)
         markSaved()
+        // WP-39C：重開新檔同樣走一次「開局立號」。
+        setStartOpen(true)
       },
       notify: (text) => notify(text),
       previewUpgrade: (mode) => {
@@ -727,6 +740,7 @@ export function CityScreen() {
       fraction: slot.seconds > 0 ? Math.min(1, Math.max(0, (slot.seconds - Math.max(0, slot.remaining - drift)) / slot.seconds)) : 0,
       seconds: slot.status === "queued" ? Math.floor(slot.remaining) : Math.max(0, Math.ceil(slot.remaining - drift)),
       status: (slot.status === "queued" ? "queued" : "building") as "building" | "queued",
+      slotId: slot.id,
     }
   })
 
@@ -1057,6 +1071,116 @@ export function CityScreen() {
     notify(collectSummaryText(summary))
   }
 
+  /** WP-39C：扣玉（不足即回 false，不扣任何資源）。 */
+  const spendJade = (amount: number): boolean => {
+    const current = internalRef.current
+    if (current.resources.jade < amount) return false
+    const next: InternalState = { ...current, resources: { ...current.resources, jade: current.resources.jade - amount } }
+    setInternal(next)
+    save(next)
+    markSaved()
+    return true
+  }
+
+  /** WP-39C ①：玉石速成——營造槽按剩餘秒計價（每 10 分鐘 2 玉，未滿亦計 2 玉），即時完工。 */
+  const jadeRushSlot = (slotId: string, seconds: number) => {
+    const cost = jadeRushCost(seconds)
+    if (cost <= 0) return
+    if (!spendJade(cost)) {
+      notify(`玉不足：速成需 ${cost} 玉（現 ${Math.floor(internalRef.current.resources.jade)}）`)
+      return
+    }
+    setInternal((current) => {
+      const slots = current.slots.map((slot) =>
+        slot.id === slotId && slot.status !== "done"
+          ? { ...slot, remaining: 0, elapsed: slot.seconds, status: "done" as const }
+          : slot,
+      )
+      const next: InternalState = { ...current, slots }
+      save(next)
+      return next
+    })
+    playSfx("city_build")
+    notify(`玉石速成：營造即時完工（-${cost} 玉）`)
+  }
+
+  /** WP-39C ①：玉石速成——徵兵批次按剩餘秒計價，全數入列（受兵種上限約束）。 */
+  const jadeRushRecruit = (jobId: string, seconds: number) => {
+    const cost = jadeRushCost(seconds)
+    if (cost <= 0) return
+    const job = recruitJobs.find((item) => item.id === jobId)
+    if (!job) return
+    if (!spendJade(cost)) {
+      notify(`玉不足：速成需 ${cost} 玉（現 ${Math.floor(internalRef.current.resources.jade)}）`)
+      return
+    }
+    const taken = cancelRecruitJob(jobId)
+    if (!taken) return
+    const cap = troopCapOf(GENERAL_CONFIG, taken.unit, facilityLevel(internalRef.current.levels, "barrack"))
+    const have = Math.floor(rosterRef.current.troops[taken.unit] ?? 0)
+    const add = Math.min(taken.men, Number.isFinite(cap) ? Math.max(0, Math.floor(cap) - have) : taken.men)
+    if (add > 0) {
+      const next: RosterState = { ...rosterRef.current, troops: { ...rosterRef.current.troops, [taken.unit]: have + add } }
+      setRoster(next)
+      saveRoster(next)
+      markSaved()
+    }
+    playSfx("city_recruit")
+    notify(`玉石速成徵兵：${taken.unit} +${add}${add < taken.men ? `（兵種上限，其餘 ${taken.men - add} 未入列）` : ""}（-${cost} 玉）`)
+  }
+
+  /** WP-39C ③：100 玉永久增開第 2 條建造佇列。 */
+  const unlockBuildQueue = () => {
+    const current = internalRef.current
+    if (Math.max(1, current.buildQueueCap ?? 1) >= BUILD_QUEUE_MAX) {
+      notify("工部已開通 2 條營造佇列")
+      return
+    }
+    if (current.resources.jade < BUILD_QUEUE_JADE_COST) {
+      notify(`玉不足：增開佇列需 ${BUILD_QUEUE_JADE_COST} 玉（現 ${Math.floor(current.resources.jade)}）`)
+      return
+    }
+    const next: InternalState = {
+      ...current,
+      buildQueueCap: BUILD_QUEUE_MAX,
+      resources: { ...current.resources, jade: current.resources.jade - BUILD_QUEUE_JADE_COST },
+    }
+    setInternal(next)
+    save(next)
+    markSaved()
+    playSfx("city_build")
+    notify(`工部增開第 2 條營造佇列（永久，-${BUILD_QUEUE_JADE_COST} 玉）`)
+  }
+
+  /** WP-39C ④：寶庫珍寶兌換——扣玉後即時生效。 */
+  const buyTreasure = (goodId: string) => {
+    const good = treasureGoodOf(goodId)
+    if (!good) return
+    if (!spendJade(good.jade)) {
+      notify(`玉不足：「${good.name}」需 ${good.jade} 玉（現 ${Math.floor(internalRef.current.resources.jade)}）`)
+      return
+    }
+    if (good.id === "spirit_pill") {
+      // 回神丹：清空精神力記錄＝全員回滿（spiritOf 缺項視為滿值）。
+      const next: RosterState = { ...rosterRef.current, spirit: {} }
+      setRoster(next)
+      saveRoster(next)
+      markSaved()
+    } else if (good.id === "forge_favor") {
+      const next: RosterState = { ...rosterRef.current, forgeFavor: (rosterRef.current.forgeFavor ?? 0) + 1 }
+      setRoster(next)
+      saveRoster(next)
+      markSaved()
+    } else {
+      const next = grantItems(rosterRef.current, good.id, 1)
+      setRoster(next)
+      saveRoster(next)
+      markSaved()
+    }
+    playSfx("city_coin")
+    notify(`珍寶兌換：${good.name}（-${good.jade} 玉）`)
+  }
+
   /** WP-35A-C：隊列旁急築令——對首個營造工程施用一枚。 */
   function rushFirstJob() {
     const have = itemCount(rosterRef.current, "item_rush_order")
@@ -1251,6 +1375,7 @@ export function CityScreen() {
               troops={troopView}
               generals={leftGenerals}
               activeId={roster.activeId}
+              monarch={monarch}
             />
           </div>
         </div>
@@ -1313,6 +1438,7 @@ export function CityScreen() {
                   troops={troopView}
                   generals={leftGenerals}
                   activeId={roster.activeId}
+                  monarch={monarch}
                 />
               </div>
             </div>
@@ -1677,6 +1803,22 @@ export function CityScreen() {
               onLog={setLog}
             />
           ) : null}
+          {startOpen ? (
+            <div
+              data-ui-id="game_start_backdrop"
+              style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: STYLE.border, zIndex: 20 }}
+            >
+              <GameStartPanel
+                dev={devOn}
+                onConfirm={(picked) => {
+                  const next = saveMonarch(picked)
+                  setMonarch(next)
+                  setStartOpen(false)
+                  notify(`已立號：${next.name}`)
+                }}
+              />
+            </div>
+          ) : null}
           {offline ? (
             <div
               data-ui-id="offline_report"
@@ -1823,6 +1965,11 @@ export function CityScreen() {
           onCollectAll={collectEverything}
           onRush={rushFirstJob}
           rushCount={itemCount(roster, "item_rush_order")}
+          jade={internal.resources.jade}
+          onJadeRush={jadeRushSlot}
+          onJadeRushRecruit={jadeRushRecruit}
+          queueCap={Math.max(1, internal.buildQueueCap ?? 1)}
+          onUnlockQueue={unlockBuildQueue}
           onAction={(message) => {
             if (message === "MOCK_建築") {
               openUpgrade("house")
@@ -1963,6 +2110,21 @@ export function CityScreen() {
                 setRoster(next)
                 saveRoster(next)
                 notify("酒館已尋訪新候選")
+              }}
+              onRefreshJade={() => {
+                if (internalRef.current.resources.jade < JADE_SCOUT_COST) {
+                  notify(`玉不足：玉石尋訪需 ${JADE_SCOUT_COST} 玉（現 ${Math.floor(internalRef.current.resources.jade)}）`)
+                  return
+                }
+                if (!spendJade(JADE_SCOUT_COST)) {
+                  notify(`玉不足：玉石尋訪需 ${JADE_SCOUT_COST} 玉`)
+                  return
+                }
+                const level = facilityLevel(internalRef.current.levels, "tavern")
+                const result = jadeRefresh(rosterRef.current, GENERAL_CONFIG, Date.now(), level)
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify(`玉石尋訪（${JADE_SCOUT_COST} 玉）· 必出紅將以上，已累計 ${result.state.tavern.pity ?? 0}/${TAVERN_PITY} 刷未見紅`)
               }}
               onRefreshPaid={() => {
                 const cost = GENERAL_CONFIG.tavern.cost.coin
@@ -2242,6 +2404,8 @@ export function CityScreen() {
             <TreasuryPanel
               roster={roster}
               onUse={useTreasuryItem}
+              jade={internal.resources.jade}
+              onBuyTreasure={buyTreasure}
               onClose={() => setTreasuryOpen(false)}
               onGo={(where) => {
                 closeModals()

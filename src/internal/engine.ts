@@ -66,6 +66,8 @@ export function createState(config: InternalConfig, now = Date.now(), seed = 202
     rng: seed,
     seed,
     eventLog: [],
+    // WP-39C：建造佇列上限，預設 1 條；寶庫以 100 玉永久增開至 2 條。
+    buildQueueCap: 1,
   }
 }
 
@@ -118,12 +120,17 @@ export function tick(
     slot.elapsed += seconds
     if (slot.remaining === 0) slot.status = "done"
   }
-  const building = next.slots.find((slot) => slot.status === "building")
-  if (!building) {
-    const queued = next.slots.filter((slot) => slot.status === "queued" && slot.kind)
-    const promoted = queued[0]
-    if (promoted) {
-      promoted.status = "building"
+  // WP-39C：建造佇列上限（buildQueueCap，預設 1）——補滿同時動工的工程數，其餘留在 queued。
+  const buildCap = Math.max(1, Math.floor(next.buildQueueCap ?? 1))
+  let active = next.slots.filter((slot) => slot.status === "building").length
+  if (active < buildCap) {
+    // 派工順序固定：先來先開，避免同一檔每次 tick 換手。
+    for (const slot of next.slots) {
+      if (active >= buildCap) break
+      if (slot.status === "queued" && slot.kind) {
+        slot.status = "building"
+        active += 1
+      }
     }
   }
   return next
@@ -166,14 +173,16 @@ export function enqueue(
     next.resources[key as ResourceKey] -= amount ?? 0
   }
   const seconds = duration(building, level + 1)
-  const hasBuilder = next.slots.some((slot) => slot.status === "building")
+  // WP-39C：已有工程數未達佇列上限即時動工，否則排隊。
+  const buildCap = Math.max(1, Math.floor(next.buildQueueCap ?? 1))
+  const builders = next.slots.filter((slot) => slot.status === "building").length
   free.kind = kind
   free.label = building.label
   free.levelAtStart = level
   free.seconds = seconds
   free.remaining = seconds
   free.elapsed = 0
-  free.status = hasBuilder ? "queued" : "building"
+  free.status = builders < buildCap ? "building" : "queued"
   free.paid = clone(cost)
   return { state: next, ok: true }
 }

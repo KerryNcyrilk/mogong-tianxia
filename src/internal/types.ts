@@ -67,6 +67,8 @@ export interface InternalState {
   morale: number
   tax: TaxRate["id"]
   slots: QueueSlot[]
+  /** WP-39C：同時動工的建造佇列上限（1 條為預設，100 玉永久增至 2 條）。 */
+  buildQueueCap?: number
   rng: number
   seed: number
   eventLog: { at: number; id: string; label: string }[]

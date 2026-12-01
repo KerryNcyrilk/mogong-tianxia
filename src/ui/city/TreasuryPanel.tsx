@@ -3,6 +3,7 @@ import { STYLE } from "./tokens.ts"
 import { PanelHeader, panelBtn, panelPrimary } from "./PanelHeader.tsx"
 import type { RosterState } from "../../general/types.ts"
 import { itemCount } from "../../general/treasury.ts"
+import { TREASURE_GOODS } from "../../config/jadeSink.ts"
 import {
   CATEGORY_LABEL,
   CONSUMABLES,
@@ -38,11 +39,15 @@ const cell: CSSProperties = {
   fontFamily: STYLE.fontTitle,
 }
 
-const TABS: { id: ConsumableCategory | "all"; label: string }[] = [
+type TreasuryTab = ConsumableCategory | "all" | "treasure"
+
+const TABS: { id: TreasuryTab; label: string }[] = [
   { id: "all", label: "全部" },
   { id: "speed", label: CATEGORY_LABEL.speed },
   { id: "resource", label: CATEGORY_LABEL.resource },
   { id: "growth", label: CATEGORY_LABEL.growth },
+  // WP-39C ④：玉石珍寶兌換——只入不出嘅玉石在此有正式出口。
+  { id: "treasure", label: "珍寶兌換" },
 ]
 
 /**
@@ -54,15 +59,21 @@ export function TreasuryPanel({
   onUse,
   onClose,
   onGo,
+  jade = 0,
+  onBuyTreasure,
 }: {
   roster: RosterState
   onUse: (id: string, count: number) => void
   onClose: () => void
   onGo: (where: "forge" | "build") => void
+  /** WP-39C ④：現有玉石，用於兌換是否可按。 */
+  jade?: number
+  /** WP-39C ④：兌換某款珍寶（結算交回主城）。 */
+  onBuyTreasure?: (id: string) => void
 }) {
-  const [tab, setTab] = useState<ConsumableCategory | "all">("all")
+  const [tab, setTab] = useState<TreasuryTab>("all")
   const [picked, setPicked] = useState<string>(CONSUMABLES[0]?.id ?? "")
-  const list = consumablesOf(tab)
+  const list = tab === "treasure" ? [] : consumablesOf(tab)
   const active = consumableOf(picked) ?? CONSUMABLES[0] ?? null
   const activeCount = active ? itemCount(roster, active.id) : 0
   const owned = CONSUMABLES.reduce((sum, item) => sum + itemCount(roster, item.id), 0)
@@ -98,6 +109,38 @@ export function TreasuryPanel({
         ))}
       </div>
 
+      {tab === "treasure" ? (
+        <div data-ui-id="treasury_treasure" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <p style={{ width: "100%", margin: "0 0 4px", fontSize: 12, color: STYLE.textMuted }}>
+            以玉石兌換：急築令、回神丹、工坊祝福符（現有 {Math.floor(jade)} 玉）。
+          </p>
+          {TREASURE_GOODS.map((good) => {
+            const can = jade >= good.jade
+            return (
+              <div
+                key={good.id}
+                data-ui-id={`treasure_good_${good.id}`}
+                style={{ ...cell, width: 196, cursor: "default", gap: 6 }}
+              >
+                <span style={{ fontSize: 13, color: STYLE.gold }}>{good.name}</span>
+                <span style={{ fontFamily: STYLE.fontValue, fontSize: 12, color: can ? STYLE.text : STYLE.textMuted }}>
+                  {good.jade} 玉
+                </span>
+                <span style={{ fontSize: 11, color: STYLE.textMuted, lineHeight: 1.4, textAlign: "center" }}>{good.desc}</span>
+                <button
+                  type="button"
+                  data-ui-id={`treasure_buy_${good.id}`}
+                  disabled={!can || !onBuyTreasure}
+                  onClick={() => onBuyTreasure?.(good.id)}
+                  style={{ ...tabBase, minWidth: 76, color: can ? STYLE.text : STYLE.textMuted, cursor: can ? "pointer" : "default" }}
+                >
+                  兌換
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div data-ui-id="treasury_grid" style={{ display: "flex", gap: 8, flexWrap: "wrap", flex: "1 1 420px" }}>
           {list.map((item) => {
@@ -200,6 +243,7 @@ export function TreasuryPanel({
           )}
         </aside>
       </div>
+      )}
     </section>
   )
 }

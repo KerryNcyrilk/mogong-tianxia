@@ -104,6 +104,8 @@ export interface RosterState {
   bless?: Record<string, number>
   /** WP-28A：精鐵碎片（定向鍛造材料）。 */
   shards?: number
+  /** WP-39C：工坊祝福符存量（25 玉兌換）；每次強化消耗 1 枚即必成。 */
+  forgeFavor?: number
   /** WP-28B：已佔領地格（"x,y" → 佔領時間戳）。 */
   claims?: Record<string, number>
   /** WP-28C：已領取的卷宗步驟 id（Q01–Q18）。 */
