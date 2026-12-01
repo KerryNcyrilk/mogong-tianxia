@@ -9,6 +9,7 @@ import { FACILITIES, capFor, capTiersOf, facilityLevel, popCapacity, productionD
 import { coinCapFor, taxPerBatch, wallDurability, wallReduction, type PeerageRow } from "../../config/economy.ts"
 import { troopCapFor } from "../../config/troopCaps.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
+import { nextGeneralSlotText } from "../../config/generalSlots.ts"
 
 
 function fmt(seconds: number): string {
@@ -41,6 +42,7 @@ export function UpgradeDialog({
   taxReady = 0,
   peerage,
   tech,
+  prestige = 0,
 }: {
   building: BuildingDef
   internal: InternalState
@@ -55,6 +57,8 @@ export function UpgradeDialog({
   peerage?: PeerageRow
   /** WP-34：書院科技乘數，用於「科技加成」標示。 */
   tech?: { farm: number; forest: number; mine: number; tax: number; command: number }
+  /** WP-37B：聲望（官府顯示下一將門檻 200／800／2000）。 */
+  prestige?: number
 }) {
   const facility = FACILITIES.find((item) => item.id === building.kind || (building.kind === "gate" && item.id === "gate_n"))
   const gov = facilityLevel(internal.levels, "gov")
@@ -195,8 +199,11 @@ export function UpgradeDialog({
                 <p data-ui-id="gov_cap_note" style={{ margin: `${Math.round(5 * scale)}px 0 0`, textAlign: "center", fontSize: Math.round(11 * scale), color: STYLE.text }}>
                   本級可將其他建築升至 Lv.{maxOther}
                 </p>
-                <p data-ui-id="gov_unlock_note" style={{ margin: `${Math.round(3 * scale)}px 0 ${Math.round(9 * scale)}px`, textAlign: "center", fontSize: Math.round(11 * scale), color: STYLE.complete }}>
+                <p data-ui-id="gov_unlock_note" style={{ margin: `${Math.round(3 * scale)}px 0 ${Math.round(4 * scale)}px`, textAlign: "center", fontSize: Math.round(11 * scale), color: STYLE.complete }}>
                   升級後將解鎖　{unlocked.length > 0 ? unlocked.join(" · ") : "上限續升"}
+                </p>
+                <p data-ui-id="gov_general_slot" style={{ margin: `0 0 ${Math.round(9 * scale)}px`, textAlign: "center", fontSize: Math.round(11 * scale), color: STYLE.gold }}>
+                  麾下開將：{nextGeneralSlotText(prestige)}
                 </p>
                 {capRows.map((row, rowIndex) => (
                   <div

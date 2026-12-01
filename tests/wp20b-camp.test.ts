@@ -79,8 +79,12 @@ describe("WP-20b camp", () => {
   })
 
   it("僱用上限：爵位越高越多，平民 1", () => {
-    expect(hireRoom(roster(), 0)).toEqual({ used: 2, cap: 1, room: 0 })
-    expect(hireRoom(roster(), 8).cap).toBe(4)
+    // WP-37B：cap 取「爵位」與「聲望 200/800/2000」較嚴者；未傳聲望時聲望側不設限。
+    expect(hireRoom(roster(), 0, 0)).toEqual({ used: 2, cap: 1, room: 0, byRank: 1, byPrestige: 1 })
+    expect(hireRoom(roster(), 8, 0).cap).toBe(1)
+    expect(hireRoom(roster(), 0).cap).toBe(1)
+    expect(hireRoom(roster(), 8, 2000).cap).toBe(4)
+    expect(hireRoom(roster(), 8, 799).cap).toBe(2)
   })
 
   it("統帥調兵：超統帥上限（弓 480）回 over-cap，正常派兵扣兵池", () => {

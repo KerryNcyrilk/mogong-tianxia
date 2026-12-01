@@ -7,6 +7,7 @@ import type { FormationSlot, GeneralConfig, GeneralRecord, RosterState } from ".
 import { commandCapByUnit, hireCapByRank, spiritMax2009, stats2009, skillsFor, tavernOdds, type GeneralTier } from "../config/generals2009.ts"
 import { EMPTY_SLOT, expToNext } from "./engine.ts"
 import { pavilionExpBonus } from "../config/scenic.ts"
+import { GENERAL_SLOT_CAP, generalSlotCap } from "../config/generalSlots.ts"
 
 export const FEAST_COIN = 300
 export const TRAIN_EXP_PER_HOUR = 12
@@ -80,11 +81,17 @@ export function dismiss(state: RosterState, id: string, config: GeneralConfig): 
   return { state: next, ok: true }
 }
 
-/** 僱用上限：現有武將數 vs 爵位上限。 */
-export function hireRoom(state: RosterState, rank: number): { used: number; cap: number; room: number } {
+/** 僱用上限：現有武將數 vs 爵位上限 ∩ 聲望門檻（WP-37B：200／800／2000）。 */
+export function hireRoom(
+  state: RosterState,
+  rank: number,
+  prestige = Number.POSITIVE_INFINITY,
+): { used: number; cap: number; room: number; byRank: number; byPrestige: number } {
   const used = state.generals.length
-  const cap = hireCapByRank(rank)
-  return { used, cap, room: Math.max(0, cap - used) }
+  const byRank = hireCapByRank(rank)
+  const byPrestige = Number.isFinite(prestige) ? generalSlotCap(prestige) : GENERAL_SLOT_CAP
+  const cap = Math.min(byRank, byPrestige)
+  return { used, cap, room: Math.max(0, cap - used), byRank, byPrestige }
 }
 
 /** 酒館品階機率（供 UI 顯示，等級越高金／暗金越易出）。 */

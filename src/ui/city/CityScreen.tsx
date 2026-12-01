@@ -8,19 +8,22 @@ import { TavernPanel } from "./TavernPanel.tsx"
 import { DrillPanel } from "./DrillPanel.tsx"
 import { MarketPanel } from "./MarketPanel.tsx"
 import { ScenicPanel, type ScenicKind } from "./ScenicPanel.tsx"
+import { StablePanel } from "./StablePanel.tsx"
 import { TechPanel } from "./TechPanel.tsx"
 import { ForgePanel } from "./ForgePanel.tsx"
 import { WorldMapPanel } from "./WorldMapPanel.tsx"
 import { SectPanel } from "./SectPanel.tsx"
 import { assignTroops, dismiss, feast, fillGeneral, formationBlocker, hireRoom, recallGeneral, recallUnit, trainCollect, trainCost, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { applyFormationPref } from "../../general/formationPref.ts"
+import { applyStartProfile } from "../../general/startProfile.ts"
+import { STABLE_DRAW_FOOD, stableDraw, stableDrawLeft, stableDrawTaken } from "../../config/stable.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
-import { addDrops, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
+import { addDrops, lootOf, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
 import { TECH_TREE, applyTech, techCost, techLevelOf, techUnlockLevel } from "../../config/techTree.ts"
 import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type ForgeTier } from "../../config/forge.ts"
 import { GEARS } from "../../config/equipment30.ts"
@@ -157,8 +160,20 @@ export function CityScreen() {
   const [upgradePreview, setUpgradePreview] = useState<InternalState | null>(null)
   const [upgradeForce, setUpgradeForce] = useState<string | null>(null)
   const offlineDone = useRef(false)
-  const [internal, setInternal] = useState<InternalState>(() => load(INTERNAL_CONFIG) ?? createState(INTERNAL_CONFIG))
-  const [roster, setRoster] = useState<RosterState>(() => refreshTavern(loadRoster(GENERAL_CONFIG) ?? createRoster(GENERAL_CONFIG), GENERAL_CONFIG, Date.now(), facilityLevel(internal.levels, "tavern")))
+  // WP-37B：真·新檔（兩邊都無存檔）才套「正式白手起家」；舊檔原封不動。
+  const [boot] = useState(() => {
+    const savedInternal = load(INTERNAL_CONFIG)
+    const savedRoster = loadRoster(GENERAL_CONFIG)
+    const fresh = !savedInternal && !savedRoster
+    const firstInternal = savedInternal ?? createState(INTERNAL_CONFIG)
+    const baseRoster = savedRoster ?? createRoster(GENERAL_CONFIG)
+    if (!fresh) return { internal: firstInternal, roster: baseRoster }
+    return applyStartProfile(baseRoster, firstInternal, "formal")
+  })
+  const [internal, setInternal] = useState<InternalState>(boot.internal)
+  const [roster, setRoster] = useState<RosterState>(() =>
+    refreshTavern(boot.roster, GENERAL_CONFIG, Date.now(), facilityLevel(boot.internal.levels, "tavern")),
+  )
   const [panel, setPanel] = useState(false)
   const [tavernOpen, setTavernOpen] = useState(false)
   const [drillOpen, setDrillOpen] = useState(false)
@@ -168,6 +183,9 @@ export function CityScreen() {
   // WP-36A：墨城寶庫（道具庫）。
   const [treasuryOpen, setTreasuryOpen] = useState(false)
   const [scenicKind, setScenicKind] = useState<ScenicKind | null>(null)
+  /** WP-37B：馬廄彈窗與相馬結果。 */
+  const [stableOpen, setStableOpen] = useState(false)
+  const [stableDrawText, setStableDrawText] = useState("")
   // WP-28A：書院科技（由寶塔面板進入）與工坊鍛造（由左欄「裝備」進入）。
   const [techOpen, setTechOpen] = useState(false)
   const [forgeOpen, setForgeOpen] = useState(false)
@@ -963,7 +981,13 @@ export function CityScreen() {
       setRecruitNotice("")
       return
     }
-    // WP-15：其餘未開放入口（工坊／馬廐／池塘／亭院／寶塔…）一律有回應。
+    if (message === "MOCK_馬廐") {
+      closeModals()
+      setStableOpen(true)
+      notify("馬廄 · 騎兵馴養")
+      return
+    }
+    // WP-15：其餘未開放入口（工坊／池塘／亭院／寶塔…）一律有回應。
     notify(underDevOf(message))
   }
 
@@ -1588,6 +1612,7 @@ export function CityScreen() {
             <CityModal label="barrack" onClose={() => setBarrackOpen(false)}>
               <RecruitPanel
                 roster={roster}
+                levels={internal.levels}
                 internal={internal}
                 barrackLevel={facilityLevel(internal.levels, "barrack")}
                 drillLevel={facilityLevel(internal.levels, "drill")}
@@ -1902,6 +1927,7 @@ export function CityScreen() {
               config={GENERAL_CONFIG}
               wallet={wallet}
               rank={peerageOf(prestige).rank}
+              prestige={prestige}
               tavernLevel={facilityLevel(internal.levels, "tavern")}
               now={now}
               onClose={() => setTavernOpen(false)}
@@ -1937,7 +1963,7 @@ export function CityScreen() {
                 )
               }}
               onRecruit={(id) => {
-                const room = hireRoom(roster, peerageOf(prestige).rank)
+                const room = hireRoom(roster, peerageOf(prestige).rank, prestige)
                 if (room.room <= 0) {
                   notify(`僱用已滿（${room.used}/${room.cap}），需升爵位`)
                   return
@@ -2108,6 +2134,7 @@ export function CityScreen() {
           <CityModal label="recruit" onClose={() => setRecruitUnit(null)}>
             <RecruitPanel
               roster={roster}
+              levels={internal.levels}
               internal={internal}
               barrackLevel={facilityLevel(internal.levels, "barrack")}
               drillLevel={facilityLevel(internal.levels, "drill")}
@@ -2159,6 +2186,7 @@ export function CityScreen() {
               taxReady={taxClaimable(facilityLevel(internal.levels, "house"), readTaxStamp()).batches}
               peerage={peerageOf(prestige)}
               tech={aggregateTech(roster.tech)}
+              prestige={prestige}
               onClose={() => {
                 setUpgradeKind(null)
                 setUpgradePreview(null)
@@ -2204,6 +2232,47 @@ export function CityScreen() {
               }}
             />
           </CityModal>
+          ) : null}
+          {stableOpen ? (
+            <CityModal label="stable" onClose={() => setStableOpen(false)}>
+              <StablePanel
+                level={facilityLevel(internal.levels, "stable")}
+                drawLeft={stableDrawLeft(now)}
+                lastDraw={stableDrawText}
+                food={internal.resources.food}
+                canUpgrade={facilityLevel(internal.levels, "stable") < capFor("stable", facilityLevel(internal.levels, "gov"))}
+                onUpgrade={() => openUpgrade("stable")}
+                onDraw={() => {
+                  const level = facilityLevel(internal.levels, "stable")
+                  if (stableDrawLeft(Date.now()) <= 0) {
+                    notify("今日相馬已滿 3 次，明日再來")
+                    return
+                  }
+                  if (internal.resources.food < STABLE_DRAW_FOOD) {
+                    notify(`糧食不足 ${STABLE_DRAW_FOOD}，無法相馬`)
+                    return
+                  }
+                  const reward = stableDraw(level)
+                  let nextRoster = rosterRef.current
+                  const nextInternal = {
+                    ...internalRef.current,
+                    resources: { ...internalRef.current.resources, food: internalRef.current.resources.food - STABLE_DRAW_FOOD },
+                  }
+                  if (reward.kind === "coin" && reward.coin) {
+                    nextInternal.resources.coin = nextInternal.resources.coin + reward.coin
+                  } else if (reward.kind === "shard" && reward.shard) {
+                    nextRoster = { ...nextRoster, shards: (nextRoster.shards ?? 0) + reward.shard }
+                  } else if (reward.kind === "mount" && reward.eid) {
+                    nextRoster = { ...nextRoster, loot: addDrops(lootOf(nextRoster), [reward.eid]) }
+                  }
+                  stableDrawTaken(Date.now())
+                  applySettlement({ roster: nextRoster, internal: nextInternal })
+                  setStableDrawText(`伯樂相馬：${reward.label}`)
+                  notify(`伯樂相馬 · ${reward.label}`)
+                }}
+                onClose={() => setStableOpen(false)}
+              />
+            </CityModal>
           ) : null}
           {scenicKind ? (
           <CityModal label="scenic" onClose={() => setScenicKind(null)}>
