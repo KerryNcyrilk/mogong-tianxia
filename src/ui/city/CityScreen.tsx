@@ -438,7 +438,7 @@ export function CityScreen() {
     }
     const level = facilityLevel(internalRef.current.levels, "gate_n")
     const troopsTotal = Object.values(rosterRef.current.troops).reduce((sum, n) => sum + n, 0)
-    const power = defendPower(troopsTotal, level, wallReduction(level))
+    const power = defendPower(troopsTotal, level, wallReduction(level) + aggregateTech(rosterRef.current.tech).wallReduce)
     const win = resolveAutoDefend(power, wave)
     if (win) {
       grantQuestReward(wave.reward)
@@ -1549,7 +1549,7 @@ export function CityScreen() {
               power={defendPower(
                 Object.values(roster.troops).reduce((sum, n) => sum + n, 0),
                 facilityLevel(internal.levels, "gate_n"),
-                wallReduction(facilityLevel(internal.levels, "gate_n")),
+                wallReduction(facilityLevel(internal.levels, "gate_n")) + aggregateTech(roster.tech).wallReduce,
               )}
               onClaim={claimQuest}
               onGo={goZone}
