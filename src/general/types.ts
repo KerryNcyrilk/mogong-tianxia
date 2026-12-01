@@ -114,6 +114,8 @@ export interface RosterState {
   checkin?: { last: string; streak: number }
   /** WP-28C：北門烽火進度（已擊退波數＋上一波時間）。 */
   siege?: { clearedWaves: number; lastAt: number }
+  /** WP-36A：寶庫消耗品（道具 id → 數量）；精鐵碎片仍以 `shards` 為真相，唔另存。 */
+  inventory?: Record<string, number>
 }
 
 /** 行囊一件：uid 保證同款多件可分辨。 */
