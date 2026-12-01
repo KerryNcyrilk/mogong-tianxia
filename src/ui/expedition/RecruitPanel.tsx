@@ -25,7 +25,7 @@ export interface RecruitJobView {
  * WP-32C 徵兵營：
  * ① 步長 1（按「兵種獨立上限 ∩ 預付後資源 ∩ 預付後人口」即時算最大可徵數）
  * ② 多兵種即時預扣：拉 A 兵種，其餘兵種可徵上限同步收窄
- * ③ 確認即鎖定面板轉倒數計時，徵兵期間禁止再次下單
+ * ③ 確認後該兵種該行滑桿整列轉倒數條（WP-36B 單行倒數，其餘兵種可續落單）
  * ④ 頂欄「升級徵兵營」＋「關閉」
  * ⑤ 七兵種各自獨立上限（見 src/config/troopCaps.ts）
  */
@@ -50,7 +50,7 @@ export function RecruitPanel({
   notice: string
   onRecruit: (unit: string, amount: number) => void
   onClose: () => void
-  /** 進行中與待收徵兵批次（WP-32C：有 building 批次即鎖定面板）。 */
+  /** 進行中與待收徵兵批次（只鎖對應兵種那一行）。 */
   jobs?: RecruitJobView[]
   pending?: number
   pendingReady?: number
@@ -59,8 +59,8 @@ export function RecruitPanel({
 }) {
   const [picks, setPicks] = useState<Record<string, number>>({})
   const building = jobs.filter((job) => job.seconds > 0)
-  const locked = building.length > 0
-  const running = building[0] ?? null
+  // WP-36B：單行倒數——只有「正在徵兵的那個兵種」鎖行，其餘兵種照常落單。
+  const runningByUnit = new Map(building.map((job) => [job.unit, job]))
 
   const caps = useMemo(() => troopCapsOf(GENERAL_CONFIG, barrackLevel), [barrackLevel])
   const totals = useMemo(() => {
@@ -150,41 +150,6 @@ export function RecruitPanel({
         </button>
       </div>
 
-      {running ? (
-        <div
-          data-ui-id="recruit_timer_card"
-          style={{
-            margin: "4px 0 10px",
-            padding: "8px 10px",
-            background: STYLE.panelRaise,
-            boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-            fontFamily: STYLE.fontValue,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ color: STYLE.gold }}>徵兵中</span>
-            <span>
-              {running.label} ×{running.men.toLocaleString()}
-            </span>
-            <span data-ui-id="recruit_timer_remain" style={{ marginLeft: "auto", color: STYLE.complete }}>
-              餘 {formatSeconds(running.seconds)}
-            </span>
-          </div>
-          <div style={{ marginTop: 6, height: 6, background: STYLE.queued, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}>
-            <div
-              data-ui-id="recruit_progress"
-              style={{
-                width: `${Math.round(running.fraction * 100)}%`,
-                height: "100%",
-                background: STYLE.complete,
-              }}
-            />
-          </div>
-          <div style={{ marginTop: 4, fontSize: 11, color: STYLE.textMuted }}>
-            徵兵期間禁止再次下單；倒數歸零即自動入兵額，或按「一鍵收兵」。
-          </div>
-        </div>
-      ) : null}
 
       <p data-ui-id="recruit_limits_note" style={{ margin: "6px 0 10px", color: STYLE.textMuted, lineHeight: 1.6 }}>
         步長 1；每種兵上限各自獨立：{caps.map((row) => `${row.name} ${row.cap.toLocaleString()}`).join("　")}
@@ -210,9 +175,11 @@ export function RecruitPanel({
         const shortFood = preview.cost.food > internal.resources.food - held.food
         const shortIron = preview.cost.iron > internal.resources.iron - held.iron
         // P0：人口純增量，不再有「人口不足」；只有兵種上限／資源會鎖。
-        const disabled = locked || picked <= 0 || shortCoin || shortFood || shortIron || limits.max <= 0
+        const job = runningByUnit.get(troupe.id) ?? null
+        const rowLocked = Boolean(job)
+        const disabled = rowLocked || picked <= 0 || shortCoin || shortFood || shortIron || limits.max <= 0
         const setPick = (value: number) => {
-          if (locked) return
+          if (rowLocked) return
           const clamped = Math.max(0, Math.min(limits.max, Math.floor(value)))
           setPicks((prev) => ({ ...prev, [troupe.id]: clamped }))
         }
@@ -242,6 +209,38 @@ export function RecruitPanel({
               </span>
             </div>
 
+            {job ? (
+              <div
+                data-ui-id={`recruit-progress-${troupe.id}`}
+                style={{
+                  position: "relative",
+                  marginTop: 6,
+                  height: 30,
+                  background: STYLE.queued,
+                  boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{ width: `${Math.round(job.fraction * 100)}%`, height: "100%", background: STYLE.complete }}
+                />
+                <span
+                  data-ui-id={`recruit-timer-${troupe.id}`}
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontFamily: STYLE.fontValue,
+                    fontSize: 11,
+                    color: STYLE.border,
+                  }}
+                >
+                  徵兵中 {job.men.toLocaleString()} 兵　餘 {formatSeconds(job.seconds)}
+                </span>
+              </div>
+            ) : (
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
               <input
                 type="range"
@@ -250,7 +249,7 @@ export function RecruitPanel({
                 max={Math.max(1, limits.max)}
                 step={1}
                 value={picked}
-                disabled={locked || limits.max <= 0}
+                disabled={rowLocked || limits.max <= 0}
                 onChange={(event) => setPick(Number(event.target.value))}
                 style={{ flex: 1, minWidth: 120, accentColor: STYLE.gold }}
               />
@@ -261,7 +260,7 @@ export function RecruitPanel({
                 max={limits.max}
                 step={1}
                 value={picked}
-                disabled={locked}
+                disabled={rowLocked}
                 onChange={(event) => setPick(Number(event.target.value))}
                 style={{
                   width: 72,
@@ -285,7 +284,7 @@ export function RecruitPanel({
                   key={quick.key}
                   type="button"
                   data-ui-id={`recruit-quick-${troupe.id}-${quick.key}`}
-                  disabled={locked || limits.max <= 0}
+                  disabled={rowLocked || limits.max <= 0}
                   onClick={() => setPick(quick.value)}
                   style={{
                     minWidth: 44,
@@ -296,7 +295,7 @@ export function RecruitPanel({
                     boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
                     fontFamily: STYLE.fontValue,
                     fontSize: 11,
-                    cursor: locked ? "not-allowed" : "pointer",
+                    cursor: rowLocked ? "not-allowed" : "pointer",
                   }}
                 >
                   {quick.label}
@@ -332,6 +331,7 @@ export function RecruitPanel({
               </button>
             </div>
 
+            )}
             <div
               data-ui-id={`recruit-preview-${troupe.id}`}
               style={{ display: "flex", gap: 12, marginTop: 4, fontFamily: STYLE.fontValue, fontSize: 11, flexWrap: "wrap" }}

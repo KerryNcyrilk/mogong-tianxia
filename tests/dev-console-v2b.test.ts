@@ -170,18 +170,21 @@ describe("主城 v3 校準器", () => {
     expect(layoutV3Diff().zones).toEqual([])
   })
 
-  it("1280 視窗的 zoom=0.4 框比鋪滿的主城小一圈", () => {
+  it("1280 視窗的 v3 底圖按 contain 等比入安全區（不再裁左右）", () => {
     const frames = mapFrames(1280, 720)
     expect(frames.mapW).toBe(1004)
     expect(frames.mapH).toBe(650)
-    expect(frames.cover).toEqual({ x: 0, y: 0, w: 1004, h: 650 })
+    // contain：寬先貼滿（1004），高按 2496:1440 等比得 579.2，上下各留約 35.4px 漸變帶。
+    expect(frames.cover.x).toBeCloseTo(0)
+    expect(frames.cover.w).toBeCloseTo(1004)
+    expect(frames.cover.h).toBeCloseTo((1440 * 1004) / 2496)
+    expect(frames.cover.y).toBeCloseTo((650 - (1440 * 1004) / 2496) / 2)
+    expect(frames.cover.w / frames.cover.h).toBeCloseTo(2496 / 1440)
+    expect(frames.cover.h).toBeLessThanOrEqual(frames.mapH)
+    expect(frames.cover.w).toBeLessThanOrEqual(frames.mapW)
     expect(frames.zoom04.x).toBe(96)
-    expect(frames.zoom04.y).toBe(0)
     const resScale = frames.mapW / 1280
     expect(frames.zoom04.w).toBeCloseTo(2496 * 0.4 * resScale)
-    expect(frames.zoom04.h).toBeCloseTo(1440 * 0.4 * resScale)
-    expect(frames.zoom04.w).toBeLessThan(frames.cover.w)
-    expect(frames.zoom04.h).toBeLessThan(frames.cover.h)
   })
 })
 

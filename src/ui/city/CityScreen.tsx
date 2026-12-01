@@ -1316,7 +1316,18 @@ export function CityScreen() {
           ) : null}
         </>
       ) : null}
-      <div style={{ position: "absolute", left: leftW, top: 0, width: mapW, height: mapH, overflow: "hidden" }}>
+      <div
+        style={{
+          position: "absolute",
+          left: leftW,
+          top: 0,
+          width: mapW,
+          height: mapH,
+          overflow: "hidden",
+          // 底圖改 contain：上下帶用底圖邊緣同色漸變（頂＝天空 223,241,250；底＝土 125,120,90）。
+          background: "linear-gradient(180deg, rgb(223,241,250) 0%, rgb(201,216,206) 34%, rgb(142,138,110) 68%, rgb(125,120,90) 100%)",
+        }}
+      >
           {skin === "v3" ? (
             <>
             <V3WorldLayer frame={v3frame} internal={internal} onAction={leftAction} scale={scale} focusId={focusId} />

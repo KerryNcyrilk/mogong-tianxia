@@ -71,13 +71,15 @@ describe("WP-32C 徵兵營精修", () => {
     expect(barrackSpeedMul(10)).toBeCloseTo(0.73, 5)
   })
 
-  it("面板：倒數卡＋進度條＋鎖定＋升級鈕＋七兵種上限概覽", () => {
-    expect(panelSource).toContain("recruit_timer_card")
-    expect(panelSource).toContain("recruit_progress")
-    expect(panelSource).toContain("recruit_timer_remain")
+  it("面板：單行倒數＋進度條＋只鎖該兵種＋升級鈕＋七兵種上限概覽", () => {
+    // WP-36B：取消獨立計時卡，改為「正在徵兵的那一行滑桿整列變倒數條」。
+    expect(panelSource).not.toContain("recruit_timer_card")
+    expect(panelSource).toContain("runningByUnit")
+    expect(panelSource).toContain("recruit-progress-${troupe.id}")
+    expect(panelSource).toContain("recruit-timer-${troupe.id}")
     expect(panelSource).toContain("recruit_upgrade_barrack")
-    expect(panelSource).toContain("const locked = building.length > 0")
-    expect(panelSource).toContain("disabled={locked")
+    expect(panelSource).toContain("const rowLocked = Boolean(job)")
+    expect(panelSource).toContain("disabled={rowLocked")
     expect(panelSource).toContain("troopCapsOf(")
     expect(panelSource).toContain("recruit_basket")
     expect(panelSource).toContain('type="range"')
