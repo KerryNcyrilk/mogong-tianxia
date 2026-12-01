@@ -282,7 +282,11 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
     if (!parsed?.version || !parsed.state) return null
     if (parsed.version !== SAVE_VERSION) return null
     const merged = createState(config)
-    return { ...merged, ...parsed.state, schema: SAVE_VERSION }
+    const state: InternalState = { ...merged, ...parsed.state, schema: SAVE_VERSION }
+    // WP-36B：舊存檔缺 buildings.academy 時補 1 級（書院為獨立第 17 區，開局即可用）。
+    const levels: Record<string, number> = { ...(state.levels ?? {}) }
+    if (levels.academy === undefined) levels.academy = 1
+    return { ...state, levels }
   } catch {
     return null
   }

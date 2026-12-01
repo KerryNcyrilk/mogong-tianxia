@@ -1,5 +1,5 @@
 // v3 換皮座標權威檢查：data/cityLayoutV3.json
-// 1) 所有 polygon 頂點在畫布內；2) badge 落在 polygon 內；3) 13 個 zone 兩兩不重疊（8px 採樣）；
+// 1) 所有 polygon 頂點在畫布內；2) badge 落在 polygon 內；3) 17 個 zone 兩兩不重疊（8px 採樣）；
 // 4) 底圖存在且尺寸與 layout.art 一致；5) 每個 zone 都有 label／action。
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
