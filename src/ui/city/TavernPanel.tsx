@@ -55,6 +55,7 @@ export function TavernPanel({
   onClose,
   onRefresh,
   onRefreshPaid,
+  onRefreshJade,
   onRecruit,
   onDismiss,
   onFeast,
@@ -71,6 +72,8 @@ export function TavernPanel({
   onClose: () => void
   onRefresh: () => void
   onRefreshPaid: () => void
+  /** WP-39C ②：玉石重金尋訪（30 玉，必出紅將以上）。 */
+  onRefreshJade?: () => void
   onRecruit: (id: string) => void
   onDismiss: (id: string) => void
   onFeast: (id: string) => void
@@ -123,8 +126,26 @@ export function TavernPanel({
         <button type="button" data-ui-id="tavern_paid" onClick={onRefreshPaid} disabled={locked} style={btn}>
           花刀幣即刷（{config.tavern.cost.coin} 幣）
         </button>
+        {onRefreshJade ? (
+          <button
+            type="button"
+            data-ui-id="tavern_jade"
+            onClick={onRefreshJade}
+            disabled={locked || wallet.jade < 30}
+            style={{
+              ...btn,
+              background: locked || wallet.jade < 30 ? STYLE.panel : STYLE.gold,
+              color: locked || wallet.jade < 30 ? STYLE.textMuted : STYLE.border,
+              fontFamily: STYLE.fontValue,
+            }}
+          >
+            玉石重金尋訪（30 玉）
+          </button>
+        ) : null}
       </div>
       <p data-ui-id="tavern_pity" style={{ margin: "0 0 8px", color: STYLE.textMuted, fontFamily: STYLE.fontValue, fontSize: 11 }}>
+        <span data-ui-id="tavern_jade_hint">玉石尋訪必出紅將以上，並大幅提高金／暗金名將機率。</span>
+        <br />
         付費已刷 {roster.tavern.paid ?? 0} 次 · 保底：再刷 {pityRemain(roster)} 次必得紅將以上（每 {TAVERN_PITY} 刷）
       </p>
 
