@@ -133,10 +133,13 @@ export function canClaim(claimed: number, governanceLevel: number): boolean {
   return claimed < claimCap(governanceLevel)
 }
 
-/** 行軍耗時（秒）；`supplyFactor` 為 1 - 急行輜重減幅。 */
+/** 行軍總減時硬下限：所有來源（急行輜重＋馬廄）合計最多 −50%。 */
+export const MARCH_FACTOR_FLOOR = 0.5
+
+/** 行軍耗時（秒）；`supplyFactor` 為 1 - 急行輜重減幅 ×（1 - 馬廄行軍減時）。 */
 export function marchSeconds(x: number, y: number, supplyFactor = 1): number {
   const d = chebyshev(x, y)
-  return Math.max(15, Math.round(d * 12 * Math.max(0.68, Math.min(1, supplyFactor))))
+  return Math.max(15, Math.round(d * 12 * Math.max(MARCH_FACTOR_FLOOR, Math.min(1, supplyFactor))))
 }
 
 /** 駐守離線產出（最多 12 小時）；非資源格回零。 */
