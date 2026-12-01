@@ -1,6 +1,5 @@
 import type { GeneralConfig, RosterState } from "../general/types.ts"
 import type { InternalConfig, InternalState } from "../internal/types.ts"
-import { capOf } from "../internal/engine.ts"
 import { priceForMen } from "../dev/devOverrides.ts"
 import { troopCapFor } from "../config/troopCaps.ts"
 
@@ -16,8 +15,8 @@ export const RECRUIT_STEP = 1
 export const RECRUIT_COST = { coin: 300, food: 120, pop: 1 } as const
 
 /** 該兵種上限（WP-32C：七兵種各自獨立，隨徵兵營等級成長）。 */
-export function troopCapOf(config: GeneralConfig, unit: string, barrackLevel: number): number {
-  return troopCapFor(config, unit, barrackLevel)
+export function troopCapOf(config: GeneralConfig, unit: string, barrackLevel: number, pop = 0): number {
+  return troopCapFor(config, unit, barrackLevel, pop)
 }
 
 export function recruitTroops(
@@ -28,6 +27,7 @@ export function recruitTroops(
   unit: string,
   amount: number,
   barrackLevel = 1,
+  pop = 0,
 ): {
   roster: RosterState
   internal: InternalState
@@ -41,7 +41,7 @@ export function recruitTroops(
   const requested = Math.max(0, Math.floor(amount))
   if (requested <= 0) return { roster, internal, ok: false, reason: "unknown-unit" }
   const current = Math.floor(roster.troops[unit] ?? 0)
-  const cap = troopCapOf(config, unit, barrackLevel)
+  const cap = troopCapOf(config, unit, barrackLevel, pop)
   const room = Math.max(0, cap - current)
   if (room <= 0) return { roster, internal, ok: false, reason: "pop-cap" }
   const added = Math.min(requested, room)
@@ -49,7 +49,7 @@ export function recruitTroops(
   const cost = { coin: priced.coin, food: priced.food, pop: priced.pop, iron: priced.iron }
   const iron = priced.iron
 
-  if (internal.resources.pop < cost.pop) return { roster, internal, ok: false, reason: "pop-cap", cost }
+  // P0：人口改「純增量」，徵兵永不扣人口、亦不以人口鎖死；只受兵種上限與資源限制。
   if (internal.resources.coin < cost.coin || internal.resources.food < cost.food || (iron > 0 && internal.resources.iron < iron)) {
     return { roster, internal, ok: false, reason: "no-resource", cost }
   }
@@ -62,7 +62,6 @@ export function recruitTroops(
         ...internal.resources,
         coin: internal.resources.coin - cost.coin,
         food: internal.resources.food - cost.food,
-        pop: internal.resources.pop - cost.pop,
         ...(iron > 0 ? { iron: internal.resources.iron - iron } : {}),
       },
     },
@@ -115,15 +114,14 @@ export function recruitLimits(
   barrackLevel: number,
   unit: string,
   held: HeldCost = EMPTY_HELD,
+  pop = 0,
 ): RecruitLimits {
   const current = Math.floor(roster.troops[unit] ?? 0)
-  const unitRoom = Math.max(0, troopCapFor(config, unit, barrackLevel) - current)
+  const unitRoom = Math.max(0, troopCapFor(config, unit, barrackLevel, pop) - current)
 
-  const popDef = internalConfig.resources.find((def) => def.key === "pop")
-  const popCap = popDef ? capOf(popDef) : Number.POSITIVE_INFINITY
-  const popRoom = Number.isFinite(popCap)
-    ? Math.max(0, Math.floor(popCap - internal.resources.pop - held.pop))
-    : Number.MAX_SAFE_INTEGER
+  // P0：人口純增量，不參與徵兵上限（保留欄位給 UI 舊介面）。
+  void internalConfig
+  const popRoom = Number.MAX_SAFE_INTEGER
 
   const resourceRoom = affordableMen(unit, {
     coin: internal.resources.coin - held.coin,

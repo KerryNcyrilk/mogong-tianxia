@@ -32,9 +32,19 @@ export function listRecruitQueue(): readonly RecruitJob[] {
   return jobs
 }
 
-export function pushRecruitQueue(unit: string, men: number, drillLevel = 1, barrackLevel = 1, now = Date.now()): RecruitJob {
+export function pushRecruitQueue(
+  unit: string,
+  men: number,
+  drillLevel = 1,
+  barrackLevel = 1,
+  now = Date.now(),
+  popReduction = 0,
+): RecruitJob {
   seq += 1
-  const seconds = recruitSeconds(unit, men, drillLevel, barrackLevel)
+  // P0：人口純增量 → 每 500 人口縮短 5%，封頂 -40%，但總工期保底不低於原本 35%。
+  const base = recruitSeconds(unit, men, drillLevel, barrackLevel)
+  const cut = Math.min(0.4, Math.max(0, popReduction))
+  const seconds = Math.max(Math.ceil(base * 0.35), Math.round(base * (1 - cut)))
   const job: RecruitJob = { id: `rq_${seq}`, unit, men, drillLevel, seconds, startedAt: now, status: "building" }
   jobs = [...jobs, job]
   bump()

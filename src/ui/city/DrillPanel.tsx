@@ -173,8 +173,8 @@ export function DrillPanel({
               const raw = draft[row.id]
               const value = Math.max(0, Math.min(room, raw ?? room))
               const slotIndex = roster.formation.findIndex((cell) => cell.generalId === active.id && cell.unit === row.id)
-              const freeSlot = roster.formation.findIndex((cell) => !cell.generalId && !cell.unit)
-              const target = slotIndex >= 0 ? slotIndex : freeSlot
+              // P0-CORE-LOOP：無格即新開（-1 代表擴充），不再有「編隊格已滿」互卡。
+              const target = slotIndex
               const blocked =
                 room <= 0
                   ? cap <= own
@@ -182,9 +182,7 @@ export function DrillPanel({
                     : "兵營無此兵種"
                   : value < minCount
                     ? `兵數需 ≥ ${minCount}`
-                    : target < 0
-                      ? "編隊格已滿，先遣返其他武將"
-                      : ""
+                    : ""
               return (
                 <div key={row.id} data-ui-id={`drill_row_${row.id}`} style={{ marginBottom: 6 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
@@ -221,7 +219,7 @@ export function DrillPanel({
                       data-ui-id={`drill_assign_${row.id}`}
                       disabled={Boolean(blocked) || value <= 0}
                       onClick={() => {
-                        if (!active || blocked || target < 0 || value <= 0) return
+                        if (!active || blocked || value <= 0) return
                         onAssign(target, active.id, row.id, own + value)
                         setDraft((prev) => ({ ...prev, [row.id]: 0 }))
                       }}

@@ -103,8 +103,10 @@ export function MarketPanel({
   const [amount, setAmount] = useState(500)
   const factor = discountFactor(level)
   const rate = effectiveRate(to, quotes, level)
-  const receive = tradeReceive(amount, rate)
   const holding = Math.max(0, Math.floor(resources[from] ?? 0))
+  // P0：兌換量以持倉夾住（舊版初始 500，持倉 163 時按鈕永遠 disabled，看似「確認兌換失效」）。
+  const safeAmount = Math.min(Math.max(0, Math.floor(amount)), holding)
+  const receive = tradeReceive(safeAmount, rate)
   const second = Math.max(0, Math.ceil((nextQuoteAt(now) - now) / 1000))
   const focus = quotes[0]
   const focusRate = focus ? effectiveRate(focus.resource, quotes, level) : rate
@@ -119,7 +121,7 @@ export function MarketPanel({
     setAmount(clampAmount(raw, holding))
   }
 
-  const canTrade = !locked && from !== to && amount >= MARKET_MIN_AMOUNT && receive > 0 && holding >= amount
+  const canTrade = !locked && from !== to && safeAmount >= MARKET_MIN_AMOUNT && receive > 0
 
   return (
     <div
@@ -268,7 +270,7 @@ export function MarketPanel({
               data-ui-id="market_custom"
               type="text"
               inputMode="numeric"
-              value={String(amount)}
+              value={String(safeAmount)}
               onChange={(event) => setCustom(event.target.value)}
               style={{ ...field, width: 92, textAlign: "right", fontFamily: STYLE.fontValue, cursor: "text" }}
             />
@@ -290,9 +292,9 @@ export function MarketPanel({
               持有 <span style={{ color: STYLE.text, fontFamily: STYLE.fontValue }}>{fmt(holding)}</span> {MARKET_FULL[from]}
             </p>
             <p style={{ margin: "4px 0 0", color: STYLE.text }}>
-              付出 <span style={{ color: STYLE.gold, fontFamily: STYLE.fontValue }}>{fmt(amount)}</span> {MARKET_FULL[from]}
+              付出 <span style={{ color: STYLE.gold, fontFamily: STYLE.fontValue }}>{fmt(safeAmount)}</span> {MARKET_FULL[from]}
               {" → "}實得 <span style={{ color: STYLE.gold, fontFamily: STYLE.fontValue }}>{fmt(receive)}</span> {MARKET_FULL[to]}
-              <span style={{ color: STYLE.textMuted }}>　聲望 +{tradePrestige(amount)}</span>
+              <span style={{ color: STYLE.textMuted }}>　聲望 +{tradePrestige(safeAmount)}</span>
             </p>
           </div>
 
@@ -310,7 +312,7 @@ export function MarketPanel({
               cursor: canTrade ? "pointer" : "not-allowed",
             }}
             disabled={!canTrade}
-            onClick={() => onTrade(from, to, amount)}
+            onClick={() => onTrade(from, to, safeAmount)}
           >
             確認兌換
           </button>
@@ -318,8 +320,8 @@ export function MarketPanel({
             匯率 {rateText(rate)}
             {locked ? "　需官府 Lv.2 解鎖市集" : ""}
             {!locked && from === to ? "　同一資源不可互兌" : ""}
-            {!locked && from !== to && holding < amount ? `　${MARKET_FULL[from]}不足` : ""}
-            {!locked && from !== to && amount > 0 && amount < MARKET_MIN_AMOUNT ? `　最少兌換 ${MARKET_MIN_AMOUNT}` : ""}
+            {!locked && from !== to && holding < 1 ? `　${MARKET_FULL[from]}不足` : ""}
+            {!locked && from !== to && safeAmount < MARKET_MIN_AMOUNT ? `　最少兌換 ${MARKET_MIN_AMOUNT}` : ""}
           </p>
         </section>
       </div>

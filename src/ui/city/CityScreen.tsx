@@ -37,6 +37,7 @@ import { getAudioSettings, playBgm, playSfx, setAudioMuted, setBgmVolume, setSfx
 import { markSaved, settleOffline, type OfflineReport } from "./persist.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
+import { popSpeedReduction } from "../../config/troopCaps.ts"
 import { addPrestige, capFor, FACILITIES, facilityLevel, isUnlocked, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
 import { cancelRecruitJob, listRecruitQueue, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits } from "../../config/recruitQueue.ts"
@@ -2095,19 +2096,21 @@ export function CityScreen() {
               }}
               onRecruit={(unit, amount) => {
                 const barrack = facilityLevel(internal.levels, "barrack")
-                const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack)
+                const pop = internal.resources.pop
+                // P0：人口只作正面加成（上限＋工期），不再扣除、不再鎖死徵兵。
+                const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop)
                 if (!result.ok) {
                   const ironNote = result.cost?.iron ? `／生鐵 ${result.cost.iron}` : ""
-                  setRecruitNotice(`徵兵失敗：${result.reason === "no-resource" ? "資源不足" : result.reason === "pop-cap" ? "人口上限" : "未知兵種"}（需刀幣 ${result.cost?.coin ?? 0}／糧 ${result.cost?.food ?? 0}／人口 ${result.cost?.pop ?? 0}${ironNote}）`)
-                  notify("徵兵失敗：資源或人口不足")
+                  setRecruitNotice(`徵兵失敗：${result.reason === "no-resource" ? "資源不足" : result.reason === "pop-cap" ? "已達兵種上限" : "未知兵種"}（需刀幣 ${result.cost?.coin ?? 0}／糧 ${result.cost?.food ?? 0}${ironNote}）`)
+                  notify(result.reason === "pop-cap" ? "徵兵失敗：已達兵種上限" : "徵兵失敗：資源不足")
                   return
                 }
                 const drill = facilityLevel(internal.levels, "drill")
-                const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack)
+                const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop))
                 applySettlement({ roster, internal: result.internal })
                 playSfx("city_recruit")
                 markSaved()
-                setRecruitNotice(`已下單 ${result.added} 兵（點兵場 Lv.${drill} 工期 ${Math.round(job.seconds / 60 * 10) / 10} 分），完成後入兵額；扣刀幣 ${result.cost?.coin}／糧 ${result.cost?.food}／人口 ${result.cost?.pop}`)
+                setRecruitNotice(`已下單 ${result.added} 兵（點兵場 Lv.${drill} 工期 ${Math.round(job.seconds / 60 * 10) / 10} 分，人口加速 -${Math.round(popSpeedReduction(pop) * 100)}%），完成後入兵額；扣刀幣 ${result.cost?.coin}／糧 ${result.cost?.food}`)
                 notify(`徵兵 ${unit} ×${result.added ?? 0} 已入隊列（${job.seconds}s）`)
               }}
               onClose={() => setRecruitUnit(null)}
