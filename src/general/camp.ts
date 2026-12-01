@@ -174,15 +174,22 @@ export function assignTroops(
   if (wanted > cap) return { state, ok: false, reason: "over-cap", cap }
   if (wanted > 0 && wanted < config.formation.minCount) return { state, ok: false, reason: "bad-count", cap }
   if (wanted > (state.troops[unit] ?? 0)) return { state, ok: false, reason: "not-enough-troops", cap }
-  const slot = state.formation[slotIndex]
-  if (!slot) return { state, ok: false, reason: "no-slot" }
+  // P0-CORE-LOOP：slotIndex 傳 -1 代表「為此將此兵種新開一格」——編隊格按（武將 × 兵種）
+  // 動態擴充，不再受舊版全軍共用 3 格硬上限；多將可各自帶滿 7 兵種。
+  const next = clone(state)
+  let targetIndex = slotIndex
+  if (targetIndex < 0) {
+    next.formation.push({ ...EMPTY_SLOT })
+    targetIndex = next.formation.length - 1
+  }
+  const slot = state.formation[targetIndex]
+  if (slotIndex >= 0 && !slot) return { state, ok: false, reason: "no-slot" }
   // WP-32 方案 A：一將可領多格多兵種（此前 `general-busy` 只准一人一隊）。
   const sameUnit = state.formation.some(
-    (entry, index) => index !== slotIndex && entry?.generalId === id && entry?.unit === unit,
+    (entry, index) => index !== targetIndex && entry?.generalId === id && entry?.unit === unit,
   )
   if (sameUnit) return { state, ok: false, reason: "unit-busy", cap }
-  const next = clone(state)
-  const target = next.formation[slotIndex]
+  const target = next.formation[targetIndex]
   if (!target) return { state: next, ok: false, reason: "no-slot" }
   if (target.unit) next.troops[target.unit] = (next.troops[target.unit] ?? 0) + target.count
   target.generalId = id
@@ -203,7 +210,11 @@ export function autoFormation(
 ): { state: RosterState; ok: boolean; placed: number; reason?: "no-general" | "no-troops" } {
   if (state.generals.length === 0) return { state, ok: false, placed: 0, reason: "no-general" }
   const next = clone(state)
-  const formation: FormationSlot[] = Array.from({ length: config.formation.slots }, () => ({ ...EMPTY_SLOT }))
+  // P0-CORE-LOOP：保留既有格數（唔截回 3 格），內容全部清空後重填，兵已先回池唔會重複計。
+  const formation: FormationSlot[] = Array.from(
+    { length: Math.max(config.formation.slots, state.formation?.length ?? 0) },
+    () => ({ ...EMPTY_SLOT }),
+  )
   for (const cell of state.formation ?? []) {
     if (cell?.unit) next.troops[cell.unit] = (next.troops[cell.unit] ?? 0) + (cell.count ?? 0)
   }
@@ -320,7 +331,7 @@ export function fillGeneral(
     added += take
   }
 
-  // ② 未持有的兵種：開新格（受剩餘格數限制）
+  // ② 未持有的兵種：開新格（P0-CORE-LOOP：無空格就擴充，不再受 3 格限制）
   for (const row of config.troops) {
     const cap = caps[row.id] ?? 0
     if (cap < minCount) continue
@@ -329,8 +340,9 @@ export function fillGeneral(
     const take = Math.min(cap, stock)
     if (take < minCount) continue
     const free = next.formation.findIndex((slot) => !slot.generalId && !slot.unit)
-    if (free < 0) break
-    next.formation[free] = { generalId: id, unit: row.id, count: take }
+    const cell = { generalId: id, unit: row.id, count: take }
+    if (free < 0) next.formation.push(cell)
+    else next.formation[free] = cell
     next.troops[row.id] = stock - take
     added += take
   }
@@ -371,12 +383,13 @@ export function troopLinesWithCap(
   const active = state.activeId ? recordOf(state, state.activeId) : null
   // WP-20c：逐兵種讀統帥上限（每 4 統＝240 步／80 騎／80 學／40 獸），同點兵校場調兵同一真相。
   const caps = active ? commandCapByUnit(stats2009(active, config).cmd) : null
-  // WP-32 方案 A：左欄讀「主將麾下（已編隊）＋兵營未編入」，唔會因出征撥兵而突然見 0。
+  // P0-CORE-LOOP：左下角只顯示「當前選中武將麾下實帶兵力」，不再混入兵營庫存
+  // （兵營庫存請到徵兵營／點兵校場查看），切換武將即時切換。
   const own = active ? troopsOf(state, active.id) : {}
   return config.troops.map((row) => ({
     id: row.id,
     name: row.name,
-    count: Math.floor(state.troops[row.id] ?? 0) + Math.floor(own[row.id] ?? 0),
+    count: Math.floor(own[row.id] ?? 0),
     cap: caps ? (caps[row.id] ?? 0) : 0,
   }))
 }

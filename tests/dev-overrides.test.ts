@@ -218,7 +218,7 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     expect(plain.ok).toBe(true)
     expect(plain.internal.resources.coin).toBe(internal.resources.coin - 300)
     expect(plain.internal.resources.food).toBe(internal.resources.food - 120)
-    expect(plain.internal.resources.pop).toBe(internal.resources.pop - 1)
+    expect(plain.internal.resources.pop).toBe(internal.resources.pop)
     expect(plain.internal.resources.iron).toBe(internal.resources.iron)
     expect(plain.cost?.iron).toBe(0)
 

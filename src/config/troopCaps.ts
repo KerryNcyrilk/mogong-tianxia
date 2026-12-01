@@ -44,12 +44,28 @@ export function startTroopsOf(config: GeneralConfig, unit: string): number {
   return Math.max(0, Math.floor(row?.start ?? 0))
 }
 
-/** 該兵種在指定徵兵營等級下的獨立上限。 */
-export function troopCapFor(config: GeneralConfig, unit: string, barrackLevel: number): number {
+/**
+ * P0：人口純增量加成——每 100 人口，基礎兵（刀／戟／弓／盾）獨立上限 +50、
+ * 精銳（騎／學者）+20；神獸恆鎖 BEAST_CAP 20，不喫人口加成。
+ */
+export function popCapBonus(unit: string, pop: number): number {
+  if (unit === "beast") return 0
+  const blocks = Math.floor(Math.max(0, pop) / 100)
+  const elite = unit === "cavalry" || unit === "scholar"
+  return blocks * (elite ? 20 : 50)
+}
+
+/** P0：人口加速徵兵——每 500 人口 -5%，封頂 -40%。 */
+export function popSpeedReduction(pop: number): number {
+  return Math.min(0.4, Math.floor(Math.max(0, pop) / 500) * 0.05)
+}
+
+/** 該兵種在指定徵兵營等級＋人口下的獨立上限。 */
+export function troopCapFor(config: GeneralConfig, unit: string, barrackLevel: number, pop = 0): number {
   const rule = TROOP_CAP_RULES[unit] ?? { base: 400, per: 200 }
   const lv = Math.max(1, Math.round(barrackLevel))
   const base = Math.max(rule.base, startTroopsOf(config, unit))
-  return base + lv * rule.per
+  return base + lv * rule.per + popCapBonus(unit, pop)
 }
 
 /** 七兵種上限清單（UI 概覽用）。 */

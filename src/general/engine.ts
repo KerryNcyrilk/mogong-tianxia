@@ -426,8 +426,12 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
   const finalGenerals = generals.length > 0 ? generals : merged.generals
 
   // formation：逐格 sanitize（舊 null／缺欄 → 空格）
+  // P0-CORE-LOOP：編隊格改為按（武將 × 兵種）動態擴充，不再截回 config 的 3 格；
+  // 上限 = 武將數 × 七兵種，舊存檔照樣讀得返。
   const rawFormation = Array.isArray(body.formation) ? body.formation : []
-  const formation = Array.from({ length: config.formation.slots }, (_, index) => {
+  const maxSlots = Math.max(config.formation.slots, finalGenerals.length * config.troops.length)
+  const slotCount = Math.min(maxSlots, Math.max(config.formation.slots, rawFormation.length))
+  const formation = Array.from({ length: slotCount }, (_, index) => {
     const cell = asRecord(rawFormation[index])
     if (!cell) return { ...EMPTY_SLOT }
     const generalId = asString(cell.generalId)

@@ -5,6 +5,7 @@ import { HUD } from "../city/hudAssets.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { heldOf, recruitLimits, recruitPreview, RECRUIT_BATCH } from "../../demo/recruit.ts"
+import { popCapBonus, popSpeedReduction } from "../../config/troopCaps.ts"
 import { recruitSeconds } from "../../config/economy.ts"
 import { troopCapsOf } from "../../config/troopCaps.ts"
 import type { RosterState } from "../../general/types.ts"
@@ -189,13 +190,16 @@ export function RecruitPanel({
         步長 1；每種兵上限各自獨立：{caps.map((row) => `${row.name} ${row.cap.toLocaleString()}`).join("　")}
         <br />
         存糧 {Math.floor(internal.resources.food).toLocaleString()}　刀幣{" "}
-        {Math.floor(internal.resources.coin).toLocaleString()}　生鐵 {Math.floor(internal.resources.iron).toLocaleString()}　人口{" "}
-        {Math.floor(internal.resources.pop).toLocaleString()}
+        {Math.floor(internal.resources.coin).toLocaleString()}　生鐵 {Math.floor(internal.resources.iron).toLocaleString()}
+      </p>
+      <p data-ui-id="recruit_pop_bonus" style={{ margin: "0 0 8px", color: STYLE.complete, fontFamily: STYLE.fontValue, fontSize: 11 }}>
+        當前人口 {Math.floor(internal.resources.pop).toLocaleString()}（加成：徵兵加速 -{Math.round(popSpeedReduction(internal.resources.pop) * 100)}%・
+        基礎兵上限 +{popCapBonus("blade", internal.resources.pop)}・精銳 +{popCapBonus("cavalry", internal.resources.pop)}）
       </p>
 
       {GENERAL_CONFIG.troops.map((troupe) => {
         const held = heldOf(picks, troupe.id)
-        const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, barrackLevel, troupe.id, held)
+        const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, barrackLevel, troupe.id, held, internal.resources.pop)
         const current = Math.floor(roster.troops[troupe.id] ?? 0)
         const raw = picks[troupe.id] ?? 0
         const picked = Math.min(raw, limits.max)
@@ -205,8 +209,8 @@ export function RecruitPanel({
         const shortCoin = preview.cost.coin > internal.resources.coin - held.coin
         const shortFood = preview.cost.food > internal.resources.food - held.food
         const shortIron = preview.cost.iron > internal.resources.iron - held.iron
-        const shortPop = preview.cost.pop > internal.resources.pop - held.pop
-        const disabled = locked || picked <= 0 || shortCoin || shortFood || shortIron || shortPop || limits.max <= 0
+        // P0：人口純增量，不再有「人口不足」；只有兵種上限／資源會鎖。
+        const disabled = locked || picked <= 0 || shortCoin || shortFood || shortIron || limits.max <= 0
         const setPick = (value: number) => {
           if (locked) return
           const clamped = Math.max(0, Math.min(limits.max, Math.floor(value)))
@@ -338,9 +342,20 @@ export function RecruitPanel({
               {preview.cost.iron > 0 ? (
                 <span style={{ color: costColor(shortIron) }}>生鐵 {preview.cost.iron.toLocaleString()}</span>
               ) : null}
-              <span style={{ color: costColor(shortPop) }}>人口 {preview.cost.pop.toFixed(2)}</span>
               <span style={{ color: STYLE.textMuted }}>工期 {formatSeconds(seconds)}</span>
-              {limits.max <= 0 ? <span style={{ color: STYLE.cinnabar }}>已達上限</span> : null}
+              {limits.max <= 0 ? (
+                <span style={{ color: STYLE.cinnabar }}>
+                  {limits.unitRoom <= 0
+                    ? "已達兵種上限"
+                    : shortCoin
+                      ? "刀幣不足"
+                      : shortFood
+                        ? "糧食不足"
+                        : shortIron
+                          ? "生鐵不足"
+                          : "無可徵額度"}
+                </span>
+              ) : null}
             </div>
           </div>
         )
@@ -351,7 +366,7 @@ export function RecruitPanel({
         style={{ margin: "8px 0 0", fontFamily: STYLE.fontValue, color: STYLE.textMuted, lineHeight: 1.6 }}
       >
         本次合計 {totals.men.toLocaleString()} 兵：刀幣 {totals.coin.toLocaleString()}、糧食 {totals.food.toLocaleString()}
-        {totals.iron > 0 ? `、生鐵 ${totals.iron.toLocaleString()}` : ""}、人口 {totals.pop.toFixed(2)}
+        {totals.iron > 0 ? `、生鐵 ${totals.iron.toLocaleString()}` : ""}
       </p>
       <p style={{ margin: "4px 0 0", color: notice ? STYLE.cinnabar : STYLE.textMuted, lineHeight: 1.6 }}>
         {notice || `確認後即扣資源並入徵兵隊列（點兵場 Lv.${drillLevel}、徵兵營 Lv.${barrackLevel} 共同決定工期）。`}

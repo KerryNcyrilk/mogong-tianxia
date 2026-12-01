@@ -134,7 +134,8 @@ describe("WP-20b camp", () => {
     const lines = troopLinesWithCap(roster(), GENERAL_CONFIG)
     expect(lines).toHaveLength(7)
     expect(lines.every((line) => line.cap > 0)).toBe(true)
-    expect(lines[0].count).toBeGreaterThan(0)
+    // P0：左下角只顯示當前武將麾下實帶兵力，開局未編隊 → 全 0（兵營庫存不再混入）。
+    expect(lines[0].count).toBe(0)
   })
 
   it("酒館機率表四檔合計 100", () => {

@@ -174,7 +174,7 @@ describe("GB7-3 戰後結算", () => {
 })
 
 describe("GB7-4 徵兵", () => {
-  it("每 100 兵扣刀幣 300／糧 120／人口 1", () => {
+  it("每 100 兵扣刀幣 300／糧 120；人口純增量不扣（P0）", () => {
     const roster = createRoster(GENERAL_CONFIG, 1700000000000)
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
     const before = roster.troops.blade ?? 0
@@ -183,7 +183,7 @@ describe("GB7-4 徵兵", () => {
     expect(result.roster.troops.blade).toBe(before + 200)
     expect(result.internal.resources.coin).toBe(internal.resources.coin - 600)
     expect(result.internal.resources.food).toBe(internal.resources.food - 240)
-    expect(result.internal.resources.pop).toBe(internal.resources.pop - 2)
+    expect(result.internal.resources.pop).toBe(internal.resources.pop)
   })
 
   it("三個拒絕理由都固定", () => {
