@@ -179,6 +179,15 @@ export function SectPanel({ ctx, claimed, siege, now, govLevel, power, onClaim, 
           >
             {pos.pinned ? "解鎖" : "釘住"}
           </button>
+          <button
+            type="button"
+            data-ui-id="sect_reset_pos"
+            style={{ ...btn, padding: "1px 5px" }}
+            onClick={() => savePos({ ...DEFAULT_SECT_POS })}
+            title="回到預設位置（12, 96）並解除釘住"
+          >
+            復位
+          </button>
           <button type="button" data-ui-id="sect_collapse" style={{ ...btn, padding: "1px 5px" }} onClick={() => setOpen(false)}>
             收
           </button>

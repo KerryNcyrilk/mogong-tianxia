@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
+import { NO_TROOPS_HINT, hasAnyTroops, trainLine } from "../../general/drillHints.ts"
 import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct } from "../../general/engine.ts"
@@ -50,6 +51,8 @@ export function DrillPanel({
   onPref,
   note,
   wallet,
+  now = Date.now(),
+  onGoRecruit,
 }: {
   roster: RosterState
   config: GeneralConfig
@@ -67,6 +70,10 @@ export function DrillPanel({
   note?: string
   /** WP-33：修煉扣費參考之現有糧秣與刀幣。 */
   wallet: { food: number; coin: number }
+  /** WP-36B：每秒時鐘（主城 now，供修煉 HH:MM:SS 倒數）。 */
+  now?: number
+  /** WP-36B：無兵時一鍵前往徵兵營。 */
+  onGoRecruit?: () => void
 }) {
   const [pickId, setPickId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, number>>({})
@@ -99,6 +106,32 @@ export function DrillPanel({
         note={drillLevel < DRILL_LEVEL_REQUIRED ? `需 Lv.${DRILL_LEVEL_REQUIRED} 全功能` : undefined}
         actions={<button type="button" onClick={onClose} style={panelBtn}>關閉</button>}
       />
+
+      {(() => {
+        if (hasAnyTroops(roster)) return null
+        return (
+          <div
+            data-ui-id="drill_no_troops"
+            style={{
+              ...box,
+              marginBottom: 8,
+              border: `1px solid ${STYLE.cinnabar}`,
+              background: STYLE.panelRaise,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+            }}
+          >
+            <span style={{ color: STYLE.cinnabar }}>{NO_TROOPS_HINT}。</span>
+            {onGoRecruit ? (
+              <button type="button" data-ui-id="drill_goto_recruit" onClick={onGoRecruit} style={{ ...btn, color: STYLE.text }}>
+                前往徵兵營
+              </button>
+            ) : null}
+          </div>
+        )
+      })()}
 
       {/* ① 武將配兵 */}
       <div style={{ ...box, marginBottom: 8 }}>
@@ -276,7 +309,7 @@ export function DrillPanel({
             <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
               <span>
                 {item.name}　Lv.{item.level}（{expPct(item, config)}%）
-                {since ? `　修煉中（已 ${Math.max(0, Math.floor((Date.now() - since) / 3_600_000))} 小時）` : `　約 +${estimate} 經驗`}
+                {since ? `　${trainLine(since, now)}` : `　約 +${estimate} 經驗`}
               </span>
               {since ? (
                 <button type="button" data-ui-id={`drill_collect_${item.id}`} onClick={() => onTrainCollect(item.id)} style={btn}>即時領取</button>
