@@ -6,6 +6,7 @@ import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
 import type { Stage, StageFile } from "../../demo/types.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { stageCompare } from "../../config/battleCompare.ts"
+import { isStageCleared } from "../../city/prestigeTrack.ts"
 
 /**
  * WP-15 第 1 項：出城入口的「出征選關」彈窗內容。
@@ -29,6 +30,7 @@ export function StageMap({
   roster,
   config,
   onPick,
+  onSweep,
   onGoDrill,
   onClose,
 }: {
@@ -41,6 +43,8 @@ export function StageMap({
   roster?: RosterState | null
   config?: GeneralConfig | null
   onPick: (id: string) => void
+  /** WP-37A：已通關關卡一鍵掃蕩（headless 自動戰鬥，直接出戰報）。 */
+  onSweep?: (id: string) => void
   onGoDrill: () => void
   onClose: () => void
 }) {
@@ -123,6 +127,8 @@ export function StageMap({
           const per = stageWinExp(stage)
           // WP-35A-A：戰前敵我戰力對比＋兵種克制。
           const cmp = stageCompare(stage, roster ?? null, config ?? null)
+          // WP-37A：已首通關卡才可掃蕩（避免用掃蕩偷首通聲望與首通賞）。
+          const cleared = roster ? isStageCleared(roster, stage.id) : false
           // WP-25：每關卡片顯示自家敵將立繪，Boss 圖不再只做素材存貨。
           const boss = bossSprites[FIELD_OF_STAGE[stage.id] ?? "yecun"]
           return (
@@ -213,6 +219,29 @@ export function StageMap({
               >
                 立即出戰
               </button>
+              {cleared ? (
+                <button
+                  type="button"
+                  data-ui-id={`stage_sweep_${stage.id}`}
+                  disabled={!ready}
+                  onClick={() => onSweep?.(stage.id)}
+                  title={ready ? `一鍵掃蕩 ${stage.name}（無須入棋盤，直接結算）` : "先到點兵校場編隊"}
+                  style={{
+                    width: "100%",
+                    minHeight: 30,
+                    background: ready ? "rgb(110,74,34)" : STYLE.queued,
+                    color: ready ? "rgb(244,231,200)" : STYLE.textMuted,
+                    border: 0,
+                    boxShadow: `inset 0 0 0 1px ${ready ? STYLE.gold : STYLE.border}`,
+                    fontFamily: STYLE.fontTitle,
+                    fontSize: 12,
+                    letterSpacing: "0.14em",
+                    cursor: ready ? "pointer" : "not-allowed",
+                  }}
+                >
+                  一鍵掃蕩
+                </button>
+              ) : null}
             </div>
           )
         })}

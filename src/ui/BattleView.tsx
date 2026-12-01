@@ -15,6 +15,7 @@ import {
   type BoardUnit,
 } from "../combat/board.ts"
 import { cellKey } from "../combat/grid.ts"
+import { autoStepMs, foeStepMs } from "../combat/pacing.ts"
 import { UNIT_LABEL } from "../combat/initiative.ts"
 import { formatDamage, formatEvent, formatWinner, squadName } from "../sandbox/format.ts"
 import { createScenario } from "../sandbox/scenario.ts"
@@ -270,7 +271,7 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
         if (last) window.setTimeout(() => flashActing(last.unitId), 0)
         return next
       })
-    }, Math.round(600 / speed))
+    }, autoStepMs(speed))
     return () => window.clearInterval(timer)
   }, [board.auto, board.over, speed])
 
@@ -305,7 +306,7 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
         return adjustBoardHit(current, result)
       })
     }
-    const timer = window.setInterval(tick, Math.round(480 / speed))
+    const timer = window.setInterval(tick, foeStepMs(speed))
     return () => window.clearInterval(timer)
   }, [foeTurn, speed])
 
