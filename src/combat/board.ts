@@ -1,4 +1,5 @@
 import boardRules from "../../data/boardMove.json" with { type: "json" }
+import { atkTraitMultiplier, piercesDefense, takenTraitMultiplier } from "./traits.ts"
 import catalog from "../../data/units.json" with { type: "json" }
 import { boardDamage } from "./damage.ts"
 import { canonicalUnitId } from "./counter.ts"
@@ -558,9 +559,12 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     if (dist > unit.range) return { state, ok: false, reason: "out-of-range" }
     const moving = next.units.find((item) => item.id === unit.id) ?? unit
     const striking = next.units.find((item) => item.id === target.id) ?? target
+    // WP-36B：七兵種特性——學者穿甲（結算時物理防禦視為 0）、戟剋騎 +35%、騎兵衝鋒、盾擋遠程。
+    const pierce = piercesDefense(unit.type)
+    const traitMul = atkTraitMultiplier(unit.type, target.type, dist) * takenTraitMultiplier(target.type, dist, unit.range)
     let damage = boardDamage(
       { id: unit.type, atk: unit.atk, def: unit.def, spd: unit.spd, range: unit.range, hp: unit.hp, side: unit.side },
-      { id: target.type, atk: target.atk, def: target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
+      { id: target.type, atk: target.atk, def: pierce ? 0 : target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
       {
         count: unit.count,
         morale: moraleFor(next, unit.side),
@@ -568,6 +572,7 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
         defenderDef: target.generalDef,
       },
     )
+    if (traitMul !== 1) damage = Math.round(damage * traitMul)
     // WP-21：寶塔光環暴擊（×1.5，寫入 damageLog 供戰報標示）。
     const crit = critRoll(next, moving, striking)
     if (crit) damage = Math.round(damage * 1.5)
