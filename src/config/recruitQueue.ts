@@ -5,6 +5,12 @@
 
 import { recruitSeconds } from "./economy.ts"
 
+export interface RecruitCost {
+  coin: number
+  food: number
+  iron?: number
+}
+
 export interface RecruitJob {
   id: string
   unit: string
@@ -13,6 +19,8 @@ export interface RecruitJob {
   seconds: number
   startedAt: number
   status: "building" | "done"
+  /** WP-39B：下單實付（按比例退費用）。 */
+  cost?: RecruitCost
 }
 
 let seq = 0
@@ -39,13 +47,14 @@ export function pushRecruitQueue(
   barrackLevel = 1,
   now = Date.now(),
   popReduction = 0,
+  cost?: RecruitCost,
 ): RecruitJob {
   seq += 1
   // P0：人口純增量 → 每 500 人口縮短 5%，封頂 -40%，但總工期保底不低於原本 35%。
   const base = recruitSeconds(unit, men, drillLevel, barrackLevel)
   const cut = Math.min(0.4, Math.max(0, popReduction))
   const seconds = Math.max(Math.ceil(base * 0.35), Math.round(base * (1 - cut)))
-  const job: RecruitJob = { id: `rq_${seq}`, unit, men, drillLevel, seconds, startedAt: now, status: "building" }
+  const job: RecruitJob = { id: `rq_${seq}`, unit, men, drillLevel, seconds, startedAt: now, status: "building", cost }
   jobs = [...jobs, job]
   bump()
   return job
@@ -70,6 +79,22 @@ export function cancelRecruitJob(id: string): RecruitJob | null {
   jobs = jobs.filter((item) => item.id !== id)
   bump()
   return job
+}
+
+/**
+ * WP-39B：按時間比例取消——已完成兵力即時入列，未完成部分按剩餘比例退費。
+ * 純計算，不觸碰 roster／internal；由呼叫方落實入兵與退資源。
+ */
+export function planRecruitCancel(
+  job: RecruitJob,
+  now = Date.now(),
+): { progress: number; completed: number; remaining: number; refundRatio: number } {
+  const totalMs = Math.max(1, job.seconds * 1000)
+  const progress = Math.min(1, Math.max(0, (now - job.startedAt) / totalMs))
+  const men = Math.max(0, Math.floor(job.men))
+  const completed = Math.min(men, Math.floor(men * progress))
+  const remaining = Math.max(0, men - completed)
+  return { progress, completed, remaining, refundRatio: men > 0 ? remaining / men : 0 }
 }
 
 /** 測試／新局用。 */
