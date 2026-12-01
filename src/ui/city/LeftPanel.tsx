@@ -314,11 +314,20 @@ export function LeftPanel({
         }}
       >
         <SectionPlate id="left_general_plate" text="武 將" />
-
-        <div style={{ display: "flex", gap: 6, flex: "0 0 auto" }}>
+        {/* WP-37B：雙欄 Grid——左 4 個 1:1 頭像，右 4 區（名／技能裝備／兵力題／兵力網格）嚴格等高。 */}
+        <div
+          data-ui-id="left_war_grid"
+          style={{
+            display: "grid",
+            gridTemplateColumns: "64px 1fr",
+            gap: 6,
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+          }}
+        >
           <div
             data-ui-id="left_general_slots"
-            style={{ flex: "0 0 122px", height: 122, display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: 4, gridAutoFlow: "column" }}
+            style={{ display: "grid", gridTemplateRows: "repeat(4, 1fr)", gap: 4, width: 64 }}
           >
             {[0, 1, 2, 3].map((index) => {
               const row = slots[index]
@@ -332,6 +341,9 @@ export function LeftPanel({
                     onClick={() => onAction("MOCK_招賢")}
                     style={{
                       ...flatBtn,
+                      width: 64,
+                      height: 64,
+                      padding: 0,
                       background: STYLE.panel,
                       backgroundImage: `url(${HUD.avatarFrame})`,
                       backgroundSize: "100% 100%",
@@ -356,6 +368,8 @@ export function LeftPanel({
                   style={{
                     ...flatBtn,
                     position: "relative",
+                    width: 64,
+                    height: 64,
                     overflow: "hidden",
                     padding: 0,
                     border: 0,
@@ -365,7 +379,7 @@ export function LeftPanel({
                       : `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${STYLE.gold}`,
                   }}
                 >
-                  <Portrait id={row.id} system={row.archetype ?? "brawler"} tier={row.tier ?? undefined} size={56} />
+                  <Portrait id={row.id} system={row.archetype ?? "brawler"} tier={row.tier ?? undefined} size={64} />
                   <span
                     data-ui-id={`left_slot_lv_${index}`}
                     style={{
@@ -387,195 +401,187 @@ export function LeftPanel({
             })}
           </div>
 
-          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 5, justifyContent: "center" }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
-              <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle }}>姓名</span>
-              <span
-                data-ui-id="left_general_name"
-                style={{
-                  flex: 1,
-                  fontSize: 13,
-                  color: STYLE.gold,
-                  letterSpacing: 1,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  fontFamily: STYLE.fontTitle,
-                }}
-              >
-                {activeName}
-              </span>
+          <div style={{ display: "grid", gridTemplateRows: "auto auto auto 1fr", gap: 4, minWidth: 0 }}>
+            {/* ① 姓名／經驗／狀態 */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
+                <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle, flex: "0 0 40px" }}>姓名</span>
+                <span
+                  data-ui-id="left_general_name"
+                  style={{ flex: 1, fontSize: 13, color: STYLE.gold, letterSpacing: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle }}
+                >
+                  {activeName}
+                </span>
+              </div>
+              <div data-ui-id="left_general_exp" style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle, flex: "0 0 40px" }}>經驗</span>
+                <span style={{ position: "relative", flex: 1, height: 8, background: STYLE.border, display: "block", boxShadow: `inset 0 0 0 1px ${STYLE.panelRaise}` }}>
+                  <span style={{ display: "block", height: "100%", width: `${pct}%`, background: STYLE.gold }} />
+                  <span
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontFamily: STYLE.fontValue,
+                      fontSize: 9,
+                      color: STYLE.text,
+                      letterSpacing: "0.02em",
+                    }}
+                  >
+                    {pct}%
+                  </span>
+                </span>
+              </div>
+              <div data-ui-id="left_general_status" style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle, flex: "0 0 40px" }}>狀態</span>
+                <span style={{ flex: 1, fontFamily: STYLE.fontTitle, fontSize: 10, color: STYLE.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {status}
+                  {morale !== undefined ? ` · 民心${morale}` : ""}
+                </span>
+                <button
+                  type="button"
+                  data-ui-id="left_status_plus"
+                  title="前往點兵校場／修煉"
+                  onClick={() => onAction("MOCK_點兵校場")}
+                  style={{
+                    width: 20,
+                    height: 20,
+                    flex: "0 0 auto",
+                    borderRadius: 10,
+                    border: 0,
+                    padding: 0,
+                    cursor: "pointer",
+                    background: STYLE.panelRaise,
+                    boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                    color: STYLE.gold,
+                    fontSize: 12,
+                    lineHeight: 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  ＋
+                </button>
+              </div>
             </div>
-            <div data-ui-id="left_general_exp" style={{ display: "flex", alignItems: "center", gap: 5 }}>
-              <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle, flex: "0 0 auto" }}>經驗</span>
-              <span style={{ flex: 1, height: 6, background: STYLE.border, display: "block" }}>
-                <span style={{ display: "block", height: "100%", width: `${pct}%`, background: STYLE.gold }} />
-              </span>
-              <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.text, flex: "0 0 auto" }}>{pct}%</span>
-            </div>
-            <div data-ui-id="left_general_status" style={{ display: "flex", alignItems: "center", gap: 5 }}>
-              <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle, flex: "0 0 auto" }}>狀態</span>
-              <span
-                style={{
-                  flex: 1,
-                  fontFamily: STYLE.fontTitle,
-                  fontSize: 10,
-                  color: STYLE.text,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {status}
-                {morale !== undefined ? ` · 民心${morale}` : ""}
-              </span>
-              <button
-                type="button"
-                data-ui-id="left_status_plus"
-                title="前往點兵校場／修煉"
-                onClick={() => onAction("MOCK_點兵校場")}
-                style={{
-                  width: 20,
-                  height: 20,
-                  flex: "0 0 auto",
-                  borderRadius: 10,
-                  border: 0,
-                  padding: 0,
-                  cursor: "pointer",
-                  background: STYLE.panelRaise,
-                  boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-                  color: STYLE.gold,
-                  fontSize: 12,
-                  lineHeight: 1,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                ＋
-              </button>
-            </div>
-            <div style={{ display: "flex", gap: 4 }}>
-              <button type="button" data-ui-id="left_btn_skill" style={{ ...flatBtn, flex: 1, height: 22, fontSize: 10 }} onClick={() => onAction("MOCK_技能")}>
+
+            {/* ② 技能｜裝備（等寬雙鈕） */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+              <button type="button" data-ui-id="left_btn_skill" style={{ ...flatBtn, height: 24, fontSize: 11 }} onClick={() => onAction("MOCK_技能")}>
                 技能
               </button>
-              <button type="button" data-ui-id="left_btn_equip" style={{ ...flatBtn, flex: 1, height: 22, fontSize: 10 }} onClick={() => onAction("MOCK_裝備")}>
+              <button type="button" data-ui-id="left_btn_equip" style={{ ...flatBtn, height: 24, fontSize: 11 }} onClick={() => onAction("MOCK_裝備")}>
                 裝備
               </button>
             </div>
-          </div>
-        </div>
 
-        <SectionPlate
-          id="left_troop_title"
-          text="兵 力"
-          right={
-            <span data-ui-id="left_troop_total" style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.text, whiteSpace: "nowrap" }}>
-              共 {totalTroops.toLocaleString()}
-            </span>
-          }
-        />
+            {/* ③ 兵力題列 */}
+            <div
+              id="left_troop_title"
+              data-ui-id="left_troop_title"
+              style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, height: 18, background: STYLE.border, boxShadow: `inset 0 0 0 1px ${STYLE.gold}` }}
+            >
+              <span style={{ color: STYLE.gold, fontFamily: STYLE.fontTitle, fontSize: 11, letterSpacing: "0.32em" }}>兵力</span>
+              <span data-ui-id="left_troop_total" style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.text, whiteSpace: "nowrap" }}>
+                共 {totalTroops.toLocaleString()}
+              </span>
+            </div>
 
-        <div
-          data-ui-id="left_troop_matrix"
-          style={{ flex: "1 1 auto", display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "repeat(4, 1fr)", gap: 4, minHeight: 0 }}
-        >
-          {[0, 1, 2, 3, 4, 5, 6].map((index) => {
-            const row = rows[index]
-            if (!row) {
-              const label = ["刀兵", "戟兵", "弓兵", "盾兵", "騎兵", "學者", "神獸"][index]
-              return (
-                <div
-                  key={`troop_${index}`}
-                  data-ui-id={`left_troop_${index}`}
-                  data-troop-id=""
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                    padding: "0 4px",
-                    background: STYLE.panelRaise,
-                    boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
-                    minHeight: 0,
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 18,
-                      height: 18,
-                      background: STYLE.panel,
-                      boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-                      fontFamily: STYLE.fontValue,
-                      fontSize: 10,
-                      display: "grid",
-                      placeItems: "center",
-                      flex: "0 0 auto",
-                    }}
+            {/* ④ 4 行×2 列兵力網格 */}
+            <div
+              data-ui-id="left_troop_matrix"
+              style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "repeat(4, 1fr)", gap: 4, minHeight: 0 }}
+            >
+              {[0, 1, 2, 3, 4, 5, 6].map((index) => {
+                const row = rows[index]
+                if (!row) {
+                  const label = ["刀兵", "戟兵", "弓兵", "盾兵", "騎兵", "學者", "神獸"][index]
+                  return (
+                    <div
+                      key={`troop_${index}`}
+                      data-ui-id={`left_troop_${index}`}
+                      data-troop-id=""
+                      style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 4px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}`, minHeight: 0 }}
+                    >
+                      <span
+                        style={{
+                          width: 18,
+                          height: 18,
+                          background: STYLE.panel,
+                          boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                          fontFamily: STYLE.fontValue,
+                          fontSize: 10,
+                          display: "grid",
+                          placeItems: "center",
+                          flex: "0 0 auto",
+                        }}
+                      >
+                        {label.slice(0, 1)}
+                      </span>
+                      <span style={{ flex: 1, fontSize: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle, color: STYLE.textMuted }}>
+                        {label}
+                      </span>
+                      <span data-ui-id={`left_troop_count_${index}`} style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.textMuted, flex: "0 0 auto", fontVariantNumeric: "tabular-nums" }}>
+                        —
+                      </span>
+                    </div>
+                  )
+                }
+                return (
+                  <div
+                    key={`troop_${index}`}
+                    data-ui-id={`left_troop_${index}`}
+                    data-troop-id={row.id ?? ""}
+                    style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 4px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}`, minHeight: 0 }}
                   >
-                    {label.slice(0, 1)}
-                  </span>
-                  <span style={{ flex: 1, fontSize: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle, color: STYLE.textMuted }}>
-                    {label}
-                  </span>
-                  <span data-ui-id={`left_troop_count_${index}`} style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.textMuted, flex: "0 0 auto" }}>
-                    —
-                  </span>
-                </div>
-              )
-            }
-            return (
-              <div
-                key={`troop_${index}`}
-                data-ui-id={`left_troop_${index}`}
-                data-troop-id={row.id ?? ""}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 4,
-                  padding: "0 4px",
-                  background: STYLE.panelRaise,
-                  boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
-                  minHeight: 0,
-                }}
+                    {row.id && HUD.unit[row.id] ? (
+                      <img src={HUD.unit[row.id]} alt={row.name} draggable={false} style={{ width: 18, height: 18, objectFit: "contain", flex: "0 0 auto" }} />
+                    ) : (
+                      <span
+                        style={{
+                          width: 18,
+                          height: 18,
+                          background: STYLE.panel,
+                          boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                          fontFamily: STYLE.fontValue,
+                          fontSize: 10,
+                          display: "grid",
+                          placeItems: "center",
+                          flex: "0 0 auto",
+                        }}
+                      >
+                        {row.name.slice(0, 1)}
+                      </span>
+                    )}
+                    <span style={{ flex: 1, fontSize: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle }}>
+                      {row.name}
+                    </span>
+                    <span
+                      data-ui-id={`left_troop_count_${index}`}
+                      style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.text, flex: "0 0 auto", fontVariantNumeric: "tabular-nums" }}
+                    >
+                      {row.count}
+                    </span>
+                  </div>
+                )
+              })}
+              <button
+                type="button"
+                data-ui-id="left_troop_refill"
+                onClick={() => onAction("MOCK_徵兵營")}
+                style={{ ...flatBtn, minHeight: 0, background: STYLE.panel, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, color: STYLE.gold, fontSize: 10 }}
               >
-                {row.id && HUD.unit[row.id] ? (
-                  <img src={HUD.unit[row.id]} alt={row.name} draggable={false} style={{ width: 18, height: 18, objectFit: "contain", flex: "0 0 auto" }} />
-                ) : (
-                  <span
-                    style={{
-                      width: 18,
-                      height: 18,
-                      background: STYLE.panel,
-                      boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-                      fontFamily: STYLE.fontValue,
-                      fontSize: 10,
-                      display: "grid",
-                      placeItems: "center",
-                      flex: "0 0 auto",
-                    }}
-                  >
-                    {row.name.slice(0, 1)}
-                  </span>
-                )}
-                <span style={{ flex: 1, fontSize: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle }}>
-                  {row.name}
-                </span>
-                <span data-ui-id={`left_troop_count_${index}`} style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.text, flex: "0 0 auto" }}>
-                  {row.count}
-                </span>
-              </div>
-            )
-          })}
-          <button
-            type="button"
-            data-ui-id="left_troop_refill"
-            onClick={() => onAction("MOCK_徵兵營")}
-            style={{ ...flatBtn, minHeight: 0, background: STYLE.panel, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, color: STYLE.gold, fontSize: 10 }}
-          >
-            ⊕ 補充
-          </button>
-        </div>
-      </div>
+                ⊕ 補充
+              </button>
+            </div>
+          </div>
+        </div>      </div>
     </Panel>
   )
 }

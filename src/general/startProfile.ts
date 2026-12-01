@@ -1,0 +1,84 @@
+/**
+ * WP-37B：雙開局預設（單一真相）。
+ *
+ * - formal（預設新檔）：刀幣 3,000／糧 2,000／木 2,000／石 1,500／鐵 1,000，
+ *   只帶 120 刀兵＋墨翟 Lv.1，全建築 Lv.1——真正白手起家。
+ * - dev（`?dev=1` 控制台一鍵）：資源各 60,000（刀幣 30,000）、七兵種齊 3,961、
+ *   核心建築跳級，方便驗收中後期。
+ *
+ * 純函數＋一個「寫檔」包裝；紅線 `data/generals.json` 零改動（開局兵力在此覆寫）。
+ */
+import { createRoster, save as saveRoster } from "../general/engine.ts"
+import { createState, save as saveInternal } from "../internal/engine.ts"
+import type { RosterState } from "../general/types.ts"
+import type { GeneralConfig } from "../general/types.ts"
+import type { InternalConfig, InternalState } from "../internal/types.ts"
+
+export type StartProfile = "formal" | "dev"
+
+export interface StartSpec {
+  resources: Record<string, number>
+  /** 七兵種開局兵數；未列者為 0。 */
+  troops: Record<string, number>
+  /** 建築跳級（未列者保持 Lv.1）。 */
+  buildings?: Record<string, number>
+}
+
+export const FORMAL_START: StartSpec = {
+  resources: { pop: 320, jade: 60, coin: 3000, food: 2000, wood: 2000, iron: 1000, stone: 1500 },
+  troops: { blade: 120 },
+}
+
+export const DEV_START: StartSpec = {
+  resources: { pop: 320, jade: 6000, coin: 30000, food: 60000, wood: 60000, iron: 60000, stone: 60000 },
+  troops: { blade: 1200, halberd: 800, bow: 960, shield: 640, cavalry: 320, scholar: 40, beast: 1 },
+  buildings: { barrack: 10, stable: 3, academy: 3, workshop: 6, drill: 5, market: 5, tavern: 5 },
+}
+
+export function specOf(profile: StartProfile): StartSpec {
+  return profile === "dev" ? DEV_START : FORMAL_START
+}
+
+/** 把開局兵力套落 roster（未列兵種歸 0；其他欄位不動）。 */
+export function applyStartTroops(roster: RosterState, troops: Readonly<Record<string, number>>): RosterState {
+  const next: Record<string, number> = {}
+  for (const row of Object.keys(roster.troops)) next[row] = Math.max(0, Math.floor(troops[row] ?? 0))
+  for (const row of Object.keys(troops)) if (!(row in next)) next[row] = Math.max(0, Math.floor(troops[row] ?? 0))
+  return { ...roster, troops: next }
+}
+
+/** 把開局資源／建築套落內政（只覆蓋有列項）。 */
+export function applyStartInternal(internal: InternalState, spec: StartSpec): InternalState {
+  const resources = { ...internal.resources }
+  for (const [key, value] of Object.entries(spec.resources)) {
+    if (key in resources) (resources as Record<string, number>)[key] = value
+  }
+  const levels = { ...internal.levels }
+  for (const [key, value] of Object.entries(spec.buildings ?? {})) levels[key] = value
+  return { ...internal, resources, levels }
+}
+
+/** 純函數：新開局（roster 已存在，通常來自 createRoster）。 */
+export function applyStartProfile(
+  roster: RosterState,
+  internal: InternalState,
+  profile: StartProfile,
+): { roster: RosterState; internal: InternalState } {
+  const spec = specOf(profile)
+  return { roster: applyStartTroops(roster, spec.troops), internal: applyStartInternal(internal, spec) }
+}
+
+/** 控制台一鍵：直接建新檔並寫入存檔（呼叫端通常跟住 reload）。 */
+export function seedStartProfile(
+  profile: StartProfile,
+  generalConfig: GeneralConfig,
+  internalConfig: InternalConfig,
+  storage: Pick<Storage, "setItem"> = localStorage,
+): { roster: RosterState; internal: InternalState } {
+  const spec = specOf(profile)
+  const roster = applyStartTroops(createRoster(generalConfig), spec.troops)
+  const internal = applyStartInternal(createState(internalConfig), spec)
+  saveRoster(roster, storage)
+  saveInternal(internal, storage)
+  return { roster, internal }
+}

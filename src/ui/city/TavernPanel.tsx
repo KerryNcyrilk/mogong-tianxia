@@ -49,6 +49,7 @@ export function TavernPanel({
   config,
   wallet,
   rank,
+  prestige,
   tavernLevel,
   now,
   onClose,
@@ -62,6 +63,8 @@ export function TavernPanel({
   config: GeneralConfig
   wallet: { coin: number; jade: number }
   rank: number
+  /** WP-37B：聲望直接卡第 2／3／4 將（200／800／2000）。 */
+  prestige: number
   tavernLevel: number
   /** WP-35A：當前時間戳（免費尋訪倒數用）。 */
   now: number
@@ -73,7 +76,7 @@ export function TavernPanel({
   onFeast: (id: string) => void
 }) {
   const [selected, setSelected] = useState<string | null>(null)
-  const room = hireRoom(roster, rank)
+  const room = hireRoom(roster, rank, prestige)
   const odds = oddsFor(tavernLevel)
   const freeRemain = freeRemainMs(roster, now)
   const locked = tavernLevel < TAVERN_LEVEL_REQUIRED
@@ -94,7 +97,7 @@ export function TavernPanel({
       />
 
       <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
-        僱用 {room.used}/{room.cap}（爵位限制）　刀幣 {wallet.coin}　玉 {wallet.jade}
+        僱用 {room.used}/{room.cap}（聲望限制：爵位 {room.byRank}／聲望 {room.byPrestige}）　刀幣 {wallet.coin}　玉 {wallet.jade}
       </p>
 
       <p data-ui-id="tavern_odds" style={{ margin: "0 0 6px", color: STYLE.textMuted }}>

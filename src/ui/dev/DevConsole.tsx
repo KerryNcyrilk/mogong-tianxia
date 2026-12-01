@@ -25,6 +25,8 @@ import {
 import { STYLE } from "../city/tokens.ts"
 import { DevBadFilePanel, DevBoard3DPanel, DevSandboxPanel, DevSimPanel } from "./DevLab.tsx"
 import { FacilitiesView } from "./FacilitiesView.tsx"
+import { seedStartProfile } from "../../general/startProfile.ts"
+import { GENERAL_CONFIG } from "../../general/config.ts"
 
 const DevV2B = lazy(() => import("./DevV2B.tsx"))
 
@@ -233,6 +235,18 @@ function DevConsole({ onClose }: { onClose: () => void }) {
         </button>
         <button type="button" style={chip(false)} onClick={() => void copyDiff()}>
           複製差異
+        </button>
+        <button
+          type="button"
+          data-ui-id="dev_seed_high_stock"
+          style={chip(true)}
+          title="資源各 60,000（刀幣 30,000）、七兵種齊 3,961、核心建築跳級；會覆寫現有存檔並重載"
+          onClick={() => {
+            seedStartProfile("dev", GENERAL_CONFIG, INTERNAL_CONFIG)
+            window.location.reload()
+          }}
+        >
+          高庫存開局
         </button>
         <button type="button" style={chip(false)} onClick={() => setCollapsed(true)}>
           收合

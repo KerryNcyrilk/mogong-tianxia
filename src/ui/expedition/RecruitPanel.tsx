@@ -8,6 +8,7 @@ import { heldOf, recruitLimits, recruitPreview, RECRUIT_BATCH } from "../../demo
 import { popCapBonus, popSpeedReduction } from "../../config/troopCaps.ts"
 import { recruitSeconds } from "../../config/economy.ts"
 import { troopCapsOf } from "../../config/troopCaps.ts"
+import { unitUnlockState } from "../../config/unitUnlock.ts"
 import type { RosterState } from "../../general/types.ts"
 import type { InternalState } from "../../internal/types.ts"
 
@@ -34,6 +35,7 @@ export function RecruitPanel({
   internal,
   barrackLevel,
   drillLevel,
+  levels = {},
   notice,
   onRecruit,
   onClose,
@@ -47,6 +49,8 @@ export function RecruitPanel({
   internal: InternalState
   barrackLevel: number
   drillLevel: number
+  /** WP-37B：內政建築等級（馬廄／書院／工坊）——七兵種解鎖鏈。 */
+  levels?: Readonly<Record<string, number>>
   notice: string
   onRecruit: (unit: string, amount: number) => void
   onClose: () => void
@@ -166,6 +170,8 @@ export function RecruitPanel({
         const held = heldOf(picks, troupe.id)
         const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, barrackLevel, troupe.id, held, internal.resources.pop)
         const current = Math.floor(roster.troops[troupe.id] ?? 0)
+        // WP-37B：建築未達標 → 整行鎖，顯示鎖頭＋所需等級。
+        const unlock = unitUnlockState(troupe.id, levels)
         const raw = picks[troupe.id] ?? 0
         const picked = Math.min(raw, limits.max)
         const preview = recruitPreview(troupe.id, picked)
@@ -177,7 +183,7 @@ export function RecruitPanel({
         // P0：人口純增量，不再有「人口不足」；只有兵種上限／資源會鎖。
         const job = runningByUnit.get(troupe.id) ?? null
         const rowLocked = Boolean(job)
-        const disabled = rowLocked || picked <= 0 || shortCoin || shortFood || shortIron || limits.max <= 0
+        const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortCoin || shortFood || shortIron || limits.max <= 0
         const setPick = (value: number) => {
           if (rowLocked) return
           const clamped = Math.max(0, Math.min(limits.max, Math.floor(value)))
@@ -197,8 +203,11 @@ export function RecruitPanel({
               <span data-ui-id={`recruit-have-${troupe.id}`} style={{ width: 140, fontFamily: STYLE.fontValue, color: STYLE.textMuted }}>
                 現有 {current.toLocaleString()}／{Number.isFinite(unitCap) ? unitCap.toLocaleString() : "∞"}
               </span>
-              <span style={{ fontFamily: STYLE.fontValue, color: limits.max > 0 ? STYLE.textMuted : STYLE.cinnabar, fontSize: 11 }}>
-                可徵 {limits.max.toLocaleString()}
+              <span
+                data-ui-id={`recruit-unlock-${troupe.id}`}
+                style={{ fontFamily: STYLE.fontValue, color: unlock.unlocked ? (limits.max > 0 ? STYLE.textMuted : STYLE.cinnabar) : STYLE.cinnabar, fontSize: 11 }}
+              >
+                {unlock.unlocked ? `可徵 ${limits.max.toLocaleString()}` : `鎖：${unlock.text}`}
               </span>
               <span style={{ marginLeft: "auto", fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.textMuted }}>
                 每 {RECRUIT_BATCH}：刀幣 {recruitPreview(troupe.id, RECRUIT_BATCH).cost.coin} 糧{" "}

@@ -146,7 +146,8 @@ describe("WP-36B 主城入口與面板契約", () => {
     expect(city).toContain("isAcademyZone(zone)")
     expect(city).toContain('message === "MOCK_書院"')
     expect(city).not.toContain('MOCK_馬廐" || message')
-    expect(city).not.toContain('facilityLevel(internal.levels, "stable")')
+    // WP-37B：stable 可作「馬廄」正常讀等級（騎兵馴養），但書院等級／上限絕不可再讀 stable。
+    expect(city).not.toContain('academyLevel={facilityLevel(internal.levels, "stable")')
   })
 
   it("TechPanel：木框山水標題墨家書院 Lv.X＋升級書院／關閉並排", () => {
