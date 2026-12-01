@@ -1301,6 +1301,35 @@ export function CityScreen() {
           {skin === "v3" ? (
             <>
             <V3WorldLayer frame={v3frame} internal={internal} onAction={leftAction} scale={scale} focusId={focusId} />
+          {!sectOpen ? (
+            <button
+              type="button"
+              data-ui-id="sect_dock"
+              onClick={() => {
+                setSectOpen(true)
+                localStorage.removeItem("mogong.sect.v1")
+              }}
+              title="重新顯示墨門卷宗"
+              style={{
+                position: "absolute",
+                left: 10,
+                top: 96,
+                zIndex: 61,
+                width: 118,
+                height: 34,
+                background: STYLE.panel,
+                color: STYLE.gold,
+                border: `2px solid ${STYLE.border}`,
+                boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: Math.max(10, Math.round(11 * scale)),
+                letterSpacing: 2,
+                cursor: "pointer",
+              }}
+            >
+              墨門卷宗
+            </button>
+          ) : null}
           {sectOpen ? (
             <SectPanel
               ctx={{
@@ -1911,6 +1940,11 @@ export function CityScreen() {
               pavilionLevel={facilityLevel(internal.levels, "pavilion")}
               note={drillAutoNote}
               wallet={{ food: internal.resources.food, coin: internal.resources.coin }}
+              now={now}
+              onGoRecruit={() => {
+                setDrillOpen(false)
+                setBarrackOpen(true)
+              }}
               onClose={() => setDrillOpen(false)}
               onActive={(id) => {
                 const result = setActive(roster, id)
