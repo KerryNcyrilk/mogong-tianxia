@@ -1584,13 +1584,14 @@ export function CityScreen() {
                 }}
                 onRecruit={(unit, amount) => {
                   const barrack = facilityLevel(internal.levels, "barrack")
-                  const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack)
+                  const pop = internal.resources.pop
+                  const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop)
                   if (!result.ok) {
-                    notify("徵兵失敗：資源或人口不足")
+                    notify(result.reason === "pop-cap" ? "徵兵失敗：已達兵種上限" : "徵兵失敗：資源不足")
                     return
                   }
                   const drill = facilityLevel(internal.levels, "drill")
-                  const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack)
+                  const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop))
                   applySettlement({ roster, internal: result.internal })
                   playSfx("city_recruit")
                   markSaved()
