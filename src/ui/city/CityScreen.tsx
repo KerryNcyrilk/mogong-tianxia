@@ -60,7 +60,7 @@ import {
   towerBest,
 } from "../../city/scenic.ts"
 import { consoleRequested } from "../../dev/devOverrides.ts"
-import { capOf, claim, createState, enqueue, formatResource, load, moraleMultiplier, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
+import { capOf, claim, createState, enqueue, load, moraleMultiplier, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import {
@@ -704,8 +704,9 @@ export function CityScreen() {
       ? coinCapFor(facilityLevel(internal.levels, "house"))
       : def.cap ? def.cap.base + def.cap.unit * (internal.levels[def.key] ?? def.cap.levels) : null
     const raw = Math.floor(internal.resources[def.key])
-    const shown = formatResource(internal, INTERNAL_CONFIG, def.key).replace(`/${cap} 滿`, "")
-      + (def.key === "coin" && cap !== null ? `/${cap}` : "")
+    const full = cap !== null && raw >= cap
+    // WP-39A：滿倉時亦必須保留「現值 / 上限」，只加「滿」標記，禁止退化成單一數字。
+    const shown = `${raw.toLocaleString()}/${cap !== null ? cap.toLocaleString() : "—"}${full ? " 滿" : ""}`
     resourceView[def.id] = {
       value: shown,
       yieldText: `${cap !== null && raw >= cap ? "滿" : `+${Math.round(def.rate * (def.key === "food" ? 1 + pondFarmBonus(facilityLevel(internal.levels, "pond")) : 1) * moraleMultiplier(internal, INTERNAL_CONFIG) * (def.taxable ? rate.tax * 5 : 1))}/時`}`,
@@ -2360,13 +2361,11 @@ function CompactBar({ onAction }: { onAction: (message: string) => void }) {
       { label: "內政", message: "MOCK_內政" },
       { label: "任務", message: "MOCK_任務" },
       { label: "建築", message: "MOCK_建築" },
-      { label: "聯盟", message: "MOCK_聯盟" },
       { label: "競技", message: "MOCK_競技" },
       { label: "師徒", message: "MOCK_師徒" },
     ],
     [
       { label: "武將", message: "MOCK_技能" },
-      { label: "組隊", message: "MOCK_組隊" },
       { label: "論壇", message: "MOCK_論壇" },
       { label: "幫助", message: "MOCK_幫助" },
       { label: "充值", message: "MOCK_充值" },

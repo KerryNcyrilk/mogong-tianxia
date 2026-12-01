@@ -100,7 +100,7 @@ function areasLine() {
     ordered[ordered.length - 1].x + ordered[ordered.length - 1].w === UI_1280.screenW &&
     areas[0].y === 0 &&
     areas[0].h === UI_1280.screenH &&
-    areas.slice(1).every((area) => area.y + area.h === UI_1280.screenH && area.h === 70)
+    areas.slice(1).every((area) => area.y + area.h === UI_1280.screenH && area.h === 160)
   const pass = areas.length === 4 && sum === 1280 && gaps === 0 && flush && widths.join("+") === "276+391+455+158"
   const body = `(${widths.join("+")}=${sum}) gaps: ${gaps}`
   return { pass, line: pass ? `areas: 4 ${body}` : `areas: FAIL ${body}` }
@@ -167,11 +167,11 @@ function scaleLine() {
   const actions = nodeById(UI_1920, "area_actions")
   const queue = nodeById(UI_1920, "area_queue")
   pass &&= nodeById(UI_1920, "area_left").w === 414
-  pass &&= chat.x === 414 && chat.y === 975 && chat.w === 391 * 1.5 && chat.h === 105
-  pass &&= actions.x === 667 * 1.5 && actions.y === 975 && actions.w === 455 * 1.5 && actions.h === 105
-  pass &&= queue.x === 1683 && queue.y === 975 && queue.w === 237 && queue.h === 105
+  pass &&= chat.x === 414 && chat.y === 840 && chat.w === 391 * 1.5 && chat.h === 240
+  pass &&= actions.x === 667 * 1.5 && actions.y === 840 && actions.w === 455 * 1.5 && actions.h === 240
+  pass &&= queue.x === 1683 && queue.y === 840 && queue.w === 237 && queue.h === 240
   pass &&= UI_1920.safe.x === 414 && UI_1920.safe.y === 0 && UI_1920.safe.x + UI_1920.safe.w === 1920
-  pass &&= UI_1920.safe.h === 975 && UI_1920.safe.y + UI_1920.safe.h === 975
+  pass &&= UI_1920.safe.h === 840 && UI_1920.safe.y + UI_1920.safe.h === 840
   pass &&= UI_1920.camera.offsetX === 144 && UI_1920.camera.offsetY === 0
   return { pass, line: `scale: ${pass ? "PASS" : "FAIL"} (${base.length} values, 1920 = 1280*1.5)` }
 }

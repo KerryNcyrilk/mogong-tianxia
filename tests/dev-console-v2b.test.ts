@@ -173,12 +173,13 @@ describe("主城 v3 校準器", () => {
   it("1280 視窗的 v3 底圖按 contain 等比入安全區（不再裁左右）", () => {
     const frames = mapFrames(1280, 720)
     expect(frames.mapW).toBe(1004)
-    expect(frames.mapH).toBe(650)
-    // contain：寬先貼滿（1004），高按 2496:1440 等比得 579.2，上下各留約 35.4px 漸變帶。
-    expect(frames.cover.x).toBeCloseTo(0)
-    expect(frames.cover.w).toBeCloseTo(1004)
-    expect(frames.cover.h).toBeCloseTo((1440 * 1004) / 2496)
-    expect(frames.cover.y).toBeCloseTo((650 - (1440 * 1004) / 2496) / 2)
+    // WP-39A：底欄由 70 拉高到 160，主城可視區變 560 高，contain 改由高度先貼滿、左右留漸變帶。
+    expect(frames.mapH).toBe(560)
+    const k = Math.min(frames.mapW / 2496, frames.mapH / 1440)
+    expect(frames.cover.w).toBeCloseTo(2496 * k)
+    expect(frames.cover.h).toBeCloseTo(1440 * k)
+    expect(frames.cover.x).toBeCloseTo((frames.mapW - 2496 * k) / 2)
+    expect(frames.cover.y).toBeCloseTo((frames.mapH - 1440 * k) / 2)
     expect(frames.cover.w / frames.cover.h).toBeCloseTo(2496 / 1440)
     expect(frames.cover.h).toBeLessThanOrEqual(frames.mapH)
     expect(frames.cover.w).toBeLessThanOrEqual(frames.mapW)

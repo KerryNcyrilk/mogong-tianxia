@@ -93,6 +93,9 @@ function SectionPlate({ id, text, right }: { id: string; text: string; right?: R
   )
 }
 
+/** WP-39A：聯盟入口暫時隱藏（保留資料結構，方便日後重開）。 */
+const SHOW_ALLIANCE = false
+
 export function LeftPanel({
   profile,
   log,
@@ -178,11 +181,14 @@ export function LeftPanel({
         <span style={{ flex: 1, height: 1, background: STYLE.border }} />
         <span style={{ color: STYLE.text }}>{MOCK_LORD.peerage}</span>
       </div>
-      <div style={{ ...place(alliance, panel), display: "flex", alignItems: "center", gap: 6, fontFamily: STYLE.fontTitle, fontSize: 10 }}>
-        <span style={{ color: STYLE.textMuted }}>聯盟</span>
-        <span style={{ flex: 1, height: 1, background: STYLE.border }} />
-        <span style={{ color: STYLE.textMuted, whiteSpace: "nowrap", overflow: "hidden" }}>{MOCK_LORD.alliance}</span>
-      </div>
+      {/* WP-39A：暫時隱藏聯盟入口（資料欄位保留，僅 UI 不渲染）。 */}
+      {SHOW_ALLIANCE ? (
+        <div style={{ ...place(alliance, panel), display: "flex", alignItems: "center", gap: 6, fontFamily: STYLE.fontTitle, fontSize: 10 }}>
+          <span style={{ color: STYLE.textMuted }}>聯盟</span>
+          <span style={{ flex: 1, height: 1, background: STYLE.border }} />
+          <span style={{ color: STYLE.textMuted, whiteSpace: "nowrap", overflow: "hidden" }}>{MOCK_LORD.alliance}</span>
+        </div>
+      ) : null}
 
       {/* ===== 四粒橫排入口 ===== */}
       <FaceButton origin={panel} face={uiNode(profile, "salary")} hit={controlNode(profile, "salary")} title="領俸祿" onClick={() => onAction("MOCK_領俸祿")}>
@@ -231,6 +237,9 @@ export function LeftPanel({
         const text = resources?.[resource.id]?.value ?? resource.value
         const ratio = stockRatio(text)
         const isCoin = resource.id === "res_coin"
+        // WP-39A：滿倉時保留「現值 / 上限」，後綴金色「滿」，進度條鎖 100% 實金。
+        const full = ratio !== null && ratio >= 1
+        const shownText = full ? text.replace(/\s*滿$/, "") : text
         return (
           <div key={resource.id}>
             <div
@@ -248,19 +257,34 @@ export function LeftPanel({
               {resource.name}
             </div>
             <div
+              data-ui-id={`${resource.id}_full`}
+              data-full={full ? "1" : "0"}
               style={{
                 position: "absolute",
                 left: value.x,
                 top: value.y,
-                width: 176,
-                textAlign: "right",
+                width: value.w,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                gap: 3,
                 fontFamily: STYLE.fontValue,
                 fontSize: 12,
                 lineHeight: "18px",
                 color: STYLE.text,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
               }}
             >
-              {text}
+              <span>{shownText}</span>
+              {full ? (
+                <span
+                  data-ui-id={`${resource.id}_full_tag`}
+                  style={{ color: STYLE.gold, fontFamily: STYLE.fontTitle, fontSize: 10, flex: "0 0 auto" }}
+                >
+                  滿
+                </span>
+              ) : null}
             </div>
             <div data-ui-id={`${resource.id}_bar`} style={{ ...place(bar, panel), background: STYLE.border }}>
               {ratio !== null || isCoin ? (
@@ -269,7 +293,7 @@ export function LeftPanel({
                     display: "block",
                     height: "100%",
                     width: `${Math.round((ratio ?? 1) * 100)}%`,
-                    background: ratio !== null ? STYLE.building : STYLE.complete,
+                    background: ratio !== null ? (ratio >= 1 ? STYLE.gold : STYLE.building) : STYLE.complete,
                   }}
                 />
               ) : null}
@@ -319,7 +343,7 @@ export function LeftPanel({
           data-ui-id="left_war_grid"
           style={{
             display: "grid",
-            gridTemplateColumns: "64px 1fr",
+            gridTemplateColumns: "40px 1fr",
             gap: 6,
             whiteSpace: "nowrap",
             overflow: "hidden",
@@ -327,7 +351,7 @@ export function LeftPanel({
         >
           <div
             data-ui-id="left_general_slots"
-            style={{ display: "grid", gridTemplateRows: "repeat(4, 1fr)", gap: 4, width: 64 }}
+            style={{ display: "grid", gridTemplateRows: "repeat(4, 1fr)", gap: 3, width: 40 }}
           >
             {[0, 1, 2, 3].map((index) => {
               const row = slots[index]
@@ -341,8 +365,8 @@ export function LeftPanel({
                     onClick={() => onAction("MOCK_招賢")}
                     style={{
                       ...flatBtn,
-                      width: 64,
-                      height: 64,
+                      width: 40,
+                      height: 40,
                       padding: 0,
                       background: STYLE.panel,
                       backgroundImage: `url(${HUD.avatarFrame})`,
@@ -368,8 +392,8 @@ export function LeftPanel({
                   style={{
                     ...flatBtn,
                     position: "relative",
-                    width: 64,
-                    height: 64,
+                    width: 40,
+                    height: 40,
                     overflow: "hidden",
                     padding: 0,
                     border: 0,
@@ -379,7 +403,7 @@ export function LeftPanel({
                       : `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${STYLE.gold}`,
                   }}
                 >
-                  <Portrait id={row.id} system={row.archetype ?? "brawler"} tier={row.tier ?? undefined} size={64} />
+                  <Portrait id={row.id} system={row.archetype ?? "brawler"} tier={row.tier ?? undefined} size={40} />
                   <span
                     data-ui-id={`left_slot_lv_${index}`}
                     style={{
@@ -408,14 +432,14 @@ export function LeftPanel({
                 <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle, flex: "0 0 40px" }}>姓名</span>
                 <span
                   data-ui-id="left_general_name"
-                  style={{ flex: 1, fontSize: 13, color: STYLE.gold, letterSpacing: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle }}
+                  style={{ flex: 1, fontSize: 12, color: STYLE.gold, letterSpacing: 0.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle }}
                 >
                   {activeName}
                 </span>
               </div>
               <div data-ui-id="left_general_exp" style={{ display: "flex", alignItems: "center", gap: 5 }}>
                 <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle, flex: "0 0 40px" }}>經驗</span>
-                <span style={{ position: "relative", flex: 1, height: 8, background: STYLE.border, display: "block", boxShadow: `inset 0 0 0 1px ${STYLE.panelRaise}` }}>
+                <span style={{ position: "relative", flex: 1, height: 7, background: STYLE.border, display: "block", boxShadow: `inset 0 0 0 1px ${STYLE.panelRaise}` }}>
                   <span style={{ display: "block", height: "100%", width: `${pct}%`, background: STYLE.gold }} />
                   <span
                     style={{
@@ -428,7 +452,7 @@ export function LeftPanel({
                       alignItems: "center",
                       justifyContent: "center",
                       fontFamily: STYLE.fontValue,
-                      fontSize: 9,
+                      fontSize: 8,
                       color: STYLE.text,
                       letterSpacing: "0.02em",
                     }}
@@ -473,10 +497,10 @@ export function LeftPanel({
 
             {/* ② 技能｜裝備（等寬雙鈕） */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-              <button type="button" data-ui-id="left_btn_skill" style={{ ...flatBtn, height: 24, fontSize: 11 }} onClick={() => onAction("MOCK_技能")}>
+              <button type="button" data-ui-id="left_btn_skill" style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_技能")}>
                 技能
               </button>
-              <button type="button" data-ui-id="left_btn_equip" style={{ ...flatBtn, height: 24, fontSize: 11 }} onClick={() => onAction("MOCK_裝備")}>
+              <button type="button" data-ui-id="left_btn_equip" style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_裝備")}>
                 裝備
               </button>
             </div>
@@ -485,9 +509,9 @@ export function LeftPanel({
             <div
               id="left_troop_title"
               data-ui-id="left_troop_title"
-              style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, height: 18, background: STYLE.border, boxShadow: `inset 0 0 0 1px ${STYLE.gold}` }}
+              style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, height: 16, background: STYLE.border, boxShadow: `inset 0 0 0 1px ${STYLE.gold}` }}
             >
-              <span style={{ color: STYLE.gold, fontFamily: STYLE.fontTitle, fontSize: 11, letterSpacing: "0.32em" }}>兵力</span>
+              <span style={{ color: STYLE.gold, fontFamily: STYLE.fontTitle, fontSize: 10, letterSpacing: "0.32em" }}>兵力</span>
               <span data-ui-id="left_troop_total" style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.text, whiteSpace: "nowrap" }}>
                 共 {totalTroops.toLocaleString()}
               </span>
@@ -496,7 +520,7 @@ export function LeftPanel({
             {/* ④ 4 行×2 列兵力網格 */}
             <div
               data-ui-id="left_troop_matrix"
-              style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "repeat(4, 1fr)", gap: 4, minHeight: 0 }}
+              style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "repeat(4, 1fr)", gap: 3, minHeight: 0 }}
             >
               {[0, 1, 2, 3, 4, 5, 6].map((index) => {
                 const row = rows[index]
@@ -511,12 +535,12 @@ export function LeftPanel({
                     >
                       <span
                         style={{
-                          width: 18,
-                          height: 18,
+                          width: 14,
+                          height: 14,
                           background: STYLE.panel,
                           boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
                           fontFamily: STYLE.fontValue,
-                          fontSize: 10,
+                          fontSize: 9,
                           display: "grid",
                           placeItems: "center",
                           flex: "0 0 auto",
@@ -541,16 +565,16 @@ export function LeftPanel({
                     style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 4px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}`, minHeight: 0 }}
                   >
                     {row.id && HUD.unit[row.id] ? (
-                      <img src={HUD.unit[row.id]} alt={row.name} draggable={false} style={{ width: 18, height: 18, objectFit: "contain", flex: "0 0 auto" }} />
+                      <img src={HUD.unit[row.id]} alt={row.name} draggable={false} style={{ width: 14, height: 14, objectFit: "contain", flex: "0 0 auto" }} />
                     ) : (
                       <span
                         style={{
-                          width: 18,
-                          height: 18,
+                          width: 14,
+                          height: 14,
                           background: STYLE.panel,
                           boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
                           fontFamily: STYLE.fontValue,
-                          fontSize: 10,
+                          fontSize: 9,
                           display: "grid",
                           placeItems: "center",
                           flex: "0 0 auto",

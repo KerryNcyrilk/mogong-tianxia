@@ -221,17 +221,17 @@ describe("WP-37B-5 馬廄方案 A", () => {
 })
 
 describe("WP-37B-1 左下角 HUD 精準 Grid", () => {
-  it("雙欄 64px 1fr、左右等高、nowrap＋hidden、低 gap", () => {
+  it("雙欄 40px 1fr、左右等高、nowrap＋hidden、低 gap（WP-39A 底欄拉高後壓縮）", () => {
     expect(leftPanel).toContain('data-ui-id="left_war_grid"')
-    expect(leftPanel).toContain('gridTemplateColumns: "64px 1fr"')
+    expect(leftPanel).toContain('gridTemplateColumns: "40px 1fr"')
     expect(leftPanel).toContain('gridTemplateRows: "repeat(4, 1fr)"')
     expect(leftPanel).toContain('whiteSpace: "nowrap"')
     expect(leftPanel).toContain("overflow: \"hidden\"")
   })
 
   it("4 個 1:1 頭像槽：固定 64×64、LV 角標、選中高亮、空槽？", () => {
-    expect(leftPanel).toContain("width: 64")
-    expect(leftPanel).toContain("height: 64")
+    expect(leftPanel).toContain("width: 40")
+    expect(leftPanel).toContain("height: 40")
     expect(leftPanel).toContain("left_slot_lv_")
     expect(leftPanel).toContain("LV.")
     expect(leftPanel).toContain('?')
