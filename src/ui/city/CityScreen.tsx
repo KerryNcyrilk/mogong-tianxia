@@ -21,7 +21,7 @@ import { CityModal } from "./CityModal.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { addDrops, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
-import { TECH_TREE, applyTech, techCost, techLevelOf } from "../../config/techTree.ts"
+import { TECH_TREE, applyTech, techCost, techLevelOf, techUnlockLevel } from "../../config/techTree.ts"
 import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type ForgeTier } from "../../config/forge.ts"
 import { GEARS } from "../../config/equipment30.ts"
 import { generateWorld, garrisonYield } from "../../config/worldMap.ts"
@@ -30,6 +30,7 @@ import { aggregateTech } from "../../config/techTree.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
 import { STYLE } from "./tokens.ts"
+import { ACADEMY_NAME, isAcademyZone } from "./zoneName.ts"
 import { HUD } from "./hudAssets.ts"
 import { underDevOf, underDevText } from "./actions.ts"
 import { getAudioSettings, playBgm, playSfx, setAudioMuted, setBgmVolume, setSfxVolume, subscribeAudio, type BgmScene } from "../../audio/audioManager.ts"
@@ -200,10 +201,17 @@ export function CityScreen() {
     markSaved()
   }
 
-  /** 書院研習：扣資源＋等級 +1（單機即時完成）。 */
+  /** 書院研習：扣資源＋等級 +1（單機即時完成）。
+   *  WP-36B：書院（stable）等級係 12 項科技嘅真實解鎖門檻，UI 之外再守一次。 */
   const studyTech = (id: string) => {
     const def = TECH_TREE.find((item) => item.id === id)
     if (!def) return
+    const academy = facilityLevel(internalRef.current.levels, "stable")
+    const need = techUnlockLevel(def)
+    if (academy < need) {
+      notify(`${def.name} 需書院 Lv.${need}（現 Lv.${academy}）`)
+      return
+    }
     const level = techLevelOf(rosterRef.current.tech, id)
     const cost = techCost(def, level)
     if (!spendForStudy(cost)) {
@@ -368,9 +376,11 @@ export function CityScreen() {
     else if (zone === "barrack") setBarrackOpen(true)
     else if (zone === "gate_n") setMapOpen(true)
     else if (zone === "workshop") setForgeOpen(true)
-    else if (zone === "shrine") setTechOpen(true)
+    // WP-36B：stable（馬廐／驛站）熱區已拍板指派為「墨家書院」，點熱區直接開科技樹。
+    else if (isAcademyZone(zone)) setTechOpen(true)
+    else if (zone === "shrine") setScenicKind("shrine")
     else openUpgrade(zone)
-    notify(`前往：${zone}`)
+    notify(`前往：${isAcademyZone(zone) ? ACADEMY_NAME : zone}`)
   }
 
   const siegeOf = () => rosterRef.current.siege ?? { clearedWaves: 0, lastAt: Date.now() }
@@ -783,6 +793,7 @@ export function CityScreen() {
     setMarketOpen(false)
     setTreasuryOpen(false)
     setScenicKind(null)
+    setTechOpen(false)
     setPanel(false)
     setRecruitUnit(null)
     setUpgradeKind(null)
@@ -848,6 +859,13 @@ export function CityScreen() {
       closeModals()
       setTreasuryOpen(true)
       notify("墨城寶庫 · 道具庫")
+      return
+    }
+    if (message === "MOCK_馬廐" || message === "MOCK_墨家書院") {
+      // WP-36B：書院熱區（原馬廐／驛站）點擊直接開墨家書院科技樹。
+      closeModals()
+      setTechOpen(true)
+      notify("墨家書院 · 研習墨經")
       return
     }
     if (message === "MOCK_寶塔") {
@@ -2186,10 +2204,6 @@ export function CityScreen() {
                 notify("今日垂釣已重置（測試）")
                 setLastFish("")
               }}
-              onOpenTech={() => {
-                setScenicKind(null)
-                setTechOpen(true)
-              }}
               onClose={() => setScenicKind(null)}
             />
           </CityModal>
@@ -2203,6 +2217,12 @@ export function CityScreen() {
               stone={internal.resources.stone}
               iron={internal.resources.iron}
               onStudy={studyTech}
+              academyLevel={facilityLevel(internal.levels, "stable")}
+              academyCap={FACILITIES.find((item) => item.id === "stable")?.maxLevel ?? 15}
+              onUpgradeAcademy={() => {
+                setTechOpen(false)
+                openUpgrade("stable")
+              }}
               onClose={() => setTechOpen(false)}
             />
           </CityModal>
