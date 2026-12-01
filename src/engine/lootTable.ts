@@ -348,3 +348,29 @@ export function dropRateMultOf(): number {
   }
   return Math.max(1, Math.min(10, Math.round(value * 100) / 100))
 }
+
+/**
+ * WP-39D：《武將裝備》面板單件分解——只分解行囊內、未被任何武將穿戴的同款。
+ * 回傳回收量，由呼叫方入帳；失敗回 ok=false（不扣任何東西）。
+ */
+export function salvageItem(
+  state: RosterState,
+  uid: string,
+): { state: RosterState; ok: boolean; coin: number; iron: number; shard: number; reason?: "no-item" | "equipped" } {
+  const loot = lootOf(state)
+  const item = loot.items.find((row) => row.uid === uid)
+  if (!item) return { state, ok: false, coin: 0, iron: 0, shard: 0, reason: "no-item" }
+  for (const row of Object.values(state.gear ?? {})) {
+    for (const slot of GEAR_SLOTS) {
+      if (row[slot] === item.eid) return { state, ok: false, coin: 0, iron: 0, shard: 0, reason: "equipped" }
+    }
+  }
+  const back = salvageOf(item.eid)
+  return {
+    state: { ...state, loot: { ...loot, items: loot.items.filter((row) => row.uid !== uid) } },
+    ok: true,
+    coin: back.coin,
+    iron: back.iron,
+    shard: back.shard,
+  }
+}

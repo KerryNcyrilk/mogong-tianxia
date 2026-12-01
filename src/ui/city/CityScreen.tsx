@@ -13,7 +13,7 @@ import { TechPanel } from "./TechPanel.tsx"
 import { ForgePanel } from "./ForgePanel.tsx"
 import { WorldMapPanel } from "./WorldMapPanel.tsx"
 import { SectPanel } from "./SectPanel.tsx"
-import { assignTroops, dismiss, feast, fillGeneral, formationBlocker, hireRoom, recallGeneral, recallUnit, trainCollect, trainCost, trainStart, troopLinesWithCap } from "../../general/camp.ts"
+import { assignTroops, dismiss, feast, fillGeneral, formationBlocker, recallGeneral, recallUnit, trainCollect, trainCost, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { applyFormationPref } from "../../general/formationPref.ts"
 import { applyStartProfile } from "../../general/startProfile.ts"
 import { STABLE_DRAW_FOOD, stableDraw, stableDrawLeft, stableDrawTaken } from "../../config/stable.ts"
@@ -23,7 +23,7 @@ import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
-import { addDrops, lootOf, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
+import { addDrops, lootOf, salvageItem, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
 import { TECH_TREE, applyTech, techCost, techLevelOf, techUnlockLevel } from "../../config/techTree.ts"
 import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type ForgeOutcome, type ForgeTier } from "../../config/forge.ts"
 import { GEARS } from "../../config/equipment30.ts"
@@ -48,6 +48,10 @@ import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, t
 import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
 import { loadMonarch, resolveMonarch, saveMonarch, type Monarch } from "../../config/monarch.ts"
 import { GameStartPanel } from "./GameStartPanel.tsx"
+import { RosterPanel } from "./RosterPanel.tsx"
+import { SkillPanel } from "./SkillPanel.tsx"
+import { EquipPanel } from "./EquipPanel.tsx"
+import { assignToSlot, benchFromSlot, lineupLimit } from "../../general/lineup.ts"
 import { BUILD_QUEUE_JADE_COST, BUILD_QUEUE_MAX, JADE_SCOUT_COST, jadeRushCost, treasureGoodOf } from "../../config/jadeSink.ts"
 import {
   bumpMarketNonce,
@@ -195,12 +199,16 @@ export function CityScreen() {
   // WP-28A：書院科技（由寶塔面板進入）與工坊鍛造（由左欄「裝備」進入）。
   const [techOpen, setTechOpen] = useState(false)
   const [forgeOpen, setForgeOpen] = useState(false)
+  // WP-39D：武將三頁分流——名冊／技能／裝備各自獨立面板。
+  const [rosterOpen, setRosterOpen] = useState(false)
+  const [skillOpen, setSkillOpen] = useState(false)
+  const [equipOpen, setEquipOpen] = useState(false)
   // WP-28C：墨門卷宗（左上可收合）；關閉後本局不再彈出。
   const [sectOpen, setSectOpen] = useState(() => localStorage.getItem("mogong.sect.v1") !== "closed")
 
   useEffect(() => subscribeAudio((next) => setAudioState(next)), [])
   /** WP-31：主城／內政彈窗／天下圖三場景互切；戰場場景由 ExpeditionView 獨佔，避免互相覆蓋。 */
-  const townScene: BgmScene = mapOpen && gateTab === "world" ? "worldmap" : tavernOpen || drillOpen || techOpen || forgeOpen || barrackOpen || marketOpen || treasuryOpen || leftOpen || upgradeKind !== null ? "strategy" : "city"
+  const townScene: BgmScene = mapOpen && gateTab === "world" ? "worldmap" : tavernOpen || drillOpen || techOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || barrackOpen || marketOpen || treasuryOpen || leftOpen || upgradeKind !== null ? "strategy" : "city"
   useEffect(() => {
     if (stageId === null) playBgm(townScene)
   }, [townScene, stageId])
@@ -795,15 +803,21 @@ export function CityScreen() {
   const activeSix = activeGeneral ? stats2009(activeGeneral, GENERAL_CONFIG) : null
   const commandCaps = activeSix ? commandCapByUnit(activeSix.cmd, aggregateTech(roster.tech).command) : null
   // WP-29：左下角 4 格頭像槽資料（前 4 位武將）。
-  const leftGenerals = roster.generals.slice(0, 4).map((row) => ({
-    id: row.id,
-    name: row.name,
-    level: row.level,
-    pct: expPct(row, GENERAL_CONFIG),
-    status: roster.training?.[row.id] ? "修煉中" : row.id === roster.activeId ? "在陣" : "閒置",
-    archetype: row.archetype,
-    tier: row.tier75 ?? null,
-  }))
+  // WP-39D：出戰位 1–4 由聲望解鎖；名冊人數不再受 4 格限制。
+  const lineupCap = lineupLimit(prestige)
+  const leftGenerals = Array.from({ length: 4 }, (_, index) => {
+    const row = roster.generals[index]
+    if (!row) return { id: `empty_${index}`, name: "空位", level: 0, pct: 0, status: index >= lineupCap ? "聲望未解鎖" : "待上陣", archetype: "commander", tier: null }
+    return {
+      id: row.id,
+      name: row.name,
+      level: row.level,
+      pct: expPct(row, GENERAL_CONFIG),
+      status: index >= lineupCap ? "聲望未解鎖" : roster.training?.[row.id] ? "修煉中" : row.id === roster.activeId ? "在陣" : "待命",
+      archetype: row.archetype,
+      tier: row.tier75 ?? null,
+    }
+  })
   const generalView = activeGeneral && activeSix
     ? {
         name: activeGeneral.name,
@@ -959,14 +973,18 @@ export function CityScreen() {
     }
     if (message === "MOCK_裝備") {
       closeModals()
-      setForgeOpen(true)
-      notify("工坊 · 強化與定向鍛造")
-      return
+      setEquipOpen(true)
+      notify("武將裝備 · 穿戴／替換／分解")
     }
     if (message === "MOCK_技能") {
       closeModals()
-      setPanel(true)
-      notify("武將面板 技能")
+      setSkillOpen(true)
+      notify("武將技能 · 該將主動／被動技")
+    }
+    if (message === "MOCK_麾下") {
+      closeModals()
+      setRosterOpen(true)
+      notify("麾下武將 · 換將／解僱")
       return
     }
     if (message === "MOCK_出城") {
@@ -1906,12 +1924,20 @@ export function CityScreen() {
               }
               if (message === "MOCK_裝備") {
                 closeModals()
-                setForgeOpen(true)
+                setEquipOpen(true)
+                notify("武將裝備 · 穿戴／替換／分解")
                 return
               }
               if (message === "MOCK_技能") {
                 closeModals()
-                setPanel(true)
+                setSkillOpen(true)
+                notify("武將技能 · 該將主動／被動技")
+                return
+              }
+              if (message === "MOCK_麾下") {
+                closeModals()
+                setRosterOpen(true)
+                notify("麾下武將 · 換將／解僱")
                 return
               }
               notify(underDevOf(message))
@@ -1984,14 +2010,18 @@ export function CityScreen() {
             }
             if (message === "MOCK_裝備") {
               closeModals()
-              setForgeOpen(true)
-              notify("工坊 · 強化與定向鍛造")
-              return
+              setEquipOpen(true)
+              notify("武將裝備 · 穿戴／替換／分解")
             }
             if (message === "MOCK_技能") {
               closeModals()
-              setPanel(true)
-              notify("武將面板 技能")
+              setSkillOpen(true)
+              notify("武將技能 · 該將主動／被動技")
+            }
+            if (message === "MOCK_麾下") {
+              closeModals()
+              setRosterOpen(true)
+              notify("麾下武將 · 換將／解僱")
               return
             }
             if (message === "MOCK_競技") {
@@ -2003,6 +2033,121 @@ export function CityScreen() {
         />
         )}
       </div>
+          {rosterOpen ? (
+            <CityModal label="roster" onClose={() => setRosterOpen(false)}>
+              <RosterPanel
+                roster={roster}
+                prestige={prestige}
+                onClose={() => setRosterOpen(false)}
+                onAssign={(id, slotIndex) => {
+                  const result = assignToSlot(rosterRef.current, id, slotIndex, prestige)
+                  if (!result.ok) {
+                    notify(
+                      result.reason === "locked-slot"
+                        ? `出戰位 ${slotIndex + 1} 未解鎖（需聲望 200／800／2000）`
+                        : result.reason === "same-slot"
+                          ? "該將已在此出戰位"
+                          : "換將失敗",
+                    )
+                    return
+                  }
+                  setRoster(result.state)
+                  saveRoster(result.state)
+                  markSaved()
+                  notify("已換將上陣")
+                }}
+                onBench={(slotIndex) => {
+                  const result = benchFromSlot(rosterRef.current, slotIndex)
+                  if (!result.ok) {
+                    notify(result.reason === "last-general" ? "至少保留一名武將" : "此位暫無武將")
+                    return
+                  }
+                  setRoster(result.state)
+                  saveRoster(result.state)
+                  markSaved()
+                  playSfx("city_recruit")
+                  notify(`已換下：殘兵 ${result.returned} 全數退回兵營可用兵額`)
+                }}
+                onDismiss={(id) => {
+                  const result = dismiss(rosterRef.current, id, GENERAL_CONFIG)
+                  if (!result.ok) {
+                    notify(result.reason === "last-general" ? "至少保留一名武將" : `解僱失敗：${result.reason ?? "unknown"}`)
+                    return
+                  }
+                  setRoster(result.state)
+                  saveRoster(result.state)
+                  markSaved()
+                  notify("已解僱武將")
+                }}
+              />
+            </CityModal>
+          ) : null}
+          {skillOpen ? (
+            <CityModal label="skill" onClose={() => setSkillOpen(false)}>
+              <SkillPanel
+                roster={roster}
+                config={GENERAL_CONFIG}
+                generalId={roster.activeId}
+                onClose={() => setSkillOpen(false)}
+                onOpenRoster={() => {
+                  setSkillOpen(false)
+                  setRosterOpen(true)
+                }}
+              />
+            </CityModal>
+          ) : null}
+          {equipOpen ? (
+            <CityModal label="equip" onClose={() => setEquipOpen(false)}>
+              <EquipPanel
+                roster={roster}
+                config={GENERAL_CONFIG}
+                generalId={roster.activeId}
+                onClose={() => setEquipOpen(false)}
+                onWear={(generalId, eid) => {
+                  const next = wearGear(rosterRef.current, generalId, eid)
+                  setRoster(next)
+                  saveRoster(next)
+                  markSaved()
+                  playSfx("forge_hit")
+                  notify("已穿戴裝備")
+                }}
+                onTakeOff={(generalId, slot) => {
+                  const next = takeOffGear(rosterRef.current, generalId, slot)
+                  setRoster(next)
+                  saveRoster(next)
+                  markSaved()
+                  notify("已卸下，裝備回到行囊")
+                }}
+                onSalvage={(uid) => {
+                  const result = salvageItem(rosterRef.current, uid)
+                  if (!result.ok) {
+                    notify(result.reason === "equipped" ? "已穿戴的同款装备不可分解" : "行囊無此件")
+                    return
+                  }
+                  const nextRoster = { ...result.state, shards: (result.state.shards ?? 0) + result.shard }
+                  setRoster(nextRoster)
+                  saveRoster(nextRoster)
+                  const nextInternal = {
+                    ...internalRef.current,
+                    resources: {
+                      ...internalRef.current.resources,
+                      coin: internalRef.current.resources.coin + result.coin,
+                      iron: internalRef.current.resources.iron + result.iron,
+                    },
+                  }
+                  setInternal(nextInternal)
+                  save(nextInternal)
+                  markSaved()
+                  notify(`分解回收：刀幣 +${result.coin}　生鐵 +${result.iron}${result.shard > 0 ? `　碎片 +${result.shard}` : ""}`)
+                }}
+                onGoForge={() => {
+                  setEquipOpen(false)
+                  setForgeOpen(true)
+                  notify("工坊 · 強化與定向鍛造")
+                }}
+              />
+            </CityModal>
+          ) : null}
           {panel ? (
           <CityModal label="general" onClose={() => setPanel(false)}>
             <GeneralPanel
@@ -2111,6 +2256,10 @@ export function CityScreen() {
                 saveRoster(next)
                 notify("酒館已尋訪新候選")
               }}
+              onOpenRoster={() => {
+                setTavernOpen(false)
+                setRosterOpen(true)
+              }}
               onRefreshJade={() => {
                 if (internalRef.current.resources.jade < JADE_SCOUT_COST) {
                   notify(`玉不足：玉石尋訪需 ${JADE_SCOUT_COST} 玉（現 ${Math.floor(internalRef.current.resources.jade)}）`)
@@ -2147,11 +2296,7 @@ export function CityScreen() {
                 )
               }}
               onRecruit={(id) => {
-                const room = hireRoom(roster, peerageOf(prestige).rank, prestige)
-                if (room.room <= 0) {
-                  notify(`僱用已滿（${room.used}/${room.cap}），需升爵位`)
-                  return
-                }
+                // WP-39D：酒館招募不設人數上限（聲望只限制同時出戰位），只擋重複與資源不足。
                 const result = recruit(roster, GENERAL_CONFIG, id, wallet)
                 if (!result.ok) {
                   notify(`酒館招募失敗：${result.reason ?? "unknown"}`)

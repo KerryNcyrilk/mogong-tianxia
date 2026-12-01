@@ -181,6 +181,20 @@ export const SKILLS_2009: Readonly<Record<GeneralSystem, readonly Skill2009[]>> 
   ],
 }
 
+/** WP-39D：技能效果的書面語說明（《武將技能》面板顯示）。 */
+export const SKILL_EFFECT_TEXT: Readonly<Record<string, string>> = {
+  fenxun: "全軍攻勢提升，前鋒突進破陣",
+  tiebi: "結陣固守，大幅減傷並護住側翼",
+  xianzhen: "親率精銳直突敵陣，破其前排",
+  huogong: "火矢齊發，灼燒敵軍並削其士氣",
+  yibing: "虛張聲勢，誘敵偏離主攻方向",
+  lianhuan: "連環計鎖敵，限制其行動與調度",
+  zhanhun: "士氣高昂，追擊潰敵並擴大戰果",
+  mouyi: "臨陣謀議，提升全軍命中與暴擊",
+  jianai: "兼愛非攻，回復友軍兵力與精神力",
+  shashen: "殺神附體，短時大幅增傷",
+}
+
 export function skillsFor(record: GeneralRecord): readonly Skill2009[] {
   const exclusive = darkGoldSkillOf(record)
   if (exclusive) return [exclusive, ...SKILLS_2009[systemOf(record.archetype)]]

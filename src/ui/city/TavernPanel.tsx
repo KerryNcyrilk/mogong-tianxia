@@ -6,6 +6,7 @@ import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, statsOf } from "../../general/engine.ts"
 import { stats2009, type GeneralTier } from "../../config/generals2009.ts"
 import { FEAST_COIN, TAVERN_LEVEL_REQUIRED, hireRoom, oddsFor, spiritMax, spiritOf } from "../../general/camp.ts"
+import { lineupLimit } from "../../general/lineup.ts"
 import { GENERALS75, TIER75_META, TIERS75, general75Of, pool75ForTavern, stats75Of } from "../../config/generals75.ts"
 import { recruited75, recruited75Count } from "../../general/tavern75.ts"
 import { TAVERN_PITY, formatCooldown, freeRemainMs, pityRemain } from "../../general/tavernRefresh.ts"
@@ -56,6 +57,7 @@ export function TavernPanel({
   onRefresh,
   onRefreshPaid,
   onRefreshJade,
+  onOpenRoster,
   onRecruit,
   onDismiss,
   onFeast,
@@ -64,7 +66,7 @@ export function TavernPanel({
   config: GeneralConfig
   wallet: { coin: number; jade: number }
   rank: number
-  /** WP-37B：聲望直接卡第 2／3／4 將（200／800／2000）。 */
+  /** WP-39D：聲望只限制同時出戰位（1–4），不再限制招募人數。 */
   prestige: number
   tavernLevel: number
   /** WP-35A：當前時間戳（免費尋訪倒數用）。 */
@@ -74,13 +76,16 @@ export function TavernPanel({
   onRefreshPaid: () => void
   /** WP-39C ②：玉石重金尋訪（30 玉，必出紅將以上）。 */
   onRefreshJade?: () => void
+  /** WP-39D：直開《麾下武將列表》換將出戰。 */
+  onOpenRoster?: () => void
   onRecruit: (id: string) => void
   onDismiss: (id: string) => void
   onFeast: (id: string) => void
 }) {
   const [selected, setSelected] = useState<string | null>(null)
-  const room = hireRoom(roster, rank, prestige)
   const odds = oddsFor(tavernLevel)
+  // WP-39D：room 只用來顯示聲望上限，不再攔截招募。
+  const room = hireRoom(roster, rank, prestige)
   const freeRemain = freeRemainMs(roster, now)
   const locked = tavernLevel < TAVERN_LEVEL_REQUIRED
   const owned = roster.generals
@@ -96,11 +101,22 @@ export function TavernPanel({
         title="酒館"
         level={tavernLevel}
         note={locked ? `需 Lv.${TAVERN_LEVEL_REQUIRED} 才可尋訪` : undefined}
-        actions={<button type="button" onClick={onClose} style={panelBtn}>關閉</button>}
+        actions={
+          <span style={{ display: "flex", gap: 6 }}>
+            {onOpenRoster ? (
+              <button type="button" data-ui-id="tavern_to_roster" onClick={onOpenRoster} style={panelBtn}>
+                麾下武將
+              </button>
+            ) : null}
+            <button type="button" onClick={onClose} style={panelBtn}>
+              關閉
+            </button>
+          </span>
+        }
       />
 
       <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
-        僱用 {room.used}/{room.cap}（聲望限制：爵位 {room.byRank}／聲望 {room.byPrestige}）　刀幣 {wallet.coin}　玉 {wallet.jade}
+        名冊 {roster.generals.length} 人（不設上限）· 出戰 {lineupLimit(prestige)}/4（聲望 {prestige}，聲望上限 byPrestige {room.byPrestige}）　刀幣 {wallet.coin}　玉 {wallet.jade}
       </p>
 
       <p data-ui-id="tavern_odds" style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
@@ -178,8 +194,8 @@ export function TavernPanel({
                   {name}　<span style={{ color }}>{label}</span>　{system === "brawler" || system === "commander" ? "猛將" : "智將"}　攻{stats.atk} 防{stats.def} 智{stats.int} 精{stats.spi} 速{stats.spd} 統{stats.cmd}
                   {named ? <span style={{ color: STYLE.textMuted }}>　（{named.state}·{named.title}）</span> : null}
                 </span>
-                <button type="button" onClick={() => onRecruit(id)} disabled={room.room <= 0} style={btn}>
-                  {room.room <= 0 ? "僱用已滿" : "招募"}
+                <button type="button" data-ui-id={`tavern_hire_${id}`} onClick={() => onRecruit(id)} style={btn}>
+                  招募
                 </button>
               </div>
             )
