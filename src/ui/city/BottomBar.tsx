@@ -352,10 +352,12 @@ export function BottomBar({
               <span>{formatHMS(card.seconds)}</span>
               <button
                 type="button"
+                data-ui-id={`recruit_cancel_${card.id}`}
+                title="按已徵時間比例：已得兵力即時入列，未徵部分退還刀幣／糧／鐵"
                 onClick={() => onCancelRecruit?.(card.id)}
-                style={{ background: "transparent", border: 0, color: STYLE.border, fontFamily: STYLE.fontTitle, fontSize: Math.max(10, Math.round(10 * scale)), cursor: "pointer", padding: 0, textDecoration: "underline" }}
+                style={{ background: "transparent", border: 0, color: STYLE.border, fontFamily: STYLE.fontTitle, fontSize: Math.max(10, Math.round(10 * scale)), cursor: "pointer", padding: 0, textDecoration: "underline", whiteSpace: "nowrap" }}
               >
-                取消退費
+                取消·按比例退
               </button>
             </span>
           </div>

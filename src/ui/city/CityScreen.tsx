@@ -43,7 +43,7 @@ import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
 import { popSpeedReduction } from "../../config/troopCaps.ts"
 import { addPrestige, capFor, FACILITIES, facilityLevel, isUnlocked, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
-import { cancelRecruitJob, listRecruitQueue, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits } from "../../config/recruitQueue.ts"
+import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits } from "../../config/recruitQueue.ts"
 import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, type MarketKey } from "../../config/market.ts"
 import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
 import {
@@ -1639,7 +1639,7 @@ export function CityScreen() {
                     return
                   }
                   const drill = facilityLevel(internal.levels, "drill")
-                  const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop))
+                  const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost)
                   applySettlement({ roster, internal: result.internal })
                   playSfx("city_recruit")
                   markSaved()
@@ -1787,10 +1787,31 @@ export function CityScreen() {
           onCancelRecruit={(id) => {
             const job = cancelRecruitJob(id)
             if (!job) return
-            const refund = Math.round((job.men / 100) * 210 * 0.5)
-            const next = { ...internal, resources: { ...internal.resources, coin: internal.resources.coin + refund } }
-            applySettlement({ roster, internal: next })
-            notify(`已取消徵兵 ${job.unit} ×${job.men}，退回刀幣 ${refund}`)
+            // WP-39B：按時間比例取消——已徵得兵力即時入列（受兵種上限約束），未徵部分按比例退費。
+            const plan = planRecruitCancel(job)
+            const barrack = facilityLevel(internal.levels, "barrack")
+            const cap = troopCapOf(GENERAL_CONFIG, job.unit, barrack)
+            const have = Math.floor(roster.troops[job.unit] ?? 0)
+            const add = Math.min(plan.completed, Math.max(0, Number.isFinite(cap) ? Math.floor(cap) - have : plan.completed))
+            const coin = Math.round((job.cost?.coin ?? 0) * plan.refundRatio)
+            const food = Math.round((job.cost?.food ?? 0) * plan.refundRatio)
+            const iron = Math.round((job.cost?.iron ?? 0) * plan.refundRatio)
+            applySettlement({
+              roster: add > 0 ? { ...roster, troops: { ...roster.troops, [job.unit]: have + add } } : roster,
+              internal: {
+                ...internal,
+                resources: {
+                  ...internal.resources,
+                  coin: internal.resources.coin + coin,
+                  food: internal.resources.food + food,
+                  iron: internal.resources.iron + iron,
+                },
+              },
+            })
+            markSaved()
+            notify(
+              `取消徵兵 ${job.unit}：入列 ${add}／${job.men}（${Math.round(plan.progress * 100)}%），退回 刀幣${coin} 糧${food}${iron > 0 ? ` 鐵${iron}` : ""}`,
+            )
           }}
           onChatTab={(id) => {
             setChatTab(id as ChatId)
@@ -2159,7 +2180,7 @@ export function CityScreen() {
                   return
                 }
                 const drill = facilityLevel(internal.levels, "drill")
-                const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop))
+                const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost)
                 applySettlement({ roster, internal: result.internal })
                 playSfx("city_recruit")
                 markSaved()

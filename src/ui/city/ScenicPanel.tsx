@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
+import { GENERAL_CONFIG } from "../../general/config.ts"
 import { HUD } from "./hudAssets.ts"
 import {
   PAVILION_EVENTS,
@@ -36,6 +37,19 @@ const btnGold: CSSProperties = { ...btn, borderColor: STYLE.gold, color: STYLE.g
 const btnSm: CSSProperties = { ...btn, minWidth: 62, minHeight: 28, background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.gold}` }
 
 export type ScenicKind = "pond" | "pavilion" | "shrine"
+
+/** WP-39B：敵軍編制一律顯示正式繁體中文兵種名，零英文殘留。 */
+function unitName(id: string): string {
+  return GENERAL_CONFIG.troops.find((row) => row.id === id)?.name ?? ({
+    blade: "刀兵",
+    halberd: "戟兵",
+    bow: "弓兵",
+    shield: "盾兵",
+    cavalry: "騎兵",
+    scholar: "學者",
+    beast: "神獸",
+  } as Record<string, string>)[id] ?? id
+}
 
 const TITLE: Record<ScenicKind, string> = {
   pond: "池塘 · 水韻聚福",
@@ -341,52 +355,183 @@ export function ScenicPanel({
       ) : null}
 
       {kind === "shrine" ? (
-        <>
-          <p data-ui-id="tower_aura" style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
+        <div data-ui-id="tower_panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div
+            data-ui-id="tower_header"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+              minHeight: 44,
+              backgroundImage: `url(${HUD.modalHeader})`,
+              backgroundSize: "100% 100%",
+              backgroundRepeat: "no-repeat",
+              padding: "2px 12px",
+            }}
+          >
+            <span
+              data-ui-id="tower_plaque"
+              style={{
+                background: "rgb(18,13,9)",
+                color: STYLE.gold,
+                border: "1px solid rgb(122,98,52)",
+                boxShadow: "inset 0 0 0 1px #3A2A1C",
+                padding: "3px 14px",
+                fontSize: 16,
+                letterSpacing: "0.22em",
+              }}
+            >
+              寶塔
+            </span>
+            <span data-ui-id="tower_level" style={{ color: "#3A2A1C", fontSize: 13, letterSpacing: "0.08em" }}>
+              墨家鎮城塔 Lv.{level}
+            </span>
+            <span data-ui-id="tower_best" style={{ marginLeft: "auto", color: "#3A2A1C", fontSize: 12 }}>
+              已通 {towerBest}／{TOWER_FLOORS} 層
+            </span>
+          </div>
+
+          <p data-ui-id="tower_aura" style={{ margin: 0, color: STYLE.textMuted, fontSize: 11 }}>
             全軍光環：暴擊 +{(aura.crit * 100).toFixed(1)}%　防禦 +{(aura.defBonus * 100).toFixed(1)}%（每級 +0.8%／+1.5%）
           </p>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-            <span>已通最高：第 {towerBest} 層</span>
-            <button
-              type="button"
-              data-ui-id="tower_fight"
-              style={btnGold}
-              disabled={locked || floor > Math.min(TOWER_FLOORS, towerBest + 1)}
-              onClick={() => onFightTower(floor)}
+
+          <div style={{ display: "grid", gridTemplateColumns: "228px minmax(0, 1fr)", gap: 10, alignItems: "start" }}>
+            <div
+              data-ui-id="tower_floors"
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+                background: STYLE.panelRaise,
+                boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+                padding: 6,
+              }}
             >
-              挑戰第 {Math.min(TOWER_FLOORS, towerBest + 1)} 層
-            </button>
-            {dev ? (
-              <select value={floor} onChange={(event) => setFloor(Number(event.target.value))} style={btn}>
-                {Array.from({ length: TOWER_FLOORS }, (_, index) => index + 1).map((value) => (
-                  <option key={value} value={value}>第 {value} 層</option>
-                ))}
-              </select>
-            ) : null}
+              {Array.from({ length: 5 }, (_, seg) => {
+                const from = seg * 3 + 1
+                const to = Math.min(TOWER_FLOORS, from + 2)
+                return (
+                  <div key={seg} data-ui-id={`tower_seg_${seg + 1}`} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                    <span style={{ fontSize: 10, color: STYLE.textMuted, letterSpacing: 2 }}>
+                      第 {from}–{to} 段
+                    </span>
+                    <div style={{ display: "grid", gridTemplateColumns: `repeat(${to - from + 1}, minmax(0, 1fr))`, gap: 3 }}>
+                      {Array.from({ length: to - from + 1 }, (_, offset) => {
+                        const n = from + offset
+                        const cleared = n <= towerBest
+                        const open = n === towerBest + 1
+                        const picked = n === floor
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            data-ui-id={`tower_floor_${n}`}
+                            data-state={cleared ? "cleared" : open ? "open" : "locked"}
+                            onClick={() => setFloor(n)}
+                            title={`第 ${n} 層`}
+                            style={{
+                              height: 26,
+                              border: 0,
+                              padding: 0,
+                              cursor: "pointer",
+                              fontFamily: STYLE.fontValue,
+                              fontSize: 11,
+                              fontVariantNumeric: "tabular-nums",
+                              color: picked ? STYLE.border : cleared ? STYLE.complete : open ? STYLE.gold : STYLE.textMuted,
+                              background: picked ? STYLE.gold : cleared ? STYLE.panel : STYLE.panelRaise,
+                              boxShadow: picked
+                                ? `inset 0 0 0 1px ${STYLE.gold}, inset 0 0 0 2px ${STYLE.complete}`
+                                : `inset 0 0 0 1px ${open ? STYLE.gold : STYLE.border}`,
+                            }}
+                          >
+                            {n}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {(() => {
+              const row = towerFloor(floor)
+              const cleared = floor <= towerBest
+              const open = floor === towerBest + 1
+              return (
+                <div
+                  data-ui-id="tower_detail"
+                  style={{ background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, padding: 10, display: "flex", flexDirection: "column", gap: 7, minWidth: 0 }}
+                >
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                    <span data-ui-id="tower_detail_name" style={{ color: STYLE.gold, fontSize: 15, letterSpacing: "0.1em" }}>{row.name}</span>
+                    <span style={{ color: STYLE.textMuted, fontSize: 11 }}>第 {row.floor} 層</span>
+                    <span
+                      data-ui-id="tower_detail_state"
+                      style={{ marginLeft: "auto", fontSize: 11, color: cleared ? STYLE.complete : open ? STYLE.gold : STYLE.textMuted }}
+                    >
+                      {cleared ? "已通關" : open ? "可挑戰" : "未解鎖"}
+                    </span>
+                  </div>
+                  <div data-ui-id="tower_detail_enemy" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {row.enemy.map((draft, index) => (
+                      <span
+                        key={`${draft.type}_${index}`}
+                        style={{ display: "flex", alignItems: "center", gap: 4, padding: "2px 6px", background: STYLE.panel, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}
+                      >
+                        <span style={{ color: STYLE.text, fontSize: 12 }}>{unitName(draft.type)}</span>
+                        <span style={{ color: STYLE.cinnabar, fontSize: 11, fontVariantNumeric: "tabular-nums" }}>×{draft.count}</span>
+                      </span>
+                    ))}
+                  </div>
+                  <div style={{ display: "flex", gap: 14, fontSize: 11, color: STYLE.text }}>
+                    <span>首通聲望 <b style={{ color: STYLE.gold, fontFamily: STYLE.fontValue }}>+{row.prestige}</b></span>
+                    <span>玉石 <b style={{ color: STYLE.complete, fontFamily: STYLE.fontValue }}>{row.jade}</b></span>
+                    <span>生鐵 <b style={{ color: STYLE.complete, fontFamily: STYLE.fontValue }}>{row.iron}</b></span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: 11, color: STYLE.textMuted }}>
+                    試煉用幻影兵制，敗陣不損真實兵馬；通關才發獎，重複通關只給少量鐵玉（無聲望）。
+                  </p>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    {open ? (
+                      <button
+                        type="button"
+                        data-ui-id="tower_fight"
+                        style={btnGold}
+                        disabled={locked}
+                        onClick={() => onFightTower(floor)}
+                      >
+                        挑戰本層
+                      </button>
+                    ) : null}
+                    {cleared ? (
+                      <button
+                        type="button"
+                        data-ui-id="tower_sweep"
+                        style={btnGold}
+                        disabled={locked}
+                        onClick={() => onFightTower(floor)}
+                      >
+                        一鍵掃蕩（重複通關）
+                      </button>
+                    ) : null}
+                    {!cleared && !open ? (
+                      <span style={{ fontSize: 11, color: STYLE.textMuted }}>先通第 {floor - 1} 層方可挑戰</span>
+                    ) : null}
+                    {dev ? (
+                      <select value={floor} onChange={(event) => setFloor(Number(event.target.value))} style={{ ...btn, fontSize: 11 }}>
+                        {Array.from({ length: TOWER_FLOORS }, (_, index) => index + 1).map((value) => (
+                          <option key={value} value={value}>第 {value} 層</option>
+                        ))}
+                      </select>
+                    ) : null}
+                  </div>
+                  {lastTower ? <p data-ui-id="tower_result" style={{ margin: 0, color: STYLE.gold, fontSize: 11 }}>{lastTower}</p> : null}
+                </div>
+              )
+            })()}
           </div>
-          {lastTower ? <p data-ui-id="tower_result" style={{ margin: "0 0 6px", color: STYLE.gold }}>{lastTower}</p> : null}
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr>
-                <th style={th}>層</th><th style={th}>敵軍</th><th style={th}>首通聲望</th><th style={th}>玉／鐵</th><th style={th}>狀態</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: TOWER_FLOORS }, (_, index) => towerFloor(index + 1)).map((row) => (
-                <tr key={row.floor}>
-                  <td style={td}>{row.floor}</td>
-                  <td style={td}>{row.enemy.map((draft) => `${draft.count} ${draft.type}`).join("＋")}</td>
-                  <td style={td}>+{row.prestige}</td>
-                  <td style={td}>{row.jade}／{row.iron}</td>
-                  <td style={td}>{row.floor <= towerBest ? "已通" : row.floor === towerBest + 1 ? "可挑戰" : "未解鎖"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p style={{ margin: "6px 0 0", color: STYLE.textMuted }}>
-            試煉用幻影兵制，敗陣不損真實兵馬；通關才發獎，重複通關只給少量鐵玉（無聲望）。
-          </p>
-        </>
+        </div>
       ) : null}
     </div>
   )
