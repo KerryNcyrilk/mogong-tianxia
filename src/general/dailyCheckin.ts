@@ -3,7 +3,8 @@
  *
  * - 每日（本地 `YYYY-MM-DD`）只可領一次；
  * - 連續登入 7 日一循環，斷一天即由第 1 日重新開始；
- * - 獎勵只發資源與精鐵碎片（「急築令」待 WP-35A-2-C 建好道具欄再發，避免死道具）。
+ * - WP-35A-C：寶庫（WP-36A）落地後，第 7 日改發「急築令 ×1」＋精鐵碎片 ×4，
+ *   令消耗品有穩定來源；其餘日數照舊資源與碎片。
  */
 import type { RosterState } from "../general/types.ts"
 
@@ -16,6 +17,9 @@ export interface CheckinReward {
   iron?: number
   stone?: number
   shards?: number
+  /** WP-35A-C：寶庫道具 id（現時只有急築令）。 */
+  item?: string
+  itemCount?: number
 }
 
 export const CHECKIN_CYCLE_DAYS = 7
@@ -27,7 +31,7 @@ export const CHECKIN_CYCLE: readonly CheckinReward[] = [
   { day: 4, label: "糧食 ×1500", food: 1500 },
   { day: 5, label: "刀幣 ×1500", coin: 1500 },
   { day: 6, label: "木材 ×1200", wood: 1200 },
-  { day: 7, label: "精鐵碎片 ×4", shards: 4 },
+  { day: 7, label: "急築令 ×1 · 精鐵碎片 ×4", shards: 4, item: "item_rush_order", itemCount: 1 },
 ]
 
 export interface CheckinState {

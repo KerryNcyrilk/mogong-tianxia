@@ -32,6 +32,9 @@ export function BottomBar({
   onDraft,
   onSend,
   onAction,
+  onCollectAll,
+  onRush,
+  rushCount = 0,
 }: {
   scale: number
   chatTab: string
@@ -47,6 +50,12 @@ export function BottomBar({
   onDraft: (value: string) => void
   onSend: () => void
   onAction: (message: string) => void
+  /** WP-35A-C：一鍵收取（稅／俸祿／駐守／修煉）。 */
+  onCollectAll?: () => void
+  /** WP-35A-C：對首個營造工程施用急築令。 */
+  onRush?: () => void
+  /** 寶庫現存急築令數量。 */
+  rushCount?: number
 }) {
   const chat = node("area_chat")
   const field = node("chat_field")
@@ -147,6 +156,50 @@ export function BottomBar({
         >
           工部營造
         </span>
+        {onCollectAll ? (
+          <button
+            type="button"
+            data-ui-id="works_collect_all"
+            onClick={onCollectAll}
+            title="一次領取城稅、俸祿、駐守產出與已滿修煉經驗"
+            style={{
+              alignSelf: "center",
+              flex: "0 0 auto",
+              background: STYLE.panelRaise,
+              color: STYLE.text,
+              border: `1px solid ${STYLE.gold}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: Math.max(10, Math.round(10 * scale)),
+              lineHeight: 1.2,
+              padding: `${Math.max(3, Math.round(4 * scale))}px ${Math.max(4, Math.round(6 * scale))}px`,
+              cursor: "pointer",
+            }}
+          >
+            一鍵全收
+          </button>
+        ) : null}
+        {onRush ? (
+          <button
+            type="button"
+            data-ui-id="works_rush"
+            onClick={onRush}
+            title="對進行中的營造工程施用一枚急築令（-15 分鐘）"
+            style={{
+              alignSelf: "center",
+              flex: "0 0 auto",
+              background: STYLE.panelRaise,
+              color: rushCount > 0 ? STYLE.complete : STYLE.textMuted,
+              border: `1px solid ${STYLE.gold}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: Math.max(10, Math.round(10 * scale)),
+              lineHeight: 1.2,
+              padding: `${Math.max(3, Math.round(4 * scale))}px ${Math.max(4, Math.round(6 * scale))}px`,
+              cursor: "pointer",
+            }}
+          >
+            急築 ×{rushCount}
+          </button>
+        ) : null}
         {jobs.length === 0 && recruits.length === 0 ? (
           <span style={{ alignSelf: "center", fontFamily: STYLE.fontValue, fontSize: Math.max(10, Math.round(11 * scale)), color: STYLE.text, lineHeight: 1.5 }}>
             營造與徵兵隊列空閒　·　設施升級／徵兵一經下單即在此倒數
