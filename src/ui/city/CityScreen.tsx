@@ -55,7 +55,7 @@ import {
   towerBest,
 } from "../../city/scenic.ts"
 import { consoleRequested } from "../../dev/devOverrides.ts"
-import { claim, createState, enqueue, formatResource, load, moraleMultiplier, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
+import { capOf, claim, createState, enqueue, formatResource, load, moraleMultiplier, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import {
@@ -78,6 +78,9 @@ import { TAVERN_PITY, formatCooldown, freeRefresh, freeRemainMs, paidRefresh } f
 import { canCheckin, checkinOf, claimCheckin } from "../../general/dailyCheckin.ts"
 import type { RosterState } from "../../general/types.ts"
 import { STAGE_FILE, stageById } from "../../demo/stages.ts"
+import { TreasuryPanel } from "./TreasuryPanel.tsx"
+import { consumableOf } from "../../config/itemsConsumable.ts"
+import { takeItems } from "../../general/treasury.ts"
 import { recruitTroops, troopCapOf } from "../../demo/recruit.ts"
 import {
   applyStartResources,
@@ -157,6 +160,8 @@ export function CityScreen() {
   const [drillAutoNote, setDrillAutoNote] = useState("")
   const [leftOpen, setLeftOpen] = useState(false)
   const [marketOpen, setMarketOpen] = useState(false)
+  // WP-36A：墨城寶庫（道具庫）。
+  const [treasuryOpen, setTreasuryOpen] = useState(false)
   const [scenicKind, setScenicKind] = useState<ScenicKind | null>(null)
   // WP-28A：書院科技（由寶塔面板進入）與工坊鍛造（由左欄「裝備」進入）。
   const [techOpen, setTechOpen] = useState(false)
@@ -166,7 +171,7 @@ export function CityScreen() {
 
   useEffect(() => subscribeAudio((next) => setAudioState(next)), [])
   /** WP-31：主城／內政彈窗／天下圖三場景互切；戰場場景由 ExpeditionView 獨佔，避免互相覆蓋。 */
-  const townScene: BgmScene = mapOpen && gateTab === "world" ? "worldmap" : tavernOpen || drillOpen || techOpen || forgeOpen || barrackOpen || marketOpen || leftOpen || upgradeKind !== null ? "strategy" : "city"
+  const townScene: BgmScene = mapOpen && gateTab === "world" ? "worldmap" : tavernOpen || drillOpen || techOpen || forgeOpen || barrackOpen || marketOpen || treasuryOpen || leftOpen || upgradeKind !== null ? "strategy" : "city"
   useEffect(() => {
     if (stageId === null) playBgm(townScene)
   }, [townScene, stageId])
@@ -775,6 +780,7 @@ export function CityScreen() {
     setTavernOpen(false)
     setMapOpen(false)
     setMarketOpen(false)
+    setTreasuryOpen(false)
     setScenicKind(null)
     setPanel(false)
     setRecruitUnit(null)
@@ -835,6 +841,12 @@ export function CityScreen() {
       closeModals()
       setScenicKind("pavilion")
       notify("亭院 · 名士來訪")
+      return
+    }
+    if (message === "MOCK_寶庫") {
+      closeModals()
+      setTreasuryOpen(true)
+      notify("墨城寶庫 · 道具庫")
       return
     }
     if (message === "MOCK_寶塔") {
@@ -938,6 +950,72 @@ export function CityScreen() {
     saveRoster(result.roster)
     setInternal(result.internal)
     save(result.internal)
+  }
+
+  /** WP-36A：寶庫使用道具——資源箱入庫、經驗書發經驗、急築令扣營造工期。 */
+  function useTreasuryItem(id: string, count: number) {
+    const def = consumableOf(id)
+    if (!def) return
+    if (def.rushSeconds) {
+      const busy = internal.slots.filter((slot) => slot.status === "building")
+      if (busy.length === 0) {
+        notify("營造隊列暫無工程，急築令無處施用")
+        return
+      }
+      const taken = takeItems(rosterRef.current, id, count)
+      if (taken.taken <= 0) {
+        notify("寶庫已無急築令")
+        return
+      }
+      const rush = def.rushSeconds
+      let left = taken.taken * rush
+      const slots = internal.slots.map((slot) => {
+        if (left <= 0 || slot.status !== "building") return slot
+        const used = Math.min(left, slot.remaining)
+        left -= used
+        return { ...slot, remaining: slot.remaining - used, elapsed: slot.elapsed + used }
+      })
+      applySettlement({ roster: taken.state, internal: { ...internal, slots } })
+      playSfx("city_build")
+      notify(`急築令 ×${taken.taken}：工期扣減 ${Math.round((taken.taken * rush) / 60)} 分鐘`)
+      return
+    }
+    if (def.grant) {
+      const taken = takeItems(rosterRef.current, id, count)
+      if (taken.taken <= 0) {
+        notify("寶庫已無此物")
+        return
+      }
+      const grant = def.grant
+      const rowDef = INTERNAL_CONFIG.resources.find((row) => row.key === grant.resource)
+      const cap = rowDef ? capOf(rowDef) : Number.POSITIVE_INFINITY
+      const before = internal.resources[grant.resource] ?? 0
+      const after = Math.min(cap, before + grant.amount * taken.taken)
+      applySettlement({ roster: taken.state, internal: { ...internal, resources: { ...internal.resources, [grant.resource]: after } } })
+      playSfx("city_build")
+      notify(`開啟 ${def.name} ×${taken.taken}：${rowDef?.name ?? grant.resource} +${Math.max(0, Math.round(after - before))}`)
+      return
+    }
+    if (def.exp) {
+      const row = rosterRef.current
+      const target = row.activeId ?? row.generals[0]?.id ?? null
+      if (!target) {
+        notify("麾下尚無武將，經驗書暫無可授")
+        return
+      }
+      const taken = takeItems(row, id, count)
+      if (taken.taken <= 0) {
+        notify("寶庫已無經驗書")
+        return
+      }
+      const gained = gainExp(taken.state, target, def.exp * taken.taken, GENERAL_CONFIG)
+      applySettlement({ roster: gained.state, internal })
+      playSfx("city_build")
+      const name = row.generals.find((item) => item.id === target)?.id ?? target
+      notify(`經驗書 ×${taken.taken}：${name} 經驗 +${def.exp * taken.taken}${gained.levels > 0 ? ` · 升 ${gained.levels} 級` : ""}`)
+      return
+    }
+    notify(`${def.name} 須於對應場景使用`)
   }
 
   const devOn = consoleRequested(window.location.search)
@@ -1949,6 +2027,24 @@ export function CityScreen() {
                 notify("市集行情已重擲")
               }}
               onClose={() => setMarketOpen(false)}
+            />
+          </CityModal>
+          ) : null}
+          {treasuryOpen ? (
+          <CityModal label="treasury" onClose={() => setTreasuryOpen(false)}>
+            <TreasuryPanel
+              roster={roster}
+              onUse={useTreasuryItem}
+              onClose={() => setTreasuryOpen(false)}
+              onGo={(where) => {
+                closeModals()
+                if (where === "forge") {
+                  setForgeOpen(true)
+                  notify("工坊 · 強化與定向鍛造")
+                  return
+                }
+                notify("營造隊列位於主城底欄，可直接施用急築令")
+              }}
             />
           </CityModal>
           ) : null}

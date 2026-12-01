@@ -2,6 +2,7 @@ import type { GeneralConfig, GeneralRecord, GeneralStats, RosterState, SkillDef 
 import { ensureLoot, emptyGearRow, gearBonusOf } from "../engine/lootTable.ts"
 import { commandCapByUnit, general2009Of, stats2009, totalCommandCap } from "../config/generals2009.ts"
 import { makeGeneral75, tavern75PoolIds } from "./tavern75.ts"
+import { ensureInventory } from "./treasury.ts"
 
 
 const SAVE_KEY = "mogong.general.v1"
@@ -125,6 +126,8 @@ export function createRoster(config: GeneralConfig, now = Date.now()): RosterSta
     forge: {},
     bless: {},
     shards: 0,
+    // WP-36A：寶庫開局空（七款道具皆靠獎勵產出）。
+    inventory: {},
     claims: {},
     claimedQuests: [],
   }
@@ -502,9 +505,11 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
       ? (body.claimedQuests as unknown[]).filter((item): item is string => typeof item === "string")
       : [...(merged.claimedQuests ?? [])],
     siege: asRecord(body.siege) ? (body.siege as RosterState["siege"]) : merged.siege,
+    // WP-36A：舊存檔無寶庫欄 → 補空字典；精鐵碎片沿用 `shards`，唔會因遷移蒸發。
+    inventory: asRecord(body.inventory) ? { ...(body.inventory as Record<string, number>) } : { ...(merged.inventory ?? {}) },
   }
   // WP-21B：舊存檔（無 loot／gear 欄）自動遷移補齊，schema 版本不變。
-  return ensureLoot(result)
+  return ensureInventory(ensureLoot(result))
 }
 
 export function save(state: RosterState, storage: Pick<Storage, "setItem"> = localStorage): void {
