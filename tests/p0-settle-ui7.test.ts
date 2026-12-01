@@ -71,7 +71,7 @@ describe("P0-1 結算白屏根治與安全防護", () => {
 
   it("再戰此關以 key 重開同一關（父層 nonce，不沿用舊快照）", () => {
     expect(screenSource).toMatch(/stageNonce/)
-    expect(screenSource).toMatch(/key=\{`\$\{stageId\}-\$\{stageNonce\}`\}/)
+    expect(screenSource).toMatch(/key=\{`\$\{stageId\}-\$\{stageNonce\}-\$\{stageSweep \? "sweep" : "play"\}`\}/)
     expect(screenSource).toMatch(/onRetry=/)
   })
 })

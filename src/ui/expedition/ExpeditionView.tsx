@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, useState, type ReactNode } from "react"
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { STYLE } from "../city/tokens.ts"
 import { PaneBoundary } from "../PaneBoundary.tsx"
 import { playBgm } from "../../audio/audioManager.ts"
@@ -6,7 +6,7 @@ import { ExpeditionBoard } from "../BattleView.tsx"
 import type { FieldId } from "../../art/manifest.ts"
 import { fieldSprites } from "../../art/manifest.ts"
 import { InvasionCurtain, curtainTotal } from "../battle/InvasionCurtain.tsx"
-import type { BoardState } from "../../combat/board.ts"
+import { autoTurn, createBoard, type BoardState } from "../../combat/board.ts"
 import { addPrestige, facilityLevel } from "../../config/facilities.ts"
 import {
   LEGACY_CLEARED_KEY,
@@ -67,6 +67,7 @@ export function ExpeditionView({
   onGoDrill,
   onClose,
   onRetry,
+  autoResolve = false,
   onLog,
 }: {
   stage: Stage
@@ -79,6 +80,8 @@ export function ExpeditionView({
   onClose: () => void
   /** P0：結算畫面「再戰此關」——父層用 key 重開同一關。 */
   onRetry?: () => void
+  /** WP-37A：一鍵掃蕩——不進棋盤，headless 跑完整場後直接出戰報。 */
+  autoResolve?: boolean
   onLog: (message: string) => void
 }) {
   // 出征一開始就把陣容與內政快照凍結：戰後回寫會清空點兵校場，
@@ -122,7 +125,8 @@ export function ExpeditionView({
   // P0 白屏防護：結算計算本身若拋錯（空欄位／存檔壞），不可成頁死白，改為顯示可返回主城的告示。
   const [settleError, setSettleError] = useState<string | null>(null)
   // WP-26 第 0 項：入場 1 秒黑幕（?dev=1 快轉）。只擋視覺，棋盤照樣預載。
-  const [curtain, setCurtain] = useState(true)
+  // WP-37A：掃蕩無須黑幕，入了即算。
+  const [curtain, setCurtain] = useState(() => !autoResolve)
 
   function finish(board: BoardState) {
     try {
@@ -193,6 +197,37 @@ export function ExpeditionView({
       setSettleError(error instanceof Error ? error.message : String(error))
     }
   }
+
+  /**
+   * WP-37A 一鍵掃蕩：用同一套 12×8 引擎 headless 跑完（戰力、兵種克制、地形照計），
+   * 再把終局盤交回 {@link finish}——戰損、經驗、資源、掉寶、20 場保底與首通判定全部照舊。
+   * 已通關關卡才可掃蕩，故不會用來偷首通聲望。
+   */
+  function sweep() {
+    try {
+      let board = createBoard(built.squads)
+      for (let step = 0; step < 240 && !board.over; step += 1) {
+        const next = autoTurn(board)
+        if (next.commands.length === 0 && !next.state.over) break
+        board = next.state
+      }
+      // 240 回合仍未收束（理論上不會）：判為久攻不下，按敗退結算，避免卡死。
+      const finalBoard: BoardState = board.over ? board : { ...board, over: "defender" }
+      finish(finalBoard)
+    } catch (error) {
+      setSettleError(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  // 掃蕩只在首次掛載觸發一次（StrictMode 重覆渲染不重打）。
+  const sweptRef = useRef(false)
+  useEffect(() => {
+    if (!autoResolve || sweptRef.current || settled) return
+    if (!built.ok) return
+    sweptRef.current = true
+    sweep()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoResolve, built.ok])
 
   return (
     <PaneBoundary

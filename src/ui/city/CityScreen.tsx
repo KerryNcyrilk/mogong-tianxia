@@ -144,6 +144,8 @@ export function CityScreen() {
   const [stageId, setStageId] = useState<string | null>(null)
   // P0：結算「再戰此關」用 key 重開同一關（重算陣容，唔會沿用舊快照）。
   const [stageNonce, setStageNonce] = useState(0)
+  /** WP-37A：本輪是否一鍵掃蕩（不入棋盤，直出戰報）。 */
+  const [stageSweep, setStageSweep] = useState(false)
   const [recruitUnit, setRecruitUnit] = useState<string | null>(null)
   const [recruitNotice, setRecruitNotice] = useState("")
   const [log, setLog] = useState("MOCK_待命")
@@ -1502,7 +1504,16 @@ export function CityScreen() {
                     config={GENERAL_CONFIG}
                     onPick={(id) => {
                       setMapOpen(false)
+                      setStageSweep(false)
+                      setStageNonce((value) => value + 1)
                       setStageId(id)
+                    }}
+                    onSweep={(id) => {
+                      setMapOpen(false)
+                      setStageSweep(true)
+                      setStageNonce((value) => value + 1)
+                      setStageId(id)
+                      notify("一鍵掃蕩：大軍出城，戰報即回")
                     }}
                     onGoDrill={() => {
                       setMapOpen(false)
@@ -1614,8 +1625,9 @@ export function CityScreen() {
           ) : null}
           {stageId ? (
             <ExpeditionView
-              key={`${stageId}-${stageNonce}`}
+              key={`${stageId}-${stageNonce}-${stageSweep ? "sweep" : "play"}`}
               stage={stageById(stageId) ?? STAGE_FILE.stages[0]}
+              autoResolve={stageSweep}
               file={STAGE_FILE}
               roster={roster}
               internal={internal}
@@ -1623,6 +1635,7 @@ export function CityScreen() {
               onRetry={() => {
                 const id = stageId
                 setStageId(null)
+                setStageSweep(false)
                 setStageNonce((value) => value + 1)
                 window.setTimeout(() => setStageId(id), 0)
               }}

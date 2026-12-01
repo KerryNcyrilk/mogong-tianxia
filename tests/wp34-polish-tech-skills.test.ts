@@ -6,6 +6,7 @@ import { aggregateTech } from "../src/config/techTree.ts"
 import { commandCapByUnit, skillsFor, totalCommandCap, type Skill2009 } from "../src/config/generals2009.ts"
 import { DARKGOLD_SKILLS, darkGoldSkillOf } from "../src/config/skillsDarkGold.ts"
 import { applyCommand, createBoard } from "../src/combat/board.ts"
+import { autoStepMs, foeStepMs } from "../src/combat/pacing.ts"
 import type { General, SkillRef, Squad } from "../src/combat/types.ts"
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8")
@@ -156,9 +157,13 @@ describe("WP-34 戰場倍速與即場靜音", () => {
     expect(battleSource).toMatch(/label=\{`\$\{speed\}×`\}/)
   })
 
-  it("倍速同步縮短託管與敵軍回合節奏", () => {
-    expect(battleSource).toMatch(/Math\.round\(600 \/ speed\)/)
-    expect(battleSource).toMatch(/Math\.round\(480 \/ speed\)/)
+  it("倍速同步縮短託管與敵軍回合節奏（WP-37A 放慢：1× 1100／950，2× 550／480）", () => {
+    expect(battleSource).toMatch(/autoStepMs\(speed\)/)
+    expect(battleSource).toMatch(/foeStepMs\(speed\)/)
+    expect(autoStepMs(1)).toBe(1100)
+    expect(autoStepMs(2)).toBe(550)
+    expect(foeStepMs(1)).toBe(950)
+    expect(foeStepMs(2)).toBe(480)
     expect(battleSource).toMatch(/\[board\.auto, board\.over, speed\]/)
     expect(battleSource).toMatch(/\[foeTurn, speed\]/)
   })
