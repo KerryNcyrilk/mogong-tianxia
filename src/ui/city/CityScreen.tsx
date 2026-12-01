@@ -80,7 +80,8 @@ import type { RosterState } from "../../general/types.ts"
 import { STAGE_FILE, stageById } from "../../demo/stages.ts"
 import { TreasuryPanel } from "./TreasuryPanel.tsx"
 import { consumableOf } from "../../config/itemsConsumable.ts"
-import { takeItems } from "../../general/treasury.ts"
+import { grantItems, itemCount, takeItems } from "../../general/treasury.ts"
+import { collectSummaryText, emptySummary, garrisonTotal, hasAnything } from "../../general/collectAll.ts"
 import { recruitTroops, troopCapOf } from "../../demo/recruit.ts"
 import {
   applyStartResources,
@@ -952,6 +953,74 @@ export function CityScreen() {
     save(result.internal)
   }
 
+  /** WP-35A-C：主城一鍵全收——城稅／俸祿／駐守產出／已滿修煉經驗一次結算。 */
+  function collectEverything() {
+    const now = Date.now()
+    const summary = emptySummary()
+    const house = facilityLevel(internal.levels, "house")
+    const tax = collectTax(house)
+    summary.taxCoin = tax.coin
+    summary.taxBatches = tax.batches
+    const rank = peerageOf(prestige)
+    const salary = claimSalary(rank.rank)
+    summary.salaryOk = salary.ok
+    summary.salaryCoin = salary.coin
+    summary.salaryJade = salary.jade
+    const garrison = garrisonTotal(world, rosterRef.current.claims ?? {}, now)
+    summary.garrison = garrison
+
+    let nextInternal = internalRef.current
+    const addRes = (key: "coin" | "food" | "wood" | "iron" | "stone" | "jade", value: number) => {
+      if (!value) return
+      nextInternal = withResource(nextInternal, INTERNAL_CONFIG, key, (nextInternal.resources[key] ?? 0) + value)
+    }
+    addRes("coin", tax.coin + salary.coin + garrison.coin)
+    addRes("jade", salary.jade)
+    addRes("food", garrison.food)
+    addRes("wood", garrison.wood)
+    addRes("iron", garrison.iron)
+    addRes("stone", garrison.stone)
+
+    let nextRoster = rosterRef.current
+    if (garrison.tiles > 0) {
+      const claims = { ...(nextRoster.claims ?? {}) }
+      for (const key of Object.keys(claims)) claims[key] = now
+      nextRoster = { ...nextRoster, claims }
+    }
+    for (const id of Object.keys(nextRoster.training ?? {})) {
+      const result = trainCollect(
+        nextRoster,
+        id,
+        GENERAL_CONFIG,
+        facilityLevel(nextInternal.levels, "drill"),
+        now,
+        facilityLevel(nextInternal.levels, "pavilion"),
+      )
+      if (!result.ok) continue
+      nextRoster = result.state
+      summary.trainExp += result.exp ?? 0
+      summary.trainGenerals += 1
+    }
+
+    if (!hasAnything(summary)) {
+      notify("暫無可收：稅、俸祿、駐守、修煉皆未就緒")
+      return
+    }
+    applySettlement({ roster: nextRoster, internal: nextInternal })
+    playSfx("city_coin")
+    notify(collectSummaryText(summary))
+  }
+
+  /** WP-35A-C：隊列旁急築令——對首個營造工程施用一枚。 */
+  function rushFirstJob() {
+    const have = itemCount(rosterRef.current, "item_rush_order")
+    if (have <= 0) {
+      notify("寶庫無急築令：簽到第 7 日、關卡首通、古塔首通可得")
+      return
+    }
+    useTreasuryItem("item_rush_order", 1)
+  }
+
   /** WP-36A：寶庫使用道具——資源箱入庫、經驗書發經驗、急築令扣營造工期。 */
   function useTreasuryItem(id: string, count: number) {
     const def = consumableOf(id)
@@ -1080,16 +1149,20 @@ export function CityScreen() {
 
   function doFightTower(floor: number) {
     const towerLevel = facilityLevel(internal.levels, "shrine")
+    const bestBefore = towerBest()
     const result = fightTower(floor, internal, roster, GENERAL_CONFIG, towerLevel)
     if (!result.ok) {
       notify(result.text)
       return
     }
-    applySettlement({ roster: result.roster, internal: result.internal })
+    // WP-35A-C：古塔新層首通發一枚急築令（同一層重複登塔不再發）。
+    const firstClear = result.win && towerBest() > bestBefore
+    const nextRoster = firstClear ? grantItems(result.roster, "item_rush_order", 1) : result.roster
+    applySettlement({ roster: nextRoster, internal: result.internal })
     setLastTower(result.text)
     if (result.win) playSfx("quest_complete")
     else playSfx("ui_denied")
-    notify(result.text)
+    notify(firstClear ? `${result.text}　·　首通賞急築令 ×1` : result.text)
   }
 
   function sendChat() {
@@ -1297,6 +1370,7 @@ export function CityScreen() {
               const reward = result.reward
               if (reward) {
                 if (reward.shards) nextRoster = { ...nextRoster, shards: (nextRoster.shards ?? 0) + reward.shards }
+                if (reward.item) nextRoster = grantItems(nextRoster, reward.item, reward.itemCount ?? 1)
                 let nextInternal = internalRef.current
                 const add = (key: "coin" | "food" | "wood" | "iron" | "stone", value?: number) => {
                   if (!value) return
@@ -1626,6 +1700,9 @@ export function CityScreen() {
           }}
           onDraft={(value) => setDrafts((current) => ({ ...current, [chatTab]: value }))}
           onSend={sendChat}
+          onCollectAll={collectEverything}
+          onRush={rushFirstJob}
+          rushCount={itemCount(roster, "item_rush_order")}
           onAction={(message) => {
             if (message === "MOCK_建築") {
               openUpgrade("house")

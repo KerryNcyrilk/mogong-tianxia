@@ -17,6 +17,7 @@ import {
 } from "../../city/prestigeTrack.ts"
 import { towerAura } from "../../config/scenic.ts"
 import { codexAuraOf } from "../../config/codexAura.ts"
+import { grantItems } from "../../general/treasury.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { troopRows } from "../../general/engine.ts"
@@ -169,9 +170,11 @@ export function ExpeditionView({
       }
       const merged = mergeLegacyCleared(patched.roster, legacy)
       const marked = markStageCleared(merged, stage.id)
-      patched = { ...patched, roster: marked.roster, firstClear: marked.first }
+      // WP-35A-C：關卡首通賞急築令 ×1（重複通關不再發，避免刷道具）。
+      const withRush = marked.first ? grantItems(marked.roster, "item_rush_order", 1) : marked.roster
+      patched = { ...patched, roster: withRush, firstClear: marked.first }
       try {
-        window.localStorage.setItem(LEGACY_CLEARED_KEY, JSON.stringify(marked.roster.clearedStages ?? []))
+        window.localStorage.setItem(LEGACY_CLEARED_KEY, JSON.stringify(withRush.clearedStages ?? []))
       } catch {
         // 私隱模式失敗時以存檔為準，不阻撓結算。
       }
