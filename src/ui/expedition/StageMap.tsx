@@ -6,7 +6,10 @@ import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
 import type { Stage, StageFile } from "../../demo/types.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { stageCompare } from "../../config/battleCompare.ts"
-import { isStageCleared } from "../../city/prestigeTrack.ts"
+import { firstClearPrestigeOf, isStageCleared } from "../../city/prestigeTrack.ts"
+import { STAGE_TIER_CAP, poolFor } from "../../engine/lootTable.ts"
+import { SLOT_LABEL, TIER_LABEL, type GearDef, type GearTier } from "../../config/equipment30.ts"
+import { modifierOf, victoryLine, TERRAIN } from "../../config/stageModifiers.ts"
 
 /**
  * WP-15 第 1 項：出城入口的「出征選關」彈窗內容。
@@ -131,6 +134,8 @@ export function StageMap({
           const cleared = roster ? isStageCleared(roster, stage.id) : false
           // WP-25：每關卡片顯示自家敵將立繪，Boss 圖不再只做素材存貨。
           const boss = bossSprites[FIELD_OF_STAGE[stage.id] ?? "yecun"]
+          // WP-40 ①：戰前情報＋掉落預覽（增量資料，唔改 data/*.json）。
+          const mod = modifierOf(stage.id)
           return (
             <div
               key={stage.id}
@@ -196,6 +201,49 @@ export function StageMap({
               <span style={{ color: STYLE.complete, fontSize: 11 }}>
                 獎勵經驗 {per * total}（{per}／敵）· 戰利品 {total * 2} 刀幣
               </span>
+              {mod ? (
+                <div
+                  data-ui-id={`stage_intel_${stage.id}`}
+                  style={{ display: "flex", flexDirection: "column", gap: 1, fontSize: 11, lineHeight: 1.55, color: STYLE.textMuted }}
+                >
+                  <span data-ui-id={`stage_victory_${stage.id}`} style={{ color: STYLE.complete }}>
+                    勝利：{victoryLine(mod.victory)}
+                  </span>
+                  <span>地形：{[...new Set(mod.terrain.map((cell) => TERRAIN[cell.kind].label))].join("、")}</span>
+                  <span title={mod.affix.note}>詞綴：{mod.affix.label}</span>
+                  <span>推薦：{mod.recommend}</span>
+                </div>
+              ) : null}
+              <div
+                data-ui-id={`stage_loot_${stage.id}`}
+                style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 11, lineHeight: 1.5 }}
+              >
+                <span data-ui-id={`stage_first_${stage.id}`} style={{ color: cleared ? STYLE.textMuted : STYLE.gold }}>
+                  {cleared ? "首通已領 · 再戰只計保底 +30 聲望" : `首通：聲望 +${firstClearPrestigeOf(stage)}`}
+                </span>
+                <span style={{ color: STYLE.textMuted }}>
+                  常駐：{(mod?.dropFocus.resources ?? []).join("・")}
+                  {mod ? ` · ${mod.dropFocus.slots.join("／")}` : ""}
+                </span>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                  {previewGears(stage.id).map((gear) => (
+                    <span
+                      key={gear.eid}
+                      data-ui-id={`stage_drop_${stage.id}_${gear.eid}`}
+                      title={gearTitle(gear)}
+                      style={{
+                        display: "inline-block",
+                        padding: "1px 5px",
+                        color: TIER_COLOR[gear.tier],
+                        boxShadow: `inset 0 0 0 1px ${TIER_COLOR[gear.tier]}`,
+                        cursor: "help",
+                      }}
+                    >
+                      {gear.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
               <button
                 type="button"
                 data-ui-id={`stage_go_${stage.id}`}
@@ -266,4 +314,54 @@ const UNIT_NAME: Record<Stage["enemy"][number]["type"], string> = {
   scholar: "學",
   halberd: "戟",
   shield: "盾",
+}
+
+/** 品階色標：沿用城市 11 色 token，唔另開新 hex。 */
+const TIER_COLOR: Record<GearTier, string> = {
+  white: STYLE.textMuted,
+  green: STYLE.building,
+  red: STYLE.cinnabar,
+  gold: STYLE.complete,
+  darkgold: STYLE.gold,
+}
+
+/** 掉率檔位（口語，不對外報未校準的小數）。 */
+const TIER_ODDS: Record<GearTier, string> = {
+  white: "常見",
+  green: "少見",
+  red: "稀有",
+  gold: "史詩",
+  darkgold: "傳說",
+}
+
+const TIER_RANK: readonly GearTier[] = ["white", "green", "red", "gold", "darkgold"]
+
+/**
+ * WP-40 ①：本關常駐掉落裝備預覽——取實際掉落池（與 `rollStageDrops` 同一口徑），
+ * 按品階由高到低取前三件，避免卡片列滿三十件。
+ */
+export function previewGears(stageId: string, limit = 3): GearDef[] {
+  const pool = poolFor(stageId)
+  return pool
+    .slice()
+    .sort((a, b) => TIER_RANK.indexOf(b.tier) - TIER_RANK.indexOf(a.tier) || (a.eid < b.eid ? -1 : 1))
+    .slice(0, limit)
+}
+
+/** 懸停：部位、品階、六維加成、掉率檔位。 */
+export function gearTitle(gear: GearDef): string {
+  const bonus = Object.entries(gear.bonus)
+    .map(([key, value]) => `${STAT_LABEL[key] ?? key}+${value}`)
+    .join("　")
+  const cap = STAGE_TIER_CAP[gear.stages[0] ?? ""] ?? gear.tier
+  return `${gear.name}（${TIER_LABEL[gear.tier]}·${SLOT_LABEL[gear.slot]}）\n${bonus || "無屬性加成"}\n掉率檔位：${TIER_ODDS[gear.tier]}（本關上限 ${TIER_LABEL[cap]}）`
+}
+
+const STAT_LABEL: Record<string, string> = {
+  atk: "攻",
+  def: "防",
+  int: "智",
+  spi: "精神",
+  spd: "速",
+  cmd: "統",
 }

@@ -4,6 +4,7 @@ import catalog from "../../data/units.json" with { type: "json" }
 import { boardDamage } from "./damage.ts"
 import { canonicalUnitId } from "./counter.ts"
 import { cellKey, inBounds } from "./grid.ts"
+import { modifierOf, terrainAt, terrainBlocks, terrainBoostsRanged, type StageModifier } from "../config/stageModifiers.ts"
 import type { General, Side, SkillRef, Squad, UnitType } from "./types.ts"
 
 /** B2 手動棋盤戰棋（12×8）。規則真源：data/boardMove.json。 */
@@ -78,6 +79,14 @@ export interface BoardState {
   over: Side | null
   /** B7 §2.3：主動撤退判負，戰後按 70% 回兵結算。 */
   retreated?: boolean
+  /** WP-40：本局關卡 id（決定地形／詞綴／勝利條件）；缺省即標準全殲。 */
+  stageId?: string
+  /** WP-40：斬首／護盾用的敵主將單位 id（開局按關卡主將格解析）。 */
+  bossId?: string | null
+  /** WP-40：王師護盾的左右親衛單位 id。 */
+  guardIds?: string[]
+  /** WP-40：狹道伏兵是否已出。 */
+  ambushSpawned?: boolean
 }
 
 export interface ApplyResult {
@@ -105,6 +114,91 @@ export function speedOf(type: UnitType): number {
 export function manhattan(a: { x: number; y: number }, b: { x: number; y: number }): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
 }
+
+/* ───────────────────────────── WP-40：關卡差異化 ───────────────────────────── */
+
+function stageRule(state: BoardState): StageModifier | null {
+  return state.stageId ? modifierOf(state.stageId) : null
+}
+
+/** 某格地形（無關卡或非地形格回 null）。 */
+export function cellTerrain(state: BoardState, x: number, y: number) {
+  return state.stageId ? terrainAt(state.stageId, x, y) : null
+}
+
+/** 遠程＝基礎射程 ≥2（弓／學者）。 */
+function isRanged(unit: BoardUnit): boolean {
+  return unit.range >= 2
+}
+
+/**
+ * WP-40 地形①：高地／箭樓的遠程加成——射程 +1；
+ * 另加關隘箭雨（首回合敵遠程射程 +1）。
+ */
+export function effectiveRange(state: BoardState, unit: BoardUnit): number {
+  let range = unit.range
+  const ground = cellTerrain(state, unit.x, unit.y)
+  if (ground && terrainBoostsRanged(ground.kind) && isRanged(unit)) range += 1
+  const rule = stageRule(state)
+  if (rule?.affix.effect === "arrowRain" && state.turn === 1 && unit.side === "defender" && isRanged(unit)) {
+    range += rule.affix.value ?? 1
+  }
+  return range
+}
+
+/** WP-40：移動力——開闊平原騎兵 +1、泥濘水澤騎兵 -1（步弓不受限）。 */
+export function effectiveMove(state: BoardState, unit: BoardUnit): number {
+  const rule = stageRule(state)
+  let move = unit.move
+  if (unit.type === "cavalry" && rule) {
+    if (rule.affix.effect === "openPlain") move += rule.affix.value ?? 1
+    if (rule.affix.effect === "mud") move -= rule.affix.value ?? 1
+  }
+  return Math.max(1, move)
+}
+
+/** 攻方地形／詞綴加成：高地遠程 ×1.15；火牛奇陣每 3 回合敵衝鋒 ×1.2。 */
+function attackerMul(state: BoardState, unit: BoardUnit): number {
+  let mul = 1
+  const ground = cellTerrain(state, unit.x, unit.y)
+  if (ground && terrainBoostsRanged(ground.kind) && isRanged(unit)) mul *= 1.15
+  const rule = stageRule(state)
+  if (rule?.affix.effect === "fireOx" && unit.side === "defender" && state.turn % 3 === 0) {
+    mul *= 1 + (rule.affix.value ?? 0.2)
+  }
+  return mul
+}
+
+/** 守方受擊地形減傷：密林 ×0.8。 */
+function takenMul(state: BoardState, unit: BoardUnit): number {
+  const ground = cellTerrain(state, unit.x, unit.y)
+  return ground?.kind === "forest" ? 0.8 : 1
+}
+
+/** 王師護盾：左右親衛未清前，主將減傷 30%。 */
+function shieldMul(state: BoardState, target: BoardUnit): number {
+  const rule = stageRule(state)
+  if (rule?.affix.effect !== "royalShield") return 1
+  if (!state.bossId || target.id !== state.bossId) return 1
+  const guardsAlive = (state.guardIds ?? []).some((id) => {
+    const guard = state.units.find((item) => item.id === id)
+    return guard != null && guard.hp > 0
+  })
+  return guardsAlive ? 1 - (rule.affix.value ?? 0.3) : 1
+}
+
+/** 依關卡主將格／親衛格，把座標解析成開局單位 id。 */
+function resolveLeaders(state: BoardState, rule: StageModifier | null): Pick<BoardState, "bossId" | "guardIds"> {
+  if (!rule) return { bossId: null, guardIds: [] }
+  const idAt = (cell: { x: number; y: number } | undefined): string | null => {
+    if (!cell) return null
+    const unit = state.units.find((item) => item.side === "defender" && item.x === cell.x && item.y === cell.y)
+    return unit ? unit.id : null
+  }
+  const guardIds = (rule.victory.guards ?? []).map(idAt).filter((id): id is string => id != null)
+  return { bossId: idAt(rule.victory.boss), guardIds }
+}
+
 
 function unitFromSquad(squad: Squad, index: number): BoardUnit {
   return {
@@ -157,8 +251,9 @@ function applyPassives(units: BoardUnit[]): BoardUnit[] {
   return units
 }
 
-export function createBoard(squads: readonly Squad[]): BoardState {
-  const units = squads.map(unitFromSquad)
+/** WP-40：帶 `stageId` 即套用該關地形／詞綴／勝利條件；缺省與舊版完全一致。 */
+export function createBoard(squads: readonly Squad[], stageId?: string): BoardState {
+  const units = applyPassives(squads.map(unitFromSquad))
   const seen = new Set<string>()
   for (const unit of units) {
     if (!inBounds(unit.x, unit.y)) throw new Error(`out-of-bounds:${unit.id}`)
@@ -166,15 +261,18 @@ export function createBoard(squads: readonly Squad[]): BoardState {
     if (seen.has(key)) throw new Error(`occupied:${key}`)
     seen.add(key)
   }
-  return {
-    units: applyPassives(units),
+  const base: BoardState = {
+    units,
     turn: 1,
     side: "attacker",
     auto: false,
     acted: [],
     log: [],
     over: null,
+    stageId,
   }
+  const rule = stageRule(base)
+  return { ...base, ...resolveLeaders(base, rule) }
 }
 
 export function alive(units: readonly BoardUnit[], side?: Side): BoardUnit[] {
@@ -205,15 +303,18 @@ export function reachable(state: BoardState, unitId: string): Map<string, number
   }
   const start = cellKey(unit.x, unit.y)
   out.set(start, 0)
+  const limit = effectiveMove(state, unit)
   const queue: Array<{ x: number; y: number; steps: number }> = [{ x: unit.x, y: unit.y, steps: 0 }]
   while (queue.length > 0) {
     const current = queue.shift()
-    if (!current || current.steps >= unit.move) continue
+    if (!current || current.steps >= limit) continue
     for (const dir of DIRS) {
       const next = { x: current.x + dir.x, y: current.y + dir.y, steps: current.steps + 1 }
       if (!inBounds(next.x, next.y)) continue
       const key = cellKey(next.x, next.y)
       if (blocked.has(key) || out.has(key)) continue
+      const ground = cellTerrain(state, next.x, next.y)
+      if (ground && terrainBlocks(ground.kind)) continue
       out.set(key, next.steps)
       queue.push(next)
     }
@@ -279,13 +380,97 @@ export function activeUnitId(state: BoardState): string | null {
   return pending ? pending.id : null
 }
 
-function checkOver(state: BoardState): BoardState {
+/** WP-40：勝敗判定（純函數，供 checkOver 與單測共用）。 */
+export function outcomeOf(state: BoardState): Side | null {
   const attackers = alive(state.units, "attacker").length
   const defenders = alive(state.units, "defender").length
-  if (attackers === 0 && defenders === 0) return { ...state, over: "defender" }
-  if (attackers === 0) return { ...state, over: "defender" }
-  if (defenders === 0) return { ...state, over: "attacker" }
-  return state
+  if (attackers === 0) return "defender"
+  const rule = stageRule(state)
+  // WP-40 ③：斬首主將——敵主將倒下即勝，不必清光雜兵。
+  if (rule?.victory.kind === "decapitate" && state.bossId) {
+    const boss = state.units.find((unit) => unit.id === state.bossId)
+    if (boss && boss.hp <= 0) return "attacker"
+  }
+  if (defenders === 0) return "attacker"
+  // WP-40 ③：堅守 N 回合——撐過敵軍攻勢即勝。
+  if (rule?.victory.kind === "hold" && state.turn > (rule.victory.rounds ?? 6)) return "attacker"
+  // WP-40 ②：破釜沉舟——逾限未破城即判敗。
+  if (rule?.affix.effect === "turnLimit" && state.turn > (rule.affix.value ?? 12)) return "defender"
+  return null
+}
+
+function checkOver(state: BoardState): BoardState {
+  const over = outcomeOf(state)
+  return over ? { ...state, over } : state
+}
+
+/** WP-40 ①：火油陣——停駐該格者每回合結算時損失 8% 兵力。 */
+function burnOil(state: BoardState): BoardState {
+  if (!state.stageId) return state
+  const hits = state.units.filter((unit) => unit.hp > 0 && cellTerrain(state, unit.x, unit.y)?.kind === "oil")
+  if (hits.length === 0) return state
+  const units = state.units.map((unit) => {
+    if (!hits.includes(unit)) return unit
+    const damage = Math.max(1, Math.round(unit.maxHp * 0.08))
+    const hp = Math.max(0, unit.hp - damage)
+    return { ...unit, hp, count: hp === 0 ? 0 : unit.count }
+  })
+  const log: BoardLog[] = hits.map((unit) => ({
+    turn: state.turn,
+    side: unit.side,
+    unitId: "-",
+    kind: "skill",
+    skillId: "火油陣",
+    targetId: unit.id,
+    damage: Math.max(1, Math.round(unit.maxHp * 0.08)),
+  }))
+  return { ...state, units, log: [...state.log, ...log] }
+}
+
+/** WP-40 ②：狹道伏兵——第 2 回合敵側翼增援一小隊刀兵。 */
+function spawnAmbush(state: BoardState): BoardState {
+  const rule = stageRule(state)
+  if (rule?.affix.effect !== "ambush" || state.ambushSpawned || state.turn < 2) return state
+  const template = state.units.find((unit) => unit.side === "defender" && unit.hp > 0)
+  if (!template) return { ...state, ambushSpawned: true }
+  const occupied = new Set(state.units.filter((unit) => unit.hp > 0).map((unit) => cellKey(unit.x, unit.y)))
+  const spot = [
+    { x: 10, y: 7 },
+    { x: 9, y: 7 },
+    { x: 10, y: 0 },
+    { x: 9, y: 0 },
+  ].find((cell) => !occupied.has(cellKey(cell.x, cell.y)))
+  if (!spot) return { ...state, ambushSpawned: true }
+  const per = Math.max(1, Math.round(template.maxHp / Math.max(1, template.count)))
+  const count = 20
+  const reinforcement: BoardUnit = {
+    ...template,
+    id: `${template.id}-ambush`,
+    type: "blade",
+    x: spot.x,
+    y: spot.y,
+    count,
+    hp: count * per,
+    maxHp: count * per,
+    index: state.units.length,
+    skills: [],
+    cd: {},
+    general: null,
+    generalAtk: 0,
+    generalDef: 0,
+    confused: undefined,
+    defBuff: undefined,
+    defDebuff: undefined,
+  }
+  return {
+    ...state,
+    units: [...state.units, reinforcement],
+    ambushSpawned: true,
+    log: [
+      ...state.log,
+      { turn: state.turn, side: "defender", unitId: reinforcement.id, kind: "auto" },
+    ],
+  }
 }
 
 /** 一方全部行動完 → 換邊；兩邊都完 → 新回合（士氣／增益在 tickTurn 結算）。 */
@@ -311,7 +496,7 @@ function advance(state: BoardState): BoardState {
     }
     return next
   })
-  return { ...state, units: cooled, side: "attacker", acted: [], turn: state.turn + 1 }
+  return burnOil(spawnAmbush({ ...state, units: cooled, side: "attacker", acted: [], turn: state.turn + 1 }))
 }
 
 /**
@@ -349,8 +534,8 @@ function defenseNow(unit: BoardUnit): number {
   return def
 }
 
-function snapshotOf(unit: BoardUnit) {
-  return { id: unit.type, atk: unit.atk, def: defenseNow(unit), spd: unit.spd, range: unit.range, hp: unit.hp, side: unit.side }
+function snapshotOf(state: BoardState, unit: BoardUnit) {
+  return { id: unit.type, atk: unit.atk, def: defenseNow(unit), spd: unit.spd, range: effectiveRange(state, unit), hp: unit.hp, side: unit.side }
 }
 
 /**
@@ -376,17 +561,19 @@ export function critRoll(state: BoardState, attacker: BoardUnit, defender: Board
  * - 計策（火攻／連環）：智力 × 倍率 × 人數 ×0.35，唔食兵種克制，食墨家謀略 +10%。
  */
 function hitDamage(state: BoardState, attacker: BoardUnit, defender: BoardUnit, coef: number, magic: boolean): number {
+  const guard = takenMul(state, defender) * shieldMul(state, defender)
   if (magic) {
     const int = attacker.general?.int ?? 10
-    return Math.max(1, Math.round(int * coef * Math.max(1, attacker.count) * 0.35 * (attacker.skillBoost ?? 1)))
+    const raw = Math.max(1, Math.round(int * coef * Math.max(1, attacker.count) * 0.35 * (attacker.skillBoost ?? 1)))
+    return Math.max(1, Math.round(raw * guard))
   }
-  const raw = boardDamage(snapshotOf(attacker), snapshotOf(defender), {
+  const raw = boardDamage(snapshotOf(state, attacker), snapshotOf(state, defender), {
     count: attacker.count,
     morale: moraleFor(state, attacker.side),
     attackerAtk: attacker.generalAtk,
     defenderDef: 0,
   })
-  let damage = Math.max(1, Math.round(raw * coef * (attacker.skillBoost ?? 1)))
+  let damage = Math.max(1, Math.round(raw * coef * (attacker.skillBoost ?? 1) * attackerMul(state, attacker) * guard))
   if (critRoll(state, attacker, defender)) damage = Math.round(damage * 1.5)
   return damage
 }
@@ -556,14 +743,14 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     const target = next.units.find((item) => item.id === command.targetId)
     if (!target || target.hp <= 0 || target.side === unit.side) return { state, ok: false, reason: "blocked" }
     const dist = manhattan(unit, target)
-    if (dist > unit.range) return { state, ok: false, reason: "out-of-range" }
+    if (dist > effectiveRange(next, unit)) return { state, ok: false, reason: "out-of-range" }
     const moving = next.units.find((item) => item.id === unit.id) ?? unit
     const striking = next.units.find((item) => item.id === target.id) ?? target
     // WP-36B：七兵種特性——學者穿甲（結算時物理防禦視為 0）、戟剋騎 +35%、騎兵衝鋒、盾擋遠程。
     const pierce = piercesDefense(unit.type)
-    const traitMul = atkTraitMultiplier(unit.type, target.type, dist) * takenTraitMultiplier(target.type, dist, unit.range)
+    const traitMul = atkTraitMultiplier(unit.type, target.type, dist) * takenTraitMultiplier(target.type, dist, effectiveRange(next, unit))
     let damage = boardDamage(
-      { id: unit.type, atk: unit.atk, def: unit.def, spd: unit.spd, range: unit.range, hp: unit.hp, side: unit.side },
+      { id: unit.type, atk: unit.atk, def: unit.def, spd: unit.spd, range: effectiveRange(next, unit), hp: unit.hp, side: unit.side },
       { id: target.type, atk: target.atk, def: pierce ? 0 : target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
       {
         count: unit.count,
@@ -573,6 +760,9 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
       },
     )
     if (traitMul !== 1) damage = Math.round(damage * traitMul)
+    // WP-40：地形／詞綴——高地遠程 +15%、火牛奇陣每 3 回合 +20%、密林受擊 -20%、王師護盾 -30%。
+    const groundMul = attackerMul(next, unit) * takenMul(next, target) * shieldMul(next, target)
+    if (groundMul !== 1) damage = Math.max(1, Math.round(damage * groundMul))
     // WP-21：寶塔光環暴擊（×1.5，寫入 damageLog 供戰報標示）。
     const crit = critRoll(next, moving, striking)
     if (crit) damage = Math.round(damage * 1.5)

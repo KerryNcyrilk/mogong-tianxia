@@ -412,7 +412,7 @@ export function ExpeditionView({
             alignItems: "stretch",
           }}
         >
-          <ExpeditionBoard squads={built.squads} onFinish={finish} field={FIELD_OF_STAGE[stage.id] ?? "yecun"} />
+          <ExpeditionBoard squads={built.squads} onFinish={finish} field={FIELD_OF_STAGE[stage.id] ?? "yecun"} stageId={stage.id} />
         </div>
         </>
       )}

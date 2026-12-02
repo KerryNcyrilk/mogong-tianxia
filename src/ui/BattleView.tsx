@@ -15,6 +15,7 @@ import {
   type BoardUnit,
 } from "../combat/board.ts"
 import { cellKey } from "../combat/grid.ts"
+import { modifierOf, victoryLine } from "../config/stageModifiers.ts"
 import { autoStepMs, foeStepMs } from "../combat/pacing.ts"
 import { UNIT_LABEL } from "../combat/initiative.ts"
 import { formatDamage, formatEvent, formatWinner, squadName } from "../sandbox/format.ts"
@@ -193,8 +194,8 @@ function BattleCoach({ open, onClose }: { open: boolean; onClose: () => void }) 
 }
 
 /** B2 手動棋盤：一格一步移動／攻擊／待機，另有託管切換。B7 出征時由外部傳入 Squad[] 與結算回呼。 */
-function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly Squad[]; onFinish?: (board: BoardState) => void; field?: FieldId } = {}) {
-  const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads) : boardWithGeneral()))
+function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: readonly Squad[]; onFinish?: (board: BoardState) => void; field?: FieldId; stageId?: string } = {}) {
+  const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads, stageId) : boardWithGeneral()))
   const [selected, setSelected] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
   const [coach, setCoach] = useState(false)
@@ -543,6 +544,8 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
   const aliveFoe = board.units.filter((unit) => unit.side === "defender" && unit.hp > 0).length
   const allyTurn = board.side === "attacker" && !board.auto && !board.over
   const barOpen = Boolean(mine) && allyTurn
+  // WP-40 ③：本關勝敗條件與地形，戰場頂部常駐顯示，唔靠玩家記。
+  const stageRule = stageId ? modifierOf(stageId) : null
 
   return (
     <div data-ui-id="battle_fullscreen" style={{ position: "relative", width: "100%", height: "100%", minHeight: 0 }}>
@@ -573,11 +576,39 @@ function ManualBoard({ squads, onFinish, field = "yecun" }: { squads?: readonly 
                 field={field}
                 acting={acting}
                 vfx={vfx}
+                terrain={stageRule?.terrain}
               />
             </CanvasBoundary>
           </Board3D>
         </div>
       </div>
+
+      {stageRule ? (
+        <div
+          data-ui-id="battle_objective"
+          style={{
+            position: "absolute",
+            left: 10,
+            top: 10,
+            zIndex: 30,
+            maxWidth: 360,
+            padding: "6px 10px",
+            background: "#1A120C",
+            boxShadow: "inset 0 0 0 1px #6E8B4F, inset 0 0 0 2px #1A120C",
+            color: "#E8DCC0",
+            fontFamily: "serif",
+            fontSize: 12,
+            lineHeight: 1.6,
+          }}
+        >
+          <p data-ui-id="battle_objective_victory" style={{ margin: 0, color: "#C9A227" }}>
+            勝敗條件：{victoryLine(stageRule.victory)}
+          </p>
+          <p data-ui-id="battle_objective_affix" style={{ margin: "2px 0 0", color: stageRule.affix.effect === "none" ? "#9C8F78" : "#E8DCC0" }}>
+            {stageRule.affix.label}——{stageRule.affix.note}
+          </p>
+        </div>
+      ) : null}
 
       {/* 右上工具列：託管／待機／教學／撤退 */}
       <div
@@ -908,8 +939,19 @@ function ToolButton({
 }
 
 /** B7：出征用棋盤，戰畢回呼把棋盤交給結算。 */
-export function ExpeditionBoard({ squads, onFinish, field }: { squads: readonly Squad[]; onFinish: (board: BoardState) => void; field?: FieldId }) {
-  return <ManualBoard squads={squads} onFinish={onFinish} field={field} />
+export function ExpeditionBoard({
+  squads,
+  onFinish,
+  field,
+  stageId,
+}: {
+  squads: readonly Squad[]
+  onFinish: (board: BoardState) => void
+  field?: FieldId
+  /** WP-40：帶關卡 id 即套用該關地形／詞綴／勝利條件。 */
+  stageId?: string
+}) {
+  return <ManualBoard squads={squads} onFinish={onFinish} field={field} stageId={stageId} />
 }
 
 export function BattleView() {
