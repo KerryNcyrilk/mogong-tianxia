@@ -21,6 +21,7 @@ import { UNIT_LABEL } from "../combat/initiative.ts"
 import { formatDamage, formatEvent, formatWinner, squadName } from "../sandbox/format.ts"
 import { createScenario } from "../sandbox/scenario.ts"
 import type { Squad } from "../combat/types.ts"
+import { decalFor, pushDecal, type Decal } from "../vfx/decals.ts"
 import { GENERAL_CONFIG } from "../general/config.ts"
 import { makeGeneral, statsOf } from "../general/engine.ts"
 import { BattleCanvas } from "./BattleCanvas.tsx"
@@ -487,11 +488,35 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
         return unit ? { x: unit.x, y: unit.y } : null
       },
       isAlly: (unitId) => board.units.find((item) => item.id === unitId)?.side === "attacker",
+      typeOf: (unitId) => board.units.find((item) => item.id === unitId)?.type ?? null,
     })
     seenLogRef.current = result.seenLength
     vfxIdRef.current = result.nextId
     if (result.events.length === 0) return
     setVfx((previous) => [...pruneVfx(previous, now), ...result.events])
+  }, [board])
+
+  // WP-41A：由戰報派生地面痕跡（焦黑／裂紋／插箭），3 回合逐回合淡出。
+  const decals = useMemo(() => {
+    let list: Decal[] = []
+    let nextId = 1
+    for (const entry of board.log) {
+      if (entry.kind !== "attack" && entry.kind !== "skill") continue
+      if (!entry.targetId) continue
+      const target = board.units.find((item) => item.id === entry.targetId)
+      if (!target) continue
+      const kind = decalFor({
+        kind: entry.kind,
+        skillId: entry.skillId,
+        damage: entry.damage,
+        byType: board.units.find((item) => item.id === entry.unitId)?.type,
+        maxHp: target.maxHp,
+      })
+      if (!kind) continue
+      list = pushDecal(list, { id: nextId, kind, cell: { x: target.x, y: target.y }, bornTurn: entry.turn }, board.turn)
+      nextId += 1
+    }
+    return list
   }, [board])
 
   // WP-26B-GAME-FEEL 2：棋盤容器 Screen Shake（普攻 ±3px／暴擊 ±6px，260ms 衰減）。
@@ -577,6 +602,8 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
                 acting={acting}
                 vfx={vfx}
                 terrain={stageRule?.terrain}
+                decals={decals}
+                turn={board.turn}
               />
             </CanvasBoundary>
           </Board3D>

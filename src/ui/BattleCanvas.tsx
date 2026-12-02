@@ -5,10 +5,15 @@ import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprit
 import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS, cellKey } from "../combat/grid.ts"
 import { TERRAIN, type TerrainCell } from "../config/stageModifiers.ts"
+import { vfxOn } from "../config/vfxFlags.ts"
+import { ATTACK_TIMING, ATTACK_TOTAL_MS, attackPose, gaitPose, idleBreath } from "../vfx/motion.ts"
+import { PROJECTILE_BY_TYPE, arcPoint, arrayPose, cubicPoint, inkDrops, quakeRings, shockRadius, slashCurve } from "../vfx/projectile.ts"
+import { TIER_STYLE } from "../vfx/damageTier.ts"
+import { decalAlpha, type Decal } from "../vfx/decals.ts"
+import { flagAlive, flagPose } from "../vfx/flag.ts"
 import type { Squad } from "../combat/types.ts"
 import { formatDamage } from "../sandbox/format.ts"
 import {
-  VFX_HEX,
   VFX_TIMING,
   easeOutCubic,
   flashAlpha,
@@ -53,6 +58,10 @@ interface BattleCanvasProps {
   vfx?: readonly VfxEvent[]
   /** WP-40：本關特色地形格（高地／箭樓／拒馬／河道／密林／火油陣）。 */
   terrain?: readonly TerrainCell[]
+  /** WP-41A：地面痕跡（焦黑／裂紋／插箭），由戰報派生、3 回合漸隱。 */
+  decals?: readonly Decal[]
+  /** WP-41A：當前回合（痕跡淡出用）。 */
+  turn?: number
 }
 
 export function BattleCanvas({
@@ -68,6 +77,8 @@ export function BattleCanvas({
   acting,
   vfx,
   terrain,
+  decals,
+  turn = 1,
 }: BattleCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const appRef = useRef<Application | null>(null)
@@ -85,6 +96,12 @@ export function BattleCanvas({
   const fxLayerRef = useRef<Container | null>(null)
   const fxNodesRef = useRef<Map<number, Text>>(new Map())
   const flashRef = useRef<Graphics | null>(null)
+  // WP-41A：殘影／腳底影／出手起始時間／陣亡旗。
+  const ghostsRef = useRef<Map<string, Sprite[]>>(new Map())
+  const shadowsRef = useRef<Map<string, Graphics>>(new Map())
+  const actingStartRef = useRef<Map<string, number>>(new Map())
+  const deathsRef = useRef<Map<string, { cell: { x: number; y: number }; bornMs: number; side: string }>>(new Map())
+  const prevAliveRef = useRef<Set<string>>(new Set())
   vfxRef.current = vfx ?? EMPTY_VFX
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -158,8 +175,39 @@ export function BattleCanvas({
     if (!ready) return
     const app = appRef.current
     if (!app) return
-    layersRef.current = paint(app, texturesRef.current, squads, highlightId, moveCells, attackCells, field, acting, terrain)
-  }, [ready, squads, highlightId, moveCells, attackCells, field, acting, terrain])
+    ghostsRef.current.clear()
+    shadowsRef.current.clear()
+    layersRef.current = paint(
+      app,
+      texturesRef.current,
+      squads,
+      highlightId,
+      moveCells,
+      attackCells,
+      field,
+      acting,
+      terrain,
+      decals,
+      turn,
+      ghostsRef.current,
+      shadowsRef.current,
+    )
+  }, [ready, squads, highlightId, moveCells, attackCells, field, acting, terrain, decals, turn])
+
+  // WP-41A：記低邊支部隊幾時陣亡，旗幟倒下＋化煙用（純視覺，唔影響戰報）。
+  useEffect(() => {
+    const alive = new Set((squads ?? []).filter((squad) => isAlive(squad)).map((squad) => squad.id))
+    const previous = prevAliveRef.current
+    if (previous.size > 0) {
+      for (const id of previous) {
+        if (alive.has(id)) continue
+        const gone = (squads ?? []).find((squad) => squad.id === id)
+        if (!gone) continue
+        deathsRef.current.set(id, { cell: { x: gone.x, y: gone.y }, bornMs: performance.now(), side: gone.side })
+      }
+    }
+    prevAliveRef.current = alive
+  }, [squads])
 
   /**
    * WP-26B ticker：每幀只做「震動位移 → 閃光圓環 → 飄字節點」三件事。
@@ -201,14 +249,62 @@ export function BattleCanvas({
         const base = units.find((unit) => unit.id === id)
         const pivotX = base ? PAD + base.x * CELL + CELL / 2 : 0
         const pivotY = base ? PAD + (base.y + 1) * CELL + 4 : 0
-        // 以單位腳底為支點縮放，避免壓扁時整支向棋盤左上飛。
-        // 出擊（acting）拉長、受擊壓扁，兩者相乘。
-        if (actingRef.current?.has(id)) {
+        // 以單位腳底為支點縮放／旋轉，避免壓扁或前傾時整支向棋盤左上飛。
+        let rotation = 0
+        if (vfxOn("battleMotionVfx")) {
+          const started = actingStartRef.current.get(id)
+          const attacking = actingRef.current?.has(id) && started != null && now - started < ATTACK_TOTAL_MS
+          if (attacking && started != null) {
+            // WP-41A ①：前搖 → 猛撲（殘影）→ 頓幀 → 緩動回位。
+            const direction = base?.side === "defender" ? -1 : 1
+            const pose = attackPose(now - started, direction)
+            dx += pose.advanceX
+            rotation = (pose.tiltDeg * Math.PI) / 180
+            sx *= pose.scaleX
+            sy *= pose.scaleY
+            const ghosts = ghostsRef.current.get(id)
+            if (ghosts) {
+              ghosts.forEach((ghost, index) => {
+                const on = pose.ghostCount > index && pose.ghostAlpha > 0
+                ghost.visible = on
+                if (!on) return
+                ghost.alpha = pose.ghostAlpha * (1 - index * 0.3)
+                ghost.position.set(pivotX - direction * (index + 1) * 9, pivotY)
+              })
+            }
+            const shadow = shadowsRef.current.get(id)
+            if (shadow) shadow.alpha = 0.3
+          } else {
+            // 待機微呼吸：scaleY 0.985↔1.015。
+            sy *= idleBreath(id, now)
+            const ghosts = ghostsRef.current.get(id)
+            if (ghosts) for (const ghost of ghosts) ghost.visible = false
+          }
+          // 逐格踏步：移動軌跡仍在播放時，按步態彈跳；騎兵煙塵最長、盾兵最重。
+          const trail = base
+            ? events.find(
+                (event) =>
+                  event.kind === "move" &&
+                  event.cell.x === base.x &&
+                  event.cell.y === base.y &&
+                  now - event.bornMs < event.lifeMs,
+              )
+            : undefined
+          if (trail && base) {
+            const gait = gaitPose(id, now, base.type, 1)
+            dy += gait.bounceY
+            rotation += (gait.tiltDeg * Math.PI) / 180 / 3
+            const shadow = shadowsRef.current.get(id)
+            if (shadow) shadow.alpha = gait.shadowAlpha / 0.45
+          }
+        } else if (actingRef.current?.has(id)) {
           sx *= 0.96
           sy *= 1.06
         }
+        layer.pivot.set(pivotX, pivotY)
         layer.position.set(dx + pivotX * (1 - sx), dy + pivotY * (1 - sy))
         layer.scale.set(sx, sy)
+        layer.rotation = rotation
       }
 
       // HOTFIX-RANGE-CLEAR：範圍層呼吸，令「邊行得、邊打得到」一眼分得出。
@@ -273,6 +369,103 @@ export function BattleCanvas({
         flash.circle(px, feet - CELL * 0.62, CELL * 0.5).fill({ color: 0xf6efe2, alpha: alpha * 0.55 })
       }
 
+      // WP-41A ②：七兵種專屬彈道／貝茲水墨刀光／衝擊波／八卦金陣／3×3 震波。
+      if (flash && vfxOn("battleProjectileVfx")) {
+        for (const event of events) {
+          if (!event.byType || !event.fromCell) continue
+          const style = PROJECTILE_BY_TYPE[event.byType]
+          const age = now - event.bornMs
+          if (age < 0 || age > style.ms + 160) continue
+          const k = Math.min(1, age / style.ms)
+          const fx0 = PAD + event.fromCell.x * CELL + CELL / 2
+          const fy0 = PAD + (event.fromCell.y + 1) * CELL - CELL * 0.5
+          const tx = PAD + event.cell.x * CELL + CELL / 2
+          const ty = PAD + (event.cell.y + 1) * CELL - CELL * 0.5
+          const fade = 1 - Math.max(0, (age - style.ms) / 160)
+          if (style.kind === "arrowRain") {
+            // 拋物線火箭雨：尾焰弧線＋插箭殘影。
+            for (let step = 0; step <= 10; step += 1) {
+              const t0 = (step / 10) * k
+              const t1 = Math.min(k, ((step + 1) / 10) * k + 0.001)
+              const a = arcPoint({ x: fx0, y: fy0 }, { x: tx, y: ty }, t0, style.arc * CELL)
+              const b = arcPoint({ x: fx0, y: fy0 }, { x: tx, y: ty }, t1, style.arc * CELL)
+              flash.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 2.4, color: style.accent, alpha: 0.7 * fade })
+            }
+            const head = arcPoint({ x: fx0, y: fy0 }, { x: tx, y: ty }, k, style.arc * CELL)
+            flash.circle(head.x, head.y, 3.2).fill({ color: style.color, alpha: fade })
+            if (k >= 1) {
+              flash.moveTo(tx - 6, ty + 8).lineTo(tx, ty - 6).stroke({ width: 2, color: style.color, alpha: 0.7 * fade })
+            }
+          } else if (style.kind === "slash") {
+            // 刀／戟：金／赤貝茲刀光絲帶＋墨滴飛濺。
+            const curve = slashCurve({ x: fx0, y: fy0 }, { x: tx, y: ty })
+            const heads = Math.max(2, Math.round(k * 14))
+            let prev = cubicPoint(curve, 0)
+            for (let step = 1; step <= heads; step += 1) {
+              const point = cubicPoint(curve, (step / 14) * 1)
+              flash.moveTo(prev.x, prev.y).lineTo(point.x, point.y).stroke({ width: 5, color: style.color, alpha: 0.85 * fade })
+              flash.moveTo(prev.x, prev.y + 3).lineTo(point.x, point.y + 3).stroke({ width: 2, color: style.accent, alpha: 0.45 * fade })
+              prev = point
+            }
+            for (const drop of inkDrops(event.id, 4)) {
+              flash
+                .circle(tx + drop.dx * CELL, ty + drop.dy * CELL, drop.r)
+                .fill({ color: style.accent, alpha: 0.7 * fade })
+            }
+          } else if (style.kind === "shockwave") {
+            const radius = shockRadius(k, 1.1) * CELL
+            flash.circle(tx, ty + CELL * 0.28, radius).stroke({ width: 3, color: style.color, alpha: 0.75 * fade })
+            flash.ellipse(tx, ty + CELL * 0.28, radius * 1.2, radius * 0.4).stroke({ width: 2, color: style.accent, alpha: 0.4 * fade })
+          } else if (style.kind === "array") {
+            const pose = arrayPose(k)
+            flash.circle(tx, ty + CELL * 0.2, pose.radius * CELL * 0.6).stroke({ width: 2.4, color: style.color, alpha: 0.8 * fade })
+            for (let spoke = 0; spoke < 8; spoke += 1) {
+              const angle = pose.rotation + (spoke / 8) * Math.PI * 2
+              const radius = pose.radius * CELL * 0.6
+              flash
+                .moveTo(tx + Math.cos(angle) * radius * 0.4, ty + CELL * 0.2 + Math.sin(angle) * radius * 0.4)
+                .lineTo(tx + Math.cos(angle) * radius, ty + CELL * 0.2 + Math.sin(angle) * radius)
+                .stroke({ width: 1.6, color: style.accent, alpha: 0.7 * fade })
+            }
+          } else if (style.kind === "quake") {
+            for (const ring of quakeRings(k)) {
+              if (ring.alpha <= 0) continue
+              flash.circle(tx, ty + CELL * 0.3, ring.radius * CELL).stroke({ width: 3, color: style.color, alpha: ring.alpha * fade })
+            }
+          } else {
+            flash.circle(tx, ty + CELL * 0.2, (6 + k * 14) * 1.2).stroke({ width: 3, color: style.color, alpha: 0.7 * fade })
+          }
+        }
+      }
+
+      // WP-41A ②：全滅折旗——旗桿倒下 620ms，接 760ms 化煙。
+      if (flash && vfxOn("battleMotionVfx")) {
+        for (const [id, death] of deathsRef.current) {
+          const elapsed = now - death.bornMs
+          if (!flagAlive(elapsed)) {
+            deathsRef.current.delete(id)
+            continue
+          }
+          const pose = flagPose(elapsed, death.side === "defender" ? 1 : -1)
+          const px = PAD + death.cell.x * CELL + CELL / 2
+          const feet = PAD + (death.cell.y + 1) * CELL
+          const top = { x: px + Math.sin((pose.angleDeg * Math.PI) / 180) * 34, y: feet - Math.cos((pose.angleDeg * Math.PI) / 180) * 34 }
+          flash.moveTo(px, feet).lineTo(top.x, top.y).stroke({ width: 2, color: 0x9c8f78, alpha: pose.alpha })
+          flash
+            .moveTo(top.x, top.y)
+            .lineTo(top.x + 14, top.y + 6)
+            .lineTo(top.x, top.y + 13)
+            .fill({ color: death.side === "defender" ? 0x1b1712 : 0xa5342a, alpha: pose.alpha })
+          if (pose.smokeAlpha > 0) {
+            for (let puff = 0; puff < 4; puff += 1) {
+              flash
+                .circle(px + (puff - 1.5) * 6, feet - 10 - puff * 6, pose.smokeRadius * CELL * (0.5 + puff * 0.1))
+                .fill({ color: 0x6b625a, alpha: pose.smokeAlpha * 0.35 })
+            }
+          }
+        }
+      }
+
       // 4) 飄字：建立一次、逐幀更新位置／縮放／透明度，結束即 destroy。
       const live = new Set<number>()
       for (const event of events) {
@@ -280,22 +473,25 @@ export function BattleCanvas({
         live.add(event.id)
         let node = fxNodesRef.current.get(event.id)
         if (!node) {
-          const crit = event.kind === "crit"
+          // WP-41A：普通白字／克制金字／會心一擊巨型紅金／治療翠綠。
+          const tier = event.tier ?? (event.kind === "crit" ? "crit" : "normal")
+          const tierStyle = TIER_STYLE[tier]
           node = new Text({
             text: event.text,
             style: {
-              fill: VFX_HEX[event.color],
-              fontSize: crit ? 16 : 13,
-              fontWeight: crit ? "700" : "500",
+              fill: tierStyle.fill,
+              fontSize: tierStyle.fontSize,
+              fontWeight: tier === "crit" ? "700" : "500",
               fontFamily: "WenQuanYi Micro Hei, sans-serif",
-              stroke: { color: 0x1b1712, width: 3 },
+              stroke: { color: tierStyle.stroke, width: 3 },
             },
           })
           node.anchor.set(0.5, 1)
           fx.addChild(node)
           fxNodesRef.current.set(event.id, node)
         }
-        const px = PAD + event.cell.x * CELL + CELL / 2
+        const jitter = TIER_STYLE[event.tier ?? "normal"].jitter
+        const px = PAD + event.cell.x * CELL + CELL / 2 + (jitter > 0 ? Math.sin(now / 42) * jitter : 0)
         const baseY = PAD + event.cell.y * CELL + 8
         node.position.set(px, baseY + floatY(event, now))
         node.scale.set(popScale(event, now))
@@ -324,6 +520,14 @@ export function BattleCanvas({
    * 點擊會落錯格（玩家體感＝「點極都唔郁」）。改為在畫布上鋪一層 12×8 的
    * HTML 格層，命中交給瀏覽器處理 transform，逐格準確。
    */
+  // WP-41A：記錄每支部隊「幾時開始出手」，三段攻擊姿態由起始時間推算。
+  useEffect(() => {
+    const now = performance.now()
+    const current = acting ?? new Set<string>()
+    for (const id of current) if (!actingStartRef.current.has(id)) actingStartRef.current.set(id, now)
+    for (const id of [...actingStartRef.current.keys()]) if (!current.has(id)) actingStartRef.current.delete(id)
+  }, [acting])
+
   const squadsRef = useRef(squads)
   squadsRef.current = squads
   const actingRef = useRef(acting)
@@ -417,6 +621,10 @@ function paint(
   field: FieldId = "yecun",
   acting?: ReadonlySet<string>,
   terrainCells?: readonly TerrainCell[],
+  decalList?: readonly Decal[],
+  turnNo = 1,
+  ghostsOut?: Map<string, Sprite[]>,
+  shadowsOut?: Map<string, Graphics>,
 ): Map<string, Container> {
   const stage = app.stage
   const layers = new Map<string, Container>()
@@ -491,6 +699,40 @@ function paint(
       tag.position.set(PAD + cell.x * CELL + 5, PAD + cell.y * CELL + 3)
       world.addChild(tag)
     }
+  }
+
+  // WP-41A：地面痕跡——火攻焦黑、重擊裂紋、箭雨插箭，3 回合逐回合淡出。
+  if (decalList && decalList.length > 0) {
+    const marks = new Graphics()
+    for (const decal of decalList) {
+      const alpha = decalAlpha(decal, turnNo)
+      if (alpha <= 0) continue
+      const x0 = PAD + decal.cell.x * CELL
+      const y0 = PAD + decal.cell.y * CELL
+      if (decal.kind === "scorch") {
+        marks.ellipse(x0 + CELL / 2, y0 + CELL * 0.66, CELL * 0.3, CELL * 0.16).fill({ color: 0x1b1712, alpha })
+        marks.ellipse(x0 + CELL * 0.42, y0 + CELL * 0.6, CELL * 0.1, CELL * 0.06).fill({ color: 0x6b625a, alpha: alpha * 0.8 })
+      } else if (decal.kind === "crack") {
+        marks
+          .moveTo(x0 + CELL * 0.25, y0 + CELL * 0.55)
+          .lineTo(x0 + CELL * 0.45, y0 + CELL * 0.7)
+          .lineTo(x0 + CELL * 0.52, y0 + CELL * 0.62)
+          .lineTo(x0 + CELL * 0.74, y0 + CELL * 0.78)
+          .stroke({ width: 2, color: 0x1b1712, alpha })
+      } else {
+        marks
+          .moveTo(x0 + CELL * 0.36, y0 + CELL * 0.72)
+          .lineTo(x0 + CELL * 0.58, y0 + CELL * 0.5)
+          .stroke({ width: 2, color: 0x6b625a, alpha })
+        marks
+          .moveTo(x0 + CELL * 0.58, y0 + CELL * 0.5)
+          .lineTo(x0 + CELL * 0.52, y0 + CELL * 0.44)
+          .moveTo(x0 + CELL * 0.58, y0 + CELL * 0.5)
+          .lineTo(x0 + CELL * 0.64, y0 + CELL * 0.44)
+          .stroke({ width: 1.6, color: 0x6b625a, alpha })
+      }
+    }
+    world.addChild(marks)
   }
 
   // HOTFIX-RANGE-CLEAR：可走範圍原本只鋪一張 0.92 的原地貌 overlay 貼圖，
@@ -585,15 +827,35 @@ function paint(
     const spriteTexture = textures.get(spriteEntry.key)
     const feetY = PAD + (squad.y + 1) * CELL + 4
     if (spriteTexture) {
+      const figHeight = CELL * 1.62
+      // WP-41A：腳底橢圓影（跳起變細變淡、落地變實），先於人物加入。
+      const shadow = new Graphics()
+      shadow.ellipse(cx, feetY - 3, CELL * 0.27, CELL * 0.085).fill({ color: 0x1b1712, alpha: 0.45 })
+      body.addChild(shadow)
+      shadowsOut?.set(squad.id, shadow)
+
       const fig = new Sprite(spriteTexture)
       fig.anchor.set(0.5, 1)
-      const figHeight = CELL * 1.62
       fig.height = figHeight
       fig.width = figHeight * (spriteEntry.width / spriteEntry.height)
       fig.position.set(cx, feetY)
       // 敵方精靈原圖朝右，秦軍在右側要朝左，水平翻轉。
       if (squad.side === "defender") fig.scale.x *= -1
       body.addChild(fig)
+      // WP-41A：三段攻擊的動態殘影（預設隱藏，由 ticker 按姿態開關）。
+      const ghosts: Sprite[] = []
+      for (let index = 0; index < ATTACK_TIMING.ghosts; index += 1) {
+        const ghost = new Sprite(spriteTexture)
+        ghost.anchor.set(0.5, 1)
+        ghost.height = figHeight
+        ghost.width = fig.width
+        ghost.position.set(cx, feetY)
+        if (squad.side === "defender") ghost.scale.x *= -1
+        ghost.visible = false
+        body.addChild(ghost)
+        ghosts.push(ghost)
+      }
+      ghostsOut?.set(squad.id, ghosts)
     } else {
       const unitTexture = textures.get(unitSlot.key)
       if (unitTexture) {

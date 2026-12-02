@@ -52,10 +52,10 @@ describe("WP-26B 事件隊列：四類事件與文字", () => {
     expect(event!.cell).toEqual(CELLS.f1)
   })
 
-  test("暴擊：金字、帶「暴擊」標記、life 與震動皆加長加大", () => {
+  test("暴擊：金字、帶「會心一擊」印章（WP-41A 改版）、life 與震動皆加長加大", () => {
     const event = eventFromLog(critLog, options)!
     expect(event.kind).toBe("crit")
-    expect(event.text).toBe("暴擊 -4567")
+    expect(event.text).toBe("會心一擊 -4567")
     expect(event.color).toBe("gold")
     expect(event.lifeMs).toBe(VFX_TIMING.critLifeMs)
     expect(event.shakeMs).toBe(VFX_TIMING.critShakeMs)
