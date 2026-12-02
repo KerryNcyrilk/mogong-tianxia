@@ -83,33 +83,23 @@ describe("WP-37B-2 四將聲望門檻 200／800／2000", () => {
   })
 })
 
-describe("WP-37B-3 七兵種建築解鎖", () => {
-  it("規格：刀 1／戟 2／弓 3／盾 4／騎 5＋馬廄 3／學 6＋書院 3／獸 10＋工坊 6", () => {
-    expect(UNIT_UNLOCK.blade).toEqual({ barrack: 1 })
-    expect(UNIT_UNLOCK.halberd).toEqual({ barrack: 2 })
-    expect(UNIT_UNLOCK.bow).toEqual({ barrack: 3 })
-    expect(UNIT_UNLOCK.shield).toEqual({ barrack: 4 })
-    expect(UNIT_UNLOCK.cavalry).toEqual({ barrack: 5, stable: 3 })
-    expect(UNIT_UNLOCK.scholar).toEqual({ barrack: 6, academy: 3 })
-    expect(UNIT_UNLOCK.beast).toEqual({ barrack: 10, workshop: 6 })
+describe("WP-37B-3 七兵種解鎖（2026-12-02 改為全開）", () => {
+  it("規格：七兵種全部只需徵兵營 Lv.1，不再有建築鎖", () => {
+    const units = ["blade", "halberd", "bow", "shield", "cavalry", "scholar", "beast"]
+    for (const unit of units) expect(UNIT_UNLOCK[unit]).toEqual({ barrack: 1 })
   })
 
-  it("開局只開刀兵，其餘按建築逐級解鎖", () => {
+  it("開局（各建築 Lv.1）七兵種全部可徵", () => {
     const base = { barrack: 1, stable: 1, academy: 1, workshop: 1 }
-    expect(unitUnlockState("blade", base).unlocked).toBe(true)
-    expect(unitUnlockState("halberd", base).unlocked).toBe(false)
-    expect(unitUnlockState("halberd", { ...base, barrack: 2 }).unlocked).toBe(true)
-    const cavalry = unitUnlockState("cavalry", { ...base, barrack: 5 })
-    expect(cavalry.unlocked).toBe(false)
-    expect(cavalry.text).toContain("馬廄 Lv.3")
-    expect(unitUnlockState("cavalry", { ...base, barrack: 5, stable: 3 }).unlocked).toBe(true)
-    const beast = unitUnlockState("beast", { ...base, barrack: 10 })
-    expect(beast.unlocked).toBe(false)
-    expect(beast.text).toContain("工坊 Lv.6")
-    expect(unitUnlockState("beast", { ...base, barrack: 10, workshop: 6 }).unlocked).toBe(true)
+    for (const unit of ["blade", "halberd", "bow", "shield", "cavalry", "scholar", "beast"]) {
+      const state = unitUnlockState(unit, base)
+      expect(state.unlocked).toBe(true)
+      expect(state.text).toBe("")
+      expect(state.needs).toEqual([])
+    }
   })
 
-  it("徵兵面板顯示鎖頭＋所需建築，未解鎖即禁用", () => {
+  it("徵兵面板仍讀解鎖狀態（保留鎖頭路徑，但實測永不觸發）", () => {
     expect(recruit).toContain("unitUnlockState")
     expect(recruit).toContain("recruit-unlock-")
     expect(recruit).toContain("鎖：")

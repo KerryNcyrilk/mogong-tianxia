@@ -109,6 +109,16 @@ export interface CityFrame {
 
 export const COMPACT_BREAKPOINT = 900
 
+/**
+ * 2026-12-02 實機：左 HUD 兵力帶頂線（720 座標）。
+ * 底欄高 `barH` 是螢幕像素，左欄內部用 720 座標 × `scale`，故頂線 = 720 − barH/scale，
+ * 夾在 360–640，保證「聊天欄幾高，兵力帶就由同一水平線開始」。
+ */
+export function troopBandTopOf(barH: number, scale: number): number {
+  const safeScale = Math.max(0.2, scale)
+  return Math.max(360, Math.min(640, Math.round(720 - barH / safeScale)))
+}
+
 export function cityFrame(vw: number, vh: number): CityFrame {
   const compact = vw < COMPACT_BREAKPOINT
   /**

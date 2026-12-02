@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 /** WP-26 第 0 項：進戰場 1 秒黑幕過場（淡黑 → 「整軍出征…」→ 淡入戰場）。 */
 export const CURTAIN_MS = 1000
@@ -32,6 +32,13 @@ export function curtainTotal(search: string): number {
  */
 export function InvasionCurtain({ stageName, totalMs, onDone }: { stageName: string; totalMs: number; onDone: () => void }) {
   const [elapsed, setElapsed] = useState(0)
+  /**
+   * P0（2026-12-02 實機）：主城 250ms 心跳會令父層重繪，`onDone` 每次都是新函數，
+   * 若寫進 effect 依賴就會不停 clearTimeout／重開，1000ms 永遠到不了 → 出征卡在黑幕。
+   * 改為 ref 承載回呼，effect 只依賴 `totalMs`。
+   */
+  const doneRef = useRef(onDone)
+  doneRef.current = onDone
 
   useEffect(() => {
     const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now()
@@ -41,13 +48,13 @@ export function InvasionCurtain({ stageName, totalMs, onDone }: { stageName: str
     }, 40)
     const done = window.setTimeout(() => {
       window.clearInterval(timer)
-      onDone()
+      doneRef.current()
     }, totalMs)
     return () => {
       window.clearInterval(timer)
       window.clearTimeout(done)
     }
-  }, [totalMs, onDone])
+  }, [totalMs])
 
   const phase = curtainPhaseAt(elapsed, totalMs)
   if (phase === "done") return null
@@ -69,8 +76,11 @@ export function InvasionCurtain({ stageName, totalMs, onDone }: { stageName: str
         // 用 opacity 過渡會撞 ui-check 白名單 → 改用分層底色深淺模擬淡入淡出
         backgroundColor: fade > 0.85 ? "#1A120C" : fade > 0.5 ? "#241A12" : "#3A2A1C",
         transition: "background-color 120ms linear",
-        pointerEvents: "none",
+        // 點一下可跳過黑幕（避免任何時鐘異常時卡住入不了戰場）。
+        pointerEvents: "auto",
+        cursor: "pointer",
       }}
+      onClick={() => doneRef.current()}
     >
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
         <span data-ui-id="battle_curtain_title" style={{ fontSize: 26, letterSpacing: "0.32em", color: "#C8A96B" }}>
