@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprites, combatSpriteSlots, fieldSprites, foeSprites, overlaySprites, type FieldId } from "../art/manifest.ts"
 import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS, cellKey } from "../combat/grid.ts"
+import { TERRAIN, type TerrainCell } from "../config/stageModifiers.ts"
 import type { Squad } from "../combat/types.ts"
 import { formatDamage } from "../sandbox/format.ts"
 import {
@@ -50,6 +51,8 @@ interface BattleCanvasProps {
   acting?: ReadonlySet<string>
   /** WP-26B：戰鬥視覺事件（受擊震動／傷害飄字／暴擊閃光），由 BattleView 產生。 */
   vfx?: readonly VfxEvent[]
+  /** WP-40：本關特色地形格（高地／箭樓／拒馬／河道／密林／火油陣）。 */
+  terrain?: readonly TerrainCell[]
 }
 
 export function BattleCanvas({
@@ -64,6 +67,7 @@ export function BattleCanvas({
   field = "yecun",
   acting,
   vfx,
+  terrain,
 }: BattleCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const appRef = useRef<Application | null>(null)
@@ -154,8 +158,8 @@ export function BattleCanvas({
     if (!ready) return
     const app = appRef.current
     if (!app) return
-    layersRef.current = paint(app, texturesRef.current, squads, highlightId, moveCells, attackCells, field, acting)
-  }, [ready, squads, highlightId, moveCells, attackCells, field, acting])
+    layersRef.current = paint(app, texturesRef.current, squads, highlightId, moveCells, attackCells, field, acting, terrain)
+  }, [ready, squads, highlightId, moveCells, attackCells, field, acting, terrain])
 
   /**
    * WP-26B ticker：每幀只做「震動位移 → 閃光圓環 → 飄字節點」三件事。
@@ -412,6 +416,7 @@ function paint(
   attackCells?: ReadonlySet<string>,
   field: FieldId = "yecun",
   acting?: ReadonlySet<string>,
+  terrainCells?: readonly TerrainCell[],
 ): Map<string, Container> {
   const stage = app.stage
   const layers = new Map<string, Container>()
@@ -465,6 +470,28 @@ function paint(
     grid.moveTo(PAD, py).lineTo(PAD + CELL * GRID_COLS, py).stroke({ width: 1, color: 0x1b1712, alpha: gridAlpha })
   }
   world.addChild(grid)
+
+  // WP-40：特色地形格——半透明底＋邊框＋左上角兩字縮寫，一眼識別又不遮部隊。
+  if (terrainCells && terrainCells.length > 0) {
+    const marks = new Graphics()
+    for (const cell of terrainCells) {
+      const info = TERRAIN[cell.kind]
+      const x0 = PAD + cell.x * CELL
+      const y0 = PAD + cell.y * CELL
+      marks.fill({ color: info.tint, alpha: 0.3 }).rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4)
+      marks.rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4).stroke({ width: 1.5, color: info.tint })
+    }
+    world.addChild(marks)
+    for (const cell of terrainCells) {
+      const info = TERRAIN[cell.kind]
+      const tag = new Text({
+        text: info.short,
+        style: { fill: 0x1B1712, fontSize: 12, fontWeight: "700", fontFamily: "WenQuanYi Micro Hei, sans-serif" },
+      })
+      tag.position.set(PAD + cell.x * CELL + 5, PAD + cell.y * CELL + 3)
+      world.addChild(tag)
+    }
+  }
 
   // HOTFIX-RANGE-CLEAR：可走範圍原本只鋪一張 0.92 的原地貌 overlay 貼圖，
   // 在深綠地貌上幾乎睇唔出（玩家體感＝「唔知兵可以行去邊」）。
