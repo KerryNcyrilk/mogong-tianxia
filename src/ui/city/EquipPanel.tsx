@@ -2,6 +2,7 @@ import { useState } from "react"
 import { STYLE } from "./tokens.ts"
 import { PanelHeader, panelBtn, panelPrimary } from "./PanelHeader.tsx"
 import { Portrait } from "./Portrait.tsx"
+import { SheenSweep } from "../../vfx/SheenSweep.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import type { SixStats } from "../../config/generals2009.ts"
 import { GEAR_SLOTS, SLOT_LABEL, gearBonusSum, gearOf, salvageOf, type GearSlot } from "../../config/equipment30.ts"
@@ -173,8 +174,9 @@ export function EquipPanel({
                 <div
                   key={item.uid}
                   data-ui-id={`equip_item_${item.uid}`}
-                  style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 7px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}
+                  style={{ position: "relative", display: "flex", alignItems: "center", gap: 6, padding: "5px 7px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}
                 >
+                  <SheenSweep tier={gear.tier} radius={2} />
                   <span style={{ fontSize: 11, color: STYLE.textMuted, minWidth: 28 }}>{SLOT_LABEL[gear.slot]}</span>
                   <span style={{ minWidth: 108, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {gear.name}

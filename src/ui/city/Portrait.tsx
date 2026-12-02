@@ -1,4 +1,5 @@
 import { portraitOf, tierFrameOf } from "../../art/portraits.ts"
+import { SheenSweep } from "../../vfx/SheenSweep.tsx"
 
 /**
  * WP-27B B3 頭像徽件：專屬／原型立繪 + 四階品階框。
@@ -30,6 +31,7 @@ export function Portrait({
         backgroundRepeat: "no-repeat",
       }}
     >
+      <SheenSweep tier={tier} radius={3} />
       <img
         src={portraitOf(id, system)}
         alt=""

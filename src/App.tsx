@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { BattleView } from "./ui/BattleView.tsx"
 import { CityScreen } from "./ui/city/CityScreen.tsx"
 import { DevConsoleGate } from "./ui/dev/DevConsole.tsx"
+import { JuiceLayer } from "./vfx/JuiceLayer.tsx"
 
 /**
  * 路由：GitHub Pages 部署在 `/mogong-tianxia/` 子路徑，SPA 沒有 `/battle` 實體檔，
@@ -19,6 +20,7 @@ export default function App() {
   return (
     <>
       <AppBody />
+      <JuiceLayer />
       <DevConsoleGate />
     </>
   )
