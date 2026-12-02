@@ -27,11 +27,20 @@ import { DevBadFilePanel, DevBoard3DPanel, DevSandboxPanel, DevSimPanel } from "
 import { FacilitiesView } from "./FacilitiesView.tsx"
 import { seedStartProfile } from "../../general/startProfile.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
+import {
+  VFX_FLAGS,
+  VFX_FLAG_LABEL,
+  getVfxFlags,
+  isAllVfxOn,
+  setAllVfx,
+  setVfxFlag,
+  subscribeVfxFlags,
+} from "../../config/vfxFlags.ts"
 
 const DevV2B = lazy(() => import("./DevV2B.tsx"))
 
 type V2BTab = "calibrator" | "world" | "qa" | "bundle"
-type Tab = "city" | "balance" | "sandbox" | "board3d" | "sim" | "badfile" | "facilities" | V2BTab
+type Tab = "city" | "balance" | "sandbox" | "board3d" | "sim" | "badfile" | "facilities" | "vfx" | V2BTab
 
 function isV2B(tab: Tab): tab is V2BTab {
   return tab === "calibrator" || tab === "world" || tab === "qa" || tab === "bundle"
@@ -120,6 +129,7 @@ function DevConsole({ onClose }: { onClose: () => void }) {
   const [collapsed, setCollapsed] = useState(false)
   const [drawFocus, setDrawFocus] = useState(false)
   const [note, setNote] = useState("")
+  const vfxLive = useSyncExternalStore(subscribeVfxFlags, getVfxFlags)
   const [fallback, setFallback] = useState("")
   useEffect(() => {
     const onDraw = (event: Event) => {
@@ -282,6 +292,9 @@ function DevConsole({ onClose }: { onClose: () => void }) {
         <button type="button" style={chip(tab === "badfile")} onClick={() => setTab("badfile")}>
           壞檔
         </button>
+        <button type="button" data-ui-id="dev_tab_vfx" style={chip(tab === "vfx")} onClick={() => setTab("vfx")}>
+          演出特效
+        </button>
         <button type="button" style={chip(tab === "calibrator")} onClick={() => setTab("calibrator")}>
           主城校準
         </button>
@@ -315,6 +328,37 @@ function DevConsole({ onClose }: { onClose: () => void }) {
       {tab === "sim" ? (
         <div style={{ padding: 12 }}>
           <DevSimPanel />
+        </div>
+      ) : null}
+      {tab === "vfx" ? (
+        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+          <p style={{ color: STYLE.textMuted, margin: 0 }}>
+            五個開關互相獨立；全關即回到原版渲染（零殘留）。設定即時生效並持久保存。
+          </p>
+          <button
+            type="button"
+            data-ui-id="vfx_master_toggle"
+            style={chip(!isAllVfxOn(vfxLive))}
+            onClick={() => {
+              setAllVfx(!isAllVfxOn(vfxLive))
+              setNote(isAllVfxOn(getVfxFlags()) ? "演出：華麗" : "演出：經典原版")
+            }}
+          >
+            {isAllVfxOn(vfxLive) ? "一鍵切換：經典原版（全關）" : "一鍵切換：華麗演出（全開）"}
+          </button>
+          {VFX_FLAGS.map((flag) => (
+            <label key={flag} data-ui-id={`vfx_flag_${flag}`} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="checkbox"
+                checked={vfxLive[flag] !== false}
+                onChange={(event) => {
+                  setVfxFlag(flag, event.target.checked)
+                }}
+              />
+              <span>{VFX_FLAG_LABEL[flag]}</span>
+              <span style={{ color: STYLE.textMuted }}>{flag}</span>
+            </label>
+          ))}
         </div>
       ) : null}
       {tab === "facilities" ? (
