@@ -22,6 +22,10 @@ import { formatDamage, formatEvent, formatWinner, squadName } from "../sandbox/f
 import { createScenario } from "../sandbox/scenario.ts"
 import type { Squad } from "../combat/types.ts"
 import { decalFor, pushDecal, type Decal } from "../vfx/decals.ts"
+import { cutinFor } from "../vfx/cinema.ts"
+import { CAMERA_TOTAL_MS } from "../vfx/camera.ts"
+import { vfxOn } from "../config/vfxFlags.ts"
+import { CutinOverlay, DrumSealOverlay } from "./battle/CinemaOverlay.tsx"
 import { GENERAL_CONFIG } from "../general/config.ts"
 import { makeGeneral, statsOf } from "../general/engine.ts"
 import { BattleCanvas } from "./BattleCanvas.tsx"
@@ -217,6 +221,10 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
   }
   // WP-22D：讓「剛出手」的部隊換攻擊姿態（300ms 後回待機）。
   const [acting, setActing] = useState<ReadonlySet<string>>(new Set())
+  // WP-41B：大招切屏與微運鏡（受 battleCinemaVfx 管控）。
+  const [cutin, setCutin] = useState<{ generalId: string; name: string; line: string; system: "brawler" | "strategist"; key: number } | null>(null)
+  const cutinKeyRef = useRef(0)
+  const [cameraHot, setCameraHot] = useState(false)
   const actingTimer = useRef<number | null>(null)
   const flashActing = (id: string) => {
     setActing(new Set([id]))
@@ -494,7 +502,25 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
     vfxIdRef.current = result.nextId
     if (result.events.length === 0) return
     setVfx((previous) => [...pruneVfx(previous, now), ...result.events])
+    if (!vfxOn("battleCinemaVfx")) return
+    // 暗金專屬技才切屏；同一批事件只播一次。
+    const skillEvent = result.events.find((event) => event.kind === "skill" && cutinFor(event.skillId))
+    const info = skillEvent ? cutinFor(skillEvent.skillId) : null
+    if (info) {
+      cutinKeyRef.current += 1
+      setCutin({ ...info, key: cutinKeyRef.current })
+    }
+    // 暴擊或大招命中：棋盤推近 1.05×＋微傾 0.8°，再拉回。
+    const punch = result.events.some((event) => event.kind === "crit" || (event.kind === "skill" && event.amount > 0))
+    if (punch) setCameraHot(true)
   }, [board])
+
+  // WP-41B：微運鏡回位（CSS transition 驅動，時間與 CAMERA_TOTAL_MS 對齊）。
+  useEffect(() => {
+    if (!cameraHot) return
+    const timer = window.setTimeout(() => setCameraHot(false), CAMERA_TOTAL_MS)
+    return () => window.clearTimeout(timer)
+  }, [cameraHot])
 
   // WP-41A：由戰報派生地面痕跡（焦黑／裂紋／插箭），3 回合逐回合淡出。
   const decals = useMemo(() => {
@@ -586,7 +612,16 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
           paddingBottom: barOpen ? 92 : 40,
         }}
       >
-        <div ref={boardWrapRef} style={{ width: "min(96vw, calc(88vh * 1.4384))", maxWidth: "100%" }}>
+        <div
+          ref={boardWrapRef}
+          style={{
+            width: "min(96vw, calc(88vh * 1.4384))",
+            maxWidth: "100%",
+            transform: cameraHot && vfxOn("battleCinemaVfx") ? "scale(1.05) rotate(0.8deg)" : "scale(1) rotate(0deg)",
+            transition: cameraHot ? "transform 160ms ease-out" : "transform 320ms ease-in-out",
+            willChange: "transform",
+          }}
+        >
           <Board3D>
             <CanvasBoundary>
               <BattleCanvas
@@ -608,6 +643,8 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
             </CanvasBoundary>
           </Board3D>
         </div>
+        <DrumSealOverlay playKey={1} />
+        <CutinOverlay cutin={cutin} onDone={() => setCutin(null)} />
       </div>
 
       {stageRule ? (
