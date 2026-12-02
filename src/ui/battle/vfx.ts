@@ -1,5 +1,8 @@
 import { formatDamage } from "../../sandbox/format.ts"
 import type { BoardLog } from "../../combat/board.ts"
+import type { UnitType } from "../../combat/types.ts"
+import { counterMultiplier } from "../../combat/counter.ts"
+import { damageTierOf, tierText, type DamageTier } from "../../vfx/damageTier.ts"
 
 /**
  * WP-26B（DEC-02 打擊感 v2）：戰鬥視覺回饋的純邏輯層。
@@ -28,6 +31,12 @@ export interface VfxEvent {
   onAlly: boolean
   /** 移動軌跡起點（僅 kind="move" 用；終點在 `cell`）。 */
   from?: { x: number; y: number }
+  /** WP-41A：出手方兵種（決定彈道／刀光形態）。 */
+  byType?: UnitType
+  /** WP-41A：命中瞬間出手方所在格（畫貝茲刀光／箭弧的起點）。 */
+  fromCell?: { x: number; y: number }
+  /** WP-41A：傷害分級（普通／克制／會心一擊／治療）。 */
+  tier?: DamageTier
   bornMs: number
   lifeMs: number
   shakeMs: number
@@ -144,6 +153,8 @@ export interface VfxQueueOptions {
   cellOf: (unitId: string) => { x: number; y: number } | null
   /** 該部隊是否我方。 */
   isAlly: (unitId: string) => boolean
+  /** WP-41A：由部隊 id 查兵種（用於彈道形態與克制判定）。 */
+  typeOf?: (unitId: string) => UnitType | null
 }
 
 /** 單條日誌 → 事件；移動／待機／託管切換／撤退不產生視覺。 */
@@ -167,15 +178,23 @@ export function eventFromLog(entry: BoardLog, options: VfxQueueOptions): VfxEven
 
   const onAlly = options.isAlly(targetId)
   const crit = kind === "crit"
+  // WP-41A：克制關係（攻方剋守方）→ 金色「克制」印章；會心一擊蓋過克制。
+  const byType = options.typeOf?.(entry.unitId) ?? undefined
+  const defType = options.typeOf?.(targetId) ?? undefined
+  const counter = byType != null && defType != null && counterMultiplier(byType, defType) > 1
+  const tier = damageTierOf({ heal: kind === "heal" ? amount : 0, crit, counter })
   return {
     id: options.id,
     kind,
     unitId: targetId,
     cell,
     amount,
-    text: vfxText(kind, amount),
-    color: vfxColor(kind, onAlly),
+    text: tier === "normal" || tier === "heal" ? vfxText(kind, amount) : tierText(tier, formatDamage(Math.max(0, Math.round(amount)))),
+    color: tier === "crit" || tier === "counter" ? "gold" : vfxColor(kind, onAlly),
     onAlly,
+    byType,
+    fromCell: byType ? options.cellOf(entry.unitId) ?? undefined : undefined,
+    tier,
     bornMs: options.bornMs,
     lifeMs: crit ? VFX_TIMING.critLifeMs : VFX_TIMING.lifeMs,
     shakeMs: crit ? VFX_TIMING.critShakeMs : VFX_TIMING.shakeMs,
