@@ -94,6 +94,8 @@ import { TreasuryPanel } from "./TreasuryPanel.tsx"
 import { consumableOf } from "../../config/itemsConsumable.ts"
 import { grantItems, itemCount, takeItems } from "../../general/treasury.ts"
 import { collectSummaryText, emptySummary, garrisonTotal, hasAnything } from "../../general/collectAll.ts"
+import { CityAtmosphereCanvas } from "../../vfx/CityAtmosphereCanvas.tsx"
+import { centerOf, emitJuice } from "../../vfx/JuiceLayer.tsx"
 import { recruitTroops, troopCapOf } from "../../demo/recruit.ts"
 import {
   applyStartResources,
@@ -780,6 +782,7 @@ export function CityScreen() {
     const next = { ...internal, resources: { ...internal.resources, coin: Math.min(cap, internal.resources.coin + picked.coin) } }
     applySettlement({ roster, internal: next })
     playSfx("city_coin")
+    emitJuice({ kind: "coin", amount: picked.coin, from: centerOf('[data-zone-id="house"]') ?? undefined })
     notify(`收城稅 ${picked.coin} 刀幣（${picked.batches} 筆）`)
   }
 
@@ -790,6 +793,8 @@ export function CityScreen() {
       notify("今日俸祿已領，明日再來")
       return
     }
+    emitJuice({ kind: "coin", amount: picked.coin, from: centerOf('[data-zone-id="gov"]') ?? undefined })
+    if (picked.jade) emitJuice({ kind: "jade", amount: picked.jade, from: centerOf('[data-zone-id="gov"]') ?? undefined })
     const next = {
       ...internal,
       resources: { ...internal.resources, coin: internal.resources.coin + picked.coin, jade: internal.resources.jade + picked.jade },
@@ -1086,6 +1091,19 @@ export function CityScreen() {
     }
     applySettlement({ roster: nextRoster, internal: nextInternal })
     playSfx("city_coin")
+    // WP-42：一鍵全收同樣噴金飛糧，按實際入帳分鍵噴。
+    const fromGov = centerOf('[data-ui-id="works_collect_all"]') ?? centerOf('[data-zone-id="gov"]') ?? undefined
+    const burst: { kind: "coin" | "food" | "wood" | "iron" | "stone" | "jade"; amount: number }[] = [
+      { kind: "coin", amount: tax.coin + salary.coin + garrison.coin },
+      { kind: "jade", amount: salary.jade },
+      { kind: "food", amount: garrison.food },
+      { kind: "wood", amount: garrison.wood },
+      { kind: "iron", amount: garrison.iron },
+      { kind: "stone", amount: garrison.stone },
+    ]
+    for (const item of burst) {
+      if (item.amount > 0) emitJuice({ ...item, from: fromGov })
+    }
     notify(collectSummaryText(summary))
   }
 
@@ -1502,6 +1520,7 @@ export function CityScreen() {
           {skin === "v3" ? (
             <>
             <V3WorldLayer frame={v3frame} internal={internal} onAction={leftAction} scale={scale} focusId={focusId} />
+            <CityAtmosphereCanvas frame={v3frame} />
           {!sectOpen ? (
             <button
               type="button"
