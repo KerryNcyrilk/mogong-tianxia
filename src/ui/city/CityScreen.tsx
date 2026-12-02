@@ -18,7 +18,9 @@ import { applyFormationPref } from "../../general/formationPref.ts"
 import { applyStartProfile } from "../../general/startProfile.ts"
 import { STABLE_DRAW_FOOD, stableAura, stableDraw, stableDrawLeft, stableDrawTaken } from "../../config/stable.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
-import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
+import { cityFrame, profileOf, troopBandTopOf, v3CoverFrame } from "./rects.ts"
+import { asset } from "../../lib/asset.ts"
+import { V3_LAYOUT } from "../../demo/cityV3.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
@@ -1389,6 +1391,9 @@ export function CityScreen() {
    * 之前 vh>950 揀 1920 檔（本身已 ×1.5），落入 276×720 的縮放框就變 2.25 倍，
    * 左欄武將卡被截、底欄待建格擠疊——這就係 Kerry 見到嘅「底圖拉大後 HUD 偏差」。
    */
+  // 2026-12-02 實機：左 HUD 的兵力帶要同底欄同一水平帶——底欄多高，兵力帶就由哪一行開始。
+  const barBandTop = troopBandTopOf(barH, scale)
+  const bleedArt = asset(V3_LAYOUT.art.src)
   const profile = profileOf(1280)
   const v3frame = v3CoverFrame(0.4, { ...profile, screenW: mapW, screenH: mapH, safe: { x: 0, y: 0, w: mapW, h: mapH } })
 
@@ -1412,6 +1417,7 @@ export function CityScreen() {
               generals={leftGenerals}
               activeId={roster.activeId}
               monarch={monarch}
+              troopBandTop={barBandTop}
             />
           </div>
         </div>
@@ -1475,6 +1481,7 @@ export function CityScreen() {
                   generals={leftGenerals}
                   activeId={roster.activeId}
                   monarch={monarch}
+                  troopBandTop={560}
                 />
               </div>
             </div>
@@ -1519,6 +1526,21 @@ export function CityScreen() {
       >
           {skin === "v3" ? (
             <>
+            {/* 2026-12-02 實機：contain 留出的左右帶用同一張底圖放大模糊補滿，唔再露黑邊／漸變條。 */}
+            <div
+              aria-hidden
+              data-ui-id="v3_world_bleed"
+              style={{
+                position: "absolute",
+                inset: 0,
+                backgroundImage: `url(${bleedArt})`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+                transform: "scale(1.12)",
+                filter: "blur(22px) brightness(0.78) saturate(0.92)",
+                pointerEvents: "none",
+              }}
+            />
             <V3WorldLayer frame={v3frame} internal={internal} onAction={leftAction} scale={scale} focusId={focusId} />
             <CityAtmosphereCanvas frame={v3frame} />
           {!sectOpen ? (

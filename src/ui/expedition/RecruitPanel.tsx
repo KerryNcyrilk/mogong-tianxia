@@ -102,7 +102,7 @@ export function RecruitPanel({
         dataId="recruit_header"
         title="徵兵營"
         level={barrackLevel}
-        note={<span data-ui-id="recruit_store">七兵種各自獨立上限</span>}
+        note={<span data-ui-id="recruit_store">七兵種全開 · 各自獨立上限</span>}
         actions={
           <>
             <button
@@ -156,7 +156,8 @@ export function RecruitPanel({
 
 
       <p data-ui-id="recruit_limits_note" style={{ margin: "6px 0 10px", color: STYLE.textMuted, lineHeight: 1.6 }}>
-        步長 1；每種兵上限各自獨立：{caps.map((row) => `${row.name} ${row.cap.toLocaleString()}`).join("　")}
+        步長 1；七兵種全開，只要資源足、未達兵種上限即可徵（各自上限：
+        {caps.map((row) => `${row.name} ${row.cap.toLocaleString()}`).join("　")}）
         <br />
         存糧 {Math.floor(internal.resources.food).toLocaleString()}　刀幣{" "}
         {Math.floor(internal.resources.coin).toLocaleString()}　生鐵 {Math.floor(internal.resources.iron).toLocaleString()}

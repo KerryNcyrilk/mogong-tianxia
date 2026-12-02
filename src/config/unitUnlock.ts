@@ -1,7 +1,8 @@
 /**
- * WP-37B：七兵種建築解鎖鏈（單一真相）。
+ * WP-37B → 2026-12-02 修訂：七兵種解鎖表（單一真相）。
  *
- * 唔再「開局全兵種任徵」：徵兵營等級逐級開基礎兵，精銳要馬廄／書院，神獸要工坊。
+ * 原本按徵兵營／馬廄／書院／工坊等級逐級開兵；Kerry 實機試玩後要求
+ * 「只要有資源就可以所有兵種都徵」，故全部改為 `barrack: 1`（即無建築鎖）。
  * 只讀內政建築等級（`InternalState.levels`），無副作用；UI 與徵兵上限同口徑。
  */
 export interface UnitUnlockSpec {
@@ -12,14 +13,19 @@ export interface UnitUnlockSpec {
   workshop?: number
 }
 
+/**
+ * 2026-12-02 實機（Kerry）：取消七兵種建築鎖——「只要有資源就可以所有兵種都徵」。
+ * 保留結構與 `unitUnlockState` 介面，日後要恢復門檻只需改這張表；
+ * 徵兵上限仍受 `troopCaps`（兵種獨立上限）與資源約束。
+ */
 export const UNIT_UNLOCK: Readonly<Record<string, UnitUnlockSpec>> = {
   blade: { barrack: 1 },
-  halberd: { barrack: 2 },
-  bow: { barrack: 3 },
-  shield: { barrack: 4 },
-  cavalry: { barrack: 5, stable: 3 },
-  scholar: { barrack: 6, academy: 3 },
-  beast: { barrack: 10, workshop: 6 },
+  halberd: { barrack: 1 },
+  bow: { barrack: 1 },
+  shield: { barrack: 1 },
+  cavalry: { barrack: 1 },
+  scholar: { barrack: 1 },
+  beast: { barrack: 1 },
 }
 
 export const BUILDING_SHORT_NAME: Readonly<Record<string, string>> = {

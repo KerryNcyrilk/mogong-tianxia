@@ -109,6 +109,7 @@ export function LeftPanel({
   generals,
   activeId,
   monarch = null,
+  troopBandTop = 560,
 }: {
   profile: UiProfile
   log: string
@@ -126,6 +127,8 @@ export function LeftPanel({
   activeId?: string | null
   /** WP-39C：自訂君主名號與頭像。 */
   monarch?: { name: string; avatarId: string; system: string } | null
+  /** 兵力帶頂線（720 座標）：由主城底欄高度換算，令左 HUD 與聊天欄同一水平帶。 */
+  troopBandTop?: number
 }) {
   const generalView = general ?? MOCK_GENERAL
   const troopRows = troops?.length ? troops : MOCK_TROOPS
@@ -519,6 +522,28 @@ export function LeftPanel({
               </button>
             </div>
 
+          </div>
+        </div>
+      </div>
+
+      {/* ===== 兵力帶：與底欄同一水平帶（top = 720 - 底欄高），左 HUD 與聊天欄頂線齊平 ===== */}
+      <div
+        data-ui-id="left_troop_panel"
+        style={{
+          position: "absolute",
+          left: 0,
+          top: troopBandTop,
+          width: 276,
+          height: 720 - troopBandTop,
+          display: "flex",
+          flexDirection: "column",
+          gap: 3,
+          padding: "3px 6px 6px",
+          boxSizing: "border-box",
+          background: STYLE.panel,
+          boxShadow: `inset 0 1px 0 ${STYLE.gold}`,
+        }}
+      >
             {/* ③ 兵力題列 */}
             <div
               id="left_troop_title"
@@ -534,7 +559,7 @@ export function LeftPanel({
             {/* ④ 4 行×2 列兵力網格 */}
             <div
               data-ui-id="left_troop_matrix"
-              style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "repeat(4, 1fr)", gap: 3, minHeight: 0 }}
+              style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "repeat(4, 1fr)", gap: 3, minHeight: 0, flex: 1 }}
             >
               {[0, 1, 2, 3, 4, 5, 6].map((index) => {
                 const row = rows[index]
@@ -618,8 +643,7 @@ export function LeftPanel({
                 ⊕ 補充
               </button>
             </div>
-          </div>
-        </div>      </div>
+      </div>
     </Panel>
   )
 }
