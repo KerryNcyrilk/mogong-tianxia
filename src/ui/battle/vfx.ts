@@ -37,6 +37,8 @@ export interface VfxEvent {
   fromCell?: { x: number; y: number }
   /** WP-41A：傷害分級（普通／克制／會心一擊／治療）。 */
   tier?: DamageTier
+  /** WP-41B：技能 id（暗金專屬技觸發 Cut-in 用）。 */
+  skillId?: string
   bornMs: number
   lifeMs: number
   shakeMs: number
@@ -195,6 +197,7 @@ export function eventFromLog(entry: BoardLog, options: VfxQueueOptions): VfxEven
     byType,
     fromCell: byType ? options.cellOf(entry.unitId) ?? undefined : undefined,
     tier,
+    skillId: entry.skillId,
     bornMs: options.bornMs,
     lifeMs: crit ? VFX_TIMING.critLifeMs : VFX_TIMING.lifeMs,
     shakeMs: crit ? VFX_TIMING.critShakeMs : VFX_TIMING.shakeMs,

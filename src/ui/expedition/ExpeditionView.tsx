@@ -26,6 +26,8 @@ import { aggregateTech } from "../../config/techTree.ts"
 import { settleBattle } from "../../demo/settle.ts"
 import type { SettleReport, Stage, StageFile } from "../../demo/types.ts"
 import { addDrops, dropRateMultOf, lootOf, pityLabel, rollStageDrops, seedOf } from "../../engine/lootTable.ts"
+import { VictorySealOverlay } from "../battle/CinemaOverlay.tsx"
+import { lootBeamOf } from "../../vfx/ritual.ts"
 import { frameOf } from "../../art/items.ts"
 import { gearOf, SLOT_LABEL, TIER_LABEL } from "../../config/equipment30.ts"
 import type { RosterState } from "../../general/types.ts"
@@ -516,6 +518,10 @@ function SettlementPanel({
         boxSizing: "border-box",
       }}
     >
+    <VictorySealOverlay
+      outcome={report.outcome}
+      beam={lootBeamOf(drops.map((eid) => gearOf(eid)?.tier ?? ""))}
+    />
     <div
       data-ui-id="settle_panel"
       style={{

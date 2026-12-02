@@ -10,6 +10,7 @@ import { ATTACK_TIMING, ATTACK_TOTAL_MS, attackPose, gaitPose, idleBreath } from
 import { PROJECTILE_BY_TYPE, arcPoint, arrayPose, cubicPoint, inkDrops, quakeRings, shockRadius, slashCurve } from "../vfx/projectile.ts"
 import { TIER_STYLE } from "../vfx/damageTier.ts"
 import { decalAlpha, type Decal } from "../vfx/decals.ts"
+import { AMBIENT_COUNT, bannerWave, emberAt, smokeAt, terrainFx, warFrameAlpha } from "../vfx/atmosphere.ts"
 import { flagAlive, flagPose } from "../vfx/flag.ts"
 import type { Squad } from "../combat/types.ts"
 import { formatDamage } from "../sandbox/format.ts"
@@ -102,6 +103,8 @@ export function BattleCanvas({
   const actingStartRef = useRef<Map<string, number>>(new Map())
   const deathsRef = useRef<Map<string, { cell: { x: number; y: number }; bornMs: number; side: string }>>(new Map())
   const prevAliveRef = useRef<Set<string>>(new Set())
+  const terrainCellsRef = useRef<readonly TerrainCell[]>([])
+  terrainCellsRef.current = terrain ?? []
   vfxRef.current = vfx ?? EMPTY_VFX
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -341,6 +344,57 @@ export function BattleCanvas({
           flash.circle(sx, sy, CELL * 0.15).fill({ color: 0xe8dcc0, alpha: alpha * 0.8 })
           flash.circle(ex, ey, CELL * 0.34).stroke({ width: 2, color: 0xc9a227, alpha })
           flash.circle(ex, ey, CELL * 0.9).stroke({ width: 1, color: 0xc9a227, alpha: alpha * 0.45 })
+        }
+      }
+
+      // WP-41B ②：沙場氛圍——火星餘燼、烽煙、兩側軍旗、地形聯動、殘血暗紅邊框。
+      if (flash && vfxOn("battleCinemaVfx")) {
+        const W = 12 * CELL
+        const H = 8 * CELL
+        for (let index = 0; index < AMBIENT_COUNT.embers; index += 1) {
+          const ember = emberAt(index, now, W, H)
+          flash.circle(PAD + ember.x, PAD + ember.y, ember.r).fill({ color: 0xd98a3a, alpha: ember.alpha })
+        }
+        for (let index = 0; index < AMBIENT_COUNT.smoke; index += 1) {
+          const puff = smokeAt(index, now, W, H)
+          flash.circle(PAD + puff.x, PAD + puff.y, puff.r).fill({ color: 0x6b625a, alpha: puff.alpha })
+        }
+        for (const side of ["attacker", "defender"] as const) {
+          const wave = bannerWave(now, side)
+          const poleX = side === "attacker" ? PAD + 6 : PAD + W - 6
+          const poleTop = PAD + CELL * 0.35
+          flash.moveTo(poleX, PAD + H - 8).lineTo(poleX, poleTop).stroke({ width: 2, color: 0x9c8f78, alpha: 0.75 })
+          flash
+            .moveTo(poleX, poleTop)
+            .lineTo(poleX + wave.tipX, poleTop + 14 + wave.tipY)
+            .lineTo(poleX, poleTop + 26)
+            .fill({ color: side === "attacker" ? 0x6e8b4f : 0x1b1712, alpha: 0.72 })
+        }
+        for (const [index, cell] of (terrainCellsRef.current ?? []).entries()) {
+          if (cell.kind !== "oil" && cell.kind !== "river" && cell.kind !== "forest") continue
+          const fxState = terrainFx(cell.kind, now, index)
+          const cx = PAD + cell.x * CELL + CELL / 2
+          const cy = PAD + cell.y * CELL + CELL / 2
+          if (cell.kind === "oil") {
+            for (let tongue = 0; tongue < 3; tongue += 1) {
+              const height = fxState.b * (0.6 + tongue * 0.25)
+              flash
+                .moveTo(cx + (tongue - 1) * 9, cy + CELL * 0.2)
+                .lineTo(cx + (tongue - 1) * 9 + Math.sin(now / 130 + tongue) * 3, cy + CELL * 0.2 - height)
+                .stroke({ width: 2.4, color: 0xd4581f, alpha: 0.55 * fxState.a })
+            }
+          } else if (cell.kind === "river") {
+            flash.ellipse(cx, cy, CELL * 0.42 * fxState.b, CELL * 0.12 * fxState.b).stroke({ width: 1.4, color: 0xc8e0e8, alpha: fxState.a })
+          } else {
+            const fall = fxState.b
+            flash.circle(cx - CELL * 0.3 + fall * CELL * 0.6, cy - CELL * 0.35 + fall * CELL * 0.5, 2.6).fill({ color: 0x6e8b4f, alpha: 0.6 * (1 - fall) })
+          }
+        }
+        const living = (squadsRef.current ?? []).filter((squad) => isAlive(squad))
+        if (living.length > 0) {
+          const ratio = living.reduce((sum, squad) => sum + squad.hp / Math.max(1, squad.maxHp), 0) / living.length
+          const alpha = warFrameAlpha(ratio, false)
+          if (alpha > 0.05) flash.rect(PAD, PAD, W, H).stroke({ width: 12, color: 0xa5342a, alpha })
         }
       }
 
