@@ -8,6 +8,7 @@ import { TERRAIN, type TerrainCell } from "../config/stageModifiers.ts"
 import { vfxOn } from "../config/vfxFlags.ts"
 import { ATTACK_TIMING, ATTACK_TOTAL_MS, attackPose, idleBreath } from "../vfx/motion.ts"
 import { marchPath, marchPose } from "../vfx/march.ts"
+import { footAnchoredPosition } from "../vfx/motion.ts"
 import { PROJECTILE_BY_TYPE, arcPoint, arrayPose, cubicPoint, inkDrops, quakeRings, shockRadius, slashCurve } from "../vfx/projectile.ts"
 import { TIER_STYLE } from "../vfx/damageTier.ts"
 import { decalAlpha, type Decal } from "../vfx/decals.ts"
@@ -312,7 +313,8 @@ export function BattleCanvas({
           sy *= 1.06
         }
         layer.pivot.set(pivotX, pivotY)
-        layer.position.set(dx + pivotX * (1 - sx), dy + pivotY * (1 - sy))
+        const anchored = footAnchoredPosition(pivotX, pivotY, dx, dy)
+        layer.position.set(anchored.x, anchored.y)
         layer.scale.set(sx, sy)
         layer.rotation = rotation
       }
