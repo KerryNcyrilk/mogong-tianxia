@@ -163,3 +163,21 @@ export function attackPose(elapsedMs: number, direction = 1): AttackPose {
     flash: 0.75 * (1 - eased),
   }
 }
+
+/**
+ * WP-46 ①：腳底支點換算。
+ *
+ * 部隊圖層的子節點用「世界座標」擺位（cx／cy 直接寫入 sprite），而縮放／旋轉要以腳底
+ * 為支點，所以容器 pivot 設成腳底 (pivotX, pivotY)。此時容器 position 必須**補回 pivot**：
+ * `rendered = position + (child − pivot) × scale`，scale 為 1 時要得到 `child`，
+ * 就必須 `position = pivot`。漏了這一步會令整支部隊被拉去世界 (0,0)（畫布左上角、
+ * 被左欄 HUD 蓋住），現象就是「士兵不見了」。
+ */
+export function footAnchoredPosition(
+  pivotX: number,
+  pivotY: number,
+  dx: number,
+  dy: number,
+): { x: number; y: number } {
+  return { x: pivotX + dx, y: pivotY + dy }
+}
