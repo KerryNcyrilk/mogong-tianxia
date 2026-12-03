@@ -56,8 +56,12 @@ async function openMock(page, command) {
 async function main() {
   mkdirSync(OUT, { recursive: true })
 
-  const preview = spawn("npx", ["vite", "preview", "--port", "4173", "--strictPort"], {
+  // 直接跑 vite 的 bin（唔經 npx）：npx 會再開一層 child，SIGTERM 唔一定傳落去，
+  // 結果 node 主程序等 child 收 pipe 而永遠唔退出（實測 CI 卡 13 分鐘）。
+  // detached 令整個 process group 可以一次殺清。
+  const preview = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", "4173", "--strictPort"], {
     stdio: ["ignore", "pipe", "pipe"],
+    detached: true,
     env: { ...process.env, BROWSER: "none" },
   })
   const previewLog = []
@@ -186,7 +190,11 @@ async function main() {
     record("零白屏（城市根節點存活）", cityAlive > 0, `${cityAlive} 個 gov 熱區`)
   } finally {
     if (browser) await browser.close().catch(() => {})
-    preview.kill("SIGTERM")
+    try {
+      process.kill(-preview.pid, "SIGKILL")
+    } catch {
+      preview.kill("SIGKILL")
+    }
   }
 
   record("零未捕獲 JS 錯誤（pageerror）", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "))
@@ -211,7 +219,8 @@ async function main() {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`)
   console.log(summary)
 
-  if (results.some((row) => !row.ok)) process.exitCode = 1
+  // 強制結束：即使 preview／browser 有殘留 handle，都唔會卡住 CI step。
+  process.exit(results.some((row) => !row.ok) ? 1 : 0)
 }
 
 main().catch((error) => {
