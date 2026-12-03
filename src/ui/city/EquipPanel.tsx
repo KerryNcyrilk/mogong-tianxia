@@ -133,6 +133,28 @@ export function EquipPanel({
                     data-ui-id={`equip_slot_${slot}`}
                     style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 7px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}
                   >
+                    {/* WP-44 ③：獨立裝備圖示框——品階掃光掛在圖示，不再只掛文字列。 */}
+                    <span
+                      data-ui-id={`equip_slot_icon_${slot}`}
+                      aria-hidden={!gear}
+                      style={{
+                        position: "relative",
+                        flex: "0 0 30px",
+                        width: 30,
+                        height: 30,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: STYLE.panel,
+                        boxShadow: `inset 0 0 0 1px ${gear ? STYLE.gold : STYLE.border}`,
+                        borderRadius: 3,
+                        fontSize: 12,
+                        color: gear ? STYLE.gold : STYLE.textMuted,
+                      }}
+                    >
+                      {gear ? SLOT_LABEL[slot].slice(0, 1) : "空"}
+                      {gear ? <SheenSweep tier={gear.tier} radius={3} /> : null}
+                    </span>
                     <span style={{ fontSize: 11, color: STYLE.textMuted, minWidth: 30 }}>{SLOT_LABEL[slot]}</span>
                     <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: gear ? STYLE.text : STYLE.textMuted }}>
                       {gear ? `${gear.name}（${TIER_TEXT[gear.tier] ?? gear.tier}）` : "空"}
@@ -176,7 +198,26 @@ export function EquipPanel({
                   data-ui-id={`equip_item_${item.uid}`}
                   style={{ position: "relative", display: "flex", alignItems: "center", gap: 6, padding: "5px 7px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}
                 >
-                  <SheenSweep tier={gear.tier} radius={2} />
+                  <span
+                    data-ui-id={`equip_item_icon_${item.uid}`}
+                    style={{
+                      position: "relative",
+                      flex: "0 0 28px",
+                      width: 28,
+                      height: 28,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      background: STYLE.panel,
+                      boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                      borderRadius: 3,
+                      fontSize: 12,
+                      color: STYLE.gold,
+                    }}
+                  >
+                    {SLOT_LABEL[gear.slot].slice(0, 1)}
+                    <SheenSweep tier={gear.tier} radius={3} />
+                  </span>
                   <span style={{ fontSize: 11, color: STYLE.textMuted, minWidth: 28 }}>{SLOT_LABEL[gear.slot]}</span>
                   <span style={{ minWidth: 108, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {gear.name}

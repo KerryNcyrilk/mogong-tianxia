@@ -1,3 +1,4 @@
+import { marchPath } from "../../vfx/march.ts"
 import { formatDamage } from "../../sandbox/format.ts"
 import type { BoardLog } from "../../combat/board.ts"
 import type { UnitType } from "../../combat/types.ts"
@@ -224,7 +225,9 @@ export function moveEvent(
     color: "gold",
     onAlly: true,
     bornMs,
-    lifeMs: VFX_TIMING.trailMs,
+    // WP-44 ①：行軍時間可能長過 650ms 軌跡（跨 5 格已 660ms），生命期取兩者較長，
+    // 否則 prune 會在部隊未行完就剪走事件、棋子又彈回終點。
+    lifeMs: Math.max(VFX_TIMING.trailMs, marchPath(from, to).totalMs + 40),
     shakeMs: 0,
     shakeAmp: 0,
     flashMs: 0,

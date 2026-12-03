@@ -27,9 +27,18 @@ export function emitJuice(detail: JuiceDetail): void {
 /** 取元素中心的螢幕座標（給收款動作當出發點）。 */
 export function centerOf(selector: string): { x: number; y: number } | null {
   if (typeof document === "undefined") return null
-  const element = document.querySelector(selector)
-  if (!element) return null
-  const rect = element.getBoundingClientRect()
+  return centerOfNode(document.querySelector(selector))
+}
+
+/**
+ * WP-44 ④：由「當刻被撳的節點」取中心。
+ * 捲動面板內用固定 selector 會打中面板外／offscreen 的區塊，飛金由錯的位置起飛；
+ * 直接量 click 當刻的 `currentTarget` 就永遠跟住畫面。
+ */
+export function centerOfNode(node: Element | null | undefined): { x: number; y: number } | null {
+  if (!node || typeof node.getBoundingClientRect !== "function") return null
+  const rect = node.getBoundingClientRect()
+  if (!rect || (rect.width === 0 && rect.height === 0)) return null
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
 }
 
