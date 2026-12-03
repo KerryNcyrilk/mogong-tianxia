@@ -46,6 +46,21 @@ async function shot(page, file, name) {
   record(name, true, file)
 }
 
+async function openVia(page, panelSelector, attempts) {
+  for (const attempt of attempts) {
+    try {
+      await attempt()
+    } catch {
+      /* 下一個入口 */
+    }
+    const panel = page.locator(panelSelector).first()
+    if (await panel.isVisible().catch(() => false)) return true
+    await sleep(250)
+    if (await panel.isVisible().catch(() => false)) return true
+  }
+  return false
+}
+
 async function openMock(page, command) {
   const input = page.locator('input[placeholder="輸入訊息…"]').first()
   await input.waitFor({ state: "visible", timeout: 10000 })
@@ -95,8 +110,11 @@ async function main() {
 
     // ── ② 徵兵營彈窗 ──
     try {
-      await openMock(page, "MOCK_徵兵營")
-      await page.waitForSelector('[data-ui-id="recruit_panel"]', { timeout: 8000 })
+      const ok = await openVia(page, '[data-ui-id="recruit_panel"]', [
+        () => page.locator('[data-zone-id="barrack"]').first().click({ force: true, timeout: 5000 }),
+        () => openMock(page, "MOCK_徵兵營"),
+      ])
+      if (!ok) throw new Error("徵兵營面板未開（barrack 熱區／MOCK 指令皆無效）")
       await sleep(250)
       await shot(page, "02_recruit_panel.png", "② 徵兵營彈窗")
       await page.locator('[data-ui-id="recruit_close"]').first().click({ timeout: 4000 })
@@ -107,8 +125,11 @@ async function main() {
 
     // ── ③ 墨城寶庫＋玉石珍寶兌換分頁 ──
     try {
-      await openMock(page, "MOCK_寶庫")
-      await page.waitForSelector('[data-ui-id="treasury_panel"]', { timeout: 8000 })
+      const ok = await openVia(page, '[data-ui-id="treasury_panel"]', [
+        () => page.locator('button[title="寶庫"]').first().click({ timeout: 5000 }),
+        () => openMock(page, "MOCK_寶庫"),
+      ])
+      if (!ok) throw new Error("寶庫面板未開（寶庫鍵／MOCK 指令皆無效）")
       const tab = page.locator('[data-ui-id="treasury_tab_treasure"]')
       if (await tab.count()) await tab.first().click({ timeout: 4000 })
       await sleep(250)
@@ -121,8 +142,11 @@ async function main() {
 
     // ── ④ 武將裝備／技能／名冊 ──
     try {
-      await openMock(page, "MOCK_裝備")
-      await page.waitForSelector('[data-ui-id="equip_panel"]', { timeout: 8000 })
+      const ok = await openVia(page, '[data-ui-id="equip_panel"]', [
+        () => page.locator('[data-ui-id="left_btn_equip"]').first().click({ timeout: 5000 }),
+        () => openMock(page, "MOCK_裝備"),
+      ])
+      if (!ok) throw new Error("裝備面板未開（裝備鍵／MOCK 指令皆無效）")
       await sleep(250)
       await shot(page, "04_general_equip_panel.png", "④ 武將裝備面板")
       await page.locator('[data-ui-id="equip_close"]').first().click({ timeout: 4000 })
