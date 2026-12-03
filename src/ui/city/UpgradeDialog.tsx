@@ -51,8 +51,8 @@ export function UpgradeDialog({
   onClose: () => void
   /** 開發預覽用。官方呼叫不傳，仍走資源／隊列判斷。人口滿不是官方升級曲線。 */
   forceReason?: string | null
-  onCollectTax?: () => void
-  onClaimSalary?: () => void
+  onCollectTax?: (origin?: HTMLElement | null) => void
+  onClaimSalary?: (origin?: HTMLElement | null) => void
   taxReady?: number
   peerage?: PeerageRow
   /** WP-34：書院科技乘數，用於「科技加成」標示。 */
@@ -247,7 +247,7 @@ export function UpgradeDialog({
               type="button"
               data-ui-id="house_collect_tax"
               disabled={taxReady <= 0}
-              onClick={taxReady > 0 ? onCollectTax : undefined}
+              onClick={taxReady > 0 ? (event) => onCollectTax?.(event.currentTarget) : undefined}
               style={{ background: taxReady > 0 ? STYLE.gold : STYLE.queued, backgroundImage: `url(${taxReady > 0 ? HUD.btnPrimary : HUD.btnDisabled})`, backgroundSize: "100% 100%", color: taxReady > 0 ? STYLE.border : STYLE.textMuted, border: 0, padding: "4px 12px", fontFamily: STYLE.fontTitle, fontSize: Math.round(12 * scale), cursor: taxReady > 0 ? "pointer" : "not-allowed", whiteSpace: "nowrap", minWidth: Math.round(110 * scale) }}
             >
               {taxReady > 0 ? `立即收稅 ${(taxReady * taxPerBatch(level)).toLocaleString()}` : "城稅累積中"}
@@ -277,7 +277,7 @@ export function UpgradeDialog({
             <button
               type="button"
               data-ui-id="gov_claim_salary"
-              onClick={onClaimSalary}
+              onClick={(event) => onClaimSalary?.(event.currentTarget)}
               style={{ flex: "0 0 auto", background: STYLE.gold, backgroundImage: `url(${HUD.btnPrimary})`, backgroundSize: "100% 100%", color: STYLE.border, border: 0, padding: `${Math.round(3 * scale)}px ${Math.round(14 * scale)}px`, fontFamily: STYLE.fontTitle, fontSize: Math.round(12 * scale), cursor: "pointer", whiteSpace: "nowrap" }}
             >
               領取俸祿

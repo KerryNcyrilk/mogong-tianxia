@@ -97,7 +97,7 @@ import { consumableOf } from "../../config/itemsConsumable.ts"
 import { grantItems, itemCount, takeItems } from "../../general/treasury.ts"
 import { collectSummaryText, emptySummary, garrisonTotal, hasAnything } from "../../general/collectAll.ts"
 import { CityAtmosphereCanvas } from "../../vfx/CityAtmosphereCanvas.tsx"
-import { centerOf, emitJuice } from "../../vfx/JuiceLayer.tsx"
+import { centerOf, centerOfNode, emitJuice } from "../../vfx/JuiceLayer.tsx"
 import { recruitTroops, troopCapOf } from "../../demo/recruit.ts"
 import {
   applyStartResources,
@@ -773,7 +773,7 @@ export function CityScreen() {
     }
   })
 
-  function collectHouseTax() {
+  function collectHouseTax(origin?: HTMLElement | null) {
     const house = facilityLevel(internal.levels, "house")
     const picked = collectTax(house)
     if (picked.coin <= 0) {
@@ -784,19 +784,21 @@ export function CityScreen() {
     const next = { ...internal, resources: { ...internal.resources, coin: Math.min(cap, internal.resources.coin + picked.coin) } }
     applySettlement({ roster, internal: next })
     playSfx("city_coin")
-    emitJuice({ kind: "coin", amount: picked.coin, from: centerOf('[data-zone-id="house"]') ?? undefined })
+    // WP-44 ④：由撳落去嗰粒「立即收稅」起飛；搵唔到按鈕才退回房屋熱區。
+    emitJuice({ kind: "coin", amount: picked.coin, from: centerOfNode(origin) ?? centerOf('[data-zone-id="house"]') ?? undefined })
     notify(`收城稅 ${picked.coin} 刀幣（${picked.batches} 筆）`)
   }
 
-  function claimDailySalary() {
+  function claimDailySalary(origin?: HTMLElement | null) {
     const row = peerageOf(prestige)
     const picked = claimSalary(row.rank)
     if (!picked.ok) {
       notify("今日俸祿已領，明日再來")
       return
     }
-    emitJuice({ kind: "coin", amount: picked.coin, from: centerOf('[data-zone-id="gov"]') ?? undefined })
-    if (picked.jade) emitJuice({ kind: "jade", amount: picked.jade, from: centerOf('[data-zone-id="gov"]') ?? undefined })
+    const salaryFrom = centerOfNode(origin) ?? centerOf('[data-zone-id="gov"]') ?? undefined
+    emitJuice({ kind: "coin", amount: picked.coin, from: salaryFrom })
+    if (picked.jade) emitJuice({ kind: "jade", amount: picked.jade, from: salaryFrom })
     const next = {
       ...internal,
       resources: { ...internal.resources, coin: internal.resources.coin + picked.coin, jade: internal.resources.jade + picked.jade },

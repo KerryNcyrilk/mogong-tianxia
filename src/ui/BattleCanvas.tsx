@@ -6,7 +6,8 @@ import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS, cellKey } from "../combat/grid.ts"
 import { TERRAIN, type TerrainCell } from "../config/stageModifiers.ts"
 import { vfxOn } from "../config/vfxFlags.ts"
-import { ATTACK_TIMING, ATTACK_TOTAL_MS, attackPose, gaitPose, idleBreath } from "../vfx/motion.ts"
+import { ATTACK_TIMING, ATTACK_TOTAL_MS, attackPose, idleBreath } from "../vfx/motion.ts"
+import { marchPath, marchPose } from "../vfx/march.ts"
 import { PROJECTILE_BY_TYPE, arcPoint, arrayPose, cubicPoint, inkDrops, quakeRings, shockRadius, slashCurve } from "../vfx/projectile.ts"
 import { TIER_STYLE } from "../vfx/damageTier.ts"
 import { decalAlpha, type Decal } from "../vfx/decals.ts"
@@ -100,6 +101,8 @@ export function BattleCanvas({
   // WP-41A：殘影／腳底影／出手起始時間／陣亡旗。
   const ghostsRef = useRef<Map<string, Sprite[]>>(new Map())
   const shadowsRef = useRef<Map<string, Graphics>>(new Map())
+  // WP-44 ①：行軍中的腳底黃土（每幀由 ticker 寫入，flash 層繪出）。
+  const marchDustRef = useRef<Map<string, { x: number; y: number; dust: number }>>(new Map())
   const actingStartRef = useRef<Map<string, number>>(new Map())
   const deathsRef = useRef<Map<string, { cell: { x: number; y: number }; bornMs: number; side: string }>>(new Map())
   const prevAliveRef = useRef<Set<string>>(new Set())
@@ -283,22 +286,26 @@ export function BattleCanvas({
             const ghosts = ghostsRef.current.get(id)
             if (ghosts) for (const ghost of ghosts) ghost.visible = false
           }
-          // 逐格踏步：移動軌跡仍在播放時，按步態彈跳；騎兵煙塵最長、盾兵最重。
-          const trail = base
+          // WP-44 ①：真行軍——棋子沿曼哈頓折線逐格插值，跨一格一次踏步彈跳＋落腳黃土。
+          const marchEvent = base
             ? events.find(
-                (event) =>
-                  event.kind === "move" &&
-                  event.cell.x === base.x &&
-                  event.cell.y === base.y &&
-                  now - event.bornMs < event.lifeMs,
+                (event) => event.kind === "move" && !!event.from && event.cell.x === base.x && event.cell.y === base.y,
               )
             : undefined
-          if (trail && base) {
-            const gait = gaitPose(id, now, base.type, 1)
-            dy += gait.bounceY
-            rotation += (gait.tiltDeg * Math.PI) / 180 / 3
+          if (marchEvent?.from && base) {
+            const plan = marchPath(marchEvent.from, marchEvent.cell)
+            const pose = marchPose(plan, now - marchEvent.bornMs, base.type)
+            dx += (pose.x - base.x) * CELL
+            dy += (pose.y - base.y) * CELL + pose.bounceY
+            rotation += (pose.tiltDeg * Math.PI) / 180
             const shadow = shadowsRef.current.get(id)
-            if (shadow) shadow.alpha = gait.shadowAlpha / 0.45
+            if (shadow) shadow.alpha = 0.45 - Math.min(0.18, Math.abs(pose.bounceY) * 0.03)
+            if (!pose.done) marchDustRef.current.set(id, { x: pose.x, y: pose.y, dust: pose.dust })
+            else marchDustRef.current.delete(id)
+          } else {
+            const shadow = shadowsRef.current.get(id)
+            if (shadow) shadow.alpha = 0.45
+            marchDustRef.current.delete(id)
           }
         } else if (actingRef.current?.has(id)) {
           sx *= 0.96
@@ -344,6 +351,17 @@ export function BattleCanvas({
           flash.circle(sx, sy, CELL * 0.15).fill({ color: 0xe8dcc0, alpha: alpha * 0.8 })
           flash.circle(ex, ey, CELL * 0.34).stroke({ width: 2, color: 0xc9a227, alpha })
           flash.circle(ex, ey, CELL * 0.9).stroke({ width: 1, color: 0xc9a227, alpha: alpha * 0.45 })
+        }
+      }
+
+      // WP-44 ①：行軍落腳黃土——每格落地時在腳下抹一小撮塵，跟住步伐節奏。
+      if (flash && vfxOn("battleMotionVfx")) {
+        for (const dust of marchDustRef.current.values()) {
+          if (dust.dust <= 0.04) continue
+          const px = PAD + (dust.x + 0.5) * CELL
+          const py = PAD + (dust.y + 1) * CELL - CELL * 0.14
+          flash.ellipse(px, py, CELL * 0.3, CELL * 0.11).fill({ color: 0xc8a96b, alpha: 0.16 * dust.dust })
+          flash.ellipse(px - CELL * 0.12, py, CELL * 0.17, CELL * 0.07).fill({ color: 0xe8dcc0, alpha: 0.13 * dust.dust })
         }
       }
 

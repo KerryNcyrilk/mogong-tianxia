@@ -147,7 +147,9 @@ export const STAGE_MODIFIERS: Readonly<Record<string, StageModifier>> = {
     id: "s_xianyang",
     name: "咸陽宮",
     terrain: cells([4, 1, "highground"], [4, 6, "highground"], [9, 3, "tower"], [6, 4, "oil"], [3, 4, "forest"], [5, 2, "river"]),
-    affix: { id: "none", label: "宮城重兵", note: "無特殊戰法，但七兵種齊備、兵力懸殊", effect: "none" },
+    // WP-44 ②：把原本實作但從未掛載的「開闊平原」正式掛上 S5；
+    // 數值由 `board.ts` 的 `effectiveMove()` 讀（騎兵 +1，步弓不受限）。
+    affix: { id: "openPlain", label: "開闊平原", note: "城前曠野，騎兵移動 +1；步弓不受影響", effect: "openPlain", value: 1 },
     victory: {
       kind: "decapitate",
       boss: { x: 11, y: 7 },
