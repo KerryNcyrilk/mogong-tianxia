@@ -65,6 +65,21 @@ async function openVia(page, panelSelector, attempts) {
  * 關面板：先 Esc（CityModal 統一掛 Esc），仍開才 force click 關閉鈕。
  * 直接點關閉鈕實測會被暖光層／backdrop 擋住（CI 兩次 timeout），Esc 最穩。
  */
+/** 清乾淨所有彈窗（開場任務卷宗等）：Esc 逐層收，直到再無 backdrop。 */
+async function clearModals(page) {
+  for (let index = 0; index < 4; index += 1) {
+    const backdrops = page.locator('[data-ui-id$="_backdrop"]')
+    let open = 0
+    for (let i = 0; i < (await backdrops.count()); i += 1) {
+      if (await backdrops.nth(i).isVisible().catch(() => false)) open += 1
+    }
+    if (open === 0) return true
+    await page.keyboard.press("Escape").catch(() => {})
+    await sleep(220)
+  }
+  return false
+}
+
 async function closePanel(page, panelSelector, closeSelector) {
   const panel = page.locator(panelSelector).first()
   await page.keyboard.press("Escape").catch(() => {})
@@ -118,6 +133,14 @@ async function main() {
       await page.waitForLoadState("domcontentloaded")
       await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
     }
+    // 收起任務卷宗浮窗（可拖曳面板，非 modal，Esc 關不掉）。
+    const sectCollapse = page.locator('[data-ui-id="sect_collapse"]').first()
+    if (await sectCollapse.isVisible().catch(() => false)) await sectCollapse.click({ force: true }).catch(() => {})
+
+    // 收起開發控制台（?dev=1 會展開右側面板，遮住世界層與底欄）＋清走開場任務卷宗。
+    const collapse = page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
+    if (await collapse.isVisible().catch(() => false)) await collapse.click({ timeout: 4000 }).catch(() => {})
+    await clearModals(page)
     await sleep(600)
 
     // ── ① 主城全景：左欄資源列／兵力帶與底欄對位 ──
@@ -125,6 +148,7 @@ async function main() {
 
     // ── ② 徵兵營彈窗 ──
     try {
+      await clearModals(page)
       const ok = await openVia(page, '[data-ui-id="recruit_panel"]', [
         () => page.locator('[data-zone-id="barrack"]').first().click({ force: true, timeout: 5000 }),
         () => openMock(page, "MOCK_徵兵營"),
@@ -140,13 +164,14 @@ async function main() {
 
     // ── ③ 墨城寶庫＋玉石珍寶兌換分頁 ──
     try {
+      await clearModals(page)
       const ok = await openVia(page, '[data-ui-id="treasury_panel"]', [
-        () => page.locator('button[title="寶庫"]').first().click({ timeout: 5000 }),
+        () => page.locator('[data-ui-id="treasury"]').first().click({ timeout: 5000 }),
         () => openMock(page, "MOCK_寶庫"),
       ])
       if (!ok) throw new Error("寶庫面板未開（寶庫鍵／MOCK 指令皆無效）")
       const tab = page.locator('[data-ui-id="treasury_tab_treasure"]')
-      if (await tab.count()) await tab.first().click({ timeout: 4000 })
+      if (await tab.count()) await tab.first().click({ force: true, timeout: 4000 }).catch(() => {})
       await sleep(250)
       await shot(page, "03_treasury_panel.png", "③ 墨城寶庫（珍寶兌換）")
       await closePanel(page, '[data-ui-id="treasury_panel"]', '[data-ui-id="treasury_close"]')
@@ -157,6 +182,7 @@ async function main() {
 
     // ── ④ 武將裝備／技能／名冊 ──
     try {
+      await clearModals(page)
       const ok = await openVia(page, '[data-ui-id="equip_panel"]', [
         () => page.locator('[data-ui-id="left_btn_equip"]').first().click({ timeout: 5000 }),
         () => openMock(page, "MOCK_裝備"),
@@ -219,6 +245,9 @@ async function main() {
         .catch(() => {})
       await page.waitForSelector('[data-ui-id="battle_cell_layer"]', { timeout: 15000 })
       await sleep(700)
+      const coach = page.locator('[data-ui-id="battle_coach_close"]').first()
+      if (await coach.isVisible().catch(() => false)) await coach.click({ force: true }).catch(() => {})
+      await sleep(300)
       await shot(page, "06_battle_board.png", "⑥ 第 1 關戰場棋盤")
     } catch (error) {
       record("⑥ 戰場棋盤", false, String(error).slice(0, 160))
