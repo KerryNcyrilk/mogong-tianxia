@@ -1,0 +1,297 @@
+#!/usr/bin/env node
+/**
+ * WP-45：GitHub Actions 實機視覺驗收（Playwright Chromium 無頭）。
+ *
+ * 目的：雲主機無瀏覽器，多輪視覺／版面改動只能靠源碼斷言；本腳本在 CI 的 Ubuntu runner
+ * 起 `vite preview`，用真瀏覽器開 `?dev=1`，全程監聽 `pageerror` 與 `console.error`，
+ * 順序截 6 張圖上傳 artifact，並把檢查表寫入 Job Summary。
+ *
+ * 任何未捕獲 JS 錯誤、白屏（城市根節點唔出現）、或任一截圖步驟失敗 → exit 1 報紅。
+ */
+
+import { spawn } from "node:child_process"
+import { mkdirSync, writeFileSync, appendFileSync, readdirSync } from "node:fs"
+import { chromium } from "playwright"
+
+const BASE = process.env.QA_BASE ?? "http://127.0.0.1:4173/"
+const OUT = process.env.QA_OUT ?? "visual-qa-out"
+const VIEWPORT = { width: 1440, height: 810 }
+
+const results = []
+const pageErrors = []
+const consoleErrors = []
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function waitServer(url, tries = 60) {
+  for (let index = 0; index < tries; index += 1) {
+    try {
+      const response = await fetch(url)
+      if (response.ok || response.status === 404) return true
+    } catch {
+      /* 未起好，繼續等 */
+    }
+    await sleep(500)
+  }
+  throw new Error(`preview server 未能在時限內啟動：${url}`)
+}
+
+function record(name, ok, note = "") {
+  results.push({ name, ok, note })
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${note ? ` — ${note}` : ""}`)
+}
+
+async function shot(page, file, name) {
+  await page.screenshot({ path: `${OUT}/${file}`, animations: "disabled" })
+  record(name, true, file)
+}
+
+async function openVia(page, panelSelector, attempts) {
+  for (const attempt of attempts) {
+    try {
+      await attempt()
+    } catch {
+      /* 下一個入口 */
+    }
+    const panel = page.locator(panelSelector).first()
+    if (await panel.isVisible().catch(() => false)) return true
+    await sleep(250)
+    if (await panel.isVisible().catch(() => false)) return true
+  }
+  return false
+}
+
+/**
+ * 關面板：先 Esc（CityModal 統一掛 Esc），仍開才 force click 關閉鈕。
+ * 直接點關閉鈕實測會被暖光層／backdrop 擋住（CI 兩次 timeout），Esc 最穩。
+ */
+/** 清乾淨所有彈窗（開場任務卷宗等）：Esc 逐層收，直到再無 backdrop。 */
+async function clearModals(page) {
+  for (let index = 0; index < 4; index += 1) {
+    const backdrops = page.locator('[data-ui-id$="_backdrop"]')
+    let open = 0
+    for (let i = 0; i < (await backdrops.count()); i += 1) {
+      if (await backdrops.nth(i).isVisible().catch(() => false)) open += 1
+    }
+    if (open === 0) return true
+    await page.keyboard.press("Escape").catch(() => {})
+    await sleep(220)
+  }
+  return false
+}
+
+async function closePanel(page, panelSelector, closeSelector) {
+  const panel = page.locator(panelSelector).first()
+  await page.keyboard.press("Escape").catch(() => {})
+  await panel.waitFor({ state: "hidden", timeout: 1500 }).catch(() => {})
+  if (await panel.isVisible().catch(() => false)) {
+    await page.locator(closeSelector).first().click({ force: true, timeout: 2000 }).catch(() => {})
+    await panel.waitFor({ state: "hidden", timeout: 2000 }).catch(() => {})
+  }
+  return !(await panel.isVisible().catch(() => false))
+}
+
+async function openMock(page, command) {
+  const input = page.locator('input[placeholder="輸入訊息…"]').first()
+  await input.waitFor({ state: "visible", timeout: 10000 })
+  await input.fill(command)
+  await input.press("Enter")
+}
+
+async function main() {
+  mkdirSync(OUT, { recursive: true })
+
+  // 直接跑 vite 的 bin（唔經 npx）：npx 會再開一層 child，SIGTERM 唔一定傳落去，
+  // 結果 node 主程序等 child 收 pipe 而永遠唔退出（實測 CI 卡 13 分鐘）。
+  // detached 令整個 process group 可以一次殺清。
+  const preview = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", "4173", "--strictPort"], {
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: true,
+    env: { ...process.env, BROWSER: "none" },
+  })
+  const previewLog = []
+  preview.stdout.on("data", (chunk) => previewLog.push(String(chunk)))
+  preview.stderr.on("data", (chunk) => previewLog.push(String(chunk)))
+
+  let browser
+  try {
+    await waitServer(BASE)
+    browser = await chromium.launch({ args: ["--no-sandbox"] })
+    const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 })
+    const page = await context.newPage()
+    page.on("pageerror", (error) => pageErrors.push(String(error)))
+    page.on("console", (message) => {
+      if (message.type() === "error") consoleErrors.push(message.text())
+    })
+
+    // ── 0. 開主城（?dev=1），必要時先套高庫存 dev 開局（七兵種齊、建築跳級）──
+    await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+    await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+    const seed = page.locator('[data-ui-id="dev_seed_high_stock"]')
+    if (await seed.count()) {
+      await seed.first().click({ timeout: 5000 }).catch(() => {})
+      await page.waitForLoadState("domcontentloaded")
+      await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+    }
+    // 收起任務卷宗浮窗（可拖曳面板，非 modal，Esc 關不掉）。
+    const sectCollapse = page.locator('[data-ui-id="sect_collapse"]').first()
+    if (await sectCollapse.isVisible().catch(() => false)) await sectCollapse.click({ force: true }).catch(() => {})
+
+    // 收起開發控制台（?dev=1 會展開右側面板，遮住世界層與底欄）＋清走開場任務卷宗。
+    const collapse = page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
+    if (await collapse.isVisible().catch(() => false)) await collapse.click({ timeout: 4000 }).catch(() => {})
+    await clearModals(page)
+    await sleep(600)
+
+    // ── ① 主城全景：左欄資源列／兵力帶與底欄對位 ──
+    await shot(page, "01_city_main.png", "① 主城全景（左欄／兵力帶／底欄）")
+
+    // ── ② 徵兵營彈窗 ──
+    try {
+      await clearModals(page)
+      const ok = await openVia(page, '[data-ui-id="recruit_panel"]', [
+        () => page.locator('[data-zone-id="barrack"]').first().click({ force: true, timeout: 5000 }),
+        () => openMock(page, "MOCK_徵兵營"),
+      ])
+      if (!ok) throw new Error("徵兵營面板未開（barrack 熱區／MOCK 指令皆無效）")
+      await sleep(250)
+      await shot(page, "02_recruit_panel.png", "② 徵兵營彈窗")
+      await closePanel(page, '[data-ui-id="recruit_panel"]', '[data-ui-id="recruit_close"]')
+      await sleep(200)
+    } catch (error) {
+      record("② 徵兵營彈窗", false, String(error).slice(0, 160))
+    }
+
+    // ── ③ 墨城寶庫＋玉石珍寶兌換分頁 ──
+    try {
+      await clearModals(page)
+      const ok = await openVia(page, '[data-ui-id="treasury_panel"]', [
+        () => page.locator('[data-ui-id="treasury"]').first().click({ timeout: 5000 }),
+        () => openMock(page, "MOCK_寶庫"),
+      ])
+      if (!ok) throw new Error("寶庫面板未開（寶庫鍵／MOCK 指令皆無效）")
+      const tab = page.locator('[data-ui-id="treasury_tab_treasure"]')
+      if (await tab.count()) await tab.first().click({ force: true, timeout: 4000 }).catch(() => {})
+      await sleep(250)
+      await shot(page, "03_treasury_panel.png", "③ 墨城寶庫（珍寶兌換）")
+      await closePanel(page, '[data-ui-id="treasury_panel"]', '[data-ui-id="treasury_close"]')
+      await sleep(200)
+    } catch (error) {
+      record("③ 墨城寶庫", false, String(error).slice(0, 160))
+    }
+
+    // ── ④ 武將裝備／技能／名冊 ──
+    try {
+      await clearModals(page)
+      const ok = await openVia(page, '[data-ui-id="equip_panel"]', [
+        () => page.locator('[data-ui-id="left_btn_equip"]').first().click({ timeout: 5000 }),
+        () => openMock(page, "MOCK_裝備"),
+      ])
+      if (!ok) throw new Error("裝備面板未開（裝備鍵／MOCK 指令皆無效）")
+      await sleep(250)
+      await shot(page, "04_general_equip_panel.png", "④ 武將裝備面板")
+      await closePanel(page, '[data-ui-id="equip_panel"]', '[data-ui-id="equip_close"]')
+      await sleep(200)
+    } catch (error) {
+      record("④ 武將裝備", false, String(error).slice(0, 160))
+    }
+
+    // ── ⑤ 北門塔選關情報（地形／詞綴／勝利／掉落預覽）──
+    let battleReady = false
+    try {
+      await page.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 6000 })
+      await page.waitForSelector('[data-ui-id="stage_map"]', { timeout: 8000 })
+      await sleep(250)
+      await shot(page, "05_stage_select.png", "⑤ 出征選關情報")
+
+      // 未編隊時先去點兵校場「全部補兵」，再回選關。
+      const go = page.locator('[data-ui-id="stage_go_s_yecun"]')
+      if (await go.count()) {
+        const disabled = await go.first().isDisabled()
+        if (disabled) {
+          const toDrill = page.locator('[data-ui-id="stage_go_drill"]')
+          if (await toDrill.count()) {
+            await toDrill.first().click({ timeout: 5000 })
+            await page.waitForSelector('[data-ui-id="drill_panel"]', { timeout: 8000 })
+            const fill = page.locator('[data-ui-id="drill_fill"]')
+            if (await fill.count()) await fill.first().click({ timeout: 5000 })
+            await sleep(300)
+            await page.keyboard.press("Escape").catch(() => {})
+            const close = page.locator('[data-ui-id="drill_panel"] button', { hasText: "關閉" }).first()
+            if (await close.count()) await close.click({ timeout: 4000 })
+            await sleep(300)
+            await page.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 6000 })
+            await page.waitForSelector('[data-ui-id="stage_map"]', { timeout: 8000 })
+            await sleep(200)
+          }
+        }
+        const nowDisabled = await page.locator('[data-ui-id="stage_go_s_yecun"]').first().isDisabled()
+        battleReady = !nowDisabled
+      }
+    } catch (error) {
+      record("⑤ 出征選關情報", false, String(error).slice(0, 160))
+    }
+
+    // ── ⑥ 進入第 1 關：入戰黑幕收起、12×8 地形格、目標橫幅 ──
+    try {
+      if (!battleReady) throw new Error("選關按鈕仍 disabled（編隊／兵力不足）")
+      await page.locator('[data-ui-id="stage_go_s_yecun"]').first().click({ timeout: 6000 })
+      await page.waitForSelector('[data-ui-id="battle_objective"]', { timeout: 20000 })
+      // 黑幕必須自行收起：等 battle_curtain 消失。
+      await page
+        .locator('[data-ui-id="battle_curtain"]')
+        .first()
+        .waitFor({ state: "detached", timeout: 15000 })
+        .catch(() => {})
+      await page.waitForSelector('[data-ui-id="battle_cell_layer"]', { timeout: 15000 })
+      await sleep(700)
+      const coach = page.locator('[data-ui-id="battle_coach_close"]').first()
+      if (await coach.isVisible().catch(() => false)) await coach.click({ force: true }).catch(() => {})
+      await sleep(300)
+      await shot(page, "06_battle_board.png", "⑥ 第 1 關戰場棋盤")
+    } catch (error) {
+      record("⑥ 戰場棋盤", false, String(error).slice(0, 160))
+    }
+
+    // 白屏守衛：城市根節點仍在。
+    const cityAlive = await page.locator('[data-zone-id="gov"]').count()
+    record("零白屏（城市根節點存活）", cityAlive > 0, `${cityAlive} 個 gov 熱區`)
+  } finally {
+    if (browser) await browser.close().catch(() => {})
+    try {
+      process.kill(-preview.pid, "SIGKILL")
+    } catch {
+      preview.kill("SIGKILL")
+    }
+  }
+
+  record("零未捕獲 JS 錯誤（pageerror）", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "))
+  record("零 console.error", consoleErrors.length === 0, consoleErrors.slice(0, 3).join(" | "))
+
+  const shots = readdirSync(OUT).filter((name) => name.endsWith(".png")).sort()
+  const passed = results.filter((row) => row.ok).length
+  const summary = [
+    "## Visual QA（Playwright · 1440×810 · Chromium headless）",
+    "",
+    `- 截圖：**${shots.length}／6**（artifact \`visual-qa-screenshots\`）`,
+    `- 檢查項：**${passed}／${results.length} 通過**`,
+    `- pageerror：**${pageErrors.length}**；console.error：**${consoleErrors.length}**`,
+    "",
+    "| 檢查 | 結果 | 備註 |",
+    "| --- | --- | --- |",
+    ...results.map((row) => `| ${row.name} | ${row.ok ? "✅" : "❌"} | ${String(row.note).replace(/\|/g, "／").slice(0, 140)} |`),
+    "",
+  ].join("\n")
+
+  writeFileSync(`${OUT}/summary.md`, summary, "utf8")
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`)
+  console.log(summary)
+
+  // 強制結束：即使 preview／browser 有殘留 handle，都唔會卡住 CI step。
+  process.exit(results.some((row) => !row.ok) ? 1 : 0)
+}
+
+main().catch((error) => {
+  console.error(error)
+  process.exitCode = 1
+})
