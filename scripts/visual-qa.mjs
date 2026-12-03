@@ -1,0 +1,220 @@
+#!/usr/bin/env node
+/**
+ * WP-45：GitHub Actions 實機視覺驗收（Playwright Chromium 無頭）。
+ *
+ * 目的：雲主機無瀏覽器，多輪視覺／版面改動只能靠源碼斷言；本腳本在 CI 的 Ubuntu runner
+ * 起 `vite preview`，用真瀏覽器開 `?dev=1`，全程監聽 `pageerror` 與 `console.error`，
+ * 順序截 6 張圖上傳 artifact，並把檢查表寫入 Job Summary。
+ *
+ * 任何未捕獲 JS 錯誤、白屏（城市根節點唔出現）、或任一截圖步驟失敗 → exit 1 報紅。
+ */
+
+import { spawn } from "node:child_process"
+import { mkdirSync, writeFileSync, appendFileSync, readdirSync } from "node:fs"
+import { chromium } from "playwright"
+
+const BASE = process.env.QA_BASE ?? "http://127.0.0.1:4173/"
+const OUT = process.env.QA_OUT ?? "visual-qa-out"
+const VIEWPORT = { width: 1440, height: 810 }
+
+const results = []
+const pageErrors = []
+const consoleErrors = []
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function waitServer(url, tries = 60) {
+  for (let index = 0; index < tries; index += 1) {
+    try {
+      const response = await fetch(url)
+      if (response.ok || response.status === 404) return true
+    } catch {
+      /* 未起好，繼續等 */
+    }
+    await sleep(500)
+  }
+  throw new Error(`preview server 未能在時限內啟動：${url}`)
+}
+
+function record(name, ok, note = "") {
+  results.push({ name, ok, note })
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${note ? ` — ${note}` : ""}`)
+}
+
+async function shot(page, file, name) {
+  await page.screenshot({ path: `${OUT}/${file}`, animations: "disabled" })
+  record(name, true, file)
+}
+
+async function openMock(page, command) {
+  const input = page.locator('input[placeholder="輸入訊息…"]').first()
+  await input.waitFor({ state: "visible", timeout: 10000 })
+  await input.fill(command)
+  await input.press("Enter")
+}
+
+async function main() {
+  mkdirSync(OUT, { recursive: true })
+
+  const preview = spawn("npx", ["vite", "preview", "--port", "4173", "--strictPort"], {
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, BROWSER: "none" },
+  })
+  const previewLog = []
+  preview.stdout.on("data", (chunk) => previewLog.push(String(chunk)))
+  preview.stderr.on("data", (chunk) => previewLog.push(String(chunk)))
+
+  let browser
+  try {
+    await waitServer(BASE)
+    browser = await chromium.launch({ args: ["--no-sandbox"] })
+    const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 })
+    const page = await context.newPage()
+    page.on("pageerror", (error) => pageErrors.push(String(error)))
+    page.on("console", (message) => {
+      if (message.type() === "error") consoleErrors.push(message.text())
+    })
+
+    // ── 0. 開主城（?dev=1），必要時先套高庫存 dev 開局（七兵種齊、建築跳級）──
+    await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+    await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+    const seed = page.locator('[data-ui-id="dev_seed_high_stock"]')
+    if (await seed.count()) {
+      await seed.first().click({ timeout: 5000 }).catch(() => {})
+      await page.waitForLoadState("domcontentloaded")
+      await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+    }
+    await sleep(600)
+
+    // ── ① 主城全景：左欄資源列／兵力帶與底欄對位 ──
+    await shot(page, "01_city_main.png", "① 主城全景（左欄／兵力帶／底欄）")
+
+    // ── ② 徵兵營彈窗 ──
+    try {
+      await openMock(page, "MOCK_徵兵營")
+      await page.waitForSelector('[data-ui-id="recruit_panel"]', { timeout: 8000 })
+      await sleep(250)
+      await shot(page, "02_recruit_panel.png", "② 徵兵營彈窗")
+      await page.locator('[data-ui-id="recruit_close"]').first().click({ timeout: 4000 })
+      await sleep(200)
+    } catch (error) {
+      record("② 徵兵營彈窗", false, String(error).slice(0, 160))
+    }
+
+    // ── ③ 墨城寶庫＋玉石珍寶兌換分頁 ──
+    try {
+      await openMock(page, "MOCK_寶庫")
+      await page.waitForSelector('[data-ui-id="treasury_panel"]', { timeout: 8000 })
+      const tab = page.locator('[data-ui-id="treasury_tab_treasure"]')
+      if (await tab.count()) await tab.first().click({ timeout: 4000 })
+      await sleep(250)
+      await shot(page, "03_treasury_panel.png", "③ 墨城寶庫（珍寶兌換）")
+      await page.locator('[data-ui-id="treasury_close"]').first().click({ timeout: 4000 })
+      await sleep(200)
+    } catch (error) {
+      record("③ 墨城寶庫", false, String(error).slice(0, 160))
+    }
+
+    // ── ④ 武將裝備／技能／名冊 ──
+    try {
+      await openMock(page, "MOCK_裝備")
+      await page.waitForSelector('[data-ui-id="equip_panel"]', { timeout: 8000 })
+      await sleep(250)
+      await shot(page, "04_general_equip_panel.png", "④ 武將裝備面板")
+      await page.locator('[data-ui-id="equip_close"]').first().click({ timeout: 4000 })
+      await sleep(200)
+    } catch (error) {
+      record("④ 武將裝備", false, String(error).slice(0, 160))
+    }
+
+    // ── ⑤ 北門塔選關情報（地形／詞綴／勝利／掉落預覽）──
+    let battleReady = false
+    try {
+      await page.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 6000 })
+      await page.waitForSelector('[data-ui-id="stage_map"]', { timeout: 8000 })
+      await sleep(250)
+      await shot(page, "05_stage_select.png", "⑤ 出征選關情報")
+
+      // 未編隊時先去點兵校場「全部補兵」，再回選關。
+      const go = page.locator('[data-ui-id="stage_go_s_yecun"]')
+      if (await go.count()) {
+        const disabled = await go.first().isDisabled()
+        if (disabled) {
+          const toDrill = page.locator('[data-ui-id="stage_go_drill"]')
+          if (await toDrill.count()) {
+            await toDrill.first().click({ timeout: 5000 })
+            await page.waitForSelector('[data-ui-id="drill_panel"]', { timeout: 8000 })
+            const fill = page.locator('[data-ui-id="drill_fill"]')
+            if (await fill.count()) await fill.first().click({ timeout: 5000 })
+            await sleep(300)
+            await page.keyboard.press("Escape").catch(() => {})
+            const close = page.locator('[data-ui-id="drill_panel"] button', { hasText: "關閉" }).first()
+            if (await close.count()) await close.click({ timeout: 4000 })
+            await sleep(300)
+            await page.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 6000 })
+            await page.waitForSelector('[data-ui-id="stage_map"]', { timeout: 8000 })
+            await sleep(200)
+          }
+        }
+        const nowDisabled = await page.locator('[data-ui-id="stage_go_s_yecun"]').first().isDisabled()
+        battleReady = !nowDisabled
+      }
+    } catch (error) {
+      record("⑤ 出征選關情報", false, String(error).slice(0, 160))
+    }
+
+    // ── ⑥ 進入第 1 關：入戰黑幕收起、12×8 地形格、目標橫幅 ──
+    try {
+      if (!battleReady) throw new Error("選關按鈕仍 disabled（編隊／兵力不足）")
+      await page.locator('[data-ui-id="stage_go_s_yecun"]').first().click({ timeout: 6000 })
+      await page.waitForSelector('[data-ui-id="battle_objective"]', { timeout: 20000 })
+      // 黑幕必須自行收起：等 battle_curtain 消失。
+      await page
+        .locator('[data-ui-id="battle_curtain"]')
+        .first()
+        .waitFor({ state: "detached", timeout: 15000 })
+        .catch(() => {})
+      await page.waitForSelector('[data-ui-id="battle_cell_layer"]', { timeout: 15000 })
+      await sleep(700)
+      await shot(page, "06_battle_board.png", "⑥ 第 1 關戰場棋盤")
+    } catch (error) {
+      record("⑥ 戰場棋盤", false, String(error).slice(0, 160))
+    }
+
+    // 白屏守衛：城市根節點仍在。
+    const cityAlive = await page.locator('[data-zone-id="gov"]').count()
+    record("零白屏（城市根節點存活）", cityAlive > 0, `${cityAlive} 個 gov 熱區`)
+  } finally {
+    if (browser) await browser.close().catch(() => {})
+    preview.kill("SIGTERM")
+  }
+
+  record("零未捕獲 JS 錯誤（pageerror）", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "))
+  record("零 console.error", consoleErrors.length === 0, consoleErrors.slice(0, 3).join(" | "))
+
+  const shots = readdirSync(OUT).filter((name) => name.endsWith(".png")).sort()
+  const passed = results.filter((row) => row.ok).length
+  const summary = [
+    "## Visual QA（Playwright · 1440×810 · Chromium headless）",
+    "",
+    `- 截圖：**${shots.length}／6**（artifact \`visual-qa-screenshots\`）`,
+    `- 檢查項：**${passed}／${results.length} 通過**`,
+    `- pageerror：**${pageErrors.length}**；console.error：**${consoleErrors.length}**`,
+    "",
+    "| 檢查 | 結果 | 備註 |",
+    "| --- | --- | --- |",
+    ...results.map((row) => `| ${row.name} | ${row.ok ? "✅" : "❌"} | ${String(row.note).replace(/\|/g, "／").slice(0, 140)} |`),
+    "",
+  ].join("\n")
+
+  writeFileSync(`${OUT}/summary.md`, summary, "utf8")
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`)
+  console.log(summary)
+
+  if (results.some((row) => !row.ok)) process.exitCode = 1
+}
+
+main().catch((error) => {
+  console.error(error)
+  process.exitCode = 1
+})
