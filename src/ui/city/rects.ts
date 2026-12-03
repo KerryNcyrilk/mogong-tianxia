@@ -63,6 +63,23 @@ export function artboardFrame(zoom: number, profile: UiProfile): ScreenBox {
 export const V3_ART_SIZE = { w: 2496, h: 1440 } as const
 
 /**
+ * WP-47：v3 底圖的超寬延伸版。
+ *
+ * 原始美術 2496×1440（16:10 未滿的超寬屏左右會留帶），延伸版把同一場景左右各鏡射 800px
+ * 併成 4096×1440，核心 2496×1440 仍然置中。世界層的 contain 框不變（17 個熱區座標零改動），
+ * 只把延伸段鋪喺下面，令 2.6:1 以上的超寬屏左右帶都係真風景。
+ */
+export const WIDE_WORLD = {
+  src: "/art/v3/city_full_base_v11_pano_4096x2000.jpg",
+  w: 4096,
+  h: 2000,
+  /** 核心 2496×1440 左右各留 800px 同場景延伸。 */
+  margin: 800,
+  /** 核心上方留 280px 天空霧帶、下方留 280px 地面延伸，令常見比例都鋪得滿。 */
+  padTop: 280,
+} as const
+
+/**
  * v3 base-map frame：**contain**（2026-12-02 Kerry 拍板）。
  *
  * 舊版 cover／stretch 在 1512×982 會左右各裁約 139 底圖 px，`shrine`（x 8–98）

@@ -19,6 +19,7 @@ import { applyStartProfile } from "../../general/startProfile.ts"
 import { STABLE_DRAW_FOOD, stableAura, stableDraw, stableDrawLeft, stableDrawTaken } from "../../config/stable.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, troopBandTopOf, v3CoverFrame } from "./rects.ts"
+import { V3_ART_SIZE as V3_ART, WIDE_WORLD } from "./rects.ts"
 import { asset } from "../../lib/asset.ts"
 import { V3_LAYOUT } from "../../demo/cityV3.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
@@ -1396,8 +1397,13 @@ export function CityScreen() {
   // 2026-12-02 實機：左 HUD 的兵力帶要同底欄同一水平帶——底欄多高，兵力帶就由哪一行開始。
   const barBandTop = troopBandTopOf(barH, scale)
   const bleedArt = asset(V3_LAYOUT.art.src)
+  // WP-47：v3 底圖左右各留 800px 的「同場景延伸段」（4096×1440），核心 2496×1440 置中。
+  // 世界層仍然用原本的 contain 框（17 個熱區座標不動），只係把延伸段鋪在下面，
+  // 令超寬屏的左右帶係真風景，而唔係模糊色塊。
   const profile = profileOf(1280)
   const v3frame = v3CoverFrame(0.4, { ...profile, screenW: mapW, screenH: mapH, safe: { x: 0, y: 0, w: mapW, h: mapH } })
+  const wideArt = asset(WIDE_WORLD.src)
+  const worldK = v3frame.w / V3_ART.w
 
   const upgradeBuilding = upgradeKind ? INTERNAL_CONFIG.buildings.find((item) => item.kind === upgradeKind) : undefined
 
@@ -1541,6 +1547,23 @@ export function CityScreen() {
                 transform: "scale(1.12)",
                 filter: "blur(22px) brightness(0.78) saturate(0.92)",
                 pointerEvents: "none",
+              }}
+            />
+            {/* WP-47：超寬屏左右帶改成真風景延伸段（核心區與世界層完全重合）。 */}
+            <img
+              aria-hidden
+              data-ui-id="v3_world_wide"
+              src={wideArt}
+              alt=""
+              style={{
+                position: "absolute",
+                left: v3frame.x - WIDE_WORLD.margin * worldK,
+                top: v3frame.y - WIDE_WORLD.padTop * worldK,
+                width: WIDE_WORLD.w * worldK,
+                height: WIDE_WORLD.h * worldK,
+                maxWidth: "none",
+                pointerEvents: "none",
+                userSelect: "none",
               }}
             />
             <V3WorldLayer frame={v3frame} internal={internal} onAction={leftAction} scale={scale} focusId={focusId} />
