@@ -61,6 +61,21 @@ async function openVia(page, panelSelector, attempts) {
   return false
 }
 
+/**
+ * 關面板：先 Esc（CityModal 統一掛 Esc），仍開才 force click 關閉鈕。
+ * 直接點關閉鈕實測會被暖光層／backdrop 擋住（CI 兩次 timeout），Esc 最穩。
+ */
+async function closePanel(page, panelSelector, closeSelector) {
+  const panel = page.locator(panelSelector).first()
+  await page.keyboard.press("Escape").catch(() => {})
+  await panel.waitFor({ state: "hidden", timeout: 1500 }).catch(() => {})
+  if (await panel.isVisible().catch(() => false)) {
+    await page.locator(closeSelector).first().click({ force: true, timeout: 2000 }).catch(() => {})
+    await panel.waitFor({ state: "hidden", timeout: 2000 }).catch(() => {})
+  }
+  return !(await panel.isVisible().catch(() => false))
+}
+
 async function openMock(page, command) {
   const input = page.locator('input[placeholder="輸入訊息…"]').first()
   await input.waitFor({ state: "visible", timeout: 10000 })
@@ -117,7 +132,7 @@ async function main() {
       if (!ok) throw new Error("徵兵營面板未開（barrack 熱區／MOCK 指令皆無效）")
       await sleep(250)
       await shot(page, "02_recruit_panel.png", "② 徵兵營彈窗")
-      await page.locator('[data-ui-id="recruit_close"]').first().click({ timeout: 4000 })
+      await closePanel(page, '[data-ui-id="recruit_panel"]', '[data-ui-id="recruit_close"]')
       await sleep(200)
     } catch (error) {
       record("② 徵兵營彈窗", false, String(error).slice(0, 160))
@@ -134,7 +149,7 @@ async function main() {
       if (await tab.count()) await tab.first().click({ timeout: 4000 })
       await sleep(250)
       await shot(page, "03_treasury_panel.png", "③ 墨城寶庫（珍寶兌換）")
-      await page.locator('[data-ui-id="treasury_close"]').first().click({ timeout: 4000 })
+      await closePanel(page, '[data-ui-id="treasury_panel"]', '[data-ui-id="treasury_close"]')
       await sleep(200)
     } catch (error) {
       record("③ 墨城寶庫", false, String(error).slice(0, 160))
@@ -149,7 +164,7 @@ async function main() {
       if (!ok) throw new Error("裝備面板未開（裝備鍵／MOCK 指令皆無效）")
       await sleep(250)
       await shot(page, "04_general_equip_panel.png", "④ 武將裝備面板")
-      await page.locator('[data-ui-id="equip_close"]').first().click({ timeout: 4000 })
+      await closePanel(page, '[data-ui-id="equip_panel"]', '[data-ui-id="equip_close"]')
       await sleep(200)
     } catch (error) {
       record("④ 武將裝備", false, String(error).slice(0, 160))
