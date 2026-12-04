@@ -80,7 +80,14 @@ describe("WP-30 官府升級彈窗", () => {
     expect(pavilion).toEqual({ left: 336, top: 16, width: 760, height: 400 })
     expect(pavilion.left + pavilion.width).toBe(1096)
     expect(screenSource).toContain("placeDesignBox(GOV_PANEL_BOX")
-    expect(screenSource).toContain("placeDesignBox(PAVILION_PANEL_BOX")
+    const scenicCall = screenSource.slice(
+      screenSource.indexOf('label="scenic"'),
+      screenSource.indexOf("onClose={() => setScenicKind(null)}"),
+    )
+    expect(scenicCall).toContain("placeDesignBox(")
+    expect(scenicCall).toContain("PAVILION_PANEL_BOX")
+    expect(scenicCall).toContain("POND_PANEL_BOX")
+    expect(scenicCall).toContain("SHRINE_PANEL_BOX")
   })
 
   it("專用無字素材尺寸，不覆蓋 hud_modal", () => {
