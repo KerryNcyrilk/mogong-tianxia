@@ -26,15 +26,29 @@ import {
 export const BGM_SCENES = ["city", "strategy", "worldmap", "battle", "boss_siege", "victory", "defeat"] as const
 export type BgmScene = (typeof BGM_SCENES)[number]
 
-/** 場景 → 檔案（相對 `public/audio/`）。放檔即生效，唔需要改碼。 */
+/**
+ * 場景 → 檔案（相對 `public/audio/`）。
+ * 一律 MP3（44.1kHz 立體聲），Safari / iOS 先可播；檔名無 `bgm_` 前綴。
+ */
 export const BGM_FILES: Record<BgmScene, string> = {
-  city: "bgm/city.ogg",
-  strategy: "bgm/strategy.ogg",
-  worldmap: "bgm/worldmap.ogg",
-  battle: "bgm/battle.ogg",
-  boss_siege: "bgm/boss_siege.ogg",
-  victory: "bgm/victory.ogg",
-  defeat: "bgm/defeat.ogg",
+  city: "bgm/city.mp3",
+  strategy: "bgm/strategy.mp3",
+  worldmap: "bgm/worldmap.mp3",
+  battle: "bgm/battle.mp3",
+  boss_siege: "bgm/boss_siege.mp3",
+  victory: "bgm/victory.mp3",
+  defeat: "bgm/defeat.mp3",
+}
+
+/** 遊戲內署名。全部 Kevin MacLeod／incompetech，CC BY 4.0。 */
+export const BGM_CREDITS: Record<BgmScene, { title: string; artist: string; license: string; source: string }> = {
+  city: { title: "Heroic Age", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
+  strategy: { title: "Eastminster", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
+  worldmap: { title: "Crusade", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
+  battle: { title: "Clash Defiant", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
+  boss_siege: { title: "The Descent", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
+  victory: { title: "Call to Adventure", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
+  defeat: { title: "Anguish", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
 }
 
 /** 單次短樂：播完即停，不 loop。 */
@@ -221,9 +235,17 @@ function persist(next: AudioSettings): AudioSettings {
 export function setAudioMuted(value: boolean): AudioSettings {
   const next = persist({ ...settings, muted: value })
   if (next.muted) {
+    stopFade()
     stopSynthBgm()
-    if (currentAudio) currentAudio.pause()
-  } else if (!currentAudio && currentScene) {
+    if (currentAudio) {
+      currentAudio.volume = 0
+      currentAudio.pause()
+    }
+  } else if (currentAudio && unlocked) {
+    stopFade()
+    currentAudio.volume = clamp01(next.bgm)
+    void currentAudio.play().catch(() => undefined)
+  } else if (!currentAudio && currentScene && unlocked) {
     synthFallback(currentScene)
   }
   return next
@@ -237,13 +259,18 @@ export function setSfxVolume(value: number): AudioSettings {
   return persist({ ...settings, sfx: clamp01(value) })
 }
 
-/** 首次手勢：解鎖並補播當前場景。 */
+/** 首次手勢：停掉合成兜底，補播已備好的真音檔並淡入到目標音量。 */
 export function markAudioUnlocked(): void {
   if (unlocked) return
   unlocked = true
-  if (currentScene && currentAudio) {
+  if (settings.muted) return
+  if (currentAudio) {
+    stopSynthBgm()
     void currentAudio.play().catch(() => undefined)
+    fade(0, clamp01(settings.bgm), currentAudio)
+    return
   }
+  if (currentScene) synthFallback(currentScene)
 }
 
 function ensureUnlockHook(): void {
@@ -284,8 +311,9 @@ function fade(from: number, to: number, audio: HTMLAudioElement, done?: () => vo
   }, step)
 }
 
-/** 缺檔／解碼失敗：同一場景改用五聲音階合成兜底，絕不響錯場景。 */
+/** 缺檔／解碼失敗：同一場景改用五聲音階合成兜底，絕不響錯場景。未解鎖時不啟動。 */
 function synthFallback(scene: BgmScene, onEnd?: () => void): void {
+  if (!unlocked) return
   if (currentScene !== scene) return
   if (settings.muted) return
   startSynthBgm(scene, settings.bgm, () => {
@@ -362,8 +390,8 @@ export function playBgm(scene: BgmScene): void {
   stopSynthBgm()
   emit()
   if (settings.muted || !unlocked) {
-    // 未解鎖：等首次手勢；靜音：保持靜默，但唔啟動合成（避免白費 CPU）
-    synthFallback(scene)
+    // 未解鎖：真音檔留在 currentAudio，等首次手勢再播，唔好先疊合成音。
+    // 靜音：保持暫停，同樣唔啟動合成。
     return
   }
   void el.play().catch(() => undefined)

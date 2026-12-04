@@ -1,6 +1,9 @@
 import { useState } from "react"
+import { BGM_CREDITS, BGM_SCENES } from "../../audio/audioManager.ts"
 import { STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
+
+const BGM_CREDIT_TITLES = BGM_SCENES.map((scene) => `《${BGM_CREDITS[scene].title}》`).join("")
 
 /**
  * 右上圓鈕：出城／探險／情報／音效。
@@ -172,7 +175,9 @@ export function CornerButtons({
             <span style={{ width: Math.round(28 * scale), textAlign: "right" }}>{Math.round(sfx * 100)}%</span>
           </div>
           <div data-ui-id="audio_credit" style={{ marginTop: Math.round(6 * scale), color: STYLE.textMuted, fontSize: Math.round(9 * scale), lineHeight: 1.35 }}>
-            音訊：Kenney（CC0）／Kevin MacLeod（CC BY 4.0）
+            音訊：Kenney（CC0）／Kevin MacLeod（incompetech.com，CC BY 4.0）
+            <br />
+            {BGM_CREDIT_TITLES}
           </div>
         </div>
       ) : null}

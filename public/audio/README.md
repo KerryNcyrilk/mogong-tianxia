@@ -5,20 +5,25 @@
 檔案唔存在或解碼失敗時自動退回 Web Audio 合成（BGM 走 `src/audio/synthBgm.ts`，
 SFX 走 `src/audio/richBattleSfx.ts` 多層次擬音引擎），唔會拋錯、唔會刷 console。
 
-## BGM（7 場景，`.ogg`，每首 ≤ 1.5MB，44.1kHz 立體聲）
+## BGM（7 場景，`.mp3`，44.1kHz 立體聲，128kbps，循環曲 ≤ 1MB）
 
-| 場景 id | 檔名 | 現狀 | 來源 |
-| --- | --- | --- | --- |
-| `city` | `bgm/city.ogg` | **已落真檔** 526KB／48s | Kevin MacLeod《Heroic Age》CC BY 4.0 |
-| `strategy` | `bgm/strategy.ogg` | **已落真檔** 492KB／48s | Kevin MacLeod《Eastminster》CC BY 4.0 |
-| `worldmap` | `bgm/worldmap.ogg` | 合成兜底 | 待補（暫共用 strategy 質感） |
-| `battle` | `bgm/battle.ogg` | **已落真檔** 515KB／48s | Kevin MacLeod《Cartoon Battle》CC BY 4.0 |
-| `boss_siege` | `bgm/boss_siege.ogg` | **已落真檔** 441KB／48s | Kevin MacLeod《Asian Drums》CC BY 4.0 |
-| `victory` | `bgm/victory.ogg` | 合成兜底（單次） | 待補 |
-| `defeat` | `bgm/defeat.ogg` | 合成兜底（單次） | 待補 |
+檔名對齊 `BGM_FILES`，**沒有** `bgm_` 前綴。Safari / iOS 不支援 Vorbis，故改用 MP3。
+轉檔一律 `-vn`，音軌不含視訊。
 
-四首真檔皆以 `ffmpeg` 由 incompetech.com 原始 MP3 截 48 秒、加 1.2s 淡入／1.5s 淡出
-（循環接縫自然），轉 `libvorbis` 104kbps 立體聲。
+| 場景 id | 檔名 | 曲目 | 聽感 | 授權 |
+| --- | --- | --- | --- | --- |
+| `city` | `bgm/city.mp3` | Kevin MacLeod《Heroic Age》 | 銅管弦樂英雄進行曲，主城 | CC BY 4.0 |
+| `strategy` | `bgm/strategy.mp3` | Kevin MacLeod《Eastminster》 | 沉穩古典管弦，內政 | CC BY 4.0 |
+| `worldmap` | `bgm/worldmap.mp3` | Kevin MacLeod《Crusade》 | 89 BPM 穩步史詩進行，天下圖 | CC BY 4.0 |
+| `battle` | `bgm/battle.mp3` | Kevin MacLeod《Clash Defiant》 | 戰號、銅管、合唱與戰鼓 | CC BY 4.0 |
+| `boss_siege` | `bgm/boss_siege.mp3` | Kevin MacLeod《The Descent》 | 更低、更重的攻城壓迫 | CC BY 4.0 |
+| `victory` | `bgm/victory.mp3` | Kevin MacLeod《Call to Adventure》開頭號角 | 短凱旋，單次 | CC BY 4.0 |
+| `defeat` | `bgm/defeat.mp3` | Kevin MacLeod《Anguish》 | 低沉哀鳴後收束，單次 | CC BY 4.0 |
+
+`city`／`strategy` 沿用先前已淡入淡出的 48 秒剪輯，只改封裝為 MP3。
+`worldmap`／`battle`／`boss_siege` 由 incompetech 原檔截 48 秒，1.2 秒淡入、1.5 秒淡出，避免循環硬切。
+`victory` 取《Call to Adventure》開頭 14 秒號角；`defeat` 取《Anguish》16 秒起的 18 秒，尾端 3 秒淡出。
+《Cartoon Battle》與帶 Theora 視訊軌的舊 `.ogg` 已移除。
 
 ## SFX（23 掛點，建議 `.ogg`，每檔 ≤ 40KB）
 
@@ -55,22 +60,25 @@ SFX 走 `src/audio/richBattleSfx.ts` 多層次擬音引擎），唔會拋錯、�
 
 ## 授權署名（CC BY 4.0 必需）
 
-本專案已內嵌四首 Kevin MacLeod 曲目，依 CC BY 4.0 需署名：
+七首 BGM 皆為 Kevin MacLeod（incompetech.com）作品，授權 Creative Commons Attribution 4.0。
+本專案有做截段、淡入淡出與 MP3 轉檔。
 
 > Music by Kevin MacLeod (incompetech.com)
 > Licensed under Creative Commons: By Attribution 4.0 License
 > http://creativecommons.org/licenses/by/4.0/
 >
-> 《Heroic Age》《Eastminster》《Cartoon Battle》《Asian Drums》
+> 《Heroic Age》《Eastminster》《Crusade》《Clash Defiant》《The Descent》《Call to Adventure》《Anguish》
 
-署名行已放在主城右上音量浮卡（`data-ui-id="audio_credit"`）。任何新增 CC BY 素材都要同步更新本表與署名行。
+署名在主城右上音量浮卡（`data-ui-id="audio_credit"`），曲名由 `BGM_CREDITS` 列出。
+Kenney（CC0）仍是音效素材的預定來源；目前音效缺檔時走合成兜底。
 
 ## 轉檔
 
 ```bash
-# 一般 BGM：截段＋淡入淡出＋ogg
-ffmpeg -ss 15 -t 48 -i in.mp3 -af "afade=t=in:st=0:d=1.2,afade=t=out:st=46.5:d=1.5" \
-  -ac 2 -ar 44100 -c:a libvorbis -b:a 104k out.ogg
+# 循環 BGM：截段＋淡入淡出＋mp3（-vn 去掉任何視訊軌）
+ffmpeg -ss 20 -t 48 -i in.mp3 -map 0:a:0 -vn \
+  -af "afade=t=in:st=0:d=1.2,afade=t=out:st=46.5:d=1.5" \
+  -ac 2 -ar 44100 -c:a libmp3lame -b:a 128k out.mp3
 # 短音效
 ffmpeg -i in.wav -c:a libvorbis -q:a 4 -ar 44100 out.ogg
 ```
