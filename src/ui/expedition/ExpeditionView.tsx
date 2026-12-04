@@ -159,7 +159,7 @@ export function ExpeditionView({
   useEffect(() => {
     // S9 巨鹿／S10 墨守（level 16／20）與北門烽火屬 boss 場；其餘一般戰鬥。
     if (siegePlan) {
-      // 北門烽火：第 5 波起「boss_siege」鼓角，第 1–4 波沿用 battle。
+      // 北門烽火：第 5 波起「boss_siege」鼓角，第 1–4 波沿用 battle（由 stage.id / stage.level 唯一決定）。
       playBgm(siegePlan.bgm)
     } else {
       playBgm(stage.id === "s_julu" || stage.id === "s_moshou" || stage.level >= 16 ? "boss_siege" : "battle")
@@ -167,7 +167,7 @@ export function ExpeditionView({
     return () => {
       playBgm("city")
     }
-  }, [stage.id, stage.level, siegePlan?.bgm])
+  }, [stage.id, stage.level])
   useEffect(() => {
     if (!settled) return
     playBgm(settled.report.outcome === "win" ? "victory" : "defeat")
