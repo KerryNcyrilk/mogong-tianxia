@@ -33,7 +33,7 @@ import { GENERAL_CONFIG } from "../general/config.ts"
 import { makeGeneral, statsOf } from "../general/engine.ts"
 import { BattleCanvas } from "./BattleCanvas.tsx"
 import { moveEvent, pruneVfx, queueFromLog, type VfxEvent } from "./battle/vfx.ts"
-import { getAudioSettings, playBattleStrike, playSfx, setAudioMuted, subscribeAudio } from "../audio/audioManager.ts"
+import { getAudioSettings, playBattleStrike, playSfx, setAudioMuted, stopBgm, subscribeAudio } from "../audio/audioManager.ts"
 import { adjustBoardHit, stepAutoBoard } from "../dev/boardTune.ts"
 import { PRESET_EVENT, loadPreset, presetToCss, type Board3DPreset } from "../dev/board3dPreset.ts"
 
@@ -636,8 +636,8 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
   const stageRule = stageId ? modifierOf(stageId) : null
 
   return (
-    <div data-ui-id="battle_fullscreen" style={{ position: "relative", width: "100%", height: "100%", minHeight: 0 }}>
-      {/* 指揮台是底層飾框。2× 為 1520×373，比舊約 55px 條更高，可能蓋住近列；不裁薄。烘焙樣板字的參考圖不進執行路徑。 */}
+    <div data-ui-id="battle_fullscreen" style={{ position: "relative", width: "100%", height: "100%", minHeight: 0, overflow: "hidden" }}>
+      {/* 精簡底部指揮木框：壓低為 58px 緊湊木條（上限 9vh），不遮擋 2.5D 棋盤與士兵，烘焙樣板字的參考圖不進執行路徑。 */}
       <div
         data-ui-id="battle_command_podium"
         aria-hidden="true"
@@ -646,16 +646,20 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
           left: 0,
           right: 0,
           bottom: 0,
+          height: 58,
+          maxHeight: "9vh",
           zIndex: 15,
           pointerEvents: "none",
-          aspectRatio: `${commandPodium.width} / ${commandPodium.height}`,
-          backgroundImage: `image-set(url("${commandPodium1x.src}") 1x, url("${commandPodium.src}") 2x)`,
+          backgroundColor: "#1A120C",
+          backgroundImage: `linear-gradient(180deg, rgba(26, 18, 12, 0.86), rgba(26, 18, 12, 0.96)), image-set(url("${commandPodium1x.src}") 1x, url("${commandPodium.src}") 2x)`,
           backgroundRepeat: "no-repeat",
           backgroundPosition: "center bottom",
-          backgroundSize: "100% 100%",
+          backgroundSize: "cover",
+          borderTop: "2px solid #C8A96B",
+          boxSizing: "border-box",
         }}
       />
-      {/* 棋盤：置中、等比放大至接近填滿，外框收窄至 1px */}
+      {/* 棋盤：置中、等比放大至安全視窗，確保上方標題與下方緊湊操作條皆零遮擋 */}
       <div
         style={{
           position: "absolute",
@@ -663,15 +667,16 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          paddingTop: 6,
-          paddingBottom: barOpen ? 92 : 40,
+          paddingTop: 46,
+          paddingBottom: 68,
+          boxSizing: "border-box",
         }}
       >
         <div
           ref={boardWrapRef}
           style={{
             width: "min(96vw, calc(88vh * 1.4384))",
-            maxWidth: "100%",
+            maxWidth: "min(94%, calc((100vh - 196px) * 1.4384))",
             transform: cameraHot && vfxOn("battleCinemaVfx") ? "scale(1.05) rotate(0.8deg)" : "scale(1) rotate(0deg)",
             transition: cameraHot ? "transform 160ms ease-out" : "transform 320ms ease-in-out",
             willChange: "transform",
@@ -710,22 +715,22 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
           style={{
             position: "absolute",
             left: 10,
-            top: 10,
+            top: 8,
             zIndex: 30,
-            maxWidth: 360,
-            padding: "6px 10px",
+            maxWidth: 340,
+            padding: "4px 10px",
             background: "#1A120C",
             boxShadow: "inset 0 0 0 1px #6E8B4F, inset 0 0 0 2px #1A120C",
             color: "#E8DCC0",
             fontFamily: "serif",
-            fontSize: 12,
-            lineHeight: 1.6,
+            fontSize: 11,
+            lineHeight: 1.45,
           }}
         >
           <p data-ui-id="battle_objective_victory" style={{ margin: 0, color: "#C9A227" }}>
             勝敗條件：{victoryLine(stageRule.victory)}
           </p>
-          <p data-ui-id="battle_objective_affix" style={{ margin: "2px 0 0", color: stageRule.affix.effect === "none" ? "#9C8F78" : "#E8DCC0" }}>
+          <p data-ui-id="battle_objective_affix" style={{ margin: "1px 0 0", color: stageRule.affix.effect === "none" ? "#9C8F78" : "#E8DCC0" }}>
             {stageRule.affix.label}——{stageRule.affix.note}
           </p>
         </div>
@@ -740,8 +745,8 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
           top: 10,
           zIndex: 30,
           display: "flex",
-          gap: 6,
-          padding: 4,
+          gap: 5,
+          padding: 3,
           background: "#1A120C",
           boxShadow: "inset 0 0 0 1px #6E8B4F, inset 0 0 0 2px #1A120C, 0 2px 0 #1A120C",
         }}
@@ -755,17 +760,6 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
           }}
           label={board.auto ? "手動" : "託管"}
           title={board.auto ? "切回手動" : "交由軍師託管"}
-        />
-        <ToolButton
-          id="battle_toolbar_attack"
-          active={attackHint}
-          onClick={() => {
-            setAttackHint((current) => !current)
-            setNotice((current) => (current === "" ? "已選攻擊：請點射程內閃紅框的敵軍。" : ""))
-          }}
-          disabled={board.auto || Boolean(board.over) || board.side !== "attacker" || !mine}
-          label="攻擊"
-          title="開攻擊模式：射程內敵格閃紅框，點敵軍即攻"
         />
         <ToolButton
           id="battle_end_turn"
@@ -793,6 +787,7 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
           <ToolButton
             id="board-retreat"
             onClick={() => {
+              stopBgm()
               const withdrawn = retreat(board)
               settledRef.current = true
               setBoard(withdrawn)
@@ -817,7 +812,7 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
         ) : null}
       </div>
 
-      {/* 右下角資訊角卡：回合／編制／戰報抽屜 */}
+      {/* 右下角資訊角卡：回合／編制／戰報抽屜（收斂高度貼齊 58px 底部操作列） */}
       <div
         data-ui-id="battle_info_card"
         style={{
@@ -825,42 +820,44 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
           right: 10,
           bottom: 10,
           zIndex: 30,
-          minWidth: 188,
-          maxWidth: 300,
-          padding: "8px 10px",
+          minWidth: 168,
+          maxWidth: 210,
+          padding: "4px 8px",
           background: "#1A120C",
           boxShadow: "inset 0 0 0 1px #6E8B4F, inset 0 0 0 2px #1A120C",
           color: "#E8DCC0",
           fontFamily: "serif",
-          fontSize: 12,
-          lineHeight: 1.7,
+          fontSize: 11,
+          lineHeight: 1.35,
         }}
       >
-        <p data-ui-id="battle_info_turn" style={{ margin: 0, color: "#C8A96B" }}>
-          第 {board.turn} 回合　{board.over ? "戰畢" : board.side === "defender" && !board.auto ? "秦軍行動" : board.auto ? "託管中" : "墨方行動"}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+          <p data-ui-id="battle_info_turn" style={{ margin: 0, color: "#C8A96B", whiteSpace: "nowrap" }}>
+            第 {board.turn} 回合 {board.over ? "戰畢" : board.side === "defender" && !board.auto ? "秦軍" : board.auto ? "託管" : "墨方"}
+          </p>
+          <button
+            type="button"
+            data-ui-id="battle_log_toggle"
+            onClick={() => setLogOpen((current) => !current)}
+            style={{
+              minHeight: 20,
+              padding: "0 6px",
+              background: "#241A12",
+              color: "#C8A96B",
+              border: 0,
+              boxShadow: "inset 0 0 0 1px #6E8B4F",
+              fontFamily: "serif",
+              fontSize: 11,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
+            戰報 {logOpen ? "▾" : "▸"}
+          </button>
+        </div>
+        <p data-ui-id="battle_info_counts" style={{ margin: "2px 0 0", whiteSpace: "nowrap" }}>
+          墨 {aliveAlly} · 秦 {aliveFoe} · 待動 {pendingAlly}
         </p>
-        <p data-ui-id="battle_info_counts" style={{ margin: "2px 0 0" }}>
-          墨軍 {aliveAlly} 支　·　秦軍 {aliveFoe} 支　·　待動 {pendingAlly}
-        </p>
-        <button
-          type="button"
-          data-ui-id="battle_log_toggle"
-          onClick={() => setLogOpen((current) => !current)}
-          style={{
-            marginTop: 4,
-            width: "100%",
-            minHeight: 24,
-            background: "#241A12",
-            color: "#C8A96B",
-            border: 0,
-            boxShadow: "inset 0 0 0 1px #6E8B4F",
-            fontFamily: "serif",
-            fontSize: 12,
-            cursor: "pointer",
-          }}
-        >
-          戰報 {logOpen ? "▾ 收合" : "▸ 展開"}
-        </button>
         {logOpen ? (
           <ol data-ui-id="battle_log" style={{ margin: "6px 0 0", paddingLeft: 16, maxHeight: 168, overflowY: "auto" }}>
             {board.log.length === 0 ? (
@@ -887,35 +884,47 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
         ) : null}
       </div>
 
-      {/* 底部浮動技能／指令欄：只在我方回合、且已選中我方部隊時出現 */}
+      {/* 底部緊湊操作欄：整併單位狀態、怒氣、技能、攻擊與待機於單列木框內，無重複操作條 */}
       {barOpen ? (
+        <div
+          style={{
+            position: "absolute",
+            left: 10,
+            right: 226,
+            bottom: 8,
+            zIndex: 30,
+            display: "flex",
+            justifyContent: "center",
+            pointerEvents: "none",
+          }}
+        >
         <div
           data-ui-id="battle_action_bar"
           style={{
-            position: "absolute",
-            left: "50%",
-            bottom: 10,
-            transform: "translateX(-50%)",
-            zIndex: 30,
+            pointerEvents: "auto",
             display: "flex",
             alignItems: "center",
-            gap: 8,
-            padding: "6px 10px",
-            background: "#1A120C",
-            boxShadow: "inset 0 0 0 1px #6E8B4F, inset 0 0 0 2px #1A120C",
+            gap: 6,
+            flexWrap: "nowrap",
+            maxWidth: "100%",
+            overflowX: "auto",
+            padding: "4px 10px",
+            minHeight: 38,
+            background: "#241A12",
+            boxShadow: "inset 0 0 0 1px #C8A96B, inset 0 0 0 2px #1A120C",
             color: "#E8DCC0",
             fontFamily: "serif",
           }}
         >
           {shown ? (
-            <span data-ui-id="battle_action_owner" style={{ fontSize: 12, color: "#C8A96B", minWidth: 96 }}>
-              {shown.id}　{UNIT_LABEL[shown.type]}
+            <span data-ui-id="battle_action_owner" style={{ fontSize: 12, color: "#C8A96B", whiteSpace: "nowrap" }}>
+              {shown.id}　{UNIT_LABEL[shown.type]} · {formatDamage(shown.hp)}/{formatDamage(shown.maxHp)}
             </span>
           ) : null}
-          <span style={{ width: 96, height: 6, background: "#3A2A1C", boxShadow: "inset 0 0 0 1px #6E8F4F", position: "relative" }} title={`精神 ${spirit}／${spiritMax}`}>
+          <span style={{ width: 64, height: 6, flex: "0 0 auto", background: "#3A2A1C", boxShadow: "inset 0 0 0 1px #6E8F4F", position: "relative" }} title={`精神 ${spirit}／${spiritMax}`}>
             <span style={{ position: "absolute", inset: 0, width: `${spiritPct}%`, background: "#55603F" }} />
           </span>
-          <span style={{ fontSize: 11, color: "#9C8F78" }}>{spirit}／{spiritMax}</span>
+          <span style={{ fontSize: 11, color: "#9C8F78", whiteSpace: "nowrap" }}>{spirit}／{spiritMax}</span>
           {shown && ultimateSkill(shown) ? (
             <button
               type="button"
@@ -935,14 +944,15 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
                 setNotice(ultimateAimsCell(skill) ? `${skill.name}：點選射程內的格子。` : `${skill.name}：點選射程內的敵軍。`)
               }}
               style={{
-                minHeight: 30,
-                padding: "0 10px",
-                background: ultimateMode ? "#3A2A1C" : "#241A12",
+                minHeight: 28,
+                padding: "0 8px",
+                background: ultimateMode ? "#3A2A1C" : "#1A120C",
                 color: (shown.rage ?? 0) < RAGE_MAX ? "#6B625A" : "#E8DCC0",
                 border: 0,
                 boxShadow: `inset 0 0 0 1px ${(shown.rage ?? 0) >= RAGE_MAX ? "#A5342A" : "#55603F"}`,
                 fontFamily: "serif",
                 fontSize: 12,
+                whiteSpace: "nowrap",
                 cursor: (shown.rage ?? 0) < RAGE_MAX ? "not-allowed" : "pointer",
               }}
             >
@@ -976,14 +986,15 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
                   disabled={cooling || noMp}
                   title={skill.desc ?? skill.name}
                   style={{
-                    minHeight: 30,
-                    padding: "0 10px",
-                    background: "#241A12",
+                    minHeight: 28,
+                    padding: "0 8px",
+                    background: "#1A120C",
                     color: noMp ? "#6B625A" : "#E8DCC0",
                     border: 0,
                     boxShadow: `inset 0 0 0 1px ${cooling ? "#55603F" : "#C8A96B"}`,
                     fontFamily: "serif",
                     fontSize: 12,
+                    whiteSpace: "nowrap",
                     cursor: cooling || noMp ? "not-allowed" : "pointer",
                   }}
                 >
@@ -1011,9 +1022,21 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
             label="待機"
             title="該部隊本回合不動"
           />
-          <span data-ui-id="battle_notice" style={{ color: "#C9A227", fontSize: 12, maxWidth: 220 }}>
+          <span
+            data-ui-id="battle_notice"
+            style={{
+              display: notice ? "inline" : "none",
+              color: "#C9A227",
+              fontSize: 11,
+              whiteSpace: "nowrap",
+              maxWidth: 200,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
             {notice}
           </span>
+        </div>
         </div>
       ) : null}
 
@@ -1074,16 +1097,17 @@ function ToolButton({
       disabled={disabled}
       title={title}
       style={{
-        minWidth: 56,
-        minHeight: 30,
-        padding: "0 10px",
+        minWidth: 48,
+        minHeight: 28,
+        padding: "0 8px",
         background: active ? "#3A2A1C" : "#241A12",
         color: disabled ? "#6B625A" : active ? "#C9A227" : "#E8DCC0",
         border: 0,
         boxShadow: `inset 0 0 0 1px ${disabled ? "#55603F" : edge}`,
         fontFamily: "serif",
-        fontSize: 13,
-        letterSpacing: "0.08em",
+        fontSize: 12,
+        letterSpacing: "0.06em",
+        whiteSpace: "nowrap",
         cursor: disabled ? "not-allowed" : "pointer",
       }}
     >

@@ -28,6 +28,7 @@ export const SCENE_MUSIC: Record<BgmScene, SceneMusic> = {
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
 let timer: ReturnType<typeof setInterval> | null = null
+let oneShotTimer: ReturnType<typeof setTimeout> | null = null
 let playing: BgmScene | null = null
 let step = 0
 
@@ -127,7 +128,8 @@ export function startSynthBgm(scene: BgmScene, volume: number, onEnd?: () => voi
   timer = setInterval(tick, beat * 1000)
   if (scene === "victory" || scene === "defeat") {
     // 一次性短樂最多跑三段，之後自動收
-    window.setTimeout(() => {
+    oneShotTimer = setTimeout(() => {
+      oneShotTimer = null
       if (playing === scene) {
         stopSynthBgm()
         onEnd?.()
@@ -141,6 +143,11 @@ export function stopSynthBgm(): void {
     clearInterval(timer)
     timer = null
   }
+  if (oneShotTimer !== null) {
+    clearTimeout(oneShotTimer)
+    oneShotTimer = null
+  }
+  if (master) master.gain.value = 0
   playing = null
   step = 0
 }
