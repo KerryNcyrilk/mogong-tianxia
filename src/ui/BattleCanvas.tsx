@@ -70,6 +70,10 @@ interface BattleCanvasProps {
   decals?: readonly Decal[]
   /** WP-41A：當前回合（痕跡淡出用）。 */
   turn?: number
+  /** 北門烽火：箭塔射界右界（`3` 即 `x = 0..3` 共 4 列）。 */
+  arrowZoneMaxX?: number
+  /** 北門烽火：城門警戒列右界（`1` 即 `x = 0..1`）。 */
+  wallBreachMaxX?: number
 }
 
 export function BattleCanvas({
@@ -89,6 +93,8 @@ export function BattleCanvas({
   terrain,
   decals,
   turn = 1,
+  arrowZoneMaxX,
+  wallBreachMaxX,
 }: BattleCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const appRef = useRef<Application | null>(null)
@@ -205,8 +211,10 @@ export function BattleCanvas({
       turn,
       ghostsRef.current,
       shadowsRef.current,
+      arrowZoneMaxX,
+      wallBreachMaxX,
     )
-  }, [ready, squads, highlightId, moveCells, attackCells, field, acting, terrain, decals, turn])
+  }, [ready, squads, highlightId, moveCells, attackCells, field, acting, terrain, decals, turn, arrowZoneMaxX, wallBreachMaxX])
 
   // WP-41A：記低邊支部隊幾時陣亡，旗幟倒下＋化煙用（純視覺，唔影響戰報）。
   useEffect(() => {
@@ -633,7 +641,14 @@ export function BattleCanvas({
           const here = (terrain ?? []).find((cell) => cell.x === x && cell.y === y)
           const terrainInfo = here ? TERRAIN[here.kind] : null
           const warned = telegraph?.cells.some((cell) => cell.x === x && cell.y === y) ?? false
-          const titleParts = [warned ? telegraph?.label : null, terrainInfo ? `${terrainInfo.label}：${terrainInfo.note}` : null].filter(
+          const inArrowZone = typeof arrowZoneMaxX === "number" && x <= arrowZoneMaxX
+          const inWallBreach = typeof wallBreachMaxX === "number" && x <= wallBreachMaxX
+          const titleParts = [
+            warned ? telegraph?.label : null,
+            terrainInfo ? `${terrainInfo.label}：${terrainInfo.note}` : null,
+            inArrowZone ? "箭塔射界（回合結束時城牆箭塔自動齊射）" : null,
+            inWallBreach ? "城門警戒列（敵軍貼近此列將扣減城防耐久）" : null,
+          ].filter(
             (part): part is string => Boolean(part),
           )
           const showPreview = damagePreview?.x === x && damagePreview.y === y
@@ -643,6 +658,8 @@ export function BattleCanvas({
               type="button"
               data-ui-id={`battle_cell_${x}_${y}`}
               data-telegraph={warned ? "1" : undefined}
+              data-arrow-zone={inArrowZone ? "1" : undefined}
+              data-wall-breach={inWallBreach ? "1" : undefined}
               aria-label={`第 ${y + 1} 行第 ${x + 1} 列`}
               title={titleParts.length > 0 ? titleParts.join("　") : undefined}
               onPointerDown={() => onCellClick({ x, y })}
@@ -747,6 +764,8 @@ function paint(
   turnNo = 1,
   ghostsOut?: Map<string, Sprite[]>,
   shadowsOut?: Map<string, Graphics>,
+  arrowZoneMaxX?: number,
+  wallBreachMaxX?: number,
 ): Map<string, Container> {
   const stage = app.stage
   const layers = new Map<string, Container>()
@@ -800,6 +819,44 @@ function paint(
     grid.moveTo(PAD, py).lineTo(PAD + CELL * GRID_COLS, py).stroke({ width: 1, color: 0x1b1712, alpha: gridAlpha })
   }
   world.addChild(grid)
+
+  // 北門烽火：箭塔射界金帶＋城牆邊條（畫在格線之上、地形／部隊之下，不遮棋子）。
+  if (typeof arrowZoneMaxX === "number" && arrowZoneMaxX >= 0) {
+    const zoneWidth = (arrowZoneMaxX + 1) * CELL
+    const zone = new Graphics()
+    zone.rect(PAD, PAD, zoneWidth, CELL * GRID_ROWS).fill({ color: 0xe8c868, alpha: 0.16 })
+    world.addChild(zone)
+    const walls = new Graphics()
+    // 射界右界：醒目金線界定箭塔威懾範圍。
+    walls
+      .moveTo(PAD + zoneWidth, PAD)
+      .lineTo(PAD + zoneWidth, PAD + CELL * GRID_ROWS)
+      .stroke({ width: 2.5, color: 0xc9a227, alpha: 0.85 })
+    // 城門左側：厚實城牆邊條。
+    walls
+      .moveTo(PAD, PAD)
+      .lineTo(PAD, PAD + CELL * GRID_ROWS)
+      .stroke({ width: 6, color: 0xc8a96b, alpha: 0.9 })
+    world.addChild(walls)
+    const zoneLabel = new Text({
+      text: "北門城牆 · 箭塔射界",
+      style: {
+        fill: 0xc9a227,
+        fontSize: 12,
+        fontFamily: "WenQuanYi Micro Hei, sans-serif",
+        stroke: { color: 0x1b1712, width: 3 },
+      },
+    })
+    zoneLabel.position.set(PAD + 10, PAD + 6)
+    world.addChild(zoneLabel)
+    // 貼門列：極淡硃砂警示邊框，提示敵軍貼近即扣城防耐久。
+    if (typeof wallBreachMaxX === "number" && wallBreachMaxX >= 0) {
+      const breachWidth = (wallBreachMaxX + 1) * CELL
+      const breach = new Graphics()
+      breach.rect(PAD, PAD, breachWidth, CELL * GRID_ROWS).stroke({ width: 2, color: 0xa5342a, alpha: 0.35 })
+      world.addChild(breach)
+    }
+  }
 
   // Phase 1：地形改畫 2× RGBA 物件（與部隊依腳底 y 交錯），不再鋪色塊或單字貼紙。
   const terrainQueue = [...(terrainCells ?? [])].sort((a, b) => a.y - b.y || a.x - b.x)

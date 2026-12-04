@@ -31,7 +31,9 @@ import { TECH_TREE, applyTech, techCost, techLevelOf, techUnlockLevel } from "..
 import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type ForgeOutcome, type ForgeTier } from "../../config/forge.ts"
 import { GEARS } from "../../config/equipment30.ts"
 import { generateWorld, garrisonYield } from "../../config/worldMap.ts"
-import { QUESTS, defendPower, nextWave, resolveAutoDefend, siegePenalty, siegeUnlocked, type QuestReward } from "../../config/questsAndSiege.ts"
+import { QUESTS, defendPower, nextWave, resolveAutoDefend, siegeCountdown, siegePenalty, siegeUnlocked, type QuestReward, type SiegeWave } from "../../config/questsAndSiege.ts"
+import { buildNorthGateSiegeStage, normalizeSiegeState, playerSiegeTroops, siegeDifficultyTier, type NorthGateSiegeBattlePlan } from "../../config/northGateSiege.ts"
+import { NorthGateSiegeModal } from "./NorthGateSiegeModal.tsx"
 import { aggregateTech } from "../../config/techTree.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
@@ -174,6 +176,18 @@ export function CityScreen() {
   const [stageNonce, setStageNonce] = useState(0)
   /** WP-37A：本輪是否一鍵掃蕩（不入棋盤，直出戰報）。 */
   const [stageSweep, setStageSweep] = useState(false)
+  /** 北門烽火：獨立軍情彈窗＋親自迎擊用的守城戰役計畫。 */
+  const [siegeOpen, setSiegeOpen] = useState(false)
+  const [siegeRun, setSiegeRun] = useState<{ plan: NorthGateSiegeBattlePlan; nonce: number } | null>(null)
+  /** 本波已看過軍情（避免倒數歸 0 後反覆自動彈窗）。 */
+  const [siegeSeen, setSiegeSeen] = useState<number>(() => {
+    try {
+      const raw = Number(window.localStorage.getItem("mogong.siege.seen.v1"))
+      return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0
+    } catch {
+      return 0
+    }
+  })
   const [recruitUnit, setRecruitUnit] = useState<string | null>(null)
   const [recruitNotice, setRecruitNotice] = useState("")
   const [log, setLog] = useState("MOCK_待命")
@@ -228,8 +242,9 @@ export function CityScreen() {
   /** WP-31：主城／內政彈窗／天下圖三場景互切；戰場場景由 ExpeditionView 獨佔，避免互相覆蓋。 */
   const townScene: BgmScene = mapOpen && gateTab === "world" ? "worldmap" : tavernOpen || drillOpen || techOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || barrackOpen || marketOpen || treasuryOpen || leftOpen || upgradeKind !== null ? "strategy" : "city"
   useEffect(() => {
-    if (stageId === null) playBgm(townScene)
-  }, [townScene, stageId])
+    // 北門守城戰開打後（siegeRun）由戰場獨佔 BGM，主城 effect 不可覆蓋 "battle"／"boss_siege"。
+    if (stageId === null && siegeRun === null) playBgm(townScene)
+  }, [townScene, stageId, siegeRun])
 
   /** WP-28A：扣多種資源；不足則整體不扣，回 false。 */
   const spendForStudy = (cost: { coin: number; wood?: number; stone?: number; iron?: number }): boolean => {
@@ -456,23 +471,49 @@ export function CityScreen() {
     notify(`前往：${isAcademyZone(zone) ? ACADEMY_NAME : zone}`)
   }
 
-  const siegeOf = () => rosterRef.current.siege ?? { clearedWaves: 0, lastAt: Date.now() }
+  const siegeOf = () => normalizeSiegeState(rosterRef.current.siege, Date.now())
+
+  /** 當前可戰波次（未解鎖或五波已盡回 null）。 */
+  const currentSiegeWave = (): SiegeWave | null => {
+    if (!siegeUnlocked(rosterRef.current.clearedStages ?? [])) return null
+    return nextWave(siegeOf().clearedWaves)
+  }
+
+  /** 以最新兵力與城牆等級重建本波守城戰役。 */
+  const buildSiegePlan = (): NorthGateSiegeBattlePlan | null => {
+    const wave = currentSiegeWave()
+    if (!wave) return null
+    return buildNorthGateSiegeStage(wave, playerSiegeTroops(rosterRef.current), facilityLevel(internalRef.current.levels, "gate_n"))
+  }
+
+  const rememberSiegeSeen = (wave: number) => {
+    setSiegeSeen(wave)
+    try {
+      window.localStorage.setItem("mogong.siege.seen.v1", String(wave))
+    } catch {
+      /* 私隱模式：只失去跨次記憶 */
+    }
+  }
+
+  /** 關窗／暫緩應戰：記住本波已看過，入口火光紅點仍然常駐。 */
+  const closeSiegeModal = () => {
+    const wave = currentSiegeWave()
+    if (wave) rememberSiegeSeen(wave.wave)
+    setSiegeOpen(false)
+  }
 
   const doAutoDefend = () => {
-    const clearedStages = rosterRef.current.clearedStages ?? []
-    if (!siegeUnlocked(clearedStages)) {
-      notify("北門烽火未開：先通關兩場")
-      return
-    }
-    const wave = nextWave(siegeOf().clearedWaves)
+    const wave = currentSiegeWave()
     if (!wave) {
-      notify("五波已盡，北門暫安")
+      notify(siegeUnlocked(rosterRef.current.clearedStages ?? []) ? "五波已盡，北門暫安" : "北門烽火未開：先通關兩場")
       return
     }
     const level = facilityLevel(internalRef.current.levels, "gate_n")
     const troopsTotal = Object.values(rosterRef.current.troops).reduce((sum, n) => sum + n, 0)
     const power = defendPower(troopsTotal, level, wallReduction(level) + aggregateTech(rosterRef.current.tech).wallReduce)
     const win = resolveAutoDefend(power, wave)
+    rememberSiegeSeen(wave.wave)
+    setSiegeOpen(false)
     if (win) {
       grantQuestReward(wave.reward)
       patchRoster((row) => ({ ...row, siege: { clearedWaves: (row.siege?.clearedWaves ?? 0) + 1, lastAt: Date.now() } }))
@@ -493,26 +534,17 @@ export function CityScreen() {
     notify(`北門失守（戰力 ${power} < ${wave.power}）：扣刀 ${cut.coin} 糧 ${cut.food}`)
   }
 
-  const doDelaySiege = (cost: number) => {
-    const res = internalRef.current.resources
-    if (res.coin < cost) {
-      notify(`緩兵需刀 ${cost}，現有 ${res.coin}`)
+  /** 親自迎擊：直接切北門守城戰場（點兵校場未編隊時由 ExpeditionView 防呆）。 */
+  const doDefendInPerson = () => {
+    const plan = buildSiegePlan()
+    if (!plan) {
+      notify(siegeUnlocked(rosterRef.current.clearedStages ?? []) ? "五波已盡，北門暫安" : "北門烽火未開：先通關兩場")
       return
     }
-    const next = withResource(internalRef.current, INTERNAL_CONFIG, "coin", res.coin - cost)
-    setInternal(next)
-    save(next)
-    markSaved()
-    patchRoster((row) => ({ ...row, siege: { clearedWaves: row.siege?.clearedWaves ?? 0, lastAt: Date.now() } }))
-    playSfx("city_coin")
-    notify(`已賄秦軍緩兵：扣刀 ${cost}，九十刻後再至`)
-  }
-
-  const doDefendInPerson = () => {
-    closeModals()
-    setMapOpen(true)
-    setGateTab("expedition")
-    notify("親自守城：進出征選關，打退當面秦軍")
+    rememberSiegeSeen(plan.wave.wave)
+    setSiegeOpen(false)
+    setSiegeRun({ plan, nonce: Date.now() })
+    notify(`親臨北門：第 ${plan.wave.wave} 波 ${plan.wave.name} 壓境，據城牆死守！`)
   }
 
   const [marketNonceState, setMarketNonceState] = useState<number>(() => marketNonce())
@@ -525,6 +557,30 @@ export function CityScreen() {
   const rosterRef = useRef(roster)
   internalRef.current = internal
   rosterRef.current = roster
+
+  // 北門烽火：敵情倒數歸 0 且無其他彈窗／戰鬥時，自動彈一次軍情（本波看過即不再打擾）。
+  const siegeModalBlocked =
+    mapOpen ||
+    barrackOpen ||
+    startOpen ||
+    drillOpen ||
+    tavernOpen ||
+    marketOpen ||
+    treasuryOpen ||
+    techOpen ||
+    panel ||
+    Boolean(upgradeKind) ||
+    Boolean(stableOpen) ||
+    Boolean(scenicKind)
+  useEffect(() => {
+    if (siegeModalBlocked || siegeOpen || siegeRun || stageId) return
+    if (!roster.siege) return
+    const wave = currentSiegeWave()
+    if (!wave) return
+    if (siegeCountdown(siegeOf().lastAt, now) > 0) return
+    if (siegeSeen >= wave.wave) return
+    setSiegeOpen(true)
+  }, [now, roster.siege, roster.clearedStages, siegeModalBlocked, siegeOpen, siegeRun, stageId, siegeSeen])
 
   // 開發者工具列：?debug=1 或 Ctrl+Shift+D
   useEffect(() => {
@@ -908,12 +964,15 @@ export function CityScreen() {
   const troopView = troopLinesWithCap(roster, GENERAL_CONFIG)
   const wallet = { coin: internal.resources.coin, jade: internal.resources.jade }
   const pavilionInfo = pavilionStatus(now)
+  /** 北門城牆減傷（城牆等級＋書院科技），軍情彈窗與守城戰場共用同一口徑。 */
+  const siegeWallReduce = wallReduction(facilityLevel(internal.levels, "gate_n")) + aggregateTech(roster.tech).wallReduce
 
   /** 主彈窗一次只開一個：開新的先收起舊的，唔會左上／中上／偏右疊三層。 */
   function closeModals() {
     // HOTFIX-SYMPTOM：compact 下左欄遮罩（inset 0／z28）會蓋住所有彈窗，令點兵校場「點唔到武將、點唔到格」。
     // 開任何彈窗前一律收左欄，遮罩即消失。
     setLeftOpen(false)
+    setSiegeOpen(false)
     setDrillOpen(false)
     setTavernOpen(false)
     setMapOpen(false)
@@ -1504,7 +1563,7 @@ export function CityScreen() {
   const { compact, scale, leftW, barH, mapW, mapH, drawerScale } = cityFrame(vw, vh)
   // 任何彈窗開住時，入口掣一律讓位（唔好浮在彈窗上面擋住左上角）。
   const anyModalOpen =
-    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null
+    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null
   /**
    * HUD 內層永遠用 1280 座標再靠 transform:scale 放大。
    * 之前 vh>950 揀 1920 檔（本身已 ×1.5），落入 276×720 的縮放框就變 2.25 倍，
@@ -1523,7 +1582,7 @@ export function CityScreen() {
 
   const upgradeBuilding = upgradeKind ? INTERNAL_CONFIG.buildings.find((item) => item.kind === upgradeKind) : undefined
 
-  const inBattle = stageId !== null
+  const inBattle = stageId !== null || siegeRun !== null
 
   return (
     <div style={{ width: "100vw", height: "100vh", position: "relative", overflow: "hidden", background: STYLE.border, color: STYLE.text }}>
@@ -1551,7 +1610,7 @@ export function CityScreen() {
       )}
       {compact && !inBattle ? (
         <>
-          {leftOpen && !drillOpen && !tavernOpen && !mapOpen && !panel && !barrackOpen && !marketOpen && scenicKind === null && recruitUnit === null && upgradeKind === null && stageId === null ? (
+          {leftOpen && !drillOpen && !tavernOpen && !mapOpen && !panel && !barrackOpen && !marketOpen && scenicKind === null && recruitUnit === null && upgradeKind === null && stageId === null && !siegeOpen && siegeRun === null ? (
             <button
               type="button"
               aria-label="收起內政"
@@ -1737,19 +1796,8 @@ export function CityScreen() {
                 forgeMax: Math.max(0, ...Object.values(roster.forge ?? {})),
               }}
               claimed={roster.claimedQuests ?? []}
-              siege={roster.siege}
-              now={now}
-              govLevel={facilityLevel(internal.levels, "gov")}
-              power={defendPower(
-                Object.values(roster.troops).reduce((sum, n) => sum + n, 0),
-                facilityLevel(internal.levels, "gate_n"),
-                wallReduction(facilityLevel(internal.levels, "gate_n")) + aggregateTech(roster.tech).wallReduce,
-              )}
               onClaim={claimQuest}
               onGo={goZone}
-              onAutoDefend={doAutoDefend}
-              onDelay={doDelaySiege}
-              onDefendInPerson={doDefendInPerson}
               onClose={() => {
                 setSectOpen(false)
                 localStorage.setItem("mogong.sect.v1", "closed")
@@ -1763,7 +1811,53 @@ export function CityScreen() {
             </div>
           )}
           {!inBattle ? (
-          <CornerButtons
+            <>
+              {/* 北門烽火：主城右上獨立入口（CornerButtons 與階段徽章左側），敵情壓境時亮火光紅點。 */}
+              {(() => {
+                const wave = currentSiegeWave()
+                const unlocked = siegeUnlocked(roster.clearedStages ?? [])
+                const alert = Boolean(wave) && siegeCountdown(siegeOf().lastAt, now) <= 0
+                return (
+                  <button
+                    type="button"
+                    data-ui-id="northgate_siege_entry"
+                    className={alert ? "mg-beacon-alert" : undefined}
+                    title={wave ? (alert ? `${wave.name} 已叩北門，速往迎擊` : `${wave.name} 進犯中，點擊查軍情`) : "北門烽火"}
+                    onClick={() => {
+                      playSfx("ui_click")
+                      setSiegeOpen(true)
+                    }}
+                    style={{
+                      position: "absolute",
+                      right: Math.round(188 * scale),
+                      top: Math.round(8 * scale),
+                      zIndex: 45,
+                      minWidth: Math.round(96 * scale),
+                      minHeight: Math.round(30 * scale),
+                      padding: "2px 8px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 6,
+                      background: STYLE.panel,
+                      color: alert ? STYLE.cinnabar : STYLE.gold,
+                      border: `2px solid ${alert ? STYLE.cinnabar : STYLE.border}`,
+                      boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                      fontFamily: STYLE.fontTitle,
+                      fontSize: Math.max(10, Math.round(12 * scale)),
+                      letterSpacing: 1,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span>北門烽火</span>
+                    <span style={{ color: STYLE.textMuted, fontSize: 10 }}>{wave ? `第${wave.wave}波` : unlocked ? "暫安" : "未啟"}</span>
+                    {alert ? (
+                      <span data-ui-id="northgate_siege_dot" style={{ width: 8, height: 8, background: STYLE.cinnabar, boxShadow: `0 0 0 1px ${STYLE.border}` }} />
+                    ) : null}
+                  </button>
+                )
+              })()}
+              <CornerButtons
             scale={scale}
             outside={mapOpen}
             stageTitle={currentStageLabel(progression)}
@@ -1832,6 +1926,65 @@ export function CityScreen() {
               notify(next ? "已靜音" : "音效已開")
             }}
           />
+            </>
+          ) : null}
+          {siegeOpen ? (
+            <CityModal label="northgate_siege" onClose={closeSiegeModal}>
+              {(() => {
+                const wave = currentSiegeWave()
+                if (!wave) {
+                  const unlocked = siegeUnlocked(roster.clearedStages ?? [])
+                  return (
+                    <div data-ui-id="northgate_siege_modal" style={{ width: 520, maxWidth: "100%", background: STYLE.panel, padding: 16, boxSizing: "border-box", color: STYLE.textMuted, fontFamily: STYLE.fontTitle }}>
+                      {unlocked ? "五波已盡，北門暫安。" : "北門烽火未啟：通關兩場戰役後，秦軍將叩北門。"}
+                      <div style={{ marginTop: 10 }}>
+                        <button
+                          type="button"
+                          data-ui-id="siege_close"
+                          onClick={closeSiegeModal}
+                          style={{
+                            minHeight: Math.round(34 * scale),
+                            padding: "4px 18px",
+                            background: STYLE.panelRaise,
+                            color: STYLE.gold,
+                            border: 0,
+                            boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                            fontFamily: STYLE.fontTitle,
+                            fontSize: Math.round(13 * scale),
+                            letterSpacing: 2,
+                            cursor: "pointer",
+                          }}
+                        >
+                          關 閉
+                        </button>
+                      </div>
+                    </div>
+                  )
+                }
+                const plan = buildSiegePlan()
+                if (!plan) return null
+                return (
+                  <NorthGateSiegeModal
+                    scale={scale}
+                    wave={wave}
+                    tier={siegeDifficultyTier(wave.wave)}
+                    plan={plan}
+                    clearedWaves={siegeOf().clearedWaves}
+                    countdownMs={siegeCountdown(siegeOf().lastAt, now)}
+                    wallLevel={plan.wallLevel}
+                    wallReduce={siegeWallReduce}
+                    power={defendPower(
+                      Object.values(roster.troops).reduce((sum, n) => sum + n, 0),
+                      facilityLevel(internal.levels, "gate_n"),
+                      siegeWallReduce,
+                    )}
+                    onFight={doDefendInPerson}
+                    onAuto={doAutoDefend}
+                    onPostpone={closeSiegeModal}
+                  />
+                )
+              })()}
+            </CityModal>
           ) : null}
           {mapOpen ? (
             <CityModal label="expedition" onClose={() => setMapOpen(false)}>
@@ -2214,6 +2367,35 @@ export function CityScreen() {
         )}
       </div>
       )}
+      {siegeRun ? (
+        <div data-ui-id="battle_fullscreen_host" style={{ position: "absolute", inset: 0, zIndex: 100 }}>
+          <ExpeditionView
+            key={`siege-${siegeRun.plan.wave.wave}-${siegeRun.nonce}`}
+            stage={siegeRun.plan.stage}
+            file={STAGE_FILE}
+            roster={roster}
+            internal={internal}
+            onApply={applySettlement}
+            siegePlan={siegeRun.plan}
+            wallReduce={siegeWallReduce}
+            onRetry={() => {
+              const fresh = buildSiegePlan() ?? siegeRun.plan
+              setSiegeRun({ plan: fresh, nonce: Date.now() })
+              notify(`再戰北門：第 ${fresh.wave.wave} 波 ${fresh.wave.name}`)
+            }}
+            onGoDrill={() => {
+              setSiegeRun(null)
+              setDrillOpen(true)
+              notify("回城：點兵校場已開，按「一鍵自動編隊」即刻入陣")
+            }}
+            onClose={() => {
+              setSiegeRun(null)
+              notify("守城結束 回城")
+            }}
+            onLog={setLog}
+          />
+        </div>
+      ) : null}
       {stageId ? (
         <div data-ui-id="battle_fullscreen_host" style={{ position: "absolute", inset: 0, zIndex: 100 }}>
           <ExpeditionView

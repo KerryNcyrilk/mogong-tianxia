@@ -6,8 +6,11 @@ import { ExpeditionBoard } from "../BattleView.tsx"
 import type { FieldId } from "../../art/manifest.ts"
 import { fieldSprites } from "../../art/manifest.ts"
 import { InvasionCurtain, curtainTotal } from "../battle/InvasionCurtain.tsx"
-import { autoTurn, createBoard, type BoardState } from "../../combat/board.ts"
+import { autoTurn, createBoard, type BoardState, type SiegeBoardInit } from "../../combat/board.ts"
 import { addPrestige, facilityLevel } from "../../config/facilities.ts"
+import { normalizeSiegeState, siegeDefeatFoodLoss, type NorthGateSiegeBattlePlan } from "../../config/northGateSiege.ts"
+import type { QuestReward } from "../../config/questsAndSiege.ts"
+import { withResource } from "../../dev/devOverrides.ts"
 import {
   LEGACY_CLEARED_KEY,
   firstClearPrestigeOf,
@@ -43,6 +46,17 @@ type Settled = {
   pityTriggered?: boolean
   /** WP-27C：本場是否該關首通（首通聲望已入帳）。 */
   firstClear?: boolean
+  /** 北門烽火：守城戰役結算摘要（含城防剩餘、糧損與波次戰利品）。 */
+  siegeSummary?: {
+    wave: number
+    waveName: string
+    tierLabel: string
+    wallHp: number
+    wallMaxHp: number
+    wallPct: number
+    foodLost: number
+    reward?: QuestReward
+  }
 }
 
 /** B7 §2.2–2.5：出征 → 12×8 手動棋盤 → 戰後結算 → 回城。全程不重整頁面。 */
@@ -71,6 +85,8 @@ export function ExpeditionView({
   onRetry,
   autoResolve = false,
   onLog,
+  siegePlan,
+  wallReduce,
 }: {
   stage: Stage
   file: StageFile
@@ -85,6 +101,10 @@ export function ExpeditionView({
   /** WP-37A：一鍵掃蕩——不進棋盤，headless 跑完整場後直接出戰報。 */
   autoResolve?: boolean
   onLog: (message: string) => void
+  /** 北門烽火：守城戰役計畫（波次難度、城牆等級、箭塔射界、戰利品）。 */
+  siegePlan?: NorthGateSiegeBattlePlan
+  /** 北門烽火：城牆減傷（0–0.6），由城牆等級與書院科技合成。 */
+  wallReduce?: number
 }) {
   // 出征一開始就把陣容與內政快照凍結：戰後回寫會清空點兵校場，
   // 若用即時 props 重算 buildSquads，結算畫面會誤判 empty-formation。
@@ -103,6 +123,21 @@ export function ExpeditionView({
     }
   }, [entry])
   const built = useMemo(() => buildSquads(entry.roster, GENERAL_CONFIG, stage, file, aura), [entry, stage, file, aura])
+  /** 北門烽火：棋盤開局注入的守城參數（無 siegePlan 即標準戰役）。 */
+  const siegeInit: SiegeBoardInit | undefined = siegePlan
+    ? {
+        wave: siegePlan.wave.wave,
+        waveName: siegePlan.wave.name,
+        tierLabel: siegePlan.tier.label,
+        wallLevel: siegePlan.wallLevel,
+        wallMaxHp: siegePlan.wallMaxHp,
+        wallReduce: wallReduce ?? 0,
+        arrowZoneMaxX: siegePlan.arrowZoneMaxX,
+        breachMaxX: siegePlan.breachMaxX,
+        towerDamage: siegePlan.towerDamage,
+        bossCell: siegePlan.bossCell,
+      }
+    : undefined
   const before = useMemo(
     () => ({
       rows: troopRows(entry.roster, GENERAL_CONFIG),
@@ -123,7 +158,12 @@ export function ExpeditionView({
   /** WP-31：戰場場景由本層獨佔——出征即切 battle／boss_siege，離場回主城。 */
   useEffect(() => {
     // S9 巨鹿／S10 墨守（level 16／20）與北門烽火屬 boss 場；其餘一般戰鬥。
-    playBgm(stage.id === "s_julu" || stage.id === "s_moshou" || stage.level >= 16 ? "boss_siege" : "battle")
+    if (siegePlan) {
+      // 北門烽火：第 5 波起「boss_siege」鼓角，第 1–4 波沿用 battle（由 stage.id / stage.level 唯一決定）。
+      playBgm(siegePlan.bgm)
+    } else {
+      playBgm(stage.id === "s_julu" || stage.id === "s_moshou" || stage.level >= 16 ? "boss_siege" : "battle")
+    }
     return () => {
       playBgm("city")
     }
@@ -156,6 +196,67 @@ export function ExpeditionView({
       if (unit.general) spirits[unit.general.id] = Math.max(0, Math.round(unit.general.spirit ?? 0))
     }
     let patched: Settled = { ...result, roster: { ...result.roster, spirit: { ...(result.roster.spirit ?? {}), ...spirits } } }
+
+    // 北門烽火：守城戰役專屬結算——不寫 clearedStages、不發一般首通聲望與急築令。
+    if (siegePlan) {
+      const outcome = result.report.outcome
+      const siegeState = board.siege
+      const wallMaxHp = Math.max(1, Math.round(siegeState?.wallMaxHp ?? siegePlan.wallMaxHp))
+      const wallHp = Math.max(0, Math.min(wallMaxHp, Math.round(siegeState?.wallHp ?? wallMaxHp)))
+      const wallPct = Math.max(0, Math.min(100, Math.round((wallHp / Math.max(1, wallMaxHp)) * 100)))
+      const waveNo = siegePlan.wave.wave
+      const waveName = siegePlan.wave.name
+      const tierLabel = siegePlan.tier.label
+      let foodLost = 0
+      let reward: QuestReward | undefined
+
+      if (outcome === "win") {
+        // 守城大捷：推進波次、發放該波戰利品，不動首通紀錄。
+        reward = siegePlan.wave.reward
+        const now = Date.now()
+        let nextInternal = patched.internal
+        const resKeys = ["coin", "food", "wood", "iron", "stone"] as const
+        for (const key of resKeys) {
+          const amount = reward[key]
+          if (amount) nextInternal = withResource(nextInternal, INTERNAL_CONFIG, key, nextInternal.resources[key] + amount)
+        }
+        const prevSiege = normalizeSiegeState(patched.roster.siege, now)
+        const lootBag = lootOf(patched.roster)
+        const nextLoot = reward.gear ? addDrops(lootBag, [reward.gear]) : lootBag
+        const troopsGain = reward.troops ?? 0
+        const troopKey = Object.keys(patched.roster.troops ?? {})[0] ?? "blade"
+        const nextTroops =
+          troopsGain > 0
+            ? { ...patched.roster.troops, [troopKey]: (patched.roster.troops[troopKey] ?? 0) + troopsGain }
+            : patched.roster.troops
+        patched = {
+          ...patched,
+          internal: nextInternal,
+          roster: {
+            ...patched.roster,
+            siege: { clearedWaves: Math.max(prevSiege.clearedWaves, waveNo), lastAt: now },
+            shards: (patched.roster.shards ?? 0) + (reward.shards ?? 0),
+            troops: nextTroops,
+            loot: nextLoot,
+          },
+          siegeSummary: { wave: waveNo, waveName, tierLabel, wallHp, wallMaxHp, wallPct, foodLost: 0, reward },
+        }
+        if (reward.prestige) addPrestige(reward.prestige)
+      } else {
+        // 守城敗北／撤退：絕不滅檔，波次進度不動，只損耗輕量糧草。
+        foodLost = siegeDefeatFoodLoss(patched.internal.resources.food)
+        const nextInternal = withResource(patched.internal, INTERNAL_CONFIG, "food", patched.internal.resources.food - foodLost)
+        patched = {
+          ...patched,
+          internal: nextInternal,
+          siegeSummary: { wave: waveNo, waveName, tierLabel, wallHp, wallMaxHp, wallPct, foodLost, reward: undefined },
+        }
+      }
+      setSettled(patched)
+      onApply(patched)
+      onLog(`北門守城 第 ${waveNo} 波 ${waveName}：${outcome === "win" ? "守城大捷" : outcome === "retreat" ? "撤退" : "失守"}`)
+      return
+    }
 
     // WP-21B：勝場結算掉寶（一般 0.65×倍率／Boss 必掉／20 場保底）。敗退與撤退不掉。
     if (result.report.outcome === "win") {
@@ -215,7 +316,7 @@ export function ExpeditionView({
    */
   function sweep() {
     try {
-      let board = createBoard(built.squads)
+      let board = createBoard(built.squads, siegePlan ? stage.id : undefined, siegeInit)
       for (let step = 0; step < 240 && !board.over; step += 1) {
         const next = autoTurn(board)
         if (next.commands.length === 0 && !next.state.over) break
@@ -301,18 +402,33 @@ export function ExpeditionView({
         >
           {stage.name}　Lv.{stage.level}
         </span>
-        <span
-          data-ui-id="stage_prestige"
-          style={{
-            color: STYLE.text,
-            fontSize: 12,
-            background: "#241A12",
-            padding: "2px 8px",
-            boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
-          }}
-        >
-          首通聲望 +{firstClearPrestigeOf(stage)}
-        </span>
+        {siegePlan ? (
+          <span
+            data-ui-id="siege_tier_badge"
+            style={{
+              color: STYLE.text,
+              fontSize: 12,
+              background: "#241A12",
+              padding: "2px 8px",
+              boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+            }}
+          >
+            第 {siegePlan.wave.wave} 波 · {siegePlan.tier.label} · 城牆 Lv.{siegePlan.wallLevel}
+          </span>
+        ) : (
+          <span
+            data-ui-id="stage_prestige"
+            style={{
+              color: STYLE.text,
+              fontSize: 12,
+              background: "#241A12",
+              padding: "2px 8px",
+              boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+            }}
+          >
+            首通聲望 +{firstClearPrestigeOf(stage)}
+          </span>
+        )}
         <span style={{ color: STYLE.textMuted, fontSize: 12 }}>
           出戰 {built.deployed.map((slot) => `${slot.unit} ${slot.count}`).join("｜") || "無"}　敵兵{" "}
           {stage.enemy.reduce((sum, draft) => sum + draft.count, 0)}
@@ -440,7 +556,13 @@ export function ExpeditionView({
             alignItems: "stretch",
           }}
         >
-          <ExpeditionBoard squads={built.squads} onFinish={finish} field={FIELD_OF_STAGE[stage.id] ?? "yecun"} stageId={stage.id} />
+          <ExpeditionBoard
+            squads={built.squads}
+            onFinish={finish}
+            field={FIELD_OF_STAGE[stage.id] ?? "yecun"}
+            stageId={stage.id}
+            siege={siegeInit}
+          />
         </div>
         </>
       )}
@@ -499,6 +621,26 @@ class SettleBoundary extends Component<{ onClose: () => void; children: ReactNod
     }
     return this.props.children
   }
+}
+
+/** 戰利品數字顯示：整數、不為負、三位逗號分隔。 */
+function formatReward(value: number): string {
+  return Math.max(0, Math.round(value)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+}
+
+/** 北門守城獎勵一行化（刀幣／糧／木／鐵／石／精鐵碎片／裝備／兵力／聲望）。 */
+function siegeRewardText(reward: QuestReward): string {
+  const parts: string[] = []
+  if (reward.coin) parts.push(`刀幣 ${formatReward(reward.coin)}`)
+  if (reward.food) parts.push(`糧 ${formatReward(reward.food)}`)
+  if (reward.wood) parts.push(`木 ${formatReward(reward.wood)}`)
+  if (reward.iron) parts.push(`鐵 ${formatReward(reward.iron)}`)
+  if (reward.stone) parts.push(`石 ${formatReward(reward.stone)}`)
+  if (reward.shards) parts.push(`精鐵碎片 ${formatReward(reward.shards)}`)
+  if (reward.gear) parts.push(`裝備 ${reward.gear}`)
+  if (reward.troops) parts.push(`兵力 ${formatReward(reward.troops)}`)
+  if (reward.prestige) parts.push(`聲望 ${formatReward(reward.prestige)}`)
+  return parts.length > 0 ? parts.join("・") : "（無）"
 }
 
 function SettlementPanel({
@@ -571,7 +713,9 @@ function SettlementPanel({
           {title}
         </p>
         <span style={{ color: STYLE.textMuted, fontSize: 13 }}>
-          {stage.name}　Lv.{stage.level}　·　{settled.firstClear ? "首通" : "再戰"}
+          {settled.siegeSummary
+            ? `${settled.siegeSummary.waveName} · ${settled.siegeSummary.tierLabel} · 城防剩餘 ${settled.siegeSummary.wallPct}%`
+            : `${stage.name}　Lv.${stage.level}　·　${settled.firstClear ? "首通" : "再戰"}`}
         </span>
       </div>
 
@@ -596,13 +740,55 @@ function SettlementPanel({
           <p style={label}>民心</p>
           <p style={value}>{Math.round(report.moraleFrom)} → {Math.round(report.moraleTo)}</p>
         </div>
-        <div style={{ ...card, borderLeft: `3px solid ${STYLE.gold}` }}>
-          <p style={label}>首通聲望</p>
-          <p data-ui-id="settle_prestige" style={{ ...value, color: settled.firstClear ? STYLE.gold : STYLE.textMuted }}>
-            {settled.firstClear ? `+${firstClearPrestigeOf(stage)}（已入帳）` : "已領過 · 只計保底 +30"}
-          </p>
-        </div>
+        {settled.siegeSummary ? (
+          <div style={{ ...card, borderLeft: `3px solid ${STYLE.gold}` }}>
+            <p style={label}>北門城防</p>
+            <p data-ui-id="settle_siege_wall" style={{ ...value, color: settled.siegeSummary.wallPct > 0 ? STYLE.gold : STYLE.cinnabar }}>
+              剩餘 {settled.siegeSummary.wallPct}%（{settled.siegeSummary.wallHp}/{settled.siegeSummary.wallMaxHp}）
+            </p>
+          </div>
+        ) : (
+          <div style={{ ...card, borderLeft: `3px solid ${STYLE.gold}` }}>
+            <p style={label}>首通聲望</p>
+            <p data-ui-id="settle_prestige" style={{ ...value, color: settled.firstClear ? STYLE.gold : STYLE.textMuted }}>
+              {settled.firstClear ? `+${firstClearPrestigeOf(stage)}（已入帳）` : "已領過 · 只計保底 +30"}
+            </p>
+          </div>
+        )}
       </div>
+
+      {settled.siegeSummary ? (
+        <div
+          data-ui-id="siege_settle_summary"
+          style={{ marginTop: 10, ...card, minWidth: 260, borderLeft: `3px solid ${win ? STYLE.gold : STYLE.cinnabar}` }}
+        >
+          <p style={label}>
+            北門守城 · 第 {settled.siegeSummary.wave} 波 {settled.siegeSummary.waveName}
+          </p>
+          <p style={{ ...value, margin: "2px 0 0" }}>難度段位　{settled.siegeSummary.tierLabel}</p>
+          <p style={{ ...value, margin: "2px 0 0" }}>
+            城防剩餘 {settled.siegeSummary.wallPct}%（{settled.siegeSummary.wallHp}/{settled.siegeSummary.wallMaxHp}）
+          </p>
+          {settled.siegeSummary.reward ? (
+            <p data-ui-id="siege_reward_line" style={{ margin: "6px 0 0", color: STYLE.gold, fontSize: 12 }}>
+              擊退波次戰利品（已入庫）：{siegeRewardText(settled.siegeSummary.reward)}
+            </p>
+          ) : (
+            <div data-ui-id="siege_defeat_tip" style={{ margin: "6px 0 0" }}>
+              <p style={{ margin: 0, color: STYLE.cinnabar, fontSize: 12 }}>
+                敗北／撤退不滅檔：烽火雖熄，城池仍存——建築、武將、裝備與傷兵全部保留。
+              </p>
+              <p style={{ margin: "2px 0 0", color: STYLE.textMuted, fontSize: 12 }}>
+                本場僅損耗糧草 {settled.siegeSummary.foodLost} 與部分傷兵（{report.lost} 人），波次進度不倒退。
+              </p>
+              <p style={{ margin: "2px 0 0", color: STYLE.textMuted, fontSize: 12 }}>
+                {settled.siegeSummary.wallHp <= 0 ? "城防耐久歸零失守；" : ""}
+                建議升級「北門城牆」強化箭塔與城防耐久，或至點兵校場整頓兵馬後再戰。
+              </p>
+            </div>
+          )}
+        </div>
+      ) : null}
 
       {levels.length > 0 ? (
         <div style={{ marginTop: 10, ...card, minWidth: 260 }}>

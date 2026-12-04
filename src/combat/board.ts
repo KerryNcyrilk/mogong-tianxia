@@ -6,6 +6,7 @@ import { canonicalUnitId, counterMultiplier } from "./counter.ts"
 import { cellKey, inBounds } from "./grid.ts"
 import { modifierOf, terrainAt, terrainBlocks, terrainBoostsRanged, type StageModifier } from "../config/stageModifiers.ts"
 import { isUnitSkillUnlocked } from "../config/skillUnlock.ts"
+import { ARROW_TOWER_MAX_X, WALL_BREACH_MAX_X, siegeGateBreachDamage } from "../config/northGateSiege.ts"
 import type { General, Side, SkillRef, Squad, UnitType } from "./types.ts"
 
 /** B2 手動棋盤戰棋（12×8）。規則真源：data/boardMove.json。 */
@@ -75,6 +76,52 @@ export interface BoardLog {
   heal?: number
 }
 
+/** 北門烽火：箭塔本回合的齊射結果（只保留最後一次，供 UI 播報）。 */
+export interface SiegeTowerEvent {
+  turn: number
+  targetId: string
+  targetType: UnitType
+  damage: number
+  killed: boolean
+}
+
+/** 北門烽火：本回合城門受創匯總（貼門敵軍總數與總傷害）。 */
+export interface SiegeBreachEvent {
+  turn: number
+  attackers: number
+  damage: number
+}
+
+/** 開局注入的守城參數（由 `northGateSiege` 的戰役計畫提供）。 */
+export interface SiegeBoardInit {
+  wave: number
+  waveName: string
+  tierLabel: string
+  wallLevel: number
+  wallMaxHp: number
+  wallReduce?: number
+  arrowZoneMaxX?: number
+  breachMaxX?: number
+  towerDamage: number
+  bossCell?: { x: number; y: number } | null
+}
+
+/** 棋盤上的守城狀態（城防耐久、箭塔射界、貼門列）。 */
+export interface SiegeBoardState {
+  wave: number
+  waveName: string
+  tierLabel: string
+  wallLevel: number
+  wallMaxHp: number
+  wallHp: number
+  wallReduce: number
+  arrowZoneMaxX: number
+  breachMaxX: number
+  towerDamage: number
+  lastTowerEvent: SiegeTowerEvent | null
+  lastBreachEvent: SiegeBreachEvent | null
+}
+
 export interface BoardState {
   units: BoardUnit[]
   turn: number
@@ -93,6 +140,8 @@ export interface BoardState {
   guardIds?: string[]
   /** WP-40：狹道伏兵是否已出。 */
   ambushSpawned?: boolean
+  /** 北門烽火：守城戰役狀態（標準戰役為 undefined）。 */
+  siege?: SiegeBoardState
 }
 
 export interface ApplyResult {
@@ -271,7 +320,7 @@ function applyPassives(units: BoardUnit[]): BoardUnit[] {
 }
 
 /** WP-40：帶 `stageId` 即套用該關地形／詞綴／勝利條件；缺省與舊版完全一致。 */
-export function createBoard(squads: readonly Squad[], stageId?: string): BoardState {
+export function createBoard(squads: readonly Squad[], stageId?: string, siegeInit?: SiegeBoardInit): BoardState {
   const units = applyPassives(squads.map(unitFromSquad))
   const seen = new Set<string>()
   for (const unit of units) {
@@ -291,14 +340,39 @@ export function createBoard(squads: readonly Squad[], stageId?: string): BoardSt
     stageId,
   }
   const rule = stageRule(base)
-  return { ...base, ...resolveLeaders(base, rule) }
+  const resolved: BoardState = { ...base, ...resolveLeaders(base, rule) }
+  if (!siegeInit) return resolved
+
+  // 敵將座標：關卡詞綴已指定主將就不覆寫；否則由攻城編成指定。
+  let bossId = resolved.bossId ?? null
+  if (bossId == null && siegeInit.bossCell) {
+    const cell = siegeInit.bossCell
+    const bossUnit = resolved.units.find((unit) => unit.side === "defender" && unit.x === cell.x && unit.y === cell.y)
+    bossId = bossUnit ? bossUnit.id : null
+  }
+
+  const siege: SiegeBoardState = {
+    wave: siegeInit.wave,
+    waveName: siegeInit.waveName,
+    tierLabel: siegeInit.tierLabel,
+    wallLevel: siegeInit.wallLevel,
+    wallMaxHp: Math.max(1, Math.round(siegeInit.wallMaxHp)),
+    wallHp: Math.max(1, Math.round(siegeInit.wallMaxHp)),
+    wallReduce: siegeInit.wallReduce ?? 0,
+    arrowZoneMaxX: siegeInit.arrowZoneMaxX ?? ARROW_TOWER_MAX_X,
+    breachMaxX: siegeInit.breachMaxX ?? WALL_BREACH_MAX_X,
+    towerDamage: siegeInit.towerDamage,
+    lastTowerEvent: null,
+    lastBreachEvent: null,
+  }
+  return { ...resolved, bossId, siege }
 }
 
 export function alive(units: readonly BoardUnit[], side?: Side): BoardUnit[] {
   return units.filter((unit) => unit.hp > 0 && (side == null || unit.side === side))
 }
 
-function clone(state: BoardState): BoardState {
+export function clone(state: BoardState): BoardState {
   return {
     ...state,
     units: state.units.map((unit) => ({
@@ -308,6 +382,13 @@ function clone(state: BoardState): BoardState {
     })),
     acted: [...state.acted],
     log: [...state.log],
+    siege: state.siege
+      ? {
+          ...state.siege,
+          lastTowerEvent: state.siege.lastTowerEvent ? { ...state.siege.lastTowerEvent } : null,
+          lastBreachEvent: state.siege.lastBreachEvent ? { ...state.siege.lastBreachEvent } : null,
+        }
+      : undefined,
   }
 }
 
@@ -404,6 +485,8 @@ export function outcomeOf(state: BoardState): Side | null {
   const attackers = alive(state.units, "attacker").length
   const defenders = alive(state.units, "defender").length
   if (attackers === 0) return "defender"
+  // 北門烽火：城防耐久歸 0 即判敗北（先於斬首／堅守等關卡條件）。
+  if (state.siege && state.siege.wallHp <= 0) return "defender"
   const rule = stageRule(state)
   // WP-40 ③：斬首主將——敵主將倒下即勝，不必清光雜兵。
   if (rule?.victory.kind === "decapitate" && state.bossId) {
@@ -421,6 +504,75 @@ export function outcomeOf(state: BoardState): Side | null {
 function checkOver(state: BoardState): BoardState {
   const over = outcomeOf(state)
   return over ? { ...state, over } : state
+}
+
+/**
+ * 北門烽火：回合結束城牆箭塔自動齊射。
+ * 射界＝城門前 `x = 0..arrowZoneMaxX`；優先射最貼門（x 最小）者，同列補刀殘血，
+ * 再以 y／id 穩定排序。擊殺最後一支敵軍即由 checkOver 直接判勝。
+ */
+export function resolveArrowTowerVolley(state: BoardState): BoardState {
+  const siege = state.siege
+  if (!siege) return state
+  const targets = state.units.filter(
+    (unit) => unit.side === "defender" && unit.hp > 0 && unit.x <= siege.arrowZoneMaxX,
+  )
+  if (targets.length === 0) {
+    if (!siege.lastTowerEvent) return state
+    return { ...state, siege: { ...siege, lastTowerEvent: null } }
+  }
+  const target = targets
+    .slice()
+    .sort((a, b) => a.x - b.x || a.hp - b.hp || a.y - b.y || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0]
+  if (!target) return state
+
+  const dealt = Math.min(target.hp, Math.max(0, Math.round(siege.towerDamage)))
+  const killed = target.hp - dealt <= 0
+  const units = state.units.map((unit) =>
+    unit.id === target.id ? { ...unit, hp: Math.max(0, unit.hp - dealt), count: killed ? 0 : unit.count } : unit,
+  )
+  const event: SiegeTowerEvent = { turn: state.turn, targetId: target.id, targetType: target.type, damage: dealt, killed }
+  const entry: BoardLog = {
+    turn: state.turn,
+    side: "attacker",
+    unitId: "城牆箭塔",
+    kind: "skill",
+    skillId: "箭塔齊射",
+    targetId: target.id,
+    damage: dealt,
+  }
+  return checkOver({ ...state, units, log: [...state.log, entry], siege: { ...siege, lastTowerEvent: event } })
+}
+
+/**
+ * 北門烽火：貼門列（`x <= breachMaxX`）敵軍合力破城，扣減城防耐久。
+ * 傷害先經 `siegeGateBreachDamage` 計兵種／距離／剩血，再套城牆減傷；城防歸 0 判敗北。
+ */
+export function resolveWallBreach(state: BoardState): BoardState {
+  const siege = state.siege
+  if (!siege) return state
+  const attackers = state.units.filter(
+    (unit) => unit.side === "defender" && unit.hp > 0 && unit.x <= siege.breachMaxX,
+  )
+  if (attackers.length === 0) {
+    if (!siege.lastBreachEvent) return state
+    return { ...state, siege: { ...siege, lastBreachEvent: null } }
+  }
+  const total = attackers.reduce((acc, unit) => acc + siegeGateBreachDamage(unit, siege.wallReduce), 0)
+  if (total <= 0) return state
+
+  const wallHp = Math.max(0, siege.wallHp - total)
+  const event: SiegeBreachEvent = { turn: state.turn, attackers: attackers.length, damage: total }
+  const entry: BoardLog = {
+    turn: state.turn,
+    side: "defender",
+    unitId: "北門城防",
+    kind: "skill",
+    skillId: "城門受創",
+    targetId: "北門城防",
+    damage: total,
+  }
+  return checkOver({ ...state, log: [...state.log, entry], siege: { ...siege, wallHp, lastBreachEvent: event } })
 }
 
 /** WP-40 ①：火油陣——停駐該格者每回合結算時損失 8% 兵力。 */
@@ -493,12 +645,22 @@ function spawnAmbush(state: BoardState): BoardState {
 }
 
 /** 一方全部行動完 → 換邊；兩邊都完 → 新回合（士氣／增益在 tickTurn 結算）。 */
-function advance(state: BoardState): BoardState {
+export function advance(state: BoardState): BoardState {
   // 混亂單位本輪唔出手，計入「已完成」，否則全員混亂時會卡死。
   const finished = initiative(state).every((unit) => state.acted.includes(unit.id) || (unit.confused ?? 0) > 0)
   if (!finished) return state
   if (state.side === "attacker") return { ...state, side: "defender", acted: [] }
-  const cooled = state.units.map((unit) => {
+
+  // 北門烽火：敵方行動完畢、轉入下一回合前，城牆箭塔齊射＋貼門破城結算。
+  let resolved = state
+  if (state.siege) {
+    resolved = resolveArrowTowerVolley(resolved)
+    if (resolved.over) return resolved
+    if (alive(resolved.units, "defender").length > 0) resolved = resolveWallBreach(resolved)
+    if (resolved.over) return resolved
+  }
+
+  const cooled = resolved.units.map((unit) => {
     const cd: Record<string, number> = {}
     for (const [key, value] of Object.entries(unit.cd)) cd[key] = Math.max(0, value - 1)
     const next: BoardUnit = {
@@ -520,7 +682,8 @@ function advance(state: BoardState): BoardState {
     }
     return next
   })
-  return burnOil(spawnAmbush({ ...state, units: cooled, side: "attacker", acted: [], turn: state.turn + 1 }))
+  // 一定要基於 `resolved`（含本回合齊射／破城結果與戰報），否則非致命齊射會被丟失。
+  return burnOil(spawnAmbush({ ...resolved, units: cooled, side: "attacker", acted: [], turn: resolved.turn + 1 }))
 }
 
 /**
