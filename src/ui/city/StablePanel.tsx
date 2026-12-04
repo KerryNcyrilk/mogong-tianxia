@@ -2,6 +2,7 @@ import type { CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
 import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import { STABLE_DRAW_DAILY, STABLE_DRAW_FOOD, STABLE_MAX_LEVEL, stableAura } from "../../config/stable.ts"
+import { LockBar } from "./LockBar.tsx"
 
 /**
  * WP-37B 馬廄（方案 A）：木框彈窗，顯示騎兵／神速／行軍三項加成、
@@ -17,6 +18,8 @@ export function StablePanel({
   onUpgrade,
   onDraw,
   onClose,
+  locked = false,
+  lockReason,
 }: {
   level: number
   drawLeft: number
@@ -27,10 +30,16 @@ export function StablePanel({
   onUpgrade: () => void
   onDraw: () => void
   onClose: () => void
+  /** 四階段：馬廐未解鎖時只可預覽，不可相馬／升級。 */
+  locked?: boolean
+  /** 鎖定原因（四階段條件文案）。 */
+  lockReason?: string
 }) {
   const aura = stableAura(level)
   const maxed = level >= STABLE_MAX_LEVEL
   const noFood = food < STABLE_DRAW_FOOD
+  const drawReady = !locked && drawLeft > 0 && !noFood
+  const upReady = !locked && canUpgrade
   const row: CSSProperties = { display: "flex", alignItems: "center", gap: 8, padding: "5px 0", borderBottom: `1px solid ${STYLE.border}` }
   return (
     <div
@@ -57,9 +66,10 @@ export function StablePanel({
             <button
               type="button"
               data-ui-id="stable_upgrade"
-              disabled={!canUpgrade}
+              disabled={!upReady}
               onClick={onUpgrade}
-              style={{ ...panelBtn, minWidth: 88, color: canUpgrade ? STYLE.text : STYLE.textMuted, cursor: canUpgrade ? "pointer" : "not-allowed" }}
+              title={locked ? `🔒 ${lockReason ?? "馬廄未解鎖"}` : undefined}
+              style={{ ...panelBtn, minWidth: 88, color: upReady ? STYLE.text : STYLE.textMuted, cursor: upReady ? "pointer" : "not-allowed" }}
             >
               {maxed ? `已達上限 Lv.${STABLE_MAX_LEVEL}` : "升級馬廄"}
             </button>
@@ -69,6 +79,8 @@ export function StablePanel({
           </>
         }
       />
+
+      {locked ? <LockBar reason={lockReason} hint="馬廄尚未解鎖，加成與相馬可按圖預覽，未解鎖前不可操作。" /> : null}
 
       <div style={{ marginTop: 8 }}>
         <p data-ui-id="stable_effect_cavalry" style={row}>
@@ -93,15 +105,15 @@ export function StablePanel({
         <button
           type="button"
           data-ui-id="stable_draw"
-          disabled={drawLeft <= 0 || noFood}
+          disabled={!drawReady}
           onClick={onDraw}
           style={{
             ...panelBtn,
             minWidth: 132,
             minHeight: 32,
-            background: drawLeft > 0 && !noFood ? STYLE.gold : STYLE.queued,
-            color: drawLeft > 0 && !noFood ? STYLE.border : STYLE.textMuted,
-            cursor: drawLeft > 0 && !noFood ? "pointer" : "not-allowed",
+            background: drawReady ? STYLE.gold : STYLE.queued,
+            color: drawReady ? STYLE.border : STYLE.textMuted,
+            cursor: drawReady ? "pointer" : "not-allowed",
           }}
         >
           伯樂相馬

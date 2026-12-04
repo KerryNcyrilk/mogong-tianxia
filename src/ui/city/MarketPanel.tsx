@@ -21,6 +21,7 @@ import {
   type MarketQuote,
 } from "../../config/market.ts"
 import { capFor, facilityLevel } from "../../config/facilities.ts"
+import { LockBar } from "./LockBar.tsx"
 
 const frame: CSSProperties = {
   background: STYLE.panel,
@@ -78,6 +79,7 @@ export function MarketPanel({
   nonce,
   dev,
   locked,
+  lockReason,
   onTrade,
   onUpgrade,
   onRefreshQuotes,
@@ -88,8 +90,10 @@ export function MarketPanel({
   now: number
   nonce: number
   dev: boolean
-  /** 官府未到 Lv.2：可查看行情，但不可交易。 */
+  /** 未達階段門檻：可查看行情，但不可交易。 */
   locked: boolean
+  /** 鎖定原因（四階段條件文案）。 */
+  lockReason?: string
   onTrade: (from: MarketKey, to: MarketKey, amount: number) => void
   onUpgrade: () => void
   onRefreshQuotes: () => void
@@ -145,6 +149,8 @@ export function MarketPanel({
           </>
         }
       />
+
+      {locked ? <LockBar reason={lockReason} /> : null}
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         {/* 左欄：行情快報 */}

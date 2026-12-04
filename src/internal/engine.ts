@@ -8,7 +8,8 @@ import type {
   TaxRate,
 } from "./types.ts"
 import { buildCostForLevel } from "../balance/wp13.ts"
-import { capForKind, isUnlocked } from "../config/facilities.ts"
+import { FACILITIES, capForKind, facilityLevel, isUnlocked, popCapacity } from "../config/facilities.ts"
+import { facilityUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 import { coinCapFor } from "../config/economy.ts"
 import { pondFarmBonus } from "../config/scenic.ts"
 
@@ -27,6 +28,20 @@ function nextRandom(source: number): { value: number; seed: number } {
 export function capOf(def: InternalConfig["resources"][number]): number {
   if (!def.cap) return Number.POSITIVE_INFINITY
   return def.cap.base + def.cap.unit * def.cap.levels
+}
+
+/**
+ * 人口上限（四階段版）：有官府／民居等級的存檔，採 `popCapacity(官府, 民居)`
+ * （Lv.1＋Lv.1 = 330，民居 +180/級、官府 +150/級）；舊格式存檔（兩者皆缺）維持 `capOf`。
+ */
+export function popCapForState(state: InternalState, config: InternalConfig): number {
+  const levels = state.levels ?? {}
+  if (levels.house !== undefined || levels.gov !== undefined) {
+    return popCapacity(facilityLevel(levels, "gov"), facilityLevel(levels, "house"))
+  }
+  const def = config.resources.find((item) => item.key === "pop")
+  if (!def) return Number.POSITIVE_INFINITY
+  return capOf({ ...def, cap: def.cap ? { ...def.cap, levels: levels.pop ?? def.cap.levels } : null })
 }
 
 export function moraleMultiplier(state: InternalState, config: InternalConfig): number {
@@ -106,9 +121,13 @@ export function tick(
   for (const def of config.resources) {
     const income = ((def.rate * seconds) / 3600) * (def.key === "food" ? pondBonus : 1) * techYieldOf(def.key, tech)
     const gross = income * multiplier * (def.taxable ? rate.tax * 5 : 1)
-    const cap = capOf({ ...def, cap: def.cap ? { ...def.cap, levels: next.levels[def.key] ?? def.cap.levels } : null })
+    const cap = def.key === "pop"
+      ? popCapForState(next, config)
+      : capOf({ ...def, cap: def.cap ? { ...def.cap, levels: next.levels[def.key] ?? def.cap.levels } : null })
     const hardCap = def.key === "coin" ? coinCapFor(next.levels.house ?? 1) : cap
-    next.resources[def.key] = Math.min(hardCap, next.resources[def.key] + gross)
+    const before = next.resources[def.key]
+    // 舊存檔既有庫存若已高於硬上限：保留原值（不增不減），絕不向下截斷蒸發。
+    next.resources[def.key] = Math.max(before, Math.min(hardCap, before + gross))
   }
 
   const hours = seconds / 3600
@@ -154,16 +173,22 @@ export function enqueue(
   state: InternalState,
   config: InternalConfig,
   kind: string,
-): { state: InternalState; ok: boolean; reason?: string } {
+  progression?: ProgressionInput,
+): { state: InternalState; ok: boolean; reason?: string; lockText?: string } {
   const next = clone(state)
   const building = config.buildings.find((item) => item.kind === kind)
   if (!building) return { state, ok: false, reason: "unknown-building" }
   const free = next.slots.find((slot) => slot.kind === "" || slot.status === "queued")
   if (!free) return { state, ok: false, reason: "queue-full" }
   const level = next.levels[kind] ?? 1
-  // WP-18：官府未解鎖，或已達官府聯動上限，一律唔准入隊。
+  // WP-18／四階段：官府未解鎖（或未達里程碑）一律唔准入隊，零扣資源、零入隊。
   const gov = next.levels.gov ?? 1
-  if (!isUnlocked(kind, gov)) return { state, ok: false, reason: "locked" }
+  if (!isUnlocked(kind, gov, progression)) {
+    const lockText = progression
+      ? `🔒 ${facilityUnlockInfo(kind, progression).reason}`
+      : `🔒 需官府 Lv.${FACILITIES.find((item) => item.id === kind)?.unlockGov ?? 1}`
+    return { state, ok: false, reason: "locked", lockText }
+  }
   if (level >= capForKind(kind, gov)) return { state, ok: false, reason: "max-level" }
   // WP-13：第 2 次起加價並加生鐵出口（官方表 × 倍率，見 balance/wp13.ts）。
   const cost = buildCostForLevel(building.cost as Record<string, number>, level + 1) as Partial<Record<ResourceKey, number>>
@@ -276,7 +301,9 @@ export function formatResource(state: InternalState, config: InternalConfig, key
   const def = config.resources.find((item) => item.key === key)
   const value = Math.floor(state.resources[key])
   if (!def?.cap) return String(value)
-  const cap = capOf({ ...def, cap: { ...def.cap, levels: state.levels[key] ?? def.cap.levels } })
+  const cap = key === "pop"
+    ? popCapForState(state, config)
+    : capOf({ ...def, cap: { ...def.cap, levels: state.levels[key] ?? def.cap.levels } })
   return value >= cap ? `${value}/${cap} 滿` : `${value}/${cap}`
 }
 
@@ -293,9 +320,11 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
     const merged = createState(config)
     const state: InternalState = { ...merged, ...parsed.state, schema: SAVE_VERSION }
     // WP-36B：舊存檔缺 buildings.academy 時補 1 級（書院為獨立第 17 區，開局即可用）。
-    const levels: Record<string, number> = { ...(state.levels ?? {}) }
+    // 四階段：舊存檔缺任何資源／等級鍵時沿用預設，既有數值一律原封保留，不崩潰、不清空。
+    const levels: Record<string, number> = { ...merged.levels, ...(state.levels ?? {}) }
     if (levels.academy === undefined) levels.academy = 1
-    return { ...state, levels }
+    const resources = { ...merged.resources, ...(state.resources ?? {}) }
+    return { ...state, levels, resources }
   } catch {
     return null
   }

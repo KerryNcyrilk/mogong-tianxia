@@ -44,7 +44,19 @@ import { markSaved, settleOffline, type OfflineReport } from "./persist.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
 import { popSpeedReduction } from "../../config/troopCaps.ts"
-import { addPrestige, capFor, FACILITIES, facilityLevel, isUnlocked, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
+import { addPrestige, capFor, FACILITIES, facilityLevel, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
+import {
+  buildProgressionInput,
+  currentStageLabel,
+  currentStageOf,
+  facilityUnlockInfo,
+  featureUnlockInfo,
+  generalSlotUnlockInfo,
+  isTestUnlockAll,
+  subscribeTestUnlockAll,
+  toggleTestUnlockAll,
+  type ProgressionInput,
+} from "../../config/progression.ts"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
 import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits } from "../../config/recruitQueue.ts"
 import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, type MarketKey } from "../../config/market.ts"
@@ -71,7 +83,7 @@ import {
   towerBest,
 } from "../../city/scenic.ts"
 import { consoleRequested } from "../../dev/devOverrides.ts"
-import { capOf, claim, createState, enqueue, load, moraleMultiplier, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
+import { capOf, claim, createState, enqueue, load, moraleMultiplier, popCapForState, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import {
@@ -247,6 +259,11 @@ export function CityScreen() {
   const studyTech = (id: string) => {
     const def = TECH_TREE.find((item) => item.id === id)
     if (!def) return
+    const gate = facilityUnlockInfo("academy", progression)
+    if (!gate.unlocked) {
+      notify(`🔒 未解鎖：${gate.reason}`)
+      return
+    }
     const academy = facilityLevel(internalRef.current.levels, "academy")
     const need = techUnlockLevel(def)
     if (academy < need) {
@@ -266,6 +283,11 @@ export function CityScreen() {
 
   /** 工坊強化：不碎不降，失敗只累積祝福。 */
   const doForge = (uid: string) => {
+    const gate = facilityUnlockInfo("workshop", progression)
+    if (!gate.unlocked) {
+      notify(`🔒 未解鎖：${gate.reason}`)
+      return
+    }
     const row = rosterRef.current
     const level = row.forge?.[uid] ?? 0
     const bless = row.bless?.[uid] ?? 0
@@ -298,6 +320,11 @@ export function CityScreen() {
 
   /** 定向鍛造：紅／金／暗金；暗金不重複已擁有款。 */
   const doTargetForge = (tier: ForgeTier) => {
+    const gate = facilityUnlockInfo("workshop", progression)
+    if (!gate.unlocked) {
+      notify(`🔒 未解鎖：${gate.reason}`)
+      return
+    }
     const row = rosterRef.current
     const cost = TARGET_TIER_COST[tier]
     if ((row.shards ?? 0) < cost.shard) {
@@ -630,7 +657,8 @@ export function CityScreen() {
         let roster = rosterRef.current
         let nextInternal = internalRef.current
         for (const job of pending) {
-          const result = recruitTroops(roster, nextInternal, GENERAL_CONFIG, INTERNAL_CONFIG, job.unit, job.amount)
+          const live = buildProgressionInput(nextInternal, roster, readPrestige())
+          const result = recruitTroops(roster, nextInternal, GENERAL_CONFIG, INTERNAL_CONFIG, job.unit, job.amount, undefined, undefined, live)
           if (!result.ok) continue
           roster = result.roster
           nextInternal = result.internal
@@ -657,8 +685,10 @@ export function CityScreen() {
         markSaved()
       },
       newGame: () => {
-        const fresh = applyStartResources(createState(INTERNAL_CONFIG))
-        const nextRoster = refreshTavern(createRoster(GENERAL_CONFIG), GENERAL_CONFIG, Date.now(), facilityLevel(fresh.levels, "tavern"))
+        // 四階段：重開新局同樣套「正式白手起家」，再疊正式起始資源，唔再落回舊 51,298／6 萬爆倉值。
+        const base = applyStartProfile(createRoster(GENERAL_CONFIG), createState(INTERNAL_CONFIG), "formal")
+        const fresh = applyStartResources(base.internal)
+        const nextRoster = refreshTavern(base.roster, GENERAL_CONFIG, Date.now(), facilityLevel(fresh.levels, "tavern"))
         setInternal(fresh)
         setRoster(nextRoster)
         save(fresh)
@@ -725,11 +755,20 @@ export function CityScreen() {
 
   const rate = taxRate(internal, INTERNAL_CONFIG)
   const prestige = useSyncExternalStore(subscribePrestige, readPrestige, readPrestige)
+  // 四階段單一真相：官府＋北門烽火／主線里程碑＋測試一鍵全開。
+  const testUnlockAll = useSyncExternalStore(subscribeTestUnlockAll, isTestUnlockAll, isTestUnlockAll)
+  const progression: ProgressionInput = useMemo(
+    () => buildProgressionInput(internal, roster, prestige, testUnlockAll),
+    [internal, roster, prestige, testUnlockAll],
+  )
+  const stageNow = currentStageOf(progression)
   const resourceView: Record<string, { value: string; yieldText: string }> = {}
   for (const def of INTERNAL_CONFIG.resources) {
-    const cap = def.key === "coin"
-      ? coinCapFor(facilityLevel(internal.levels, "house"))
-      : def.cap ? def.cap.base + def.cap.unit * (internal.levels[def.key] ?? def.cap.levels) : null
+    const cap = def.key === "pop"
+      ? popCapForState(internal, INTERNAL_CONFIG)
+      : def.key === "coin"
+        ? coinCapFor(facilityLevel(internal.levels, "house"))
+        : def.cap ? def.cap.base + def.cap.unit * (internal.levels[def.key] ?? def.cap.levels) : null
     const raw = Math.floor(internal.resources[def.key])
     const full = cap !== null && raw >= cap
     // WP-39A：滿倉時亦必須保留「現值 / 上限」，只加「滿」標記，禁止退化成單一數字。
@@ -814,25 +853,26 @@ export function CityScreen() {
   const activeSix = activeGeneral ? stats2009(activeGeneral, GENERAL_CONFIG) : null
   const commandCaps = activeSix ? commandCapByUnit(activeSix.cmd, aggregateTech(roster.tech).command) : null
   // WP-29：左下角 4 格頭像槽資料（前 4 位武將）。
-  // WP-39D：出戰位 1–4 由聲望解鎖；名冊人數不再受 4 格限制。
-  const lineupCap = lineupLimit(prestige)
+  // WP-39D：出戰位 1–4 由聲望解鎖；四階段制下改由 progression 決定（1–4 格）。
+  const lineupCap = lineupLimit(prestige, progression)
   const leftGenerals = Array.from({ length: 4 }, (_, index) => {
     const locked = index >= lineupCap
     const needPrestige = GENERAL_SLOT_PRESTIGE[index] ?? 0
-    if (locked) {
+    const row = roster.generals[index]
+    if (!row && locked) {
+      const slotInfo = generalSlotUnlockInfo(index + 1, progression)
       return {
         id: `locked_${index}`,
         name: "未開啟",
         level: 0,
         pct: 0,
-        status: `需聲望 ${needPrestige}`,
+        status: slotInfo.reason || `需聲望 ${needPrestige}`,
         archetype: "commander",
         tier: null,
         locked: true,
         needPrestige,
       }
     }
-    const row = roster.generals[index]
     if (!row) {
       return {
         id: `empty_${index}`,
@@ -850,7 +890,7 @@ export function CityScreen() {
       name: row.name,
       level: row.level,
       pct: expPct(row, GENERAL_CONFIG),
-      status: roster.training?.[row.id] ? "修煉中" : row.id === roster.activeId ? "在陣" : "待命",
+      status: locked ? "階段未解鎖" : roster.training?.[row.id] ? "修煉中" : row.id === roster.activeId ? "在陣" : "待命",
       archetype: row.archetype,
       tier: row.tier75 ?? null,
     }
@@ -899,7 +939,13 @@ export function CityScreen() {
 
   function confirmUpgrade() {
     if (!upgradeKind) return
-    const result = enqueue(internal, INTERNAL_CONFIG, upgradeKind)
+    // 邏輯層雙重守衛：未解鎖設施一律拒絕（唔扣資源、唔入隊列）。
+    const info = facilityUnlockInfo(upgradeKind, progression)
+    if (!info.unlocked) {
+      notify(`🔒 未解鎖：${info.reason}`)
+      return
+    }
+    const result = enqueue(internal, INTERNAL_CONFIG, upgradeKind, progression)
     if (!result.ok) {
       notify(
         result.reason === "not-enough-resource"
@@ -909,7 +955,7 @@ export function CityScreen() {
             : result.reason === "max-level"
               ? "已達當前等級上限（需先升官府）"
               : result.reason === "locked"
-                ? "官府等級未解鎖此設施"
+                ? result.lockText ?? "官府等級未解鎖此設施"
                 : "無法升級",
       )
       return
@@ -975,7 +1021,15 @@ export function CityScreen() {
     }
     if (message.startsWith("MOCK_槽位鎖:")) {
       const [, slotNo = "", need = "0"] = message.split(":")
-      notify(`第 ${slotNo} 武將欄未開啟：需聲望 ${need} 解鎖`)
+      const slot = Number(slotNo)
+      const slotInfo = generalSlotUnlockInfo(Number.isFinite(slot) && slot > 0 ? slot : 2, progression)
+      notify(slotInfo.reason ? `🔒 第 ${slotNo} 武將欄未開啟：${slotInfo.reason}` : `第 ${slotNo} 武將欄未開啟：需聲望 ${need} 解鎖`)
+      return
+    }
+    if (message.startsWith("MOCK_鎖定武將位:")) {
+      const slot = Number(message.slice("MOCK_鎖定武將位:".length))
+      const slotInfo = generalSlotUnlockInfo(Number.isFinite(slot) ? slot : 2, progression)
+      notify(`🔒 第 ${Number.isFinite(slot) ? slot : 2} 武將位未解鎖：${slotInfo.reason}`)
       return
     }
     if (message.startsWith("MOCK_選將:")) {
@@ -1227,6 +1281,11 @@ export function CityScreen() {
 
   /** WP-39C ④：寶庫珍寶兌換——扣玉後即時生效。 */
   const buyTreasure = (goodId: string) => {
+    const gate = featureUnlockInfo("treasury_premium", progression)
+    if (!gate.unlocked) {
+      notify(`🔒 未解鎖：${gate.reason}`)
+      return
+    }
     const good = treasureGoodOf(goodId)
     if (!good) return
     if (!spendJade(good.jade)) {
@@ -1333,6 +1392,11 @@ export function CityScreen() {
   const devOn = consoleRequested(window.location.search)
 
   function tradeMarket(from: MarketKey, to: MarketKey, amount: number) {
+    const gate = facilityUnlockInfo("market", progression)
+    if (!gate.unlocked) {
+      notify(`🔒 未解鎖：${gate.reason}`)
+      return
+    }
     if (from === to) {
       notify("同一種資源不可互兌")
       return
@@ -1360,6 +1424,11 @@ export function CityScreen() {
   }
 
   function doFish() {
+    const gate = facilityUnlockInfo("pond", progression)
+    if (!gate.unlocked) {
+      notify(`🔒 未解鎖：${gate.reason}`)
+      return
+    }
     const level = facilityLevel(internal.levels, "pond")
     const result = fishPond(internal, roster, GENERAL_CONFIG, level)
     if (!result.ok) {
@@ -1373,12 +1442,22 @@ export function CityScreen() {
   }
 
   function doRollPavilion(force = false) {
+    const gate = facilityUnlockInfo("pavilion", progression)
+    if (!gate.unlocked) {
+      notify(`🔒 未解鎖：${gate.reason}`)
+      return
+    }
     if (force) forcePavilion()
     const result = rollPavilion()
     notify(result.text)
   }
 
   function doChoosePavilion(optionId: string) {
+    const gate = facilityUnlockInfo("pavilion", progression)
+    if (!gate.unlocked) {
+      notify(`🔒 未解鎖：${gate.reason}`)
+      return
+    }
     const result = choosePavilion(optionId, internal, roster, GENERAL_CONFIG)
     if (!result.ok) {
       notify(result.text)
@@ -1391,6 +1470,11 @@ export function CityScreen() {
   }
 
   function doFightTower(floor: number) {
+    const gate = facilityUnlockInfo("shrine", progression)
+    if (!gate.unlocked) {
+      notify(`🔒 未解鎖：${gate.reason}`)
+      return
+    }
     const towerLevel = facilityLevel(internal.levels, "shrine")
     const bestBefore = towerBest()
     const result = fightTower(floor, internal, roster, GENERAL_CONFIG, towerLevel)
@@ -1460,6 +1544,7 @@ export function CityScreen() {
               activeId={roster.activeId}
               monarch={monarch}
               troopBandTop={barBandTop}
+              progression={progression}
             />
           </div>
         </div>
@@ -1524,6 +1609,7 @@ export function CityScreen() {
                   activeId={roster.activeId}
                   monarch={monarch}
                   troopBandTop={560}
+                  progression={progression}
                 />
               </div>
             </div>
@@ -1600,7 +1686,15 @@ export function CityScreen() {
                 userSelect: "none",
               }}
             />
-            <V3WorldLayer frame={v3frame} internal={internal} onAction={leftAction} scale={scale} focusId={focusId} />
+            <V3WorldLayer
+              frame={v3frame}
+              internal={internal}
+              onAction={leftAction}
+              scale={scale}
+              focusId={focusId}
+              progression={progression}
+              onLockedNotice={(text) => notify(text)}
+            />
             <CityAtmosphereCanvas frame={v3frame} />
           {!inBattle && !sectOpen ? (
             <button
@@ -1672,6 +1766,12 @@ export function CityScreen() {
           <CornerButtons
             scale={scale}
             outside={mapOpen}
+            stageTitle={currentStageLabel(progression)}
+            testUnlockAll={testUnlockAll}
+            onToggleTestUnlock={() => {
+              const next = toggleTestUnlockAll()
+              notify(next ? "🔓 測試全開：已開啟（設施／兵種／武將位全解鎖）" : "測試全開：已關閉（恢復四階段真實判定）")
+            }}
             onToggleExit={() => {
               setMapOpen((current) => !current)
               notify(mapOpen ? "回城" : "出征選關")
@@ -1860,6 +1960,7 @@ export function CityScreen() {
               <RecruitPanel
                 roster={roster}
                 levels={internal.levels}
+                progression={progression}
                 internal={internal}
                 barrackLevel={facilityLevel(internal.levels, "barrack")}
                 drillLevel={facilityLevel(internal.levels, "drill")}
@@ -1879,9 +1980,13 @@ export function CityScreen() {
                 onRecruit={(unit, amount) => {
                   const barrack = facilityLevel(internal.levels, "barrack")
                   const pop = internal.resources.pop
-                  const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop)
+                  const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop, progression)
                   if (!result.ok) {
-                    notify(result.reason === "pop-cap" ? "徵兵失敗：已達兵種上限" : "徵兵失敗：資源不足")
+                    notify(
+                      result.reason === "locked"
+                        ? `🔒 未解鎖：${result.lockText ?? ""}`
+                        : result.reason === "pop-cap" ? "徵兵失敗：已達兵種上限" : "徵兵失敗：資源不足",
+                    )
                     return
                   }
                   const drill = facilityLevel(internal.levels, "drill")
@@ -2144,13 +2249,15 @@ export function CityScreen() {
               <RosterPanel
                 roster={roster}
                 prestige={prestige}
+                progression={progression}
                 onClose={() => setRosterOpen(false)}
                 onAssign={(id, slotIndex) => {
-                  const result = assignToSlot(rosterRef.current, id, slotIndex, prestige)
+                  const result = assignToSlot(rosterRef.current, id, slotIndex, prestige, progression)
                   if (!result.ok) {
+                    const slotInfo = generalSlotUnlockInfo(slotIndex + 1, progression)
                     notify(
                       result.reason === "locked-slot"
-                        ? `出戰位 ${slotIndex + 1} 未解鎖（需聲望 200／800／2000）`
+                        ? `🔒 出戰位 ${slotIndex + 1} 未解鎖：${slotInfo.reason}`
                         : result.reason === "same-slot"
                           ? "該將已在此出戰位"
                           : "換將失敗",
@@ -2350,6 +2457,8 @@ export function CityScreen() {
               prestige={prestige}
               tavernLevel={facilityLevel(internal.levels, "tavern")}
               now={now}
+              locked={!facilityUnlockInfo("tavern", progression).unlocked}
+              lockReason={facilityUnlockInfo("tavern", progression).reason}
               onClose={() => setTavernOpen(false)}
               onRefresh={() => {
                 const level = facilityLevel(internal.levels, "tavern")
@@ -2403,6 +2512,11 @@ export function CityScreen() {
               }}
               onRecruit={(id) => {
                 // WP-39D：酒館招募不設人數上限（聲望只限制同時出戰位），只擋重複與資源不足。
+                const gate = facilityUnlockInfo("tavern", progression)
+                if (!gate.unlocked) {
+                  notify(`🔒 未解鎖：${gate.reason}`)
+                  return
+                }
                 const result = recruit(roster, GENERAL_CONFIG, id, wallet)
                 if (!result.ok) {
                   notify(`酒館招募失敗：${result.reason ?? "unknown"}`)
@@ -2570,6 +2684,7 @@ export function CityScreen() {
             <RecruitPanel
               roster={roster}
               levels={internal.levels}
+              progression={progression}
               internal={internal}
               barrackLevel={facilityLevel(internal.levels, "barrack")}
               drillLevel={facilityLevel(internal.levels, "drill")}
@@ -2585,8 +2700,14 @@ export function CityScreen() {
                 const barrack = facilityLevel(internal.levels, "barrack")
                 const pop = internal.resources.pop
                 // P0：人口只作正面加成（上限＋工期），不再扣除、不再鎖死徵兵。
-                const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop)
+                const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop, progression)
                 if (!result.ok) {
+                  if (result.reason === "locked") {
+                    const lockedText = `🔒 未解鎖：${result.lockText ?? ""}`
+                    setRecruitNotice(lockedText)
+                    notify(lockedText)
+                    return
+                  }
                   const ironNote = result.cost?.iron ? `／生鐵 ${result.cost.iron}` : ""
                   setRecruitNotice(`徵兵失敗：${result.reason === "no-resource" ? "資源不足" : result.reason === "pop-cap" ? "已達兵種上限" : "未知兵種"}（需刀幣 ${result.cost?.coin ?? 0}／糧 ${result.cost?.food ?? 0}${ironNote}）`)
                   notify(result.reason === "pop-cap" ? "徵兵失敗：已達兵種上限" : "徵兵失敗：資源不足")
@@ -2614,6 +2735,7 @@ export function CityScreen() {
               building={upgradeBuilding}
               internal={upgradePreview ?? internal}
               scale={scale}
+              progression={progression}
               forceReason={upgradeForce}
               onConfirm={confirmUpgrade}
               onCollectTax={collectHouseTax}
@@ -2638,7 +2760,8 @@ export function CityScreen() {
               now={now}
               nonce={marketNonceState}
               dev={devOn}
-              locked={!isUnlocked("market", facilityLevel(internal.levels, "gov"))}
+              locked={!facilityUnlockInfo("market", progression).unlocked}
+              lockReason={facilityUnlockInfo("market", progression).reason}
               onTrade={tradeMarket}
               onUpgrade={() => openUpgrade("market")}
               onRefreshQuotes={() => {
@@ -2656,6 +2779,8 @@ export function CityScreen() {
               roster={roster}
               onUse={useTreasuryItem}
               jade={internal.resources.jade}
+              locked={!featureUnlockInfo("treasury_premium", progression).unlocked}
+              lockReason={featureUnlockInfo("treasury_premium", progression).reason}
               onBuyTreasure={buyTreasure}
               onClose={() => setTreasuryOpen(false)}
               onGo={(where) => {
@@ -2678,8 +2803,15 @@ export function CityScreen() {
                 lastDraw={stableDrawText}
                 food={internal.resources.food}
                 canUpgrade={facilityLevel(internal.levels, "stable") < capFor("stable", facilityLevel(internal.levels, "gov"))}
+                locked={!facilityUnlockInfo("stable", progression).unlocked}
+                lockReason={facilityUnlockInfo("stable", progression).reason}
                 onUpgrade={() => openUpgrade("stable")}
                 onDraw={() => {
+                  const gate = facilityUnlockInfo("stable", progression)
+                  if (!gate.unlocked) {
+                    notify(`🔒 未解鎖：${gate.reason}`)
+                    return
+                  }
                   const level = facilityLevel(internal.levels, "stable")
                   if (stableDrawLeft(Date.now()) <= 0) {
                     notify("今日相馬已滿 3 次，明日再來")
@@ -2719,7 +2851,8 @@ export function CityScreen() {
               cap={capFor(scenicKind, facilityLevel(internal.levels, "gov"))}
               now={now}
               dev={devOn}
-              locked={!isUnlocked(scenicKind, facilityLevel(internal.levels, "gov"))}
+              locked={!facilityUnlockInfo(scenicKind, progression).unlocked}
+              lockReason={facilityUnlockInfo(scenicKind, progression).reason}
               fishLeft={pondRemainingToday(now)}
               lastFish={lastFish}
               pavilionReadyAtMs={pavilionInfo.readyAt}
@@ -2753,6 +2886,8 @@ export function CityScreen() {
               onStudy={studyTech}
               academyLevel={facilityLevel(internal.levels, "academy")}
               academyCap={FACILITIES.find((item) => item.id === "academy")?.maxLevel ?? 15}
+              locked={!facilityUnlockInfo("academy", progression).unlocked}
+              lockReason={facilityUnlockInfo("academy", progression).reason}
               onUpgradeAcademy={() => {
                 setTechOpen(false)
                 openUpgrade("academy")
@@ -2770,6 +2905,8 @@ export function CityScreen() {
               shards={roster.shards ?? 0}
               iron={internal.resources.iron}
               coin={internal.resources.coin}
+              locked={!facilityUnlockInfo("workshop", progression).unlocked}
+              lockReason={facilityUnlockInfo("workshop", progression).reason}
               onForge={doForge}
               onTarget={doTargetForge}
               onClose={() => setForgeOpen(false)}
@@ -2782,7 +2919,7 @@ export function CityScreen() {
             {skin === "v3" ? "切灰盒" : "切 v3"}
           </button>
           <span style={{ color: STYLE.textMuted, background: STYLE.border, padding: "8px 10px" }}>
-            {Math.round(vw)}×{Math.round(vh)} · scale {scale.toFixed(2)}
+            {Math.round(vw)}×{Math.round(vh)} · scale {scale.toFixed(2)} · 階段 {stageNow}
           </span>
         </div>
       ) : null}

@@ -5,21 +5,24 @@
  * 換下必定先把該將身上（點兵校場 formation）殘兵全數遣返兵營池，嚴禁蒸發。
  */
 import type { RosterState } from "./types.ts"
-import { generalSlotCap } from "../config/generalSlots.ts"
+import { lineupCapOf } from "../config/generalSlots.ts"
+import { type ProgressionInput } from "../config/progression.ts"
 import { recallGeneral } from "./camp.ts"
 
 export const LINEUP_SLOTS = 4
 
-/** 當前聲望可上陣格數（1–4）。 */
-export function lineupLimit(prestige: number): number {
-  const byPrestige = generalSlotCap(prestige)
-  return Math.max(1, Math.min(LINEUP_SLOTS, byPrestige))
+/**
+ * 當前可上陣格數（1–4）。傳入 `progression` 即以四階段武將位為準；
+ * 未傳時先看測試全開，再退回聲望階梯（舊呼叫端行為不變）。
+ */
+export function lineupLimit(prestige: number, progression?: ProgressionInput): number {
+  return Math.max(1, Math.min(LINEUP_SLOTS, lineupCapOf(prestige, progression)))
 }
 
 /** 四格出戰位（未解鎖或空位為 null）。 */
-export function lineupIds(state: RosterState, prestige: number): (string | null)[] {
+export function lineupIds(state: RosterState, prestige: number, progression?: ProgressionInput): (string | null)[] {
   const out: (string | null)[] = Array.from({ length: LINEUP_SLOTS }, () => null)
-  const limit = lineupLimit(prestige)
+  const limit = lineupLimit(prestige, progression)
   state.generals.slice(0, limit).forEach((row, index) => {
     out[index] = row.id
   })
@@ -33,18 +36,19 @@ export function slotOfGeneral(state: RosterState, id: string): number {
 
 /**
  * 把 `id` 換入指定出戰位：與該位原將互換名冊位置。
- * 若目標位高於聲望上限、或該將已在該位，回對應 reason（不改 state）。
+ * 若目標位高於聲望／階段上限、或該將已在該位，回對應 reason（不改 state）。
  */
 export function assignToSlot(
   state: RosterState,
   id: string,
   slotIndex: number,
   prestige: number,
+  progression?: ProgressionInput,
 ): { state: RosterState; ok: boolean; reason?: "unknown-general" | "no-slot" | "locked-slot" | "same-slot" } {
   const from = slotOfGeneral(state, id)
   if (from < 0) return { state, ok: false, reason: "unknown-general" }
   if (slotIndex < 0 || slotIndex >= LINEUP_SLOTS) return { state, ok: false, reason: "no-slot" }
-  if (slotIndex >= lineupLimit(prestige)) return { state, ok: false, reason: "locked-slot" }
+  if (slotIndex >= lineupLimit(prestige, progression)) return { state, ok: false, reason: "locked-slot" }
   if (from === slotIndex) return { state, ok: false, reason: "same-slot" }
   const generals = [...state.generals]
   const [moved] = generals.splice(from, 1)

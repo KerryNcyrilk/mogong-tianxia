@@ -3,7 +3,12 @@
  *
  * 舊版只靠爵位表 `hireCapByRank`，第 2 將要 1,200 聲望，單機節奏太慢；
  * 現改為聲望直接卡位——與爵位上限取較嚴者（雙重保險，唔會因爵位跳級而多開）。
+ *
+ * 四階段制下，`lineupCapOf(prestige, progression)` 優先跟隨四階段武將位（1–4）；
+ * 未傳 `progression` 時先看測試全開，再退回本檔的聲望階梯（舊測試與舊呼叫端不變）。
  */
+import { isTestUnlockAll, unlockedGeneralSlots, type ProgressionInput } from "./progression.ts"
+
 export const GENERAL_SLOT_PRESTIGE = [0, 200, 800, 2000] as const
 export const GENERAL_SLOT_CAP = GENERAL_SLOT_PRESTIGE.length
 
@@ -15,6 +20,13 @@ export function generalSlotCap(prestige: number): number {
     if (value >= GENERAL_SLOT_PRESTIGE[index]!) cap = index + 1
   }
   return cap
+}
+
+/** 四階段武將位（1–4）：傳入 progression 即以階段為準；否則先看測試全開，再看聲望階梯。 */
+export function lineupCapOf(prestige: number, progression?: ProgressionInput): number {
+  if (progression) return Math.max(1, Math.min(GENERAL_SLOT_CAP, unlockedGeneralSlots(progression)))
+  if (isTestUnlockAll()) return GENERAL_SLOT_CAP
+  return generalSlotCap(prestige)
 }
 
 /** 下一將的門檻；已滿 4 將回 null。 */

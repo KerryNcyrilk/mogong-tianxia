@@ -2,6 +2,7 @@ import type { GeneralConfig, RosterState } from "../general/types.ts"
 import type { InternalConfig, InternalState } from "../internal/types.ts"
 import { priceForMen } from "../dev/devOverrides.ts"
 import { troopCapFor } from "../config/troopCaps.ts"
+import { unitUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 
 /**
  * B7 §2.1 徵兵：每 100 兵＝刀幣 300＋糧食 120＋人口 1（價目基準，唔代表步長）。
@@ -28,16 +29,23 @@ export function recruitTroops(
   amount: number,
   barrackLevel = 1,
   pop = 0,
+  progression?: ProgressionInput,
 ): {
   roster: RosterState
   internal: InternalState
   ok: boolean
-  reason?: "no-resource" | "pop-cap" | "unknown-unit"
+  reason?: "no-resource" | "pop-cap" | "unknown-unit" | "locked"
+  lockText?: string
   cost?: { coin: number; food: number; pop: number; iron?: number }
   added?: number
 } {
   void internalConfig
   if (!config.troops.some((row) => row.id === unit)) return { roster, internal, ok: false, reason: "unknown-unit" }
+  // 四階段：兵種未解鎖即拒絕，零扣資源、零加兵。
+  if (progression) {
+    const info = unitUnlockInfo(unit, progression)
+    if (!info.unlocked) return { roster, internal, ok: false, reason: "locked", lockText: info.reason }
+  }
   const requested = Math.max(0, Math.floor(amount))
   if (requested <= 0) return { roster, internal, ok: false, reason: "unknown-unit" }
   const current = Math.floor(roster.troops[unit] ?? 0)
@@ -115,7 +123,11 @@ export function recruitLimits(
   unit: string,
   held: HeldCost = EMPTY_HELD,
   pop = 0,
+  progression?: ProgressionInput,
 ): RecruitLimits {
+  if (progression && !unitUnlockInfo(unit, progression).unlocked) {
+    return { unitRoom: 0, popRoom: 0, resourceRoom: 0, max: 0 }
+  }
   const current = Math.floor(roster.troops[unit] ?? 0)
   const unitRoom = Math.max(0, troopCapFor(config, unit, barrackLevel, pop) - current)
 

@@ -36,6 +36,7 @@ import {
   setVfxFlag,
   subscribeVfxFlags,
 } from "../../config/vfxFlags.ts"
+import { isTestUnlockAll, subscribeTestUnlockAll, toggleTestUnlockAll } from "../../config/progression.ts"
 
 const DevV2B = lazy(() => import("./DevV2B.tsx"))
 
@@ -130,6 +131,7 @@ function DevConsole({ onClose }: { onClose: () => void }) {
   const [drawFocus, setDrawFocus] = useState(false)
   const [note, setNote] = useState("")
   const vfxLive = useSyncExternalStore(subscribeVfxFlags, getVfxFlags)
+  const unlockAll = useSyncExternalStore(subscribeTestUnlockAll, isTestUnlockAll, isTestUnlockAll)
   const [fallback, setFallback] = useState("")
   useEffect(() => {
     const onDraw = (event: Event) => {
@@ -257,6 +259,18 @@ function DevConsole({ onClose }: { onClose: () => void }) {
           }}
         >
           高庫存開局
+        </button>
+        <button
+          type="button"
+          data-ui-id="dev_test_unlock_all_toggle"
+          style={chip(unlockAll)}
+          title="四階段測試一鍵全開：與主城右上角按鈕共用同一狀態，關閉即恢復真實階段判定"
+          onClick={() => {
+            const next = toggleTestUnlockAll()
+            setNote(next ? "測試全開：開（全設施／七兵種／4 武將位）" : "測試全開：關")
+          }}
+        >
+          {unlockAll ? "解 · 測試全開：開" : "鎖 · 測試全開：關"}
         </button>
         <button type="button" style={chip(false)} onClick={() => setCollapsed(true)}>
           收合

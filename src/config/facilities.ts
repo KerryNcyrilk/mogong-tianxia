@@ -1,10 +1,16 @@
 /**
  * WP-18 設施管理底座（單一真相表）。
  *
- * 一次定義全城 16 棟設施：解鎖條件、等級上限公式、成本／工期基準、產出曲線、聲望獎勵。
+ * 一次定義全城 17 棟設施：解鎖條件、等級上限公式、成本／工期基準、產出曲線、聲望獎勵。
+ * 解鎖門檻一律對齊 `src/config/progression.ts` 的四階段（unlockGov 只作官府等級下限）。
  * 唔改任何紅線檔（data/units.json、data/stages.json、public/art/v3/**、data/cityLayout.json）；
  * data/internal.json 亦唔改：森林／礦山／石窟嘅建築定義喺呢度生成，運行時併入 INTERNAL_CONFIG。
  */
+import {
+  isTestUnlockAll,
+  facilityUnlockInfo,
+  type ProgressionInput,
+} from "./progression.ts"
 
 export type FacilityGroup = "gov" | "resource" | "population" | "military" | "special"
 
@@ -84,8 +90,13 @@ export function capTiersOf(govLevel: number): CapTiers {
   }
 }
 
-/** 官府等級 → 可否興建（未解鎖就唔准入隊／唔准升）。 */
-export function isUnlocked(id: string, govLevel: number): boolean {
+/**
+ * 官府等級／四階段 → 可否興建。傳入 `progression` 時以完整四階段判定（官府＋里程碑＋測試全開）；
+ * 未傳時先看測試全開，再退回單純官府等級下限。
+ */
+export function isUnlocked(id: string, govLevel: number, progression?: ProgressionInput): boolean {
+  if (progression) return facilityUnlockInfo(id, progression).unlocked
+  if (isTestUnlockAll()) return true
   const def = FACILITIES.find((item) => item.id === (CAP_ALIAS[id] ?? id))
   if (!def) return false
   return Math.max(1, Math.round(govLevel)) >= def.unlockGov
@@ -149,11 +160,16 @@ export function govUnlockTable(): GovUnlockRow[] {
 }
 
 /** 升級前檢核：回傳阻擋原因（空字串＝可升）。 */
-export function upgradeBlock(id: string, levels: Record<string, number>): string {
-  const def = FACILITIES.find((item) => item.id === id)
+export function upgradeBlock(id: string, levels: Record<string, number>, progression?: ProgressionInput): string {
+  const def = FACILITIES.find((item) => item.id === (CAP_ALIAS[id] ?? id))
   if (!def) return "未知設施"
   const gov = facilityLevel(levels, "gov")
-  if (!isUnlocked(id, gov)) return `需官府 Lv.${def.unlockGov}`
+  if (progression) {
+    const info = facilityUnlockInfo(def.id, progression)
+    if (!info.unlocked) return `🔒 ${info.reason}`
+  } else if (!isUnlocked(def.id, gov)) {
+    return `需官府 Lv.${def.unlockGov}`
+  }
   const current = facilityLevel(levels, id)
   const cap = capFor(id, gov)
   if (current >= cap) return cap >= def.maxLevel ? `已滿級（Lv.${def.maxLevel}）` : `已達當前上限 Lv.${cap}（需升官府）`
@@ -177,35 +193,35 @@ export function exportFacilitiesConfig(): Record<string, unknown> {
   }
 }
 
-/** 17 棟設施（次序即官府解鎖次序，方便 UI 表照排）。 */
+/** 17 棟設施（次序即官府解鎖次序，方便 UI 表照排）。四階段門檻見 progression.ts。 */
 export const FACILITIES: readonly FacilityDef[] = [
   { id: "gov", label: "官府", group: "gov", maxLevel: GOV_MAX_LEVEL, unlockGov: 1, popPerLevel: 150, cost: { coin: 8000, wood: 900, stone: 600 }, seconds: 300 },
   { id: "house", label: "民居", group: "population", maxLevel: 25, unlockGov: 1, popPerLevel: 180, cost: { coin: 1200, wood: 300 }, seconds: 120 },
   { id: "farm", label: "農田", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "food", base: 120 }, cost: { coin: 900, wood: 200 }, seconds: 90 },
   { id: "forest", label: "森林", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "wood", base: 120 }, cost: { coin: 900, wood: 200 }, seconds: 120 },
-  { id: "mine", label: "礦山", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "iron", base: 80 }, cost: { coin: 1100, stone: 200 }, seconds: 150 },
-  { id: "quarry", label: "石窟", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "stone", base: 80 }, cost: { coin: 1100, wood: 250 }, seconds: 180 },
+  { id: "mine", label: "礦山", group: "resource", maxLevel: 30, unlockGov: 3, product: { key: "iron", base: 80 }, cost: { coin: 1100, stone: 200 }, seconds: 150 },
+  { id: "quarry", label: "石窟", group: "resource", maxLevel: 30, unlockGov: 3, product: { key: "stone", base: 80 }, cost: { coin: 1100, wood: 250 }, seconds: 180 },
   { id: "barrack", label: "徵兵營", group: "population", maxLevel: 25, unlockGov: 1, cost: { coin: 3000, wood: 500, stone: 300 }, seconds: 240 },
   { id: "drill", label: "點兵校場", group: "military", maxLevel: 20, unlockGov: 1, cost: { coin: 3000, wood: 500, stone: 300 }, seconds: 240 },
-  { id: "gate_n", label: "北門城牆", group: "military", maxLevel: 20, unlockGov: 1, cost: { coin: 5000, stone: 1200 }, seconds: 360 },
-  { id: "market", label: "市集", group: "special", maxLevel: 15, unlockGov: 2, cost: { coin: 2000, wood: 400 }, seconds: 150 },
-  { id: "tavern", label: "酒館", group: "special", maxLevel: 15, unlockGov: 2, cost: { coin: 1800, wood: 350 }, seconds: 150 },
-  { id: "pond", label: "池塘", group: "special", maxLevel: 15, unlockGov: 2, cost: { coin: 1200, wood: 300 }, seconds: 140 },
-  { id: "workshop", label: "工坊", group: "special", maxLevel: 15, unlockGov: 3, cost: { coin: 2200, wood: 450, stone: 200 }, seconds: 180 },
-  { id: "pavilion", label: "亭院", group: "special", maxLevel: 15, unlockGov: 3, cost: { coin: 1600, wood: 350 }, seconds: 160 },
+  { id: "gate_n", label: "北門城牆", group: "military", maxLevel: 20, unlockGov: 3, cost: { coin: 5000, stone: 1200 }, seconds: 360 },
+  { id: "market", label: "市集", group: "special", maxLevel: 15, unlockGov: 3, cost: { coin: 2000, wood: 400 }, seconds: 150 },
+  { id: "tavern", label: "酒館", group: "special", maxLevel: 15, unlockGov: 5, cost: { coin: 1800, wood: 350 }, seconds: 150 },
+  { id: "pond", label: "池塘", group: "special", maxLevel: 15, unlockGov: 3, cost: { coin: 1200, wood: 300 }, seconds: 140 },
+  { id: "workshop", label: "工坊", group: "special", maxLevel: 15, unlockGov: 5, cost: { coin: 2200, wood: 450, stone: 200 }, seconds: 180 },
+  { id: "pavilion", label: "亭院", group: "special", maxLevel: 15, unlockGov: 5, cost: { coin: 1600, wood: 350 }, seconds: 160 },
   // WP-36B 覆寫（2026-12-02）：馬廐還原原樣，墨家書院改為獨立第 17 區 `academy`。
-  { id: "stable", label: "馬廐", group: "special", maxLevel: 15, unlockGov: 4, cost: { coin: 2600, wood: 500, iron: 100 }, seconds: 200 },
+  { id: "stable", label: "馬廐", group: "special", maxLevel: 15, unlockGov: 5, cost: { coin: 2600, wood: 500, iron: 100 }, seconds: 200 },
   {
     id: "academy",
     label: "墨家書院",
     group: "special",
     maxLevel: 15,
-    unlockGov: 1,
+    unlockGov: 3,
     cost: { coin: 2600, wood: 500, iron: 100 },
     seconds: 200,
     note: "研習內政、軍事、城防 12 項墨經科技，書院等級決定高階科技解鎖門檻",
   },
-  { id: "shrine", label: "寶塔", group: "special", maxLevel: 15, unlockGov: 5, cost: { coin: 4000, stone: 800, iron: 150 }, seconds: 300 },
+  { id: "shrine", label: "寶塔", group: "special", maxLevel: 15, unlockGov: 7, cost: { coin: 4000, stone: 800, iron: 150 }, seconds: 300 },
 ] as const
 
 /** 聲望底座：localStorage 持久化，任何來源都可以經 addPrestige 入帳。 */

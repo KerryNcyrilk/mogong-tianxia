@@ -13,6 +13,7 @@ import {
   towerFloor,
   type PavilionEvent,
 } from "../../config/scenic.ts"
+import { LockBar } from "./LockBar.tsx"
 
 const box: CSSProperties = {
   background: STYLE.panel,
@@ -73,6 +74,7 @@ export function ScenicPanel({
   now,
   dev,
   locked,
+  lockReason,
   fishLeft,
   lastFish,
   pavilionReadyAtMs,
@@ -94,8 +96,10 @@ export function ScenicPanel({
   cap: number
   now: number
   dev: boolean
-  /** 官府未達解鎖門檻：可查看玩法，但不可啟動。 */
+  /** 未達階段門檻：可查看玩法，但不可啟動。 */
   locked: boolean
+  /** 鎖定原因（四階段條件文案）。 */
+  lockReason?: string
   fishLeft: number
   lastFish: string
   pavilionReadyAtMs: number
@@ -128,15 +132,17 @@ export function ScenicPanel({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
         <p style={{ margin: 0, fontSize: 16, color: STYLE.gold }}>
           {TITLE[kind]}　Lv.{level}
-          {locked ? <span style={{ color: STYLE.textMuted, fontSize: 12 }}>（官府未解鎖，只可預覽）</span> : null}
+          {locked ? <span style={{ color: STYLE.textMuted, fontSize: 12 }}>（未解鎖，只可預覽）</span> : null}
         </p>
         <div style={{ display: "flex", gap: 6 }}>
-          <button type="button" style={btn} onClick={onUpgrade} disabled={level >= cap}>
-            {level >= cap ? `已達上限 Lv.${cap}` : "升級"}
+          <button type="button" style={btn} onClick={onUpgrade} disabled={level >= cap || locked}>
+            {locked ? "🔒 未解鎖" : level >= cap ? `已達上限 Lv.${cap}` : "升級"}
           </button>
           <button type="button" onClick={onClose} style={btn}>關閉</button>
         </div>
       </div>
+
+      {locked ? <LockBar reason={lockReason} hint="池塘／亭院／寶塔玩法仍可預覽，未解鎖前不會生效。" /> : null}
 
       {kind === "pond" ? (
         <>
