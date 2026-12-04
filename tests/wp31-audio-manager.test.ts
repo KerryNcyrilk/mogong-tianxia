@@ -23,13 +23,14 @@ import {
 } from "../src/audio/audioManager.ts"
 
 describe("WP-31 音訊系統：BGM 7 場景與 23 SFX", () => {
-  it("7 大 BGM 場景齊備，檔名一律 .ogg 且落在 bgm/", () => {
+  it("7 大 BGM 場景齊備，檔名一律 .mp3 且落在 bgm/", () => {
     expect(BGM_SCENES.length).toBe(7)
     expect([...BGM_SCENES]).toEqual(["city", "strategy", "worldmap", "battle", "boss_siege", "victory", "defeat"])
     for (const scene of BGM_SCENES) {
       const file = BGM_FILES[scene]
       expect(file.startsWith("bgm/")).toBe(true)
-      expect(file.endsWith(".ogg")).toBe(true)
+      expect(file.endsWith(".mp3")).toBe(true)
+      expect(file.includes("bgm_")).toBe(false)
     }
     expect(ONE_SHOT_SCENES).toEqual(["victory", "defeat"])
   })
@@ -103,8 +104,8 @@ describe("WP-31 音量設定持久化", () => {
 describe("WP-31 路徑與播放行為契約", () => {
   it("用 import.meta.env.BASE_URL 拼路徑（GitHub Pages 子路徑不會 404）", () => {
     expect(audioSource).toContain("import.meta.env.BASE_URL")
-    const url = audioUrl("bgm/city.ogg")
-    expect(url).toContain("/audio/bgm/city.ogg")
+    const url = audioUrl(BGM_FILES.city)
+    expect(url).toContain("/audio/bgm/city.mp3")
     expect(url.includes("//audio")).toBe(false)
     expect(FADE_MS).toBe(500)
   })
@@ -167,7 +168,7 @@ describe("WP-31 UI 與場景接線", () => {
   })
 
   it("素材目錄與對照表已備妥，放檔即生效", () => {
-    expect(audioSource).toContain('bgm/city.ogg')
+    expect(audioSource).toContain('bgm/city.mp3')
     expect(audioSource).toContain("sfx/${id}.ogg")
   })
 })

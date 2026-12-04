@@ -1,5 +1,5 @@
 /**
- * BGM 合成兜底：`public/audio/bgm/*.ogg` 未放入或解碼失敗時使用。
+ * BGM 合成兜底：`public/audio/bgm/*.mp3` 未放入或解碼失敗時使用。
  * 五聲音階（宮商角徵羽）＋低音 drone，每場景不同基音／節奏，循環播放。
  * 純 Web Audio，零外部素材；音量由 audioManager 傳入。
  */
