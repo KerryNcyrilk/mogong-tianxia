@@ -1,6 +1,6 @@
 import { Component, type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button.tsx"
-import { chromeSprites, type FieldId } from "../art/manifest.ts"
+import { chromeSprites, commandPodium, commandPodium1x, type FieldId } from "../art/manifest.ts"
 import { createBattle, isAlive, sideHp, step, type BattleState } from "../combat/battle.ts"
 import {
   activeUnitId,
@@ -600,6 +600,24 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
 
   return (
     <div data-ui-id="battle_fullscreen" style={{ position: "relative", width: "100%", height: "100%", minHeight: 0 }}>
+      {/* 指揮台是底層飾框。2× 為 1520×373，比舊約 55px 條更高，可能蓋住近列；不裁薄。烘焙樣板字的參考圖不進執行路徑。 */}
+      <div
+        data-ui-id="battle_command_podium"
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 15,
+          pointerEvents: "none",
+          aspectRatio: `${commandPodium.width} / ${commandPodium.height}`,
+          backgroundImage: `image-set(url("${commandPodium1x.src}") 1x, url("${commandPodium.src}") 2x)`,
+          backgroundRepeat: "no-repeat",
+          backgroundPosition: "center bottom",
+          backgroundSize: "100% 100%",
+        }}
+      />
       {/* 棋盤：置中、等比放大至接近填滿，外框收窄至 1px */}
       <div
         style={{

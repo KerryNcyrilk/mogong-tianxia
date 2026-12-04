@@ -26,16 +26,16 @@ function jpegSize(path: string): { width: number; height: number } {
 }
 
 describe("WP-27B S6–S10 地貌與敵將立繪", () => {
-  test("五張地貌落盤為 1536×1024 JPEG，且 manifest 指向自家檔", () => {
+  test("Phase 1 戰場改指共用沙場；五張舊 JPEG 仍留在庫且為 1536×1024", () => {
     for (const id of LATE) {
-      const src = fieldSprites[id].src
-      expect(src, id).toBe(`/art/fields/${id}_bg.jpg`)
-      const path = join(ROOT, "public", src)
-      expect(existsSync(path), path).toBe(true)
-      const size = jpegSize(path)
+      expect(fieldSprites[id].src, id).toBe("/art/fields/sand_field_1536x1024.png")
+      expect(fieldSprites[id].format, id).toBe("png")
+      const historical = join(ROOT, "public", "art", "fields", `${id}_bg.jpg`)
+      expect(existsSync(historical), historical).toBe(true)
+      const size = jpegSize(historical)
       expect(size.width, id).toBe(1536)
       expect(size.height, id).toBe(1024)
-      expect(statSync(path).size, id).toBeGreaterThan(150 * 1024)
+      expect(statSync(historical).size, id).toBeGreaterThan(150 * 1024)
     }
   })
 
@@ -54,12 +54,15 @@ describe("WP-27B S6–S10 地貌與敵將立繪", () => {
     }
   })
 
-  test("不再借用舊關圖檔（十關地貌／立繪各自獨立）", () => {
-    const sources = [
-      ...Object.values(fieldSprites).map((slot) => slot.src),
-      ...Object.values(bossSprites).map((slot) => slot.src),
-    ]
-    expect(new Set(sources).size).toBe(sources.length)
-    expect(sources).toHaveLength(20)
+  test("Boss 立繪仍十張各自獨立；Phase 1 地貌共用一張沙場，不是互借舊 jpg", () => {
+    const bosses = Object.values(bossSprites).map((slot) => slot.src)
+    expect(new Set(bosses).size).toBe(bosses.length)
+    expect(bosses).toHaveLength(10)
+    const fields = Object.values(fieldSprites).map((slot) => slot.src)
+    expect(new Set(fields).size).toBe(1)
+    expect(fields[0]).toBe("/art/fields/sand_field_1536x1024.png")
+    for (const id of ["yecun", "shankou", "qinying", "hangu", "xianyang", ...LATE]) {
+      expect(existsSync(join(ROOT, "public", "art", "fields", `${id}_bg.jpg`)), id).toBe(true)
+    }
   })
 })

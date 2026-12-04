@@ -1,7 +1,7 @@
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture, TilingSprite } from "pixi.js"
 import { addTickerSafe, removeTickerSafe } from "./battle/tickerGuard.ts"
 import { useEffect, useRef, useState } from "react"
-import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprites, combatSpriteSlots, fieldSprites, foeSprites, overlaySprites, type FieldId } from "../art/manifest.ts"
+import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprites, combatSpriteSlots, fieldSprites, foeSprites, FORMATION_SLOT, overlaySprites, terrainSprites, type FieldId } from "../art/manifest.ts"
 import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS, cellKey } from "../combat/grid.ts"
 import { TERRAIN, type TerrainCell } from "../config/stageModifiers.ts"
@@ -143,7 +143,7 @@ export function BattleCanvas({
       .then(async () => {
         const loaded = new Map<string, Texture>()
         await Promise.all(
-          [...allArtSlots(), ...combatSpriteSlots(field), boardTile, ...Object.values(overlaySprites), ...Object.values(chromeSprites)]
+          [...allArtSlots(), ...combatSpriteSlots(field), ...Object.values(terrainSprites), boardTile, ...Object.values(overlaySprites), ...Object.values(chromeSprites)]
             .map(async (entry) => {
             try {
               loaded.set(entry.key, await Assets.load<Texture>(entry.src))
@@ -622,29 +622,34 @@ export function BattleCanvas({
       }}
     >
       {Array.from({ length: GRID_ROWS }, (_, y) =>
-        Array.from({ length: GRID_COLS }, (_, x) => (
-          <button
-            key={`${x},${y}`}
-            type="button"
-            data-ui-id={`battle_cell_${x}_${y}`}
-            aria-label={`第 ${y + 1} 行第 ${x + 1} 列`}
-            onPointerDown={() => onCellClick({ x, y })}
-            onPointerEnter={() => onCellHover?.({ x, y })}
-            onPointerLeave={() => onCellHover?.(null)}
-            className={
-              attackHint && attackCells?.has(cellKey(x, y))
-                ? "battle-cell-attack border-[#A5342A] bg-[#A5342A]/30"
-                : "hover:border-[#C8A96B] hover:bg-[#C8A96B]/25"
-            }
-            style={{
-              padding: 0,
-              border: "1px solid transparent",
-              background: attackHint && attackCells?.has(cellKey(x, y)) ? "rgba(165,52,42,0.30)" : "transparent",
-              cursor: "crosshair",
-              borderRadius: 0,
-            }}
-          />
-        )),
+        Array.from({ length: GRID_COLS }, (_, x) => {
+          const here = (terrain ?? []).find((cell) => cell.x === x && cell.y === y)
+          const terrainInfo = here ? TERRAIN[here.kind] : null
+          return (
+            <button
+              key={`${x},${y}`}
+              type="button"
+              data-ui-id={`battle_cell_${x}_${y}`}
+              aria-label={`第 ${y + 1} 行第 ${x + 1} 列`}
+              title={terrainInfo ? `${terrainInfo.label}：${terrainInfo.note}` : undefined}
+              onPointerDown={() => onCellClick({ x, y })}
+              onPointerEnter={() => onCellHover?.({ x, y })}
+              onPointerLeave={() => onCellHover?.(null)}
+              className={
+                attackHint && attackCells?.has(cellKey(x, y))
+                  ? "battle-cell-attack border-[#A5342A] bg-[#A5342A]/30"
+                  : "hover:border-[#C8A96B] hover:bg-[#C8A96B]/25"
+              }
+              style={{
+                padding: 0,
+                border: "1px solid transparent",
+                background: attackHint && attackCells?.has(cellKey(x, y)) ? "rgba(165,52,42,0.30)" : "transparent",
+                cursor: "crosshair",
+                borderRadius: 0,
+              }}
+            />
+          )
+        }),
       )}
       {previewPath && previewPath.length > 1 ? (
         <svg
@@ -753,25 +758,31 @@ function paint(
   }
   world.addChild(grid)
 
-  // WP-40：特色地形格——半透明底＋邊框＋左上角兩字縮寫，一眼識別又不遮部隊。
-  if (terrainCells && terrainCells.length > 0) {
-    const marks = new Graphics()
-    for (const cell of terrainCells) {
-      const info = TERRAIN[cell.kind]
-      const x0 = PAD + cell.x * CELL
-      const y0 = PAD + cell.y * CELL
-      marks.fill({ color: info.tint, alpha: 0.3 }).rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4)
-      marks.rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4).stroke({ width: 1.5, color: info.tint })
-    }
-    world.addChild(marks)
-    for (const cell of terrainCells) {
-      const info = TERRAIN[cell.kind]
-      const tag = new Text({
-        text: info.short,
-        style: { fill: 0x1B1712, fontSize: 12, fontWeight: "700", fontFamily: "WenQuanYi Micro Hei, sans-serif" },
-      })
-      tag.position.set(PAD + cell.x * CELL + 5, PAD + cell.y * CELL + 3)
-      world.addChild(tag)
+  // Phase 1：地形改畫 2× RGBA 物件（與部隊依腳底 y 交錯），不再鋪色塊或單字貼紙。
+  const terrainQueue = [...(terrainCells ?? [])].sort((a, b) => a.y - b.y || a.x - b.x)
+  let terrainDrawIndex = 0
+  const drawTerrainCell = (cell: TerrainCell) => {
+    const slot = terrainSprites[cell.kind]
+    const texture = textures.get(slot.key)
+    if (!texture) return
+    const prop = new Sprite(texture)
+    prop.anchor.set(0.5, 1)
+    // 2× 資產對 1× 格距：顯示尺寸 = 原生像素 / 2。腳底對齊格下緣再 +4px，與部隊相同。
+    prop.width = slot.width / 2
+    prop.height = slot.height / 2
+    prop.position.set(PAD + cell.x * CELL + CELL / 2, PAD + (cell.y + 1) * CELL + 4)
+    world.addChild(prop)
+  }
+  const flushTerrainThrough = (y: number, x: number) => {
+    while (terrainDrawIndex < terrainQueue.length) {
+      const cell = terrainQueue[terrainDrawIndex]
+      if (!cell) break
+      if (cell.y < y || (cell.y === y && cell.x <= x)) {
+        drawTerrainCell(cell)
+        terrainDrawIndex += 1
+        continue
+      }
+      break
     }
   }
 
@@ -860,6 +871,7 @@ function paint(
 
   for (const squad of [...squads].sort((a, b) => a.y - b.y || a.x - b.x)) {
     if (!isAlive(squad)) continue
+    flushTerrainThrough(squad.y, squad.x)
     const cx = PAD + squad.x * CELL + CELL / 2
     const cy = PAD + squad.y * CELL + CELL / 2
     if (squad.id === highlightId) {
@@ -902,6 +914,8 @@ function paint(
     const feetY = PAD + (squad.y + 1) * CELL + 4
     if (spriteTexture) {
       const figHeight = CELL * 1.62
+      // 槽 1024×768 → 顯示寬 = figHeight × 1024/768 ≈ 138.24px ≈ 2.16 格。相鄰列重疊是已接受殘留。
+      const figWidth = figHeight * (FORMATION_SLOT.width / FORMATION_SLOT.height)
       // WP-41A：腳底橢圓影（跳起變細變淡、落地變實），先於人物加入。
       const shadow = new Graphics()
       shadow.ellipse(cx, feetY - 3, CELL * 0.27, CELL * 0.085).fill({ color: 0x1b1712, alpha: 0.45 })
@@ -911,7 +925,7 @@ function paint(
       const fig = new Sprite(spriteTexture)
       fig.anchor.set(0.5, 1)
       fig.height = figHeight
-      fig.width = figHeight * (spriteEntry.width / spriteEntry.height)
+      fig.width = figWidth
       fig.position.set(cx, feetY)
       // 敵方精靈原圖朝右，秦軍在右側要朝左，水平翻轉。
       if (squad.side === "defender") fig.scale.x *= -1
@@ -922,7 +936,7 @@ function paint(
         const ghost = new Sprite(spriteTexture)
         ghost.anchor.set(0.5, 1)
         ghost.height = figHeight
-        ghost.width = fig.width
+        ghost.width = figWidth
         ghost.position.set(cx, feetY)
         if (squad.side === "defender") ghost.scale.x *= -1
         ghost.visible = false
@@ -983,6 +997,12 @@ function paint(
     count.anchor.set(0.5, 0)
     count.position.set(cx, barY + 7)
     body.addChild(count)
+  }
+  while (terrainDrawIndex < terrainQueue.length) {
+    const cell = terrainQueue[terrainDrawIndex]
+    if (!cell) break
+    drawTerrainCell(cell)
+    terrainDrawIndex += 1
   }
 
   return layers
