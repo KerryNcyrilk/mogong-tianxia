@@ -33,7 +33,7 @@ describe("WP-37A-1 亭院按圖重設", () => {
     expect(scenicPanel).toContain("名士雅集 Lv.")
     expect(scenicPanel).toContain("pavilion_upgrade")
     expect(scenicPanel).toContain("pavilion_close")
-    expect(scenicPanel).toContain("HUD.modalHeader")
+    expect(scenicPanel).toContain("PANEL.silkHeader")
   })
 
   it("官府未解鎖只可預覽；未到訪顯示倒數", () => {

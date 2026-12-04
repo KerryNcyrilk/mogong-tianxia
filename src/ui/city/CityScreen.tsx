@@ -23,7 +23,7 @@ import { asset } from "../../lib/asset.ts"
 import { V3_LAYOUT } from "../../demo/cityV3.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
-import { DRILL_PANEL_BOX, GOV_PANEL_BOX, MARKET_PANEL_BOX, PAVILION_PANEL_BOX, placeDesignBox } from "./panelChrome.tsx"
+import { DRILL_PANEL_BOX, GOV_PANEL_BOX, MARKET_PANEL_BOX, PAVILION_PANEL_BOX, POND_PANEL_BOX, SHRINE_PANEL_BOX, placeDesignBox } from "./panelChrome.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { addDrops, lootOf, salvageItem, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
@@ -2668,8 +2668,14 @@ export function CityScreen() {
           {scenicKind ? (
           <CityModal
             label="scenic"
-            chrome={scenicKind === "pavilion" ? "bare" : "framed"}
-            place={scenicKind === "pavilion" ? placeDesignBox(PAVILION_PANEL_BOX, scale, mapW, mapH, compact) : undefined}
+            chrome="bare"
+            place={placeDesignBox(
+              scenicKind === "pavilion" ? PAVILION_PANEL_BOX : scenicKind === "pond" ? POND_PANEL_BOX : SHRINE_PANEL_BOX,
+              scale,
+              mapW,
+              mapH,
+              compact,
+            )}
             onClose={() => setScenicKind(null)}
           >
             <ScenicPanel

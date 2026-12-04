@@ -15,6 +15,8 @@ export const PAVILION_PANEL_BOX = { x: 336, y: 16, w: 760, h: 400 } as const
 /** 市集與點兵校場同一鎖定位：右緣 1096，不蓋出城三掣。 */
 export const MARKET_PANEL_BOX = { x: 336, y: 16, w: 760, h: 488 } as const
 export const DRILL_PANEL_BOX = { x: 336, y: 16, w: 760, h: 488 } as const
+export const POND_PANEL_BOX = { x: 336, y: 16, w: 760, h: 488 } as const
+export const SHRINE_PANEL_BOX = { x: 336, y: 16, w: 760, h: 488 } as const
 
 export function woodFrameStyle(borderPx: number): CSSProperties {
   const edge = Math.max(8, Math.round(borderPx))

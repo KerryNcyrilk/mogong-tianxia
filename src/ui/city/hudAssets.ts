@@ -56,4 +56,7 @@ export const PANEL = {
   btnGoldChip: ui("panel_btn_gold_chip.png"),
   btnGoldPlaque: ui("panel_btn_gold_plaque.png"),
   btnGoldPlaqueDisabled: ui("panel_btn_gold_plaque_disabled.png"),
+  /** 鎖定修稿的 2× 像素準據；畫面仍用上面的無字器物拼，不把合稿當唯一底。 */
+  pondPanel2x: ui("pond_panel_2x_alpha.png"),
+  shrinePanel2x: ui("shrine_panel_2x_alpha.png"),
 } as const
