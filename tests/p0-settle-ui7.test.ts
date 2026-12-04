@@ -135,7 +135,7 @@ describe("P0-5 官府本級→下級上限對照", () => {
   it("官府升級面板有本級→下級對照區塊", () => {
     expect(upgradeSource).toMatch(/upgrade_gov_caps/)
     expect(upgradeSource).toMatch(/capTiersOf/)
-    expect(upgradeSource).toMatch(/民居／徵兵營/)
+    expect(upgradeSource).toMatch(/民居／兵營/)
     expect(upgradeSource).toMatch(/升級後將解鎖/)
   })
 })

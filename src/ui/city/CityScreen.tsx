@@ -23,6 +23,7 @@ import { asset } from "../../lib/asset.ts"
 import { V3_LAYOUT } from "../../demo/cityV3.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
+import { GOV_PANEL_BOX, PAVILION_PANEL_BOX, placeDesignBox } from "./panelChrome.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { addDrops, lootOf, salvageItem, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
@@ -2542,7 +2543,11 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {upgradeBuilding ? (
-          <CityModal label="upgrade" onClose={() => {
+          <CityModal
+            label="upgrade"
+            chrome={upgradeBuilding.kind === "gov" ? "bare" : "framed"}
+            place={upgradeBuilding.kind === "gov" ? placeDesignBox(GOV_PANEL_BOX, scale, mapW, mapH, compact) : undefined}
+            onClose={() => {
             setUpgradeKind(null)
             setUpgradePreview(null)
             setUpgradeForce(null)
@@ -2649,9 +2654,15 @@ export function CityScreen() {
             </CityModal>
           ) : null}
           {scenicKind ? (
-          <CityModal label="scenic" onClose={() => setScenicKind(null)}>
+          <CityModal
+            label="scenic"
+            chrome={scenicKind === "pavilion" ? "bare" : "framed"}
+            place={scenicKind === "pavilion" ? placeDesignBox(PAVILION_PANEL_BOX, scale, mapW, mapH, compact) : undefined}
+            onClose={() => setScenicKind(null)}
+          >
             <ScenicPanel
               kind={scenicKind}
+              scale={scale}
               level={facilityLevel(internal.levels, scenicKind)}
               cap={capFor(scenicKind, facilityLevel(internal.levels, "gov"))}
               now={now}

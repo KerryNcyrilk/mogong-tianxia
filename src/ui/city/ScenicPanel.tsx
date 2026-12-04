@@ -1,12 +1,12 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
-import { HUD } from "./hudAssets.ts"
+import { HUD, PANEL } from "./hudAssets.ts"
+import { textureButton, woodFrameStyle } from "./panelChrome.tsx"
 import {
   PAVILION_EVENTS,
   POND_POOL,
   TOWER_FLOORS,
-  pavilionExpBonus,
   pavilionReady,
   pondFarmBonus,
   towerAura,
@@ -32,9 +32,6 @@ const btn: CSSProperties = {
 }
 
 const btnGold: CSSProperties = { ...btn, borderColor: STYLE.gold, color: STYLE.gold }
-
-/** 亭院橫幅右側小鈕（升級／關閉），貼圖比例隨橫幅高度。 */
-const btnSm: CSSProperties = { ...btn, minWidth: 62, minHeight: 28, background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.gold}` }
 
 export type ScenicKind = "pond" | "pavilion" | "shrine"
 
@@ -88,6 +85,7 @@ export function ScenicPanel({
   onUpgrade,
   onResetPond,
   onClose,
+  scale = 1,
 }: {
   kind: ScenicKind
   level: number
@@ -111,6 +109,7 @@ export function ScenicPanel({
   onUpgrade: () => void
   onResetPond: () => void
   onClose: () => void
+  scale?: number
 }) {
   const [floor, setFloor] = useState(() => Math.min(TOWER_FLOORS, towerBest + 1))
   // WP-37A：亭院 6 名士頁籤預覽（未到訪時可逐頁睇奇遇，只預覽不可領）。
@@ -120,10 +119,216 @@ export function ScenicPanel({
   const shown = pendingEvent ?? PAVILION_EVENTS[Math.min(PAVILION_EVENTS.length - 1, pavilionTab)]!
   const actionable = Boolean(pendingEvent) && !locked
 
+  if (kind === "pavilion") {
+    const px = (n: number) => Math.round(n * scale)
+    const hint = locked ? "官府未解鎖，只可預覽" : ready ? "門外有名士候見" : `距下次名士來訪：${clockText(pavilionReadyAtMs - now)}`
+    const lacquer = "linear-gradient(180deg, rgb(136, 106, 74) 0%, rgb(98, 74, 52) 100%)"
+    return (
+      <div
+        data-ui-id="scenic_pavilion"
+        style={{
+          ...woodFrameStyle(px(16)),
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          fontFamily: STYLE.fontTitle,
+          color: STYLE.text,
+          fontSize: px(12),
+        }}
+      >
+        {dev ? <button type="button" data-ui-id="pavilion_force" hidden tabIndex={-1} onClick={onForcePavilion} /> : null}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: px(10),
+            height: px(54),
+            flex: "0 0 auto",
+            padding: `0 ${px(10)}px`,
+            backgroundImage: `url(${PANEL.silkHeader})`,
+            backgroundSize: "100% 100%",
+            backgroundRepeat: "no-repeat",
+          }}
+        >
+          <span
+            data-ui-id="pavilion_plaque"
+            style={{
+              ...textureButton(PANEL.btnWood, STYLE.gold),
+              cursor: "default",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              minWidth: px(72),
+              height: px(32),
+              fontSize: px(16),
+              letterSpacing: "0.22em",
+            }}
+          >
+            亭院
+          </span>
+          <span data-ui-id="pavilion_level" style={{ color: STYLE.border, fontSize: px(14), letterSpacing: "0.08em" }}>
+            名士雅集 Lv.{level}
+          </span>
+          <div style={{ marginLeft: "auto", display: "flex", gap: px(6) }}>
+            <button
+              type="button"
+              data-ui-id="pavilion_upgrade"
+              onClick={onUpgrade}
+              disabled={level >= cap}
+              title={level >= cap ? `已達上限 Lv.${cap}` : "升級"}
+              style={{
+                ...textureButton(PANEL.btnWood, level >= cap ? STYLE.textMuted : STYLE.gold),
+                width: px(64),
+                height: px(30),
+                fontSize: px(13),
+                cursor: level >= cap ? "not-allowed" : "pointer",
+              }}
+            >
+              升級
+            </button>
+            <button
+              type="button"
+              data-ui-id="pavilion_close"
+              onClick={onClose}
+              style={{ ...textureButton(PANEL.btnWood, STYLE.gold), width: px(64), height: px(30), fontSize: px(13) }}
+            >
+              關閉
+            </button>
+          </div>
+        </div>
+
+        <div
+          data-ui-id="pavilion_hint"
+          style={{
+            flex: "0 0 auto",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: px(8),
+            minHeight: px(28),
+            padding: `0 ${px(12)}px`,
+            color: locked ? STYLE.cinnabar : STYLE.textMuted,
+            fontSize: px(12),
+          }}
+        >
+          <span style={{ width: px(42), height: 1, background: STYLE.gold, flex: "0 0 auto" }} />
+          <span>{hint}</span>
+          <span style={{ width: px(42), height: 1, background: STYLE.gold, flex: "0 0 auto" }} />
+          {!pendingEvent && !locked ? (
+            <button
+              type="button"
+              data-ui-id="pavilion_roll"
+              disabled={!ready}
+              onClick={onRollPavilion}
+              style={{
+                ...textureButton(PANEL.btnWood, ready ? STYLE.gold : STYLE.textMuted),
+                width: px(96),
+                height: px(26),
+                fontSize: px(12),
+                cursor: ready ? "pointer" : "not-allowed",
+              }}
+            >
+              迎名士入席
+            </button>
+          ) : null}
+        </div>
+
+        <section
+          data-ui-id="pavilion_event"
+          style={{
+            flex: "1 1 auto",
+            minHeight: 0,
+            margin: `0 ${px(12)}px`,
+            padding: `${px(8)}px ${px(14)}px ${px(10)}px`,
+            display: "flex",
+            flexDirection: "column",
+            backgroundImage: `url(${PANEL.silkHeader})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
+            boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+            color: STYLE.panel,
+          }}
+        >
+          <p data-ui-id="pavilion_event_title" style={{ margin: 0, textAlign: "center", fontSize: px(18), letterSpacing: "0.2em", color: STYLE.border }}>
+            {shown.title}
+          </p>
+          <p data-ui-id="pavilion_event_desc" style={{ margin: `${px(4)}px 0 ${px(8)}px`, textAlign: "center", fontSize: px(12), lineHeight: 1.7, color: "rgb(74, 56, 40)" }}>
+            {shown.desc}
+          </p>
+          <div style={{ display: "flex", gap: px(12), marginTop: "auto" }}>
+            {shown.options.map((option) => (
+              <button
+                type="button"
+                key={option.id}
+                data-ui-id={`pavilion_option_${option.id}`}
+                disabled={!actionable}
+                onClick={() => onChoosePavilion(option.id)}
+                title={actionable ? option.note : locked ? "官府未解鎖，只可預覽" : "名士未到，先迎其入席"}
+                style={{
+                  flex: 1,
+                  minHeight: px(52),
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 2,
+                  background: lacquer,
+                  border: 0,
+                  boxShadow: `inset 0 0 0 1px ${actionable ? STYLE.gold : "rgb(122, 98, 70)"}`,
+                  color: STYLE.panel,
+                  fontFamily: STYLE.fontTitle,
+                  cursor: actionable ? "pointer" : "not-allowed",
+                }}
+              >
+                <span style={{ fontSize: px(14), letterSpacing: "0.14em" }}>{option.label}</span>
+                <span style={{ fontSize: px(11), letterSpacing: "0.04em", color: "rgb(74, 56, 40)" }}>{option.note}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <div data-ui-id="pavilion_tabs" style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: px(4), padding: `${px(8)}px ${px(12)}px 0` }}>
+          {PAVILION_EVENTS.map((event, index) => {
+            const active = !pendingEvent && index === pavilionTab
+            return (
+              <button
+                type="button"
+                key={event.id}
+                data-ui-id={`pavilion_tab_${event.id}`}
+                data-active={active ? "1" : "0"}
+                onClick={() => setPavilionTab(index)}
+                style={{
+                  ...textureButton(PANEL.btnWood, active ? STYLE.gold : STYLE.text),
+                  minHeight: px(28),
+                  fontSize: px(12),
+                  boxShadow: active ? `inset 0 0 0 2px ${STYLE.gold}` : `inset 0 0 0 1px ${STYLE.border}`,
+                }}
+              >
+                {event.title}
+              </button>
+            )
+          })}
+        </div>
+
+        {lastPavilion ? (
+          <p data-ui-id="pavilion_result" style={{ margin: `${px(4)}px ${px(12)}px 0`, textAlign: "center", color: STYLE.gold, fontSize: px(11) }}>
+            {lastPavilion}
+          </p>
+        ) : null}
+        <p data-ui-id="pavilion_foot" style={{ margin: 0, textAlign: "center", color: STYLE.textMuted, fontSize: px(12), letterSpacing: "0.08em", padding: `${px(4)}px ${px(8)}px ${px(8)}px` }}>
+          名士每隔六小時來訪，每次二選一。
+        </p>
+      </div>
+    )
+  }
+
   return (
     <div
       data-ui-id={`scenic_${kind}`}
-      style={{ width: kind === "pavilion" ? 800 : 720, maxWidth: "100%", maxHeight: "100%", overflow: "auto", ...box, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
+      style={{ width: 720, maxWidth: "100%", maxHeight: "100%", overflow: "auto", ...box, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
         <p style={{ margin: 0, fontSize: 16, color: STYLE.gold }}>
@@ -185,173 +390,6 @@ export function ScenicPanel({
             </tbody>
           </table>
         </>
-      ) : null}
-
-      {kind === "pavilion" ? (
-        <div data-ui-id="pavilion_panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              minHeight: 46,
-              backgroundImage: `url(${HUD.modalHeader})`,
-              backgroundSize: "100% 100%",
-              backgroundRepeat: "no-repeat",
-              padding: "2px 12px",
-            }}
-          >
-            <span
-              data-ui-id="pavilion_plaque"
-              style={{
-                background: "rgb(18,13,9)",
-                color: STYLE.gold,
-                border: "1px solid rgb(122,98,52)",
-                boxShadow: "inset 0 0 0 1px #3A2A1C",
-                padding: "3px 14px",
-                fontSize: 16,
-                letterSpacing: "0.22em",
-              }}
-            >
-              亭院
-            </span>
-            <span data-ui-id="pavilion_level" style={{ color: "#3A2A1C", fontSize: 13, letterSpacing: "0.08em" }}>
-              名士雅集 Lv.{level}
-            </span>
-            <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-              <button type="button" data-ui-id="pavilion_upgrade" style={btnSm} onClick={onUpgrade} disabled={level >= cap}>
-                {level >= cap ? `已達上限 Lv.${cap}` : "升級"}
-              </button>
-              <button type="button" data-ui-id="pavilion_close" style={btnSm} onClick={onClose}>關閉</button>
-            </div>
-          </div>
-
-          <div
-            data-ui-id="pavilion_hint"
-            style={{
-              textAlign: "center",
-              fontSize: 12,
-              lineHeight: 1.7,
-              color: locked ? STYLE.cinnabar : STYLE.textMuted,
-              background: "rgb(241,229,202)",
-              border: `1px solid ${STYLE.border}`,
-              boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-              padding: "3px 8px",
-            }}
-          >
-            {locked
-              ? "官府未解鎖，只可預覽"
-              : ready
-                ? "門外有名士候見"
-                : `距下次名士來訪：${clockText(pavilionReadyAtMs - now)}`}
-          </div>
-
-          <section
-            data-ui-id="pavilion_event"
-            style={{
-              background: "linear-gradient(180deg, rgb(246,238,219) 0%, rgb(235,222,196) 100%)",
-              border: "2px solid rgb(122,98,52)",
-              boxShadow: "inset 0 0 0 3px rgb(217,199,157)",
-              padding: "10px 16px 12px",
-              color: "#2B1F17",
-            }}
-          >
-            <p
-              data-ui-id="pavilion_event_title"
-              style={{ margin: 0, textAlign: "center", fontSize: 18, letterSpacing: "0.2em", color: "rgb(51,37,26)" }}
-            >
-              {shown.title}
-            </p>
-            <p
-              data-ui-id="pavilion_event_desc"
-              style={{ margin: "6px 0 10px", textAlign: "center", fontSize: 12, lineHeight: 1.9, color: "rgb(90,74,52)" }}
-            >
-              {shown.desc}
-            </p>
-            <div style={{ display: "flex", gap: 12 }}>
-              {shown.options.map((option) => (
-                <button
-                  type="button"
-                  key={option.id}
-                  data-ui-id={`pavilion_option_${option.id}`}
-                  disabled={!actionable}
-                  onClick={() => onChoosePavilion(option.id)}
-                  title={actionable ? option.note : locked ? "官府未解鎖，只可預覽" : "名士未到，先迎其入席"}
-                  style={{
-                    flex: 1,
-                    minHeight: 54,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 2,
-                    background: actionable ? "#3A2A1C" : "rgb(138,128,114)",
-                    backgroundImage: `url(${actionable ? HUD.btnPrimary : HUD.btnDisabled})`,
-                    backgroundSize: "100% 100%",
-                    backgroundRepeat: "no-repeat",
-                    border: 0,
-                    color: actionable ? STYLE.gold : "rgb(227,216,192)",
-                    fontFamily: STYLE.fontTitle,
-                    cursor: actionable ? "pointer" : "not-allowed",
-                  }}
-                >
-                  <span style={{ fontSize: 14, letterSpacing: "0.14em" }}>{option.label}</span>
-                  <span style={{ fontSize: 11, letterSpacing: "0.04em" }}>{option.note}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <div data-ui-id="pavilion_tabs" style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 4 }}>
-            {PAVILION_EVENTS.map((event, index) => {
-              const active = !pendingEvent && index === pavilionTab
-              return (
-                <button
-                  type="button"
-                  key={event.id}
-                  data-ui-id={`pavilion_tab_${event.id}`}
-                  data-active={active ? "1" : "0"}
-                  onClick={() => setPavilionTab(index)}
-                  style={{
-                    minHeight: 30,
-                    background: active ? STYLE.gold : "rgb(36,26,18)",
-                    color: active ? STYLE.border : STYLE.text,
-                    border: `1px solid ${active ? STYLE.gold : STYLE.border}`,
-                    boxShadow: `inset 0 0 0 1px ${active ? "rgb(138,111,58)" : "#3A2A1C"}`,
-                    fontFamily: STYLE.fontTitle,
-                    fontSize: 12,
-                    cursor: "pointer",
-                  }}
-                >
-                  {event.title}
-                </button>
-              )
-            })}
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            {pendingEvent ? null : (
-              <button type="button" data-ui-id="pavilion_roll" style={btnGold} disabled={locked || !ready} onClick={onRollPavilion}>
-                迎名士入席
-              </button>
-            )}
-            {dev ? (
-              <button type="button" data-ui-id="pavilion_force" style={btn} onClick={onForcePavilion}>
-                觸發奇遇（測試）
-              </button>
-            ) : null}
-            {lastPavilion ? (
-              <span data-ui-id="pavilion_result" style={{ color: STYLE.gold }}>{lastPavilion}</span>
-            ) : null}
-            <span data-ui-id="pavilion_bonus" style={{ marginLeft: "auto", color: STYLE.textMuted, fontSize: 11 }}>
-              被動：校場修煉經驗 ×{pavilionExpBonus(level).toFixed(2)}（每級 +4%）
-            </span>
-          </div>
-
-          <p data-ui-id="pavilion_foot" style={{ margin: 0, color: STYLE.textMuted, fontSize: 11, letterSpacing: "0.08em" }}>
-            名士每隔六小時來訪，每次二選一。
-          </p>
-        </div>
       ) : null}
 
       {kind === "shrine" ? (

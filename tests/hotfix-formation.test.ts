@@ -158,8 +158,8 @@ describe("HOTFIX-FORMATION-SYMPTOM：校場點擊鏈路", () => {
   const screen = readFileSync(new URL("../src/ui/city/CityScreen.tsx", import.meta.url), "utf8")
   const drill = readFileSync(new URL("../src/ui/city/DrillPanel.tsx", import.meta.url), "utf8")
 
-  test("彈窗層級要壓過左欄遮罩（z 28）", () => {
-    expect(modal).toContain("zIndex: 50")
+  test("彈窗層級要壓過左欄遮罩（z 28）與墨門卷宗（z 60）", () => {
+    expect(modal).toContain("zIndex: 70")
     expect(modal).not.toContain("zIndex: 9,")
     // 左欄透明遮罩存在時，任何彈窗開啟都唔可以渲染它
     expect(screen).toContain("leftOpen && !drillOpen && !tavernOpen && !mapOpen")
