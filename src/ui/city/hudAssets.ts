@@ -43,3 +43,20 @@ export const HUD = {
     sound: ui("hud_top_sound.png"),
   } as Readonly<Record<string, string>>,
 } as const
+
+/**
+ * 官府升級／亭院專用器物。檔名刻意避開 `hud_modal_*`，
+ * 左欄、底欄、出城與其他彈窗仍用上面的 HUD。
+ * 木框中心是不透明深色木心，九宮格必須帶 fill，不能當透明窗。
+ */
+export const PANEL = {
+  woodFrame: ui("panel_wood_frame_nineslice_512.png"),
+  silkHeader: ui("panel_silk_header.png"),
+  btnWood: ui("panel_btn_wood_small.png"),
+  btnGoldChip: ui("panel_btn_gold_chip.png"),
+  btnGoldPlaque: ui("panel_btn_gold_plaque.png"),
+  btnGoldPlaqueDisabled: ui("panel_btn_gold_plaque_disabled.png"),
+  /** 鎖定修稿的 2× 像素準據；畫面仍用上面的無字器物拼，不把合稿當唯一底。 */
+  pondPanel2x: ui("pond_panel_2x_alpha.png"),
+  shrinePanel2x: ui("shrine_panel_2x_alpha.png"),
+} as const

@@ -75,11 +75,12 @@ describe("WP-37B-2 四將聲望門檻 200／800／2000", () => {
     expect(hireRoom(roster, 8, 2000).byPrestige).toBe(4)
   })
 
-  it("酒館與官府都標示開將門檻", () => {
+  it("酒館標示開將門檻；官府升級面板改按寫實樣板，不再印門檻句", () => {
     expect(tavern).toContain("byPrestige")
     expect(cityScreen).toContain("prestige={prestige}")
-    expect(upgrade).toContain("gov_general_slot")
-    expect(upgrade).toContain("nextGeneralSlotText(prestige)")
+    expect(upgrade).not.toContain("gov_general_slot")
+    expect(upgrade).not.toContain("nextGeneralSlotText")
+    expect(upgrade).not.toContain("麾下開將")
   })
 })
 

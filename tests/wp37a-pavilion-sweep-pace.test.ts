@@ -33,7 +33,7 @@ describe("WP-37A-1 亭院按圖重設", () => {
     expect(scenicPanel).toContain("名士雅集 Lv.")
     expect(scenicPanel).toContain("pavilion_upgrade")
     expect(scenicPanel).toContain("pavilion_close")
-    expect(scenicPanel).toContain("HUD.modalHeader")
+    expect(scenicPanel).toContain("PANEL.silkHeader")
   })
 
   it("官府未解鎖只可預覽；未到訪顯示倒數", () => {
@@ -63,6 +63,10 @@ describe("WP-37A-1 亭院按圖重設", () => {
     expect(scenicPanel).toContain("setPavilionTab")
     expect(scenicPanel).toContain("pavilion_foot")
     expect(scenicPanel).toContain("名士每隔六小時來訪，每次二選一。")
+    expect(scenicPanel).toContain("PANEL.silkHeader")
+    expect(scenicPanel).toContain("woodFrameStyle")
+    expect(scenicPanel).not.toContain("觸發奇遇")
+    expect(scenicPanel).not.toContain("被動：校場修煉經驗")
   })
 })
 

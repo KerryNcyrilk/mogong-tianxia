@@ -84,7 +84,7 @@ describe("WP-34 科技真接線：統帥與兵種", () => {
   })
 
   it("校場與官府詳情標示科技加成", () => {
-    expect(drillSource).toMatch(/科技 \+/)
+    expect(drillSource).toMatch(/commandCapByUnit/)
     expect(upgradeSource).toMatch(/upgrade_tech/)
     expect(upgradeSource).toMatch(/水利屯田/)
     expect(upgradeSource).toMatch(/兵法統御/)

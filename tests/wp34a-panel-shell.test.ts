@@ -12,11 +12,9 @@ const market = read("../src/ui/city/MarketPanel.tsx")
 const recruit = read("../src/ui/expedition/RecruitPanel.tsx")
 
 const PANELS: Array<[string, string]> = [
-  ["DrillPanel", drill],
   ["TavernPanel", tavern],
   ["ForgePanel", forge],
   ["GeneralPanel", general],
-  ["MarketPanel", market],
   ["RecruitPanel", recruit],
 ]
 
@@ -38,15 +36,17 @@ describe("WP-34A 共用木框山水外殼", () => {
     expect(shell).toMatch(/background: STYLE\.gold/)
   })
 
-  it("六個高頻面板全部改用共用外殼", () => {
+  it("其餘高頻面板仍用共用外殼；市集與點兵校場改用寫實木框", () => {
     for (const [name, source] of PANELS) {
       expect(source, name).toMatch(/PanelHeader/)
     }
-    expect(drill).toMatch(/dataId="drill_header"/)
+    expect(drill).toMatch(/data-ui-id="drill_header"/)
+    expect(drill).toMatch(/woodFrameStyle/)
+    expect(market).toMatch(/data-ui-id="market_plaque"/)
+    expect(market).toMatch(/woodFrameStyle/)
     expect(tavern).toMatch(/dataId="tavern_header"/)
     expect(forge).toMatch(/dataId="forge_header"/)
     expect(general).toMatch(/dataId="general_header"/)
-    expect(market).toMatch(/dataId="market"/)
     expect(recruit).toMatch(/dataId="recruit_header"/)
   })
 
@@ -62,7 +62,7 @@ describe("WP-34A 共用木框山水外殼", () => {
   })
 
   it("面板內文零粵語口語（唔／嘅／啲／咗／睇／撳／冇）", () => {
-    for (const [name, source] of PANELS) {
+    for (const [name, source] of PANELS.concat([["DrillPanel", drill], ["MarketPanel", market]])) {
       for (const ch of ["唔", "嘅", "啲", "咗", "睇", "撳", "冇"]) {
         expect(source.includes(ch), `${name} 含「${ch}」`).toBe(false)
       }
@@ -70,7 +70,7 @@ describe("WP-34A 共用木框山水外殼", () => {
   })
 
   it("外殼清白：零 rgba／opacity／console，只讀不寫紅線資產", () => {
-    for (const [name, source] of PANELS.concat([["PanelHeader", shell]])) {
+    for (const [name, source] of PANELS.concat([["PanelHeader", shell], ["DrillPanel", drill], ["MarketPanel", market]])) {
       expect(source, name).not.toMatch(/rgba\(/)
       expect(source, name).not.toMatch(/opacity/)
       expect(source, name).not.toMatch(/console\./)

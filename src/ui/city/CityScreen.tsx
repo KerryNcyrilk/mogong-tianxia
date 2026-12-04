@@ -24,6 +24,7 @@ import { asset } from "../../lib/asset.ts"
 import { V3_LAYOUT } from "../../demo/cityV3.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
+import { DRILL_PANEL_BOX, GOV_PANEL_BOX, MARKET_PANEL_BOX, PAVILION_PANEL_BOX, POND_PANEL_BOX, SHRINE_PANEL_BOX, placeDesignBox } from "./panelChrome.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { addDrops, lootOf, salvageItem, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
@@ -2397,8 +2398,14 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {drillOpen ? (
-          <CityModal label="drill" onClose={() => setDrillOpen(false)}>
+          <CityModal
+            label="drill"
+            chrome="bare"
+            place={placeDesignBox(DRILL_PANEL_BOX, scale, mapW, mapH, compact)}
+            onClose={() => setDrillOpen(false)}
+          >
             <DrillPanel
+              scale={scale}
               roster={roster}
               config={GENERAL_CONFIG}
               drillLevel={facilityLevel(internal.levels, "drill")}
@@ -2565,7 +2572,11 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {upgradeBuilding ? (
-          <CityModal label="upgrade" onClose={() => {
+          <CityModal
+            label="upgrade"
+            chrome={upgradeBuilding.kind === "gov" ? "bare" : "framed"}
+            place={upgradeBuilding.kind === "gov" ? placeDesignBox(GOV_PANEL_BOX, scale, mapW, mapH, compact) : undefined}
+            onClose={() => {
             setUpgradeKind(null)
             setUpgradePreview(null)
             setUpgradeForce(null)
@@ -2591,8 +2602,14 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {marketOpen ? (
-          <CityModal label="market" onClose={() => setMarketOpen(false)}>
+          <CityModal
+            label="market"
+            chrome="bare"
+            place={placeDesignBox(MARKET_PANEL_BOX, scale, mapW, mapH, compact)}
+            onClose={() => setMarketOpen(false)}
+          >
             <MarketPanel
+              scale={scale}
               levels={internal.levels}
               resources={internal.resources}
               now={now}
@@ -2672,9 +2689,21 @@ export function CityScreen() {
             </CityModal>
           ) : null}
           {scenicKind ? (
-          <CityModal label="scenic" onClose={() => setScenicKind(null)}>
+          <CityModal
+            label="scenic"
+            chrome="bare"
+            place={placeDesignBox(
+              scenicKind === "pavilion" ? PAVILION_PANEL_BOX : scenicKind === "pond" ? POND_PANEL_BOX : SHRINE_PANEL_BOX,
+              scale,
+              mapW,
+              mapH,
+              compact,
+            )}
+            onClose={() => setScenicKind(null)}
+          >
             <ScenicPanel
               kind={scenicKind}
+              scale={scale}
               level={facilityLevel(internal.levels, scenicKind)}
               cap={capFor(scenicKind, facilityLevel(internal.levels, "gov"))}
               now={now}

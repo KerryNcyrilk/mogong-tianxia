@@ -90,11 +90,12 @@ describe("WP-39B-1 徵兵按時間比例取消", () => {
 })
 
 describe("WP-39B-2 寶塔木框雙欄重設", () => {
-  it("木框山水頂欄＋牌匾，雙欄 228px + 1fr", () => {
+  it("木框絹首＋牌匾，左欄約 228", () => {
     expect(scenic).toContain('data-ui-id="tower_header"')
     expect(scenic).toContain('data-ui-id="tower_plaque"')
-    expect(scenic).toContain("HUD.modalHeader")
-    expect(scenic).toContain('gridTemplateColumns: "228px minmax(0, 1fr)"')
+    expect(scenic).toContain("PANEL.silkHeader")
+    expect(scenic).toContain("woodFrameStyle")
+    expect(scenic).toContain("px(228)")
   })
 
   it("左欄 5 段塔階清單，狀態＝已通／可挑戰／未解鎖", () => {
@@ -104,14 +105,17 @@ describe("WP-39B-2 寶塔木框雙欄重設", () => {
     expect(TOWER_FLOORS % 3 === 0 || TOWER_FLOORS === 15).toBe(true)
   })
 
-  it("右欄詳情卡：敵軍繁中編制、首通聲望、玉鐵、幻影說明、挑戰／掃蕩", () => {
+  it("右欄詳情卡：敵軍繁中編制、首通聲望、玉鐵、幻影說明、挑戰本層釘在井底", () => {
     expect(scenic).toContain('data-ui-id="tower_detail"')
     expect(scenic).toContain("unitName(draft.type)")
     expect(scenic).toContain("首通聲望")
     expect(scenic).toContain("幻影兵制")
     expect(scenic).toContain('data-ui-id="tower_fight"')
-    expect(scenic).toContain('data-ui-id="tower_sweep"')
-    expect(scenic).toContain("一鍵掃蕩（重複通關）")
+    expect(scenic).toContain("挑戰本層")
+    expect(scenic).toContain("marginTop: px(12)")
+    expect(scenic).toContain('justifyContent: "space-between"')
+    expect(scenic).not.toContain("一鍵掃蕩")
+    expect(scenic).not.toContain("tower_sweep")
   })
 
   it("零英文兵種殘留：舊表格 `${draft.count} ${draft.type}` 已移除", () => {

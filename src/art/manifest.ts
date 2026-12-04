@@ -31,13 +31,13 @@ function slot(
 }
 
 export const unitArt: Record<UnitType, ArtSlot> = {
-  cavalry: slot("unit.cavalry", "/art/units/cavalry.svg", 256, 256, "svg", "騎"),
-  blade: slot("unit.blade", "/art/units/blade.svg", 256, 256, "svg", "刀"),
-  halberd: slot("unit.halberd", "/art/units/halberd.svg", 256, 256, "svg", "戟"),
-  bow: slot("unit.bow", "/art/units/bow.svg", 256, 256, "svg", "弓"),
-  shield: slot("unit.shield", "/art/units/shield.svg", 256, 256, "svg", "盾"),
-  scholar: slot("unit.scholar", "/art/units/scholar.svg", 256, 256, "svg", "學者"),
-  beast: slot("unit.beast", "/art/units/beast.svg", 256, 256, "svg", "神獸"),
+  cavalry: slot("unit.cavalry", "/art/units/cavalry.webp", 256, 256, "webp", "騎"),
+  blade: slot("unit.blade", "/art/units/blade.webp", 256, 256, "webp", "刀"),
+  halberd: slot("unit.halberd", "/art/units/halberd.webp", 256, 256, "webp", "戟"),
+  bow: slot("unit.bow", "/art/units/bow.webp", 256, 256, "webp", "弓"),
+  shield: slot("unit.shield", "/art/units/shield.webp", 256, 256, "webp", "盾"),
+  scholar: slot("unit.scholar", "/art/units/scholar.webp", 256, 256, "webp", "學者"),
+  beast: slot("unit.beast", "/art/units/beast.webp", 256, 256, "webp", "神獸"),
 }
 
 export const markerArt = {
