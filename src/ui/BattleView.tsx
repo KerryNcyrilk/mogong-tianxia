@@ -16,6 +16,9 @@ import {
 } from "../combat/board.ts"
 import { cellKey } from "../combat/grid.ts"
 import { modifierOf, victoryLine } from "../config/stageModifiers.ts"
+import { formatStrikePreview, previewStrike, RAGE_MAX } from "../combat/board.ts"
+import { bossTelegraph } from "../combat/telegraph.ts"
+import { ultimateAimsCell, ultimateCastsOnSelf, ultimateSkill } from "../combat/rage.ts"
 import { autoStepMs, foeStepMs } from "../combat/pacing.ts"
 import { UNIT_LABEL } from "../combat/initiative.ts"
 import { formatDamage, formatEvent, formatWinner, squadName } from "../sandbox/format.ts"
@@ -102,6 +105,7 @@ const REASON_TEXT: Record<string, string> = {
   "no-skill": "這支部隊沒有這個技能。",
   cooling: "技能尚在冷卻。",
   "no-mp": "精神力不足，先等回合回復。",
+  "no-rage": "怒氣未滿，還不能施放怒氣技。",
 }
 
 const COACH_KEY = "mogong.battle.coach.v1"
@@ -232,6 +236,7 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
     actingTimer.current = window.setTimeout(() => setActing(new Set()), 300)
   }
   const [skillMode, setSkillMode] = useState<string | null>(null)
+  const [ultimateMode, setUltimateMode] = useState(false)
   // WP-26 第 8 項：戰報抽屜，預設收合，避免擠佔棋盤。
   const [logOpen, setLogOpen] = useState(false)
   // WP-26A2：hover 可達格 → 最短路徑預覽；「攻擊」鈕開攻擊模式。
@@ -356,6 +361,17 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
     return set
   }, [board, mine, skillMode])
 
+  const damagePreview = useMemo(() => {
+    if (!mine || board.auto || board.over || board.side !== "attacker" || !hoverCell || skillMode || ultimateMode) return null
+    if (board.acted.includes(mine.id)) return null
+    const foe = board.units.find((unit) => unit.hp > 0 && unit.side !== "attacker" && unit.x === hoverCell.x && unit.y === hoverCell.y)
+    if (!foe) return null
+    const preview = previewStrike(board, mine.id, foe.id)
+    if (!preview) return null
+    return { x: foe.x, y: foe.y, text: formatStrikePreview(preview) }
+  }, [board, mine, hoverCell, skillMode, ultimateMode])
+  const telegraph = useMemo(() => (board.auto || board.over ? null : bossTelegraph(board)), [board])
+
   const previewPath = useMemo(() => {
     if (!mine || board.auto || board.over || board.side !== "attacker" || !hoverCell) return null
     if (!moveCells.has(cellKey(hoverCell.x, hoverCell.y))) return null
@@ -404,6 +420,7 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
       }
       setSelected((prev) => (prev === ally.id ? null : ally.id))
       setSkillMode(null)
+      setUltimateMode(false)
       // HOTFIX-RANGE-CLEAR：一選兵就講清楚金框／紅底各代表乜，唔靠玩家自己猜。
       const steps = reachable(board, ally.id).size - 1
       setNotice(`金框＝可行 ${Math.max(0, steps)} 格；紅底＝可打敵軍。點格即動。`)
@@ -413,6 +430,25 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
     const moverId = selected ?? (mine && mine.side === "attacker" ? mine.id : null)
     if (!moverId) {
       setNotice("未揀到可動部隊：先點一支墨方部隊（青藍光圈）。")
+      return
+    }
+    if (ultimateMode) {
+      const caster = board.units.find((unit) => unit.id === moverId)
+      const skill = caster ? ultimateSkill(caster) : null
+      if (!caster || !skill) {
+        setUltimateMode(false)
+        setNotice("這支部隊沒有可施放的怒氣技。")
+        return
+      }
+      if (ultimateAimsCell(skill)) {
+        run({ type: "skill", unitId: moverId, skillId: skill.id, targetId: foe?.id ?? moverId, asUltimate: true, aim: cell })
+      } else if (foe) {
+        run({ type: "skill", unitId: moverId, skillId: skill.id, targetId: foe.id, asUltimate: true })
+      } else {
+        setNotice(`${skill.name}：點選射程內的敵軍。`)
+        return
+      }
+      setUltimateMode(false)
       return
     }
     if (foe) {
@@ -472,6 +508,7 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
     })
     setSelected(null)
     setSkillMode(null)
+    setUltimateMode(false)
     setNotice("")
   }
 
@@ -651,6 +688,8 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
                 previewPath={previewPath}
                 onCellHover={(cell) => setHoverCell(cell)}
                 attackHint={attackHint}
+                damagePreview={damagePreview}
+                telegraph={telegraph}
                 field={field}
                 acting={acting}
                 vfx={vfx}
@@ -877,6 +916,39 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
             <span style={{ position: "absolute", inset: 0, width: `${spiritPct}%`, background: "#55603F" }} />
           </span>
           <span style={{ fontSize: 11, color: "#9C8F78" }}>{spirit}／{spiritMax}</span>
+          {shown && ultimateSkill(shown) ? (
+            <button
+              type="button"
+              data-ui-id="battle_rage_ultimate"
+              disabled={(shown.rage ?? 0) < RAGE_MAX || board.acted.includes(shown.id)}
+              title={(shown.rage ?? 0) < RAGE_MAX ? "怒氣未滿" : `${ultimateSkill(shown)?.name ?? "怒氣技"}：使用既有技能的傷害與範圍`}
+              onClick={() => {
+                const skill = ultimateSkill(shown)
+                if (!skill || (shown.rage ?? 0) < RAGE_MAX) return
+                if (ultimateCastsOnSelf(skill)) {
+                  run({ type: "skill", unitId: shown.id, skillId: skill.id, targetId: shown.id, asUltimate: true })
+                  setUltimateMode(false)
+                  return
+                }
+                setSkillMode(null)
+                setUltimateMode(true)
+                setNotice(ultimateAimsCell(skill) ? `${skill.name}：點選射程內的格子。` : `${skill.name}：點選射程內的敵軍。`)
+              }}
+              style={{
+                minHeight: 30,
+                padding: "0 10px",
+                background: ultimateMode ? "#3A2A1C" : "#241A12",
+                color: (shown.rage ?? 0) < RAGE_MAX ? "#6B625A" : "#E8DCC0",
+                border: 0,
+                boxShadow: `inset 0 0 0 1px ${(shown.rage ?? 0) >= RAGE_MAX ? "#A5342A" : "#55603F"}`,
+                fontFamily: "serif",
+                fontSize: 12,
+                cursor: (shown.rage ?? 0) < RAGE_MAX ? "not-allowed" : "pointer",
+              }}
+            >
+              怒氣 {shown.rage ?? 0}／{RAGE_MAX}　{ultimateSkill(shown)?.name}
+            </button>
+          ) : null}
           {(shown?.general?.skills ?? [])
             .filter((skill) => (skill.kind ?? "active") === "active")
             .map((skill) => {

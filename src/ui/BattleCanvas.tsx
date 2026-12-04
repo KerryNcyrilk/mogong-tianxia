@@ -5,6 +5,7 @@ import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprit
 import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS, cellKey } from "../combat/grid.ts"
 import { TERRAIN, type TerrainCell } from "../config/stageModifiers.ts"
+import type { BossTelegraph } from "../combat/telegraph.ts"
 import { vfxOn } from "../config/vfxFlags.ts"
 import { ATTACK_TIMING, ATTACK_TOTAL_MS, attackPose, idleBreath } from "../vfx/motion.ts"
 import { marchPath, marchPose } from "../vfx/march.ts"
@@ -53,6 +54,10 @@ interface BattleCanvasProps {
   onCellHover?: (cell: { x: number; y: number } | null) => void
   /** WP-26A2：按了「攻擊」鈕，射程內敵格要強力高亮。 */
   attackHint?: boolean
+  /** Phase 2：滑過可攻擊敵人時的預估句。 */
+  damagePreview?: { x: number; y: number; text: string } | null
+  /** Phase 2：敵將下一擊可及的格子。 */
+  telegraph?: BossTelegraph | null
   /** WP-22：戰場地貌（三關各一），缺省野村。 */
   field?: FieldId
   /** WP-22：本回合剛出手的部隊 id，該部隊換攻擊姿態。 */
@@ -76,6 +81,8 @@ export function BattleCanvas({
   previewPath,
   onCellHover,
   attackHint = false,
+  damagePreview = null,
+  telegraph = null,
   field = "yecun",
   acting,
   vfx,
@@ -625,13 +632,19 @@ export function BattleCanvas({
         Array.from({ length: GRID_COLS }, (_, x) => {
           const here = (terrain ?? []).find((cell) => cell.x === x && cell.y === y)
           const terrainInfo = here ? TERRAIN[here.kind] : null
+          const warned = telegraph?.cells.some((cell) => cell.x === x && cell.y === y) ?? false
+          const titleParts = [warned ? telegraph?.label : null, terrainInfo ? `${terrainInfo.label}：${terrainInfo.note}` : null].filter(
+            (part): part is string => Boolean(part),
+          )
+          const showPreview = damagePreview?.x === x && damagePreview.y === y
           return (
             <button
               key={`${x},${y}`}
               type="button"
               data-ui-id={`battle_cell_${x}_${y}`}
+              data-telegraph={warned ? "1" : undefined}
               aria-label={`第 ${y + 1} 行第 ${x + 1} 列`}
-              title={terrainInfo ? `${terrainInfo.label}：${terrainInfo.note}` : undefined}
+              title={titleParts.length > 0 ? titleParts.join("　") : undefined}
               onPointerDown={() => onCellClick({ x, y })}
               onPointerEnter={() => onCellHover?.({ x, y })}
               onPointerLeave={() => onCellHover?.(null)}
@@ -641,13 +654,43 @@ export function BattleCanvas({
                   : "hover:border-[#C8A96B] hover:bg-[#C8A96B]/25"
               }
               style={{
+                position: "relative",
                 padding: 0,
-                border: "1px solid transparent",
-                background: attackHint && attackCells?.has(cellKey(x, y)) ? "rgba(165,52,42,0.30)" : "transparent",
+                border: warned ? "1px solid #7A1E18" : "1px solid transparent",
+                background:
+                  attackHint && attackCells?.has(cellKey(x, y))
+                    ? "rgba(165,52,42,0.30)"
+                    : warned
+                      ? "rgba(90,16,12,0.42)"
+                      : "transparent",
                 cursor: "crosshair",
                 borderRadius: 0,
               }}
-            />
+            >
+              {showPreview ? (
+                <span
+                  data-ui-id="battle_damage_preview"
+                  style={{
+                    position: "absolute",
+                    left: "50%",
+                    bottom: "calc(100% + 4px)",
+                    transform: "translateX(-50%)",
+                    zIndex: 5,
+                    pointerEvents: "none",
+                    whiteSpace: "nowrap",
+                    padding: "3px 8px",
+                    background: "#1A120C",
+                    boxShadow: "inset 0 0 0 1px #A5342A",
+                    color: "#F2E3B4",
+                    fontFamily: "serif",
+                    fontSize: 12,
+                    lineHeight: 1.4,
+                  }}
+                >
+                  {damagePreview.text}
+                </span>
+              ) : null}
+            </button>
           )
         }),
       )}
