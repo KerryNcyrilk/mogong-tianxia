@@ -19,6 +19,7 @@ import { modifierOf, victoryLine } from "../config/stageModifiers.ts"
 import { formatStrikePreview, previewStrike, RAGE_MAX } from "../combat/board.ts"
 import { bossTelegraph } from "../combat/telegraph.ts"
 import { ultimateAimsCell, ultimateCastsOnSelf, ultimateSkill } from "../combat/rage.ts"
+import { getSkillUnlockLevel, isUnitSkillUnlocked, skillLockedNotice } from "../config/skillUnlock.ts"
 import { autoStepMs, foeStepMs } from "../combat/pacing.ts"
 import { UNIT_LABEL } from "../combat/initiative.ts"
 import { formatDamage, formatEvent, formatWinner, squadName } from "../sandbox/format.ts"
@@ -106,6 +107,7 @@ const REASON_TEXT: Record<string, string> = {
   cooling: "技能尚在冷卻。",
   "no-mp": "精神力不足，先等回合回復。",
   "no-rage": "怒氣未滿，還不能施放怒氣技。",
+  "skill-locked": "此技能尚未解鎖，需提升主將等級。",
 }
 
 const COACH_KEY = "mogong.battle.coach.v1"
@@ -381,6 +383,12 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
   const run = (command: Parameters<typeof applyCommand>[1]) => {
     const result = applyCommand(board, command)
     if (!result.ok) {
+      if (result.reason === "skill-locked" && command.type === "skill") {
+        const actorUnit = board.units.find((unit) => unit.id === command.unitId)
+        const targetSkill = actorUnit?.skills.find((item) => item.id === command.skillId)
+        setNotice(skillLockedNotice(command.skillId, targetSkill?.name))
+        return
+      }
       setNotice(REASON_TEXT[result.reason ?? ""] ?? "這一步不成立。")
       return
     }
@@ -962,20 +970,27 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
           {(shown?.general?.skills ?? [])
             .filter((skill) => (skill.kind ?? "active") === "active")
             .map((skill) => {
-              const cooling = ((shown?.cd ?? {})[skill.id] ?? 0) > 0
-              const noMp = (skill.mp ?? 0) > (shown?.general?.spirit ?? 0)
-              const selfCast = skill.effect === "tiebi"
+              const unlockLv = skill.unlockLevel ?? getSkillUnlockLevel(skill.id)
+              const locked = !isUnitSkillUnlocked(shown?.general?.level, skill.id)
+              const cooling = !locked && ((shown?.cd ?? {})[skill.id] ?? 0) > 0
+              const noMp = !locked && (skill.mp ?? 0) > (shown?.general?.spirit ?? 0)
+              const selfCast = skill.effect === "tiebi" || skill.effect === "jianai"
               return (
                 <button
                   key={skill.id}
                   type="button"
                   data-ui-id={`skill_${skill.id}`}
+                  data-skill-locked={locked ? "true" : "false"}
+                  data-unlock-level={unlockLv}
                   onClick={() => {
                     if (!shown) return
+                    if (locked) {
+                      setNotice(skillLockedNotice(skill.id, skill.name))
+                      return
+                    }
                     if (selfCast) {
-                      setBoard((current) =>
-                        adjustBoardHit(current, applyCommand(current, { type: "skill", unitId: shown.id, skillId: skill.id, targetId: shown.id })),
-                      )
+                      // 統一經 run() 施放：任何拒絕理由都顯示在 battle_notice。
+                      run({ type: "skill", unitId: shown.id, skillId: skill.id, targetId: shown.id })
                       setSkillMode(null)
                       return
                     }
@@ -983,23 +998,33 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
                     setSkillMode(skill.id)
                     setNotice(`${skill.name}（精神 ${skill.mp ?? 0}）：點射程 ${skill.range} 內的敵軍`)
                   }}
-                  disabled={cooling || noMp}
-                  title={skill.desc ?? skill.name}
+                  disabled={locked || cooling || noMp}
+                  title={
+                    locked
+                      ? `需主將 Lv.${unlockLv} 解鎖（當前 Lv.${shown?.general?.level ?? 1}）｜${skill.desc ?? skill.name}`
+                      : skill.desc ?? skill.name
+                  }
                   style={{
                     minHeight: 28,
                     padding: "0 8px",
-                    background: "#1A120C",
-                    color: noMp ? "#6B625A" : "#E8DCC0",
+                    background: locked ? "#140E09" : "#1A120C",
+                    color: locked || noMp ? "#6B625A" : "#E8DCC0",
                     border: 0,
-                    boxShadow: `inset 0 0 0 1px ${cooling ? "#55603F" : "#C8A96B"}`,
+                    boxShadow: `inset 0 0 0 1px ${locked || cooling ? "#55603F" : "#C8A96B"}`,
                     fontFamily: "serif",
                     fontSize: 12,
                     whiteSpace: "nowrap",
-                    cursor: cooling || noMp ? "not-allowed" : "pointer",
+                    cursor: locked || cooling || noMp ? "not-allowed" : "pointer",
                   }}
                 >
-                  {skill.name}
-                  {cooling ? `（冷卻 ${shown?.cd[skill.id]}）` : noMp ? "（精神不足）" : ` · ${skill.mp ?? 0}精`}
+                  {locked ? (
+                    `🔒 ${skill.name}（Lv.${unlockLv} 解鎖）`
+                  ) : (
+                    <>
+                      {skill.name}
+                      {cooling ? `（冷卻 ${shown?.cd[skill.id]}）` : noMp ? "（精神不足）" : ` · ${skill.mp ?? 0}精`}
+                    </>
+                  )}
                 </button>
               )
             })}

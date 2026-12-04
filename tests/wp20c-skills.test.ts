@@ -117,8 +117,9 @@ describe("WP-20c 戰場精神力與技能結算", () => {
   })
 
   it("疑兵惑敵令目標混亂，混亂者唔出手；全員混亂時自動轉邊唔卡死", () => {
+    // 疑兵惑敵於主將 Lv.5 解鎖，故本案例改傳 Lv.5。
     const board = createBoard([
-      squad("mo-0", "attacker", "scholar", 2, 3, general()),
+      squad("mo-0", "attacker", "scholar", 2, 3, general({ level: 5 })),
       squad("qin-0", "defender", "blade", 5, 3, null),
     ])
     const cast = applyCommand(board, { type: "skill", unitId: "mo-0", skillId: "sk_yibing", targetId: "qin-0" })

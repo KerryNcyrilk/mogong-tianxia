@@ -164,6 +164,8 @@ export interface Skill2009 {
   cooldown?: number
   /** 施放距離（曼哈頓）。 */
   range?: number
+  /** 主將等級解鎖門檻（WP-解鎖階梯；缺省即按 `skillUnlock.ts` 查表）。 */
+  unlockLevel?: number
 }
 
 export const SKILLS_2009: Readonly<Record<GeneralSystem, readonly Skill2009[]>> = {
