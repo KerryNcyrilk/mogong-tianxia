@@ -2,7 +2,7 @@ import boardRules from "../../data/boardMove.json" with { type: "json" }
 import { atkTraitMultiplier, piercesDefense, takenTraitMultiplier } from "./traits.ts"
 import catalog from "../../data/units.json" with { type: "json" }
 import { boardDamage } from "./damage.ts"
-import { canonicalUnitId } from "./counter.ts"
+import { canonicalUnitId, counterMultiplier } from "./counter.ts"
 import { cellKey, inBounds } from "./grid.ts"
 import { modifierOf, terrainAt, terrainBlocks, terrainBoostsRanged, type StageModifier } from "../config/stageModifiers.ts"
 import type { General, Side, SkillRef, Squad, UnitType } from "./types.ts"
@@ -43,15 +43,20 @@ export interface BoardUnit {
   skillBoost?: number
   /** WP-21 寶塔光環：暴擊率（0–1）。 */
   crit?: number
+  /**
+   * Phase 2：手動怒氣（0–RAGE_MAX）。只在造成或承受傷害時 +1，滿了才可手動施放既有技能。
+   * 託管不讀、不花這個值。
+   */
+  rage?: number
 }
 
-export type BoardReason = "not-your-turn" | "out-of-range" | "blocked" | "no-skill" | "cooling" | "no-mp"
+export type BoardReason = "not-your-turn" | "out-of-range" | "blocked" | "no-skill" | "cooling" | "no-mp" | "no-rage"
 
 export type Command =
   | { type: "move"; unitId: string; to: { x: number; y: number } }
   | { type: "attack"; unitId: string; targetId: string }
   | { type: "wait"; unitId: string }
-  | { type: "skill"; unitId: string; skillId: string; targetId: string }
+  | { type: "skill"; unitId: string; skillId: string; targetId: string; asUltimate?: boolean; aim?: { x: number; y: number } }
   | { type: "toggleAuto"; enabled: boolean }
 
 export interface BoardLog {
@@ -96,6 +101,17 @@ export interface ApplyResult {
 }
 
 export const MOVE_BY_TYPE: Record<UnitType, number> = boardRules.move as Record<UnitType, number>
+
+/**
+ * 手動怒氣上限。滿怒要 3 次交鋒，對齊既有技能冷卻 2–3 回合的節奏。
+ * 不是新的傷害係數：每次造成或承受傷害只 +1，與傷害數字無關。
+ */
+export const RAGE_MAX = 3
+
+function bumpRage(unit: BoardUnit): void {
+  if (unit.side !== "attacker") return
+  unit.rage = Math.min(RAGE_MAX, (unit.rage ?? 0) + 1)
+}
 
 const DIRS: ReadonlyArray<{ x: number; y: number }> = [
   { x: 1, y: 0 },
@@ -578,9 +594,75 @@ function hitDamage(state: BoardState, attacker: BoardUnit, defender: BoardUnit, 
   return damage
 }
 
-function applyDamage(unit: BoardUnit, damage: number): void {
+function applyDamage(attacker: BoardUnit, unit: BoardUnit, damage: number): void {
+  if (damage > 0) {
+    bumpRage(attacker)
+    bumpRage(unit)
+  }
   unit.hp = Math.max(0, unit.hp - damage)
   if (unit.hp === 0) unit.count = 0
+}
+
+export interface StrikePreview {
+  /** 將從目標兵力扣除的數（已封頂於現有兵力）。 */
+  loss: number
+  /** 兵種克制倍率。1 表示這對兵種沒有克制。 */
+  counter: number
+  crit: boolean
+  wipe: boolean
+}
+
+function formatMultiplier(value: number): string {
+  return value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")
+}
+
+/** 玩家可見的預估句。沒有克制時不寫倍率。 */
+export function formatStrikePreview(preview: StrikePreview): string {
+  const parts = [`預估損兵 -${preview.loss}`]
+  if (preview.counter > 1) parts.push(`克制 ×${formatMultiplier(preview.counter)}`)
+  else if (preview.counter < 1) parts.push(`受制 ×${formatMultiplier(preview.counter)}`)
+  if (preview.crit) parts.push("暴擊")
+  if (preview.wipe) parts.push("可殲滅！")
+  return parts.join(" · ")
+}
+
+/**
+ * 與 `applyCommand` 的普攻分支同一條算法：boardDamage、兵種特性、地形／護盾、暴擊，再封頂。
+ * 不改狀態。射程外或目標不合法時回 null。
+ */
+export function previewStrike(state: BoardState, attackerId: string, targetId: string): StrikePreview | null {
+  const attacker = state.units.find((unit) => unit.id === attackerId)
+  const target = state.units.find((unit) => unit.id === targetId)
+  if (!attacker || !target) return null
+  if (attacker.hp <= 0 || target.hp <= 0 || attacker.side === target.side) return null
+  if (manhattan(attacker, target) > effectiveRange(state, attacker)) return null
+  return computeStrike(state, attacker, target)
+}
+
+function computeStrike(state: BoardState, attacker: BoardUnit, target: BoardUnit): StrikePreview {
+  const dist = manhattan(attacker, target)
+  const pierce = piercesDefense(attacker.type)
+  const traitMul =
+    atkTraitMultiplier(attacker.type, target.type, dist) *
+    takenTraitMultiplier(target.type, dist, effectiveRange(state, attacker))
+  let damage = boardDamage(
+    { id: attacker.type, atk: attacker.atk, def: attacker.def, spd: attacker.spd, range: effectiveRange(state, attacker), hp: attacker.hp, side: attacker.side },
+    { id: target.type, atk: target.atk, def: pierce ? 0 : target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
+    {
+      count: attacker.count,
+      morale: moraleFor(state, attacker.side),
+      attackerAtk: attacker.generalAtk,
+      defenderDef: target.generalDef,
+    },
+  )
+  if (traitMul !== 1) damage = Math.round(damage * traitMul)
+  const groundMul = attackerMul(state, attacker) * takenMul(state, target) * shieldMul(state, target)
+  if (groundMul !== 1) damage = Math.max(1, Math.round(damage * groundMul))
+  const crit = critRoll(state, attacker, target)
+  if (crit) damage = Math.round(damage * 1.5)
+  const wipe = damage >= target.hp && target.hp > 0
+  const loss = Math.min(target.hp, damage)
+  return { loss, counter: counterMultiplier(attacker.type, target.type), crit, wipe }
 }
 
 export function applyCommand(state: BoardState, command: Command): ApplyResult {
@@ -613,21 +695,34 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
   if (command.type === "skill") {
     const skill = moving.skills.find((item) => item.id === command.skillId && (item.kind ?? "active") === "active")
     if (!skill) return { state, ok: false, reason: "no-skill" }
-    if ((moving.cd[skill.id] ?? 0) > 0) return { state, ok: false, reason: "cooling" }
+    // 怒氣技：滿怒才可施放既有技能，不耗精神、可無視冷卻；託管不會帶 asUltimate。
+    const ultimate = command.asUltimate === true
+    if (ultimate && (moving.rage ?? 0) < RAGE_MAX) return { state, ok: false, reason: "no-rage" }
+    if (!ultimate && (moving.cd[skill.id] ?? 0) > 0) return { state, ok: false, reason: "cooling" }
     const mp = skill.mp ?? 0
     const spirit = moving.general?.spirit ?? 0
-    if (mp > spirit) return { state, ok: false, reason: "no-mp" }
+    if (!ultimate && mp > spirit) return { state, ok: false, reason: "no-mp" }
     const selfCast = skill.effect === "tiebi" || skill.effect === "jianai"
-    const target = selfCast ? moving : next.units.find((item) => item.id === command.targetId)
-    if (!target || target.hp <= 0) return { state, ok: false, reason: "blocked" }
-    if (!selfCast && target.side === unit.side) return { state, ok: false, reason: "blocked" }
-    if (!selfCast && manhattan(unit, target) > skill.range) return { state, ok: false, reason: "out-of-range" }
+    const aim = ultimate && skill.effect === "huogong" ? command.aim : undefined
+    const found = selfCast ? moving : next.units.find((item) => item.id === command.targetId)
+    let target: BoardUnit
+    if (aim) {
+      if (!inBounds(aim.x, aim.y) || manhattan(unit, aim) > (skill.range ?? 1)) {
+        return { state, ok: false, reason: "out-of-range" }
+      }
+      target = found && found.hp > 0 ? found : moving
+    } else {
+      if (!found || found.hp <= 0) return { state, ok: false, reason: "blocked" }
+      if (!selfCast && found.side === unit.side) return { state, ok: false, reason: "blocked" }
+      if (!selfCast && manhattan(unit, found) > skill.range) return { state, ok: false, reason: "out-of-range" }
+      target = found
+    }
 
     const logs: BoardLog[] = []
     switch (skill.effect) {
       case "fenxun": {
         const damage = hitDamage(next, moving, target, skill.power ?? 1.6, false)
-        applyDamage(target, damage)
+        applyDamage(moving, target, damage)
         logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage })
         break
       }
@@ -651,7 +746,7 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
       case "shashen": {
         // WP-34 白起「殺神降臨」：單體重擊且必定暴擊。
         const damage = hitDamage(next, moving, target, skill.power ?? 2.8, true)
-        applyDamage(target, damage)
+        applyDamage(moving, target, damage)
         logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage, crit: true })
         break
       }
@@ -678,7 +773,7 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
           moving.y = pos.y
         }
         const damage = hitDamage(next, moving, target, 1.3, false)
-        applyDamage(target, damage)
+        applyDamage(moving, target, damage)
         // 擊退 1 格（目標後方有空格才退）
         const dx = Math.sign(target.x - moving.x)
         const dy = dx !== 0 ? 0 : Math.sign(target.y - moving.y)
@@ -696,12 +791,13 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
         break
       }
       case "huogong": {
+        const center = aim ?? { x: target.x, y: target.y }
         const burn = next.units.filter(
-          (item) => item.hp > 0 && item.side !== moving.side && Math.abs(item.x - target.x) <= 1 && Math.abs(item.y - target.y) <= 1,
+          (item) => item.hp > 0 && item.side !== moving.side && Math.abs(item.x - center.x) <= 1 && Math.abs(item.y - center.y) <= 1,
         )
         for (const victim of burn) {
           const damage = hitDamage(next, moving, victim, 1.4, true)
-          applyDamage(victim, damage)
+          applyDamage(moving, victim, damage)
           logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: victim.id, skillId: skill.id, damage })
         }
         break
@@ -719,7 +815,7 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
           .slice(0, 3)
         for (const victim of victims) {
           const damage = hitDamage(next, moving, victim, 0.7, true)
-          applyDamage(victim, damage)
+          applyDamage(moving, victim, damage)
           logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: victim.id, skillId: skill.id, damage })
         }
         target.defDebuff = 2
@@ -727,12 +823,13 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
       }
       default: {
         const damage = hitDamage(next, moving, target, skill.power, false)
-        applyDamage(target, damage)
+        applyDamage(moving, target, damage)
         logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage })
       }
     }
 
-    if (mp > 0 && moving.general) moving.general = { ...moving.general, spirit: Math.max(0, spirit - mp) }
+    if (ultimate) moving.rage = 0
+    else if (mp > 0 && moving.general) moving.general = { ...moving.general, spirit: Math.max(0, spirit - mp) }
     moving.cd[skill.id] = skill.cooldown
     next.acted.push(unit.id)
     next.log.push(...logs)
@@ -742,34 +839,18 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
   if (command.type === "attack") {
     const target = next.units.find((item) => item.id === command.targetId)
     if (!target || target.hp <= 0 || target.side === unit.side) return { state, ok: false, reason: "blocked" }
-    const dist = manhattan(unit, target)
-    if (dist > effectiveRange(next, unit)) return { state, ok: false, reason: "out-of-range" }
-    const moving = next.units.find((item) => item.id === unit.id) ?? unit
+    if (manhattan(unit, target) > effectiveRange(next, unit)) return { state, ok: false, reason: "out-of-range" }
     const striking = next.units.find((item) => item.id === target.id) ?? target
-    // WP-36B：七兵種特性——學者穿甲（結算時物理防禦視為 0）、戟剋騎 +35%、騎兵衝鋒、盾擋遠程。
-    const pierce = piercesDefense(unit.type)
-    const traitMul = atkTraitMultiplier(unit.type, target.type, dist) * takenTraitMultiplier(target.type, dist, effectiveRange(next, unit))
-    let damage = boardDamage(
-      { id: unit.type, atk: unit.atk, def: unit.def, spd: unit.spd, range: effectiveRange(next, unit), hp: unit.hp, side: unit.side },
-      { id: target.type, atk: target.atk, def: pierce ? 0 : target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
-      {
-        count: unit.count,
-        morale: moraleFor(next, unit.side),
-        attackerAtk: unit.generalAtk,
-        defenderDef: target.generalDef,
-      },
-    )
-    if (traitMul !== 1) damage = Math.round(damage * traitMul)
-    // WP-40：地形／詞綴——高地遠程 +15%、火牛奇陣每 3 回合 +20%、密林受擊 -20%、王師護盾 -30%。
-    const groundMul = attackerMul(next, unit) * takenMul(next, target) * shieldMul(next, target)
-    if (groundMul !== 1) damage = Math.max(1, Math.round(damage * groundMul))
-    // WP-21：寶塔光環暴擊（×1.5，寫入 damageLog 供戰報標示）。
-    const crit = critRoll(next, moving, striking)
-    if (crit) damage = Math.round(damage * 1.5)
-    damage = Math.min(target.hp, damage)
-    target.hp = Math.max(0, target.hp - damage)
+    // 與 previewStrike 同源：特性、地形、護盾、暴擊都在 computeStrike。
+    const strike = computeStrike(next, moving, striking)
+    if (strike.loss > 0) {
+      bumpRage(moving)
+      bumpRage(striking)
+    }
+    striking.hp = Math.max(0, striking.hp - strike.loss)
+    if (striking.hp === 0) striking.count = 0
     next.acted.push(unit.id)
-    next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "attack", targetId: target.id, damage, crit })
+    next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "attack", targetId: target.id, damage: strike.loss, crit: strike.crit })
     return { state: checkOver(settleSides(next)), ok: true, reason: null }
   }
 
