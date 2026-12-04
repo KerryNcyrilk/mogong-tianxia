@@ -112,6 +112,14 @@ export function ExpeditionView({
     [entry],
   )
   const [settled, setSettled] = useState<Settled | null>(null)
+  const leaveToCity = () => {
+    playBgm("city")
+    onClose()
+  }
+  const leaveToDrill = () => {
+    playBgm("strategy")
+    onGoDrill?.()
+  }
   /** WP-31：戰場場景由本層獨佔——出征即切 battle／boss_siege，離場回主城。 */
   useEffect(() => {
     // S9 巨鹿／S10 墨守（level 16／20）與北門烽火屬 boss 場；其餘一般戰鬥。
@@ -119,7 +127,7 @@ export function ExpeditionView({
     return () => {
       playBgm("city")
     }
-  }, [stage.level])
+  }, [stage.id, stage.level])
   useEffect(() => {
     if (!settled) return
     playBgm(settled.report.outcome === "win" ? "victory" : "defeat")
@@ -236,7 +244,7 @@ export function ExpeditionView({
       title="戰鬥畫面異常"
       hint="這局的人力與戰果已寫入存檔，返回主城即可繼續；如重複出現，請把下面那行訊息回報。"
       actionText="返 回 主 城"
-      onAction={onClose}
+      onAction={leaveToCity}
     >
     <div
       data-ui-id="expedition_view"
@@ -244,6 +252,8 @@ export function ExpeditionView({
       style={{
         position: "absolute",
         inset: 0,
+        width: "100%",
+        height: "100%",
         // 第 5 項：全屏鋪滿對應關卡大底圖（cover），不留白、不露黑邊。
         background: "#1A120C",
         backgroundImage: `url(${fieldSprites[FIELD_OF_STAGE[stage.id] ?? "yecun"].src})`,
@@ -256,7 +266,7 @@ export function ExpeditionView({
         zIndex: 100,
         display: "flex",
         flexDirection: "column",
-        padding: 4,
+        padding: "6px 10px 4px",
         boxSizing: "border-box",
         gap: 4,
         overflow: "hidden",
@@ -265,13 +275,27 @@ export function ExpeditionView({
       {curtain ? (
         <InvasionCurtain stageName={stage.name} totalMs={curtainTotal(window.location.search)} onDone={() => setCurtain(false)} />
       ) : null}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div
+        data-ui-id="expedition_header"
+        style={{
+          flex: "0 0 auto",
+          minHeight: 34,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          flexWrap: "wrap",
+          padding: "3px 8px",
+          background: "#1A120C",
+          boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+          zIndex: 40,
+        }}
+      >
         <span
           style={{
             color: STYLE.gold,
             fontSize: 14,
-            background: "#1A120C",
-            padding: "4px 10px",
+            background: "#241A12",
+            padding: "3px 10px",
             boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
           }}
         >
@@ -283,7 +307,7 @@ export function ExpeditionView({
             color: STYLE.text,
             fontSize: 12,
             background: "#241A12",
-            padding: "3px 8px",
+            padding: "2px 8px",
             boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
           }}
         >
@@ -295,11 +319,12 @@ export function ExpeditionView({
         </span>
         <button
           type="button"
-          onClick={onClose}
+          data-ui-id="expedition_retreat_btn"
+          onClick={leaveToCity}
           style={{
             marginLeft: "auto",
-            minWidth: 88,
-            minHeight: 32,
+            minWidth: 84,
+            minHeight: 28,
             background: STYLE.panelRaise,
             color: STYLE.text,
             border: 0,
@@ -321,7 +346,7 @@ export function ExpeditionView({
           <button
             type="button"
             data-ui-id="expedition_go_drill"
-            onClick={() => onGoDrill?.()}
+            onClick={leaveToDrill}
             style={{
               minHeight: 34,
               padding: "0 14px",
@@ -360,7 +385,7 @@ export function ExpeditionView({
           <button
             type="button"
             data-ui-id="settle_error_back"
-            onClick={onClose}
+            onClick={leaveToCity}
             style={{
               minHeight: 32,
               padding: "0 16px",
@@ -376,8 +401,8 @@ export function ExpeditionView({
           </button>
         </div>
       ) : settled ? (
-        <SettleBoundary onClose={onClose}>
-          <SettlementPanel before={before} settled={settled} stage={stage} onClose={onClose} onRetry={onRetry} />
+        <SettleBoundary onClose={leaveToCity}>
+          <SettlementPanel before={before} settled={settled} stage={stage} onClose={leaveToCity} onRetry={onRetry} />
         </SettleBoundary>
       ) : (
         <>
@@ -385,12 +410,13 @@ export function ExpeditionView({
           <div
             data-ui-id="stage_briefing"
             style={{
+              flex: "0 0 auto",
               background: "#1A120C",
-              padding: "6px 10px",
+              padding: "3px 10px",
               boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
               color: STYLE.textMuted,
-              fontSize: 12,
-              lineHeight: 1.7,
+              fontSize: 11,
+              lineHeight: 1.45,
               fontFamily: STYLE.fontTitle,
             }}
           >

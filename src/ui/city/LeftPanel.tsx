@@ -35,6 +35,21 @@ export interface LeftGeneralView {
   status: string
   archetype?: string
   tier?: string | null
+  /** 未解鎖出戰位（封鎖狀態，不顯示普通武將頭像與 LV.0）。 */
+  locked?: boolean
+  /** 已解鎖但尚未派將之空位。 */
+  empty?: boolean
+  /** 該欄位解鎖所需聲望。 */
+  needPrestige?: number
+}
+
+/** 判定左下角武將欄位呈現狀態：未開啟／LV.0 一律歸為封鎖，避免渲染未解鎖武將頭像。 */
+export function classifyGeneralSlot(row: LeftGeneralView | undefined): "locked" | "empty" | "active" {
+  if (!row) return "empty"
+  if (row.locked) return "locked"
+  if (row.empty) return "empty"
+  if (row.level <= 0) return "locked"
+  return "active"
 }
 
 export interface LeftTroopView {
@@ -143,7 +158,10 @@ export function LeftPanel({
   const warPanel = uiNode(profile, "general_panel")
 
   const slots = (generals ?? []).slice(0, 4)
-  const active = slots.find((row) => row.id === activeId) ?? slots[0] ?? null
+  const active =
+    slots.find((row) => classifyGeneralSlot(row) === "active" && row.id === activeId) ??
+    slots.find((row) => classifyGeneralSlot(row) === "active") ??
+    null
   const rows = troopRows as readonly LeftTroopView[]
   const activeName = active?.name ?? generalView.name
   const pct = Math.max(0, Math.min(100, Math.round(active?.pct ?? generalView.expPct ?? 0)))
@@ -369,12 +387,80 @@ export function LeftPanel({
           >
             {[0, 1, 2, 3].map((index) => {
               const row = slots[index]
-              if (!row) {
+              const slotState = classifyGeneralSlot(row)
+              if (slotState === "locked") {
+                const need = row?.needPrestige ?? 0
                 return (
                   <button
                     key={`slot_${index}`}
                     type="button"
                     data-ui-id={`left_slot_${index}`}
+                    data-slot-state="locked"
+                    aria-label="未開啟"
+                    title={need > 0 ? `未開啟 · 需聲望 ${need} 解鎖` : "未開啟 · 聲望解鎖"}
+                    onClick={() => onAction(`MOCK_槽位鎖:${index + 1}:${need}`)}
+                    style={{
+                      ...flatBtn,
+                      position: "relative",
+                      width: 40,
+                      height: 40,
+                      padding: 0,
+                      overflow: "hidden",
+                      flexDirection: "column",
+                      justifyContent: "center",
+                      gap: 1,
+                      background: STYLE.border,
+                      boxShadow: `inset 0 0 0 1px ${STYLE.queued}, inset 0 0 0 2px ${STYLE.border}`,
+                      color: STYLE.textMuted,
+                      cursor: "not-allowed",
+                    }}
+                  >
+                    <svg
+                      data-ui-id={`left_slot_lock_${index}`}
+                      viewBox="0 0 20 20"
+                      width={16}
+                      height={16}
+                      aria-hidden="true"
+                      style={{ display: "block", marginBottom: 6 }}
+                    >
+                      <path
+                        d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9"
+                        fill="none"
+                        stroke={STYLE.textMuted}
+                        strokeWidth={1.8}
+                      />
+                      <rect x={4.5} y={9} width={11} height={8.5} fill={STYLE.panelRaise} stroke={STYLE.queued} strokeWidth={1.4} />
+                      <circle cx={10} cy={12.8} r={1.3} fill={STYLE.border} />
+                      <rect x={9.3} y={13.4} width={1.4} height={2.3} fill={STYLE.border} />
+                    </svg>
+                    <span
+                      data-ui-id={`left_slot_locked_label_${index}`}
+                      style={{
+                        position: "absolute",
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        background: STYLE.border,
+                        color: STYLE.textMuted,
+                        fontFamily: STYLE.fontTitle,
+                        fontSize: 9,
+                        lineHeight: "12px",
+                        textAlign: "center",
+                        letterSpacing: 0,
+                      }}
+                    >
+                      未開啟
+                    </span>
+                  </button>
+                )
+              }
+              if (slotState === "empty" || !row) {
+                return (
+                  <button
+                    key={`slot_${index}`}
+                    type="button"
+                    data-ui-id={`left_slot_${index}`}
+                    data-slot-state="empty"
                     title="空位 · 前往酒館招賢"
                     onClick={() => onAction("MOCK_招賢")}
                     style={{
@@ -401,6 +487,7 @@ export function LeftPanel({
                   key={`slot_${index}`}
                   type="button"
                   data-ui-id={`left_slot_${index}`}
+                  data-slot-state="active"
                   title={`${row.name} · 切換檢視`}
                   onClick={() => onAction(`MOCK_選將:${row.id}`)}
                   style={{

@@ -11,7 +11,7 @@
  * 4. 首次 pointerdown／keydown 自動解鎖；解鎖前所有播放請求都吞掉（避免瀏覽器警告）。
  */
 
-import { setSynthBgmVolume, startSynthBgm, stopSynthBgm } from "./synthBgm.ts"
+import { setSynthBgmVolume, startSynthBgm, stopSynthBgm, synthBgmPlaying } from "./synthBgm.ts"
 import { RICH_BATTLE_SFX, playStrike, roleOf, type StrikePhase } from "./richBattleSfx.ts"
 import {
   sfxBell,
@@ -172,8 +172,10 @@ let settings: AudioSettings = readSettings()
 let currentScene: BgmScene | null = null
 let currentAudio: HTMLAudioElement | null = null
 let fadeTimer: ReturnType<typeof setInterval> | null = null
+let bgmGeneration = 0
 let unlocked = false
 let hooked = false
+const trackedAudios = new Set<HTMLAudioElement>()
 const failedFiles = new Set<string>()
 const listeners = new Set<(state: AudioSettings, scene: BgmScene | null) => void>()
 
@@ -237,15 +239,18 @@ export function setAudioMuted(value: boolean): AudioSettings {
   if (next.muted) {
     stopFade()
     stopSynthBgm()
+    stopOtherAudios(currentAudio)
     if (currentAudio) {
       currentAudio.volume = 0
       currentAudio.pause()
     }
   } else if (currentAudio && unlocked) {
     stopFade()
+    stopOtherAudios(currentAudio)
     currentAudio.volume = clamp01(next.bgm)
-    void currentAudio.play().catch(() => undefined)
+    safePlayAudio(currentAudio, bgmGeneration)
   } else if (!currentAudio && currentScene && unlocked) {
+    stopOtherAudios(null)
     synthFallback(currentScene)
   }
   return next
@@ -263,10 +268,11 @@ export function setSfxVolume(value: number): AudioSettings {
 export function markAudioUnlocked(): void {
   if (unlocked) return
   unlocked = true
+  stopOtherAudios(currentAudio)
   if (settings.muted) return
   if (currentAudio) {
     stopSynthBgm()
-    void currentAudio.play().catch(() => undefined)
+    safePlayAudio(currentAudio, bgmGeneration)
     fade(0, clamp01(settings.bgm), currentAudio)
     return
   }
@@ -297,11 +303,47 @@ function stopFade(): void {
   }
 }
 
+function hardStopAudio(audio: HTMLAudioElement, clear: boolean): void {
+  audio.volume = 0
+  audio.pause()
+  audio.currentTime = 0
+  if (clear) {
+    audio.removeAttribute("src")
+    audio.load()
+  }
+  trackedAudios.delete(audio)
+}
+
+function stopOtherAudios(keep: HTMLAudioElement | null): void {
+  for (const audio of [...trackedAudios]) {
+    if (audio !== keep) hardStopAudio(audio, true)
+  }
+}
+
+function safePlayAudio(audio: HTMLAudioElement, generation: number): void {
+  const result = audio.play()
+  if (result && typeof result.then === "function") {
+    void result
+      .then(() => {
+        if (currentAudio !== audio || bgmGeneration !== generation || settings.muted || !unlocked) {
+          hardStopAudio(audio, currentAudio !== audio)
+        }
+      })
+      .catch(() => undefined)
+  }
+}
+
 function fade(from: number, to: number, audio: HTMLAudioElement, done?: () => void): void {
   stopFade()
   const started = Date.now()
   const step = 20
   fadeTimer = setInterval(() => {
+    if (currentAudio !== audio || settings.muted || !unlocked) {
+      stopFade()
+      audio.volume = 0
+      audio.pause()
+      return
+    }
     const k = Math.min(1, (Date.now() - started) / FADE_MS)
     audio.volume = clamp01(from + (to - from) * k)
     if (k >= 1) {
@@ -316,6 +358,7 @@ function synthFallback(scene: BgmScene, onEnd?: () => void): void {
   if (!unlocked) return
   if (currentScene !== scene) return
   if (settings.muted) return
+  stopOtherAudios(null)
   startSynthBgm(scene, settings.bgm, () => {
     if (currentScene === scene) {
       currentScene = null
@@ -326,17 +369,11 @@ function synthFallback(scene: BgmScene, onEnd?: () => void): void {
   })
 }
 
+/** 切場景時立即停播並釋放舊音軌，確保任何時刻最多只有一條 active BGM 音軌在播放。 */
 function quietStop(audio: HTMLAudioElement | null, clear: boolean): void {
   if (!audio) return
-  const start = audio.volume
-  fade(start, 0, audio, () => {
-    audio.pause()
-    audio.currentTime = 0
-    if (clear) {
-      audio.removeAttribute("src")
-      audio.load()
-    }
-  })
+  stopFade()
+  hardStopAudio(audio, clear)
 }
 
 /**
@@ -350,12 +387,21 @@ export function playBgm(scene: BgmScene): void {
     return
   }
   const oneShot = ONE_SHOT_SCENES.includes(scene)
-  if (scene === currentScene && currentAudio && !oneShot) {
-    if (unlocked && !settings.muted && currentAudio.paused) void currentAudio.play().catch(() => undefined)
+  if (scene === currentScene && !oneShot && (currentAudio || synthBgmPlaying() === scene)) {
+    stopOtherAudios(currentAudio)
+    if (currentAudio && unlocked && !settings.muted && currentAudio.paused) {
+      safePlayAudio(currentAudio, bgmGeneration)
+    }
     return
   }
+  bgmGeneration += 1
+  const generation = bgmGeneration
+  stopFade()
+  stopSynthBgm()
   const previous = currentAudio
+  currentAudio = null
   if (previous) quietStop(previous, true)
+  stopOtherAudios(null)
   currentScene = scene
   const file = BGM_FILES[scene]
   if (failedFiles.has(file)) {
@@ -365,13 +411,14 @@ export function playBgm(scene: BgmScene): void {
     return
   }
   const el = new Audio(audioUrl(file))
+  trackedAudios.add(el)
   el.loop = !oneShot
   el.preload = "auto"
   el.volume = 0
   el.addEventListener("error", () => {
     failedFiles.add(file)
-    el.removeAttribute("src")
-    if (currentAudio === el) {
+    hardStopAudio(el, true)
+    if (currentAudio === el && bgmGeneration === generation) {
       currentAudio = null
       emit()
       synthFallback(scene)
@@ -379,7 +426,8 @@ export function playBgm(scene: BgmScene): void {
   })
   if (oneShot) {
     el.addEventListener("ended", () => {
-      if (currentAudio === el) {
+      trackedAudios.delete(el)
+      if (currentAudio === el && bgmGeneration === generation) {
         currentAudio = null
         currentScene = null
         emit()
@@ -394,20 +442,19 @@ export function playBgm(scene: BgmScene): void {
     // 靜音：保持暫停，同樣唔啟動合成。
     return
   }
-  void el.play().catch(() => undefined)
+  safePlayAudio(el, generation)
   fade(0, clamp01(settings.bgm), el)
 }
 
 export function stopBgm(): void {
+  bgmGeneration += 1
+  stopFade()
   stopSynthBgm()
   const el = currentAudio
   currentAudio = null
   currentScene = null
-  stopFade()
-  if (el) {
-    el.pause()
-    el.currentTime = 0
-  }
+  if (el) hardStopAudio(el, true)
+  stopOtherAudios(null)
   emit()
 }
 
@@ -471,11 +518,13 @@ export function playBattleStrike(role: string | undefined | null, phase: StrikeP
 
 /** 測試／DevConsole 用：清掉缺檔快取與內部狀態。 */
 export function resetAudioManagerForTest(): void {
+  bgmGeneration += 1
   stopFade()
   if (currentAudio) {
-    currentAudio.pause()
+    hardStopAudio(currentAudio, true)
     currentAudio = null
   }
+  stopOtherAudios(null)
   currentScene = null
   unlocked = false
   hooked = false

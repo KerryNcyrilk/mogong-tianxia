@@ -55,6 +55,7 @@ import { RosterPanel } from "./RosterPanel.tsx"
 import { SkillPanel } from "./SkillPanel.tsx"
 import { EquipPanel } from "./EquipPanel.tsx"
 import { assignToSlot, benchFromSlot, lineupLimit } from "../../general/lineup.ts"
+import { GENERAL_SLOT_PRESTIGE } from "../../config/generalSlots.ts"
 import { BUILD_QUEUE_JADE_COST, BUILD_QUEUE_MAX, JADE_SCOUT_COST, jadeRushCost, treasureGoodOf } from "../../config/jadeSink.ts"
 import {
   bumpMarketNonce,
@@ -816,14 +817,40 @@ export function CityScreen() {
   // WP-39D：出戰位 1–4 由聲望解鎖；名冊人數不再受 4 格限制。
   const lineupCap = lineupLimit(prestige)
   const leftGenerals = Array.from({ length: 4 }, (_, index) => {
+    const locked = index >= lineupCap
+    const needPrestige = GENERAL_SLOT_PRESTIGE[index] ?? 0
+    if (locked) {
+      return {
+        id: `locked_${index}`,
+        name: "未開啟",
+        level: 0,
+        pct: 0,
+        status: `需聲望 ${needPrestige}`,
+        archetype: "commander",
+        tier: null,
+        locked: true,
+        needPrestige,
+      }
+    }
     const row = roster.generals[index]
-    if (!row) return { id: `empty_${index}`, name: "空位", level: 0, pct: 0, status: index >= lineupCap ? "聲望未解鎖" : "待上陣", archetype: "commander", tier: null }
+    if (!row) {
+      return {
+        id: `empty_${index}`,
+        name: "空位",
+        level: 0,
+        pct: 0,
+        status: "待上陣",
+        archetype: "commander",
+        tier: null,
+        empty: true,
+      }
+    }
     return {
       id: row.id,
       name: row.name,
       level: row.level,
       pct: expPct(row, GENERAL_CONFIG),
-      status: index >= lineupCap ? "聲望未解鎖" : roster.training?.[row.id] ? "修煉中" : row.id === roster.activeId ? "在陣" : "待命",
+      status: roster.training?.[row.id] ? "修煉中" : row.id === roster.activeId ? "在陣" : "待命",
       archetype: row.archetype,
       tier: row.tier75 ?? null,
     }
@@ -944,6 +971,11 @@ export function CityScreen() {
       closeModals()
       setBarrackOpen(true)
       notify("徵兵營 · 補充兵力")
+      return
+    }
+    if (message.startsWith("MOCK_槽位鎖:")) {
+      const [, slotNo = "", need = "0"] = message.split(":")
+      notify(`第 ${slotNo} 武將欄未開啟：需聲望 ${need} 解鎖`)
       return
     }
     if (message.startsWith("MOCK_選將:")) {
@@ -1407,10 +1439,12 @@ export function CityScreen() {
 
   const upgradeBuilding = upgradeKind ? INTERNAL_CONFIG.buildings.find((item) => item.kind === upgradeKind) : undefined
 
+  const inBattle = stageId !== null
+
   return (
     <div style={{ width: "100vw", height: "100vh", position: "relative", overflow: "hidden", background: STYLE.border, color: STYLE.text }}>
-      {compact ? null : (
-      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: leftW, overflow: "hidden" }}>
+      {compact || inBattle ? null : (
+      <div data-ui-id="city_left_panel" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: leftW, overflow: "hidden" }}>
           <div style={{ position: "absolute", left: 0, top: 0, width: 276, height: 720, transform: `scale(${scale})`, transformOrigin: "0 0" }}>
             <LeftPanel
               profile={profile}
@@ -1430,7 +1464,7 @@ export function CityScreen() {
           </div>
         </div>
       )}
-      {compact ? (
+      {compact && !inBattle ? (
         <>
           {leftOpen && !drillOpen && !tavernOpen && !mapOpen && !panel && !barrackOpen && !marketOpen && scenicKind === null && recruitUnit === null && upgradeKind === null && stageId === null ? (
             <button
@@ -1568,7 +1602,7 @@ export function CityScreen() {
             />
             <V3WorldLayer frame={v3frame} internal={internal} onAction={leftAction} scale={scale} focusId={focusId} />
             <CityAtmosphereCanvas frame={v3frame} />
-          {!sectOpen ? (
+          {!inBattle && !sectOpen ? (
             <button
               type="button"
               data-ui-id="sect_dock"
@@ -1597,7 +1631,7 @@ export function CityScreen() {
               墨門卷宗
             </button>
           ) : null}
-          {sectOpen ? (
+          {!inBattle && sectOpen ? (
             <SectPanel
               ctx={{
                 govLevel: facilityLevel(internal.levels, "gov"),
@@ -1634,6 +1668,7 @@ export function CityScreen() {
               灰盒預覽已切走；?skin=v3 為主城寫實版
             </div>
           )}
+          {!inBattle ? (
           <CornerButtons
             scale={scale}
             outside={mapOpen}
@@ -1697,6 +1732,7 @@ export function CityScreen() {
               notify(next ? "已靜音" : "音效已開")
             }}
           />
+          ) : null}
           {mapOpen ? (
             <CityModal label="expedition" onClose={() => setMapOpen(false)}>
               <div data-ui-id="gate_modal" style={{ width: 760, maxWidth: "100%", maxHeight: "100%", overflow: "auto", background: STYLE.panel, padding: 10, boxSizing: "border-box" }}>
@@ -1859,34 +1895,6 @@ export function CityScreen() {
               />
             </CityModal>
           ) : null}
-          {stageId ? (
-            <ExpeditionView
-              key={`${stageId}-${stageNonce}-${stageSweep ? "sweep" : "play"}`}
-              stage={stageById(stageId) ?? STAGE_FILE.stages[0]}
-              autoResolve={stageSweep}
-              file={STAGE_FILE}
-              roster={roster}
-              internal={internal}
-              onApply={applySettlement}
-              onRetry={() => {
-                const id = stageId
-                setStageId(null)
-                setStageSweep(false)
-                setStageNonce((value) => value + 1)
-                window.setTimeout(() => setStageId(id), 0)
-              }}
-              onGoDrill={() => {
-                setStageId(null)
-                setDrillOpen(true)
-                notify("回城：點兵校場已開，按「一鍵自動編隊」即刻入陣")
-              }}
-              onClose={() => {
-                setStageId(null)
-                notify("出征結束 回城")
-              }}
-              onLog={setLog}
-            />
-          ) : null}
           {startOpen ? (
             <div
               data-ui-id="game_start_backdrop"
@@ -1971,7 +1979,8 @@ export function CityScreen() {
             </div>
           ) : null}
         </div>
-      <div style={{ position: "absolute", left: leftW, bottom: 0, width: mapW, height: barH }}>
+      {inBattle ? null : (
+      <div data-ui-id="city_bottom_bar" style={{ position: "absolute", left: leftW, bottom: 0, width: mapW, height: barH }}>
         {compact ? (
           <CompactBar
             onAction={(message) => {
@@ -2099,6 +2108,37 @@ export function CityScreen() {
         />
         )}
       </div>
+      )}
+      {stageId ? (
+        <div data-ui-id="battle_fullscreen_host" style={{ position: "absolute", inset: 0, zIndex: 100 }}>
+          <ExpeditionView
+            key={`${stageId}-${stageNonce}-${stageSweep ? "sweep" : "play"}`}
+            stage={stageById(stageId) ?? STAGE_FILE.stages[0]}
+            autoResolve={stageSweep}
+            file={STAGE_FILE}
+            roster={roster}
+            internal={internal}
+            onApply={applySettlement}
+            onRetry={() => {
+              const id = stageId
+              setStageId(null)
+              setStageSweep(false)
+              setStageNonce((value) => value + 1)
+              window.setTimeout(() => setStageId(id), 0)
+            }}
+            onGoDrill={() => {
+              setStageId(null)
+              setDrillOpen(true)
+              notify("回城：點兵校場已開，按「一鍵自動編隊」即刻入陣")
+            }}
+            onClose={() => {
+              setStageId(null)
+              notify("出征結束 回城")
+            }}
+            onLog={setLog}
+          />
+        </div>
+      ) : null}
           {rosterOpen ? (
             <CityModal label="roster" onClose={() => setRosterOpen(false)}>
               <RosterPanel
