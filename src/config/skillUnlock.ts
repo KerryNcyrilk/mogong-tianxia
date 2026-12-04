@@ -11,42 +11,42 @@
 /**
  * 技能 id → 解鎖所需主將等級。
  *
- * - 猛將系：奮迅強擊 Lv.1（開局即有）→ 鐵壁固守 Lv.3 → 陷陣衝鋒 Lv.6 → 戰魂光環 Lv.8
- * - 智將系：火攻焚營 Lv.1 → 疑兵惑敵 Lv.3 → 連環妙計 Lv.6 → 墨家謀略 Lv.8
- * - 暗金十將專屬特技：統一 Lv.10（名將特技屬後期獎勵）
+ * - 猛將系：奮迅強擊 Lv.1（開局即有）→ 鐵壁固守 Lv.5 → 陷陣衝鋒 Lv.10 → 戰魂光環 Lv.15
+ * - 智將系：火攻焚營 Lv.1 → 疑兵惑敵 Lv.5 → 連環妙計 Lv.10 → 墨家謀略 Lv.15
+ * - 暗金十將專屬特技：統一 Lv.20（名將特技屬後期獎勵）
  * - 其餘舊技能／未列明技能：Lv.1（保持舊存檔與舊測試行為不變）
  */
 export const SKILL_UNLOCK_LEVELS: Readonly<Record<string, number>> = {
   // 猛將系
   sk_fenxun: 1,
-  sk_tiebi: 3,
-  sk_xianzhen: 6,
-  sk_zhanhun: 8,
+  sk_tiebi: 5,
+  sk_xianzhen: 10,
+  sk_zhanhun: 15,
   // 智將系
   sk_huogong: 1,
-  sk_yibing: 3,
-  sk_lianhuan: 6,
-  sk_mouyi: 8,
+  sk_yibing: 5,
+  sk_lianhuan: 10,
+  sk_mouyi: 15,
   // 暗金十將專屬特技
-  dg_jianai: 10,
-  dg_shashen: 10,
-  dg_jianbi: 10,
-  dg_qingguo: 10,
-  dg_fujing: 10,
-  dg_weiwu: 10,
-  dg_weiwuzu: 10,
-  dg_wuguolianheng: 10,
-  dg_guzhu: 10,
-  dg_huoniu: 10,
+  dg_jianai: 20,
+  dg_shashen: 20,
+  dg_jianbi: 20,
+  dg_qingguo: 20,
+  dg_fujing: 20,
+  dg_weiwu: 20,
+  dg_weiwuzu: 20,
+  dg_wuguolianheng: 20,
+  dg_guzhu: 20,
+  dg_huoniu: 20,
 }
 
 /** 未列明 `dg_*` 專屬技的預設門檻。 */
-export const DARKGOLD_UNLOCK_LEVEL = 10
+export const DARKGOLD_UNLOCK_LEVEL = 20
 
 /** 未列明技能的預設門檻（舊技能一律開局可用）。 */
 export const DEFAULT_UNLOCK_LEVEL = 1
 
-/** 技能解鎖所需主將等級；未列明 `dg_*` 視為 10，其餘 1。 */
+/** 技能解鎖所需主將等級；未列明 `dg_*` 視為 20，其餘 1。 */
 export function getSkillUnlockLevel(skillId: string): number {
   const preset = SKILL_UNLOCK_LEVELS[skillId]
   if (typeof preset === "number" && Number.isFinite(preset)) return Math.max(1, Math.floor(preset))
@@ -73,12 +73,12 @@ export function getUnlockedSkills<T extends { id: string }>(skills: readonly T[]
   return skills.filter((skill) => isSkillUnlocked(skill.id, generalLevel))
 }
 
-/** 例：`Lv.3 解鎖`。 */
+/** 例：`Lv.5 解鎖`。 */
 export function skillUnlockLabel(skillId: string): string {
   return `Lv.${getSkillUnlockLevel(skillId)} 解鎖`
 }
 
-/** 例：`鐵壁固守需主將 Lv.3 解鎖`；無名稱時 `需主將 Lv.3 解鎖`。 */
+/** 例：`鐵壁固守需主將 Lv.5 解鎖`；無名稱時 `需主將 Lv.5 解鎖`。 */
 export function skillLockedNotice(skillId: string, skillName?: string): string {
   const level = getSkillUnlockLevel(skillId)
   return skillName ? `${skillName}需主將 Lv.${level} 解鎖` : `需主將 Lv.${level} 解鎖`

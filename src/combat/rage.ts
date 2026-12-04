@@ -15,7 +15,7 @@ import { isUnitSkillUnlocked } from "../config/skillUnlock.ts"
 const EFFECT_ORDER = ["huogong", "xianzhen", "shashen", "jianai", "fenxun", "lianhuan", "yibing", "tiebi"] as const
 
 export function ultimateSkill(unit: BoardUnit): SkillRef | null {
-  // 只從「主將等級已解鎖」的主動技裡挑：Lv.1 猛將唔會揀到 Lv.6 的陷陣衝鋒，滿怒卻放不出。
+  // 只從「主將等級已解鎖」的主動技裡挑：Lv.1 猛將唔會揀到 Lv.10 的陷陣衝鋒，滿怒卻放不出。
   const active = unit.skills.filter(
     (skill) => (skill.kind ?? "active") === "active" && isUnitSkillUnlocked(unit.general?.level, skill.id),
   )

@@ -104,66 +104,66 @@ function unitOf(state: BoardState, id: string): BoardState["units"][number] {
 describe("技能解鎖階梯：集中化設定與工具函式", () => {
   it("猛將／智將／暗金十將門檻表完整", () => {
     expect(SKILL_UNLOCK_LEVELS.sk_fenxun).toBe(1)
-    expect(SKILL_UNLOCK_LEVELS.sk_tiebi).toBe(3)
-    expect(SKILL_UNLOCK_LEVELS.sk_xianzhen).toBe(6)
-    expect(SKILL_UNLOCK_LEVELS.sk_zhanhun).toBe(8)
+    expect(SKILL_UNLOCK_LEVELS.sk_tiebi).toBe(5)
+    expect(SKILL_UNLOCK_LEVELS.sk_xianzhen).toBe(10)
+    expect(SKILL_UNLOCK_LEVELS.sk_zhanhun).toBe(15)
     expect(SKILL_UNLOCK_LEVELS.sk_huogong).toBe(1)
-    expect(SKILL_UNLOCK_LEVELS.sk_yibing).toBe(3)
-    expect(SKILL_UNLOCK_LEVELS.sk_lianhuan).toBe(6)
-    expect(SKILL_UNLOCK_LEVELS.sk_mouyi).toBe(8)
+    expect(SKILL_UNLOCK_LEVELS.sk_yibing).toBe(5)
+    expect(SKILL_UNLOCK_LEVELS.sk_lianhuan).toBe(10)
+    expect(SKILL_UNLOCK_LEVELS.sk_mouyi).toBe(15)
     const dgIds = DARKGOLD_SKILLS.map((row) => row.skill.id)
     expect(dgIds).toHaveLength(10)
-    for (const id of dgIds) expect(getSkillUnlockLevel(id)).toBe(10)
+    for (const id of dgIds) expect(getSkillUnlockLevel(id)).toBe(20)
   })
 
   it("getSkillUnlockLevel：列明、未列名 dg_、舊技能預設", () => {
-    expect(getSkillUnlockLevel("sk_tiebi")).toBe(3)
-    expect(getSkillUnlockLevel("dg_huoniu")).toBe(10)
-    expect(getSkillUnlockLevel("dg_new_skill_not_listed")).toBe(10)
+    expect(getSkillUnlockLevel("sk_tiebi")).toBe(5)
+    expect(getSkillUnlockLevel("dg_huoniu")).toBe(20)
+    expect(getSkillUnlockLevel("dg_new_skill_not_listed")).toBe(20)
     expect(getSkillUnlockLevel("sk_huoji")).toBe(1)
     expect(getSkillUnlockLevel("sk_sishou")).toBe(1)
     expect(getSkillUnlockLevel("")).toBe(1)
   })
 
-  it("isSkillUnlocked 邊界：2.9 視為 Lv.2、3.0 起才解鎖", () => {
+  it("isSkillUnlocked 邊界：4.9 視為 Lv.4、5.0 起才解鎖", () => {
     expect(isSkillUnlocked("sk_tiebi", 1)).toBe(false)
-    expect(isSkillUnlocked("sk_tiebi", 2)).toBe(false)
-    expect(isSkillUnlocked("sk_tiebi", 2.9)).toBe(false)
-    expect(isSkillUnlocked("sk_tiebi", 3)).toBe(true)
-    expect(isSkillUnlocked("sk_tiebi", 3.5)).toBe(true)
+    expect(isSkillUnlocked("sk_tiebi", 4)).toBe(false)
+    expect(isSkillUnlocked("sk_tiebi", 4.9)).toBe(false)
+    expect(isSkillUnlocked("sk_tiebi", 5)).toBe(true)
+    expect(isSkillUnlocked("sk_tiebi", 5.5)).toBe(true)
     expect(isSkillUnlocked("sk_fenxun", 1)).toBe(true)
-    expect(isSkillUnlocked("dg_shashen", 9)).toBe(false)
-    expect(isSkillUnlocked("dg_shashen", 10)).toBe(true)
+    expect(isSkillUnlocked("dg_shashen", 19)).toBe(false)
+    expect(isSkillUnlocked("dg_shashen", 20)).toBe(true)
   })
 
   it("isUnitSkillUnlocked：null／undefined 相容舊 fixture，數字照門檻", () => {
     expect(isUnitSkillUnlocked(null, "sk_xianzhen")).toBe(true)
     expect(isUnitSkillUnlocked(undefined, "dg_shashen")).toBe(true)
     expect(isUnitSkillUnlocked(1, "sk_tiebi")).toBe(false)
-    expect(isUnitSkillUnlocked(6, "sk_xianzhen")).toBe(true)
+    expect(isUnitSkillUnlocked(10, "sk_xianzhen")).toBe(true)
   })
 
   it("getUnlockedSkills 依等級逐步放行猛將／智將／暗金技", () => {
     const brawler = SKILLS_2009.brawler
     expect(getUnlockedSkills(brawler, 1).map((skill) => skill.id)).toEqual(["sk_fenxun"])
-    expect(getUnlockedSkills(brawler, 3).map((skill) => skill.id)).toEqual(["sk_fenxun", "sk_tiebi"])
-    expect(getUnlockedSkills(brawler, 6).map((skill) => skill.id)).toEqual(["sk_fenxun", "sk_tiebi", "sk_xianzhen"])
-    expect(getUnlockedSkills(brawler, 8).map((skill) => skill.id)).toEqual(["sk_fenxun", "sk_tiebi", "sk_xianzhen", "sk_zhanhun"])
+    expect(getUnlockedSkills(brawler, 5).map((skill) => skill.id)).toEqual(["sk_fenxun", "sk_tiebi"])
+    expect(getUnlockedSkills(brawler, 10).map((skill) => skill.id)).toEqual(["sk_fenxun", "sk_tiebi", "sk_xianzhen"])
+    expect(getUnlockedSkills(brawler, 15).map((skill) => skill.id)).toEqual(["sk_fenxun", "sk_tiebi", "sk_xianzhen", "sk_zhanhun"])
     const strategistSkills = SKILLS_2009.strategist
     expect(getUnlockedSkills(strategistSkills, 1).map((skill) => skill.id)).toEqual(["sk_huogong"])
-    expect(getUnlockedSkills(strategistSkills, 3)).toHaveLength(2)
-    expect(getUnlockedSkills(strategistSkills, 6)).toHaveLength(3)
-    expect(getUnlockedSkills(strategistSkills, 8)).toHaveLength(4)
+    expect(getUnlockedSkills(strategistSkills, 5)).toHaveLength(2)
+    expect(getUnlockedSkills(strategistSkills, 10)).toHaveLength(3)
+    expect(getUnlockedSkills(strategistSkills, 15)).toHaveLength(4)
     const darkgold = DARKGOLD_SKILLS.map((row) => row.skill)
-    expect(getUnlockedSkills(darkgold, 9)).toEqual([])
-    expect(getUnlockedSkills(darkgold, 10)).toHaveLength(10)
+    expect(getUnlockedSkills(darkgold, 19)).toEqual([])
+    expect(getUnlockedSkills(darkgold, 20)).toHaveLength(10)
   })
 
   it("標籤與提示文字", () => {
-    expect(skillUnlockLabel("sk_tiebi")).toBe("Lv.3 解鎖")
-    expect(skillUnlockLabel("dg_jianai")).toBe("Lv.10 解鎖")
-    expect(skillLockedNotice("sk_tiebi")).toBe("需主將 Lv.3 解鎖")
-    expect(skillLockedNotice("sk_tiebi", "鐵壁固守")).toBe("鐵壁固守需主將 Lv.3 解鎖")
+    expect(skillUnlockLabel("sk_tiebi")).toBe("Lv.5 解鎖")
+    expect(skillUnlockLabel("dg_jianai")).toBe("Lv.20 解鎖")
+    expect(skillLockedNotice("sk_tiebi")).toBe("需主將 Lv.5 解鎖")
+    expect(skillLockedNotice("sk_tiebi", "鐵壁固守")).toBe("鐵壁固守需主將 Lv.5 解鎖")
   })
 })
 
@@ -202,7 +202,7 @@ describe("戰鬥邏輯守衛：Lv.1 主將只能放 Lv.1 基礎技", () => {
     }
   })
 
-  it("滿怒 asUltimate 亦不可繞過：陷陣衝鋒 Lv.6 前放不出，怒氣保持", () => {
+  it("滿怒 asUltimate 亦不可繞過：陷陣衝鋒 Lv.10 前放不出，怒氣保持", () => {
     const base = brawlerBoard(1, [REF.sk_fenxun, REF.sk_xianzhen])
     const raging: BoardState = { ...base, units: base.units.map((unit) => (unit.id === "mo-0" ? { ...unit, rage: RAGE_MAX } : unit)) }
     const result = applyCommand(raging, {
@@ -219,7 +219,7 @@ describe("戰鬥邏輯守衛：Lv.1 主將只能放 Lv.1 基礎技", () => {
     expect(result.state.acted).toEqual([])
   })
 
-  it("智將 Lv.1：火攻可放，疑兵（Lv.3）／連環（Lv.6）被擋", () => {
+  it("智將 Lv.1：火攻可放，疑兵（Lv.5）／連環（Lv.10）被擋", () => {
     const board = createBoard([
       squad("mo-0", "attacker", "scholar", 2, 3, strategist(1, [REF.sk_huogong, REF.sk_yibing, REF.sk_lianhuan])),
       squad("qin-0", "defender", "blade", 4, 3, null),
@@ -237,10 +237,10 @@ describe("戰鬥邏輯守衛：Lv.1 主將只能放 Lv.1 基礎技", () => {
     }
   })
 
-  it("暗金專屬技 Lv.10 前不可放，Lv.10 才放得出", () => {
-    const low = brawlerBoard(1, [REF.dg_shashen])
+  it("暗金專屬技 Lv.20 前不可放，Lv.20 才放得出", () => {
+    const low = brawlerBoard(19, [REF.dg_shashen])
     expect(applyCommand(low, { type: "skill", unitId: "mo-0", skillId: "dg_shashen", targetId: "qin-0" }).reason).toBe("skill-locked")
-    const high = brawlerBoard(10, [REF.dg_shashen])
+    const high = brawlerBoard(20, [REF.dg_shashen])
     const cast = applyCommand(high, { type: "skill", unitId: "mo-0", skillId: "dg_shashen", targetId: "qin-0" })
     expect(cast.ok).toBe(true)
     expect(unitOf(cast.state, "qin-0").hp).toBeLessThan(1000)
@@ -256,26 +256,26 @@ describe("託管 AI 絕不施放未解鎖技能", () => {
     expect(turn.state.log.some((entry) => entry.kind === "skill")).toBe(false)
   })
 
-  it("升至 Lv.3 後託管會用新解鎖的鐵壁固守", () => {
-    const board = brawlerBoard(3, [REF.sk_tiebi, REF.sk_xianzhen])
+  it("升至 Lv.5 後託管會用新解鎖的鐵壁固守", () => {
+    const board = brawlerBoard(5, [REF.sk_tiebi, REF.sk_xianzhen])
     const commands = autoCommands(board)
     expect(commands.some((command) => command.type === "skill" && command.skillId === "sk_tiebi")).toBe(true)
   })
 
-  it("升至 Lv.6 後託管可用陷陣衝鋒", () => {
-    const board = brawlerBoard(6, [REF.sk_xianzhen])
-    expect(isUnitSkillUnlocked(6, "sk_xianzhen")).toBe(true)
+  it("升至 Lv.10 後託管可用陷陣衝鋒", () => {
+    const board = brawlerBoard(10, [REF.sk_xianzhen])
+    expect(isUnitSkillUnlocked(10, "sk_xianzhen")).toBe(true)
     const commands = autoCommands(board)
     expect(commands.some((command) => command.type === "skill" && command.skillId === "sk_xianzhen")).toBe(true)
   })
 })
 
 describe("怒氣技只挑已解鎖招式", () => {
-  it("Lv.1 猛將怒氣技＝奮迅強擊；Lv.6 自動升級為陷陣衝鋒", () => {
+  it("Lv.1 猛將怒氣技＝奮迅強擊；Lv.10 自動升級為陷陣衝鋒", () => {
     const skills = [REF.sk_xianzhen, REF.sk_fenxun]
     const low = createBoard([squad("mo-0", "attacker", "blade", 2, 3, general(1, skills)), squad("qin-0", "defender", "blade", 6, 3, null)])
     expect(ultimateSkill(unitOf(low, "mo-0"))?.id).toBe("sk_fenxun")
-    const high = createBoard([squad("mo-0", "attacker", "blade", 2, 3, general(6, skills)), squad("qin-0", "defender", "blade", 6, 3, null)])
+    const high = createBoard([squad("mo-0", "attacker", "blade", 2, 3, general(10, skills)), squad("qin-0", "defender", "blade", 6, 3, null)])
     expect(ultimateSkill(unitOf(high, "mo-0"))?.id).toBe("sk_xianzhen")
   })
 
@@ -298,7 +298,7 @@ describe("怒氣技只挑已解鎖招式", () => {
 })
 
 describe("被動光環受解鎖門檻約束", () => {
-  it("戰魂光環：Lv.1 不加攻，Lv.8 全軍攻 +8%", () => {
+  it("戰魂光環：Lv.1 不加攻，Lv.15 全軍攻 +8%", () => {
     const low = createBoard([
       squad("mo-0", "attacker", "blade", 1, 1, general(1, [REF.sk_zhanhun])),
       squad("mo-1", "attacker", "bow", 1, 2, null),
@@ -307,7 +307,7 @@ describe("被動光環受解鎖門檻約束", () => {
     expect(unitOf(low, "mo-0").atk).toBe(20)
     expect(unitOf(low, "mo-1").atk).toBe(20)
     const high = createBoard([
-      squad("mo-0", "attacker", "blade", 1, 1, general(8, [REF.sk_zhanhun])),
+      squad("mo-0", "attacker", "blade", 1, 1, general(15, [REF.sk_zhanhun])),
       squad("mo-1", "attacker", "bow", 1, 2, null),
       squad("qin-0", "defender", "blade", 5, 1, null),
     ])
@@ -316,7 +316,7 @@ describe("被動光環受解鎖門檻約束", () => {
     expect(unitOf(high, "qin-0").atk).toBe(20)
   })
 
-  it("戰魂光環：Lv.1 不回復精神力，Lv.8 每回合 +2", () => {
+  it("戰魂光環：Lv.1 不回復精神力，Lv.15 每回合 +2", () => {
     const runToNextTurn = (start: BoardState): BoardState => {
       let state = applyCommand(start, { type: "wait", unitId: "mo-0" }).state
       for (const id of ["qin-0", "qin-1"]) state = applyCommand(state, { type: "wait", unitId: id }).state
@@ -327,12 +327,12 @@ describe("被動光環受解鎖門檻約束", () => {
     const lowState: BoardState = { ...low, units: low.units.map((unit) => (unit.id === "mo-0" ? { ...unit, general: { ...unit.general!, spirit: 100 } } : unit)) }
     expect(unitOf(runToNextTurn(lowState), "mo-0").general?.spirit).toBe(100)
 
-    const high = brawlerBoard(8, [REF.sk_zhanhun])
+    const high = brawlerBoard(15, [REF.sk_zhanhun])
     const highState: BoardState = { ...high, units: high.units.map((unit) => (unit.id === "mo-0" ? { ...unit, general: { ...unit.general!, spirit: 100 } } : unit)) }
     expect(unitOf(runToNextTurn(highState), "mo-0").general?.spirit).toBe(102)
   })
 
-  it("墨家謀略：Lv.1 精神上限不變、計策加成無；Lv.8 上限 +15%、計策 +10%", () => {
+  it("墨家謀略：Lv.1 精神上限不變、計策加成無；Lv.15 上限 +15%、計策 +10%", () => {
     const low = createBoard([
       squad("mo-0", "attacker", "scholar", 2, 3, strategist(1, [REF.sk_mouyi, REF.sk_huogong])),
       squad("qin-0", "defender", "blade", 5, 3, null),
@@ -340,7 +340,7 @@ describe("被動光環受解鎖門檻約束", () => {
     expect(unitOf(low, "mo-0").general?.spiritMax).toBe(300)
     expect(unitOf(low, "mo-0").skillBoost).toBeUndefined()
     const high = createBoard([
-      squad("mo-0", "attacker", "scholar", 2, 3, strategist(8, [REF.sk_mouyi, REF.sk_huogong])),
+      squad("mo-0", "attacker", "scholar", 2, 3, strategist(15, [REF.sk_mouyi, REF.sk_huogong])),
       squad("qin-0", "defender", "blade", 5, 3, null),
     ])
     expect(unitOf(high, "mo-0").general?.spiritMax).toBe(Math.round(300 * 1.15))
@@ -349,16 +349,21 @@ describe("被動光環受解鎖門檻約束", () => {
 })
 
 describe("升級即時解鎖與舊存檔相容", () => {
-  it("gainExp 讓 Lv.1 → Lv.3，battleGeneral 即刻可用鐵壁固守", () => {
+  const expForLevel = (targetLevel: number): number => {
+    let total = 0
+    for (let lv = 1; lv < targetLevel; lv += 1) total += expToNext(lv, GENERAL_CONFIG)
+    return total
+  }
+
+  it("gainExp 讓 Lv.1 → Lv.5，battleGeneral 即刻可用鐵壁固守", () => {
     const roster = createRoster(GENERAL_CONFIG, T0)
     const id = roster.generals[0]!.id
-    const toLv3 = expToNext(1, GENERAL_CONFIG) + expToNext(2, GENERAL_CONFIG)
-    const up = gainExp(roster, id, toLv3, GENERAL_CONFIG)
+    const up = gainExp(roster, id, expForLevel(5), GENERAL_CONFIG)
     const record = up.state.generals.find((item) => item.id === id)!
-    expect(record.level).toBe(3)
+    expect(record.level).toBe(5)
     const bg = battleGeneral(up.state, id, GENERAL_CONFIG)!
-    expect(bg.level).toBe(3)
-    expect(bg.skills.find((skill) => skill.id === "sk_tiebi")?.unlockLevel).toBe(3)
+    expect(bg.level).toBe(5)
+    expect(bg.skills.find((skill) => skill.id === "sk_tiebi")?.unlockLevel).toBe(5)
     expect(bg.skills.some((skill) => skill.id === "sk_xianzhen")).toBe(true)
 
     const board = createBoard([
@@ -370,19 +375,13 @@ describe("升級即時解鎖與舊存檔相容", () => {
     expect(unitOf(cast.state, "mo-0").defBuff).toBe(2)
   })
 
-  it("gainExp 到 Lv.6 後可施放陷陣衝鋒", () => {
+  it("gainExp 到 Lv.10 後可施放陷陣衝鋒", () => {
     const roster = createRoster(GENERAL_CONFIG, T0)
     const id = roster.generals[0]!.id
-    const toLv6 =
-      expToNext(1, GENERAL_CONFIG) +
-      expToNext(2, GENERAL_CONFIG) +
-      expToNext(3, GENERAL_CONFIG) +
-      expToNext(4, GENERAL_CONFIG) +
-      expToNext(5, GENERAL_CONFIG)
-    const up = gainExp(roster, id, toLv6, GENERAL_CONFIG)
-    expect(up.state.generals.find((item) => item.id === id)!.level).toBe(6)
+    const up = gainExp(roster, id, expForLevel(10), GENERAL_CONFIG)
+    expect(up.state.generals.find((item) => item.id === id)!.level).toBe(10)
     const bg = battleGeneral(up.state, id, GENERAL_CONFIG)!
-    expect(bg.level).toBe(6)
+    expect(bg.level).toBe(10)
     const board = createBoard([
       squad("mo-0", "attacker", "blade", 2, 3, bg),
       squad("qin-0", "defender", "blade", 4, 3, null),
@@ -401,7 +400,7 @@ describe("升級即時解鎖與舊存檔相容", () => {
             id: "g_mozi",
             name: "墨翟",
             archetype: "commander",
-            level: 3,
+            level: 5,
             exp: 0,
             equip: { weapon: null, armor: null, horse: null },
             skills: ["sk_sishou", "sk_bingfa"],
@@ -414,12 +413,12 @@ describe("升級即時解鎖與舊存檔相容", () => {
     })
     const loaded = deserialize(legacy, GENERAL_CONFIG)
     expect(loaded).not.toBeNull()
-    expect(loaded!.generals[0]!.level).toBe(3)
+    expect(loaded!.generals[0]!.level).toBe(5)
     // 舊存檔不新增必要欄位（解鎖狀態純由 record.level 即時推導）。
     expect("skillUnlocks" in loaded!).toBe(false)
     const bg = battleGeneral(loaded!, "g_mozi", GENERAL_CONFIG)!
-    expect(bg.level).toBe(3)
-    expect(bg.skills.find((skill) => skill.id === "sk_tiebi")?.unlockLevel).toBe(3)
+    expect(bg.level).toBe(5)
+    expect(bg.skills.find((skill) => skill.id === "sk_tiebi")?.unlockLevel).toBe(5)
     expect(isUnitSkillUnlocked(bg.level, "sk_tiebi")).toBe(true)
     expect(isUnitSkillUnlocked(bg.level, "sk_xianzhen")).toBe(false)
   })

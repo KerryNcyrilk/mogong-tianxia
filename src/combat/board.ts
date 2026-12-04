@@ -251,7 +251,7 @@ function applyPassives(units: BoardUnit[]): BoardUnit[] {
   for (const owner of owners) {
     const general = owner.general
     if (!general) continue
-    // 被動光環同樣受解鎖門檻管：未達 Lv.8 的戰魂／謀略不得生效。
+    // 被動光環同樣受解鎖門檻管：未達 Lv.15 的戰魂／謀略不得生效。
     const has = (effect: string) =>
       (general.skills ?? []).some((skill) => skill.effect === effect && isUnitSkillUnlocked(general.level, skill.id))
     if (has("zhanhun")) {
@@ -508,7 +508,7 @@ function advance(state: BoardState): BoardState {
       defBuff: Math.max(0, (unit.defBuff ?? 0) - 1) || undefined,
       defDebuff: Math.max(0, (unit.defDebuff ?? 0) - 1) || undefined,
     }
-    // 戰魂光環：武將精神力回復 +2/回合（未達 Lv.8 解鎖門檻則不生效）
+    // 戰魂光環：武將精神力回復 +2/回合（未達 Lv.15 解鎖門檻則不生效）
     if (
       next.general &&
       (next.general.skills ?? []).some(
