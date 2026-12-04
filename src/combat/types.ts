@@ -22,6 +22,8 @@ export interface SkillRef {
   /** 2009 技能效果代號。 */
   effect?: string
   desc?: string
+  /** 主將等級解鎖門檻（缺省即按 `skillUnlock.ts` 查表）。 */
+  unlockLevel?: number
 }
 
 /** WP-20c：2009 武將檔（六維＋品階＋系別＋精神力）。 */

@@ -1,6 +1,7 @@
 import type { GeneralConfig, GeneralRecord, GeneralStats, RosterState, SkillDef } from "./types.ts"
 import { ensureLoot, emptyGearRow, gearBonusOf } from "../engine/lootTable.ts"
 import { commandCapByUnit, general2009Of, stats2009, totalCommandCap } from "../config/generals2009.ts"
+import { getSkillUnlockLevel } from "../config/skillUnlock.ts"
 import { makeGeneral75, tavern75PoolIds } from "./tavern75.ts"
 import { ensureInventory } from "./treasury.ts"
 
@@ -312,6 +313,8 @@ export function battleGeneral(
     cooldown: skill.cooldown ?? 1,
     power: skill.effect ? 1 : 1,
     desc: skill.desc,
+    // 技能解鎖階梯：全部技能保留在陣列（戰鬥列要顯示鎖定格），只附門檻唔預先剔除。
+    unlockLevel: getSkillUnlockLevel(skill.id),
   }))
   return {
     id: record.id,
@@ -359,6 +362,8 @@ export interface BattleGeneral {
     cooldown: number
     power: number
     desc: string
+    /** 主將等級解鎖門檻。 */
+    unlockLevel: number
   }[]
 }
 

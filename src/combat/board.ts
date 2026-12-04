@@ -5,6 +5,7 @@ import { boardDamage } from "./damage.ts"
 import { canonicalUnitId, counterMultiplier } from "./counter.ts"
 import { cellKey, inBounds } from "./grid.ts"
 import { modifierOf, terrainAt, terrainBlocks, terrainBoostsRanged, type StageModifier } from "../config/stageModifiers.ts"
+import { isUnitSkillUnlocked } from "../config/skillUnlock.ts"
 import type { General, Side, SkillRef, Squad, UnitType } from "./types.ts"
 
 /** B2 手動棋盤戰棋（12×8）。規則真源：data/boardMove.json。 */
@@ -50,7 +51,7 @@ export interface BoardUnit {
   rage?: number
 }
 
-export type BoardReason = "not-your-turn" | "out-of-range" | "blocked" | "no-skill" | "cooling" | "no-mp" | "no-rage"
+export type BoardReason = "not-your-turn" | "out-of-range" | "blocked" | "no-skill" | "cooling" | "no-mp" | "no-rage" | "skill-locked"
 
 export type Command =
   | { type: "move"; unitId: string; to: { x: number; y: number } }
@@ -250,7 +251,9 @@ function applyPassives(units: BoardUnit[]): BoardUnit[] {
   for (const owner of owners) {
     const general = owner.general
     if (!general) continue
-    const has = (effect: string) => (general.skills ?? []).some((skill) => skill.effect === effect)
+    // 被動光環同樣受解鎖門檻管：未達 Lv.8 的戰魂／謀略不得生效。
+    const has = (effect: string) =>
+      (general.skills ?? []).some((skill) => skill.effect === effect && isUnitSkillUnlocked(general.level, skill.id))
     if (has("zhanhun")) {
       for (const unit of units) {
         if (unit.side !== owner.side) continue
@@ -505,8 +508,13 @@ function advance(state: BoardState): BoardState {
       defBuff: Math.max(0, (unit.defBuff ?? 0) - 1) || undefined,
       defDebuff: Math.max(0, (unit.defDebuff ?? 0) - 1) || undefined,
     }
-    // 戰魂光環：武將精神力回復 +2/回合
-    if (next.general && (next.general.skills ?? []).some((skill) => skill.effect === "zhanhun")) {
+    // 戰魂光環：武將精神力回復 +2/回合（未達 Lv.8 解鎖門檻則不生效）
+    if (
+      next.general &&
+      (next.general.skills ?? []).some(
+        (skill) => skill.effect === "zhanhun" && isUnitSkillUnlocked(next.general?.level, skill.id),
+      )
+    ) {
       const max = next.general.spiritMax ?? 120
       next.general = { ...next.general, spirit: Math.min(max, (next.general.spirit ?? max) + 2) }
     }
@@ -695,6 +703,11 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
   if (command.type === "skill") {
     const skill = moving.skills.find((item) => item.id === command.skillId && (item.kind ?? "active") === "active")
     if (!skill) return { state, ok: false, reason: "no-skill" }
+    // 解鎖守衛（最優先）：未達主將等級門檻的招式一律不可施放，
+    // 普通施放／熱鍵／滿怒 `asUltimate` 同一條路，不扣精神、不扣怒氣、不入冷卻、不佔行動。
+    if (!isUnitSkillUnlocked(moving.general?.level, skill.id)) {
+      return { state, ok: false, reason: "skill-locked" }
+    }
     // 怒氣技：滿怒才可施放既有技能，不耗精神、可無視冷卻；託管不會帶 asUltimate。
     const ultimate = command.asUltimate === true
     if (ultimate && (moving.rage ?? 0) < RAGE_MAX) return { state, ok: false, reason: "no-rage" }
@@ -902,12 +915,13 @@ export function autoCommands(state: BoardState): Command[] {
       working = applyCommand(working, c).state
       continue
     }
-    // WP-20c：託管只揀主動技能，且精神足夠（被動冇 mp 亦唔可施放）。
+    // WP-20c：託管只揀主動技能，且精神足夠（被動冇 mp 亦唔可施放）；未解鎖技能一律唔揀。
     const usable = unit.skills.filter(
       (skill) =>
         (skill.kind ?? "active") === "active" &&
         (unit.cd[skill.id] ?? 0) === 0 &&
-        (skill.mp ?? 0) <= (unit.general?.spirit ?? 0),
+        (skill.mp ?? 0) <= (unit.general?.spirit ?? 0) &&
+        isUnitSkillUnlocked(unit.general?.level, skill.id),
     )
     if (usable.length > 0) {
       const skill = usable[0]

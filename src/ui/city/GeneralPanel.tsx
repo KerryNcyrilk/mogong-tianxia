@@ -5,6 +5,7 @@ import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, formationSummary, statsOf, troopRows } from "../../general/engine.ts"
 import { STAT_LABEL, commandCapByUnit, skillsFor, stats2009, totalCommandCap } from "../../config/generals2009.ts"
+import { getSkillUnlockLevel, isUnitSkillUnlocked } from "../../config/skillUnlock.ts"
 import { aggregateTech } from "../../config/techTree.ts"
 import { frameOf } from "../../art/items.ts"
 import { GEAR_SLOTS, SLOT_LABEL, TIER_LABEL, gearOf, salvageOf, type GearSlot } from "../../config/equipment30.ts"
@@ -143,7 +144,23 @@ export function GeneralPanel({
                   })()}
                 </p>
                 <p data-ui-id="general_skills2009" style={{ margin: "4px 0", color: STYLE.textMuted }}>
-                  技能：{skillsFor(active).map((skill) => `${skill.name}${skill.mp > 0 ? `(${skill.mp})` : "·被動"}`).join("　")}
+                  技能：
+                  {skillsFor(active).map((skill) => {
+                    const unlockLv = skill.unlockLevel ?? getSkillUnlockLevel(skill.id)
+                    const unlocked = isUnitSkillUnlocked(active.level, skill.id)
+                    return (
+                      <span
+                        key={skill.id}
+                        data-skill-locked={unlocked ? "false" : "true"}
+                        data-unlock-level={unlockLv}
+                        style={{ marginRight: 8 }}
+                      >
+                        {unlocked ? "" : `🔒Lv.${unlockLv} `}
+                        {skill.name}
+                        {skill.mp > 0 ? `(${skill.mp})` : "·被動"}
+                      </span>
+                    )
+                  })}
                 </p>
                 <p style={{ margin: "4px 0", color: STYLE.textMuted }}>技能</p>
                 {active.skills.map((skillId) => {

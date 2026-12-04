@@ -1,5 +1,6 @@
 import type { BoardUnit } from "./board.ts"
 import type { SkillRef } from "./types.ts"
+import { isUnitSkillUnlocked } from "../config/skillUnlock.ts"
 
 /**
  * 手動怒氣技對應表。只從這支部隊身上已有的主動技裡挑，不發明招式。
@@ -14,7 +15,10 @@ import type { SkillRef } from "./types.ts"
 const EFFECT_ORDER = ["huogong", "xianzhen", "shashen", "jianai", "fenxun", "lianhuan", "yibing", "tiebi"] as const
 
 export function ultimateSkill(unit: BoardUnit): SkillRef | null {
-  const active = unit.skills.filter((skill) => (skill.kind ?? "active") === "active")
+  // 只從「主將等級已解鎖」的主動技裡挑：Lv.1 猛將唔會揀到 Lv.6 的陷陣衝鋒，滿怒卻放不出。
+  const active = unit.skills.filter(
+    (skill) => (skill.kind ?? "active") === "active" && isUnitSkillUnlocked(unit.general?.level, skill.id),
+  )
   for (const effect of EFFECT_ORDER) {
     const found = active.find((skill) => skill.effect === effect)
     if (found) return found

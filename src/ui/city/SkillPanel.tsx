@@ -5,6 +5,7 @@ import { Portrait } from "./Portrait.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { general75Of, TIER75_META, type Tier75 } from "../../config/generals75.ts"
 import { SKILL_EFFECT_TEXT, skillsFor, stats2009 } from "../../config/generals2009.ts"
+import { getSkillUnlockLevel, isUnitSkillUnlocked } from "../../config/skillUnlock.ts"
 
 const box = {
   background: STYLE.panel,
@@ -40,6 +41,8 @@ export function SkillPanel({
   const fallback = roster.generals[0]?.id ?? null
   const [picked, setPicked] = useState<string | null>(generalId ?? fallback)
   const row = roster.generals.find((item) => item.id === picked) ?? roster.generals[0] ?? null
+  const skills = row ? skillsFor(row) : []
+  const unlockedCount = row ? skills.filter((skill) => isUnitSkillUnlocked(row.level, skill.id)).length : 0
 
   return (
     <div
@@ -107,34 +110,55 @@ export function SkillPanel({
             </div>
           </div>
 
+          <div
+            data-ui-id="skill_unlock_progress"
+            style={{ margin: "0 0 8px", fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.textMuted }}
+          >
+            已解鎖 <span style={{ color: STYLE.complete }}>{unlockedCount}</span>／{skills.length} 招 · 主將升級自動解鎖後續技能
+          </div>
+
           <div data-ui-id="skill_list" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {skillsFor(row).map((skill, index) => {
+            {skills.map((skill, index) => {
               const exclusive = index === 0 && row.tier75 === "darkgold"
+              const unlockLv = skill.unlockLevel ?? getSkillUnlockLevel(skill.id)
+              const unlocked = isUnitSkillUnlocked(row.level, skill.id)
               return (
                 <div
                   key={`${skill.id}_${index}`}
                   data-ui-id={`skill_row_${skill.id}`}
+                  data-skill-unlocked={unlocked ? "true" : "false"}
+                  data-unlock-level={unlockLv}
+                  title={unlocked ? undefined : `需主將 Lv.${unlockLv} 解鎖（當前 Lv.${row.level}）`}
                   style={{
                     padding: "7px 9px",
-                    background: STYLE.panelRaise,
-                    boxShadow: `inset 0 0 0 1px ${exclusive ? STYLE.gold : STYLE.border}`,
+                    background: unlocked ? STYLE.panelRaise : STYLE.panel,
+                    boxShadow: `inset 0 0 0 1px ${exclusive && unlocked ? STYLE.gold : STYLE.border}`,
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                    <span style={{ fontSize: 13, color: exclusive ? STYLE.gold : STYLE.text }}>{skill.name}</span>
-                    <span style={{ fontSize: 10, color: skill.kind === "active" ? STYLE.cinnabar : STYLE.textMuted }}>
+                    <span style={{ fontSize: 13, color: unlocked ? (exclusive ? STYLE.gold : STYLE.text) : STYLE.textMuted }}>
+                      {skill.name}
+                    </span>
+                    <span style={{ fontSize: 10, color: unlocked && skill.kind === "active" ? STYLE.cinnabar : STYLE.textMuted }}>
                       {skill.kind === "active" ? "主動" : "被動"}
                     </span>
-                    {exclusive ? <span style={{ fontSize: 10, color: STYLE.gold }}>專屬特技</span> : null}
+                    {exclusive ? <span style={{ fontSize: 10, color: unlocked ? STYLE.gold : STYLE.textMuted }}>專屬特技</span> : null}
+                    {unlocked ? (
+                      <span style={{ fontSize: 10, color: STYLE.complete }}>已解鎖</span>
+                    ) : (
+                      <span style={{ fontSize: 10, color: STYLE.textMuted }}>🔒 未解鎖 · 需主將 Lv.{unlockLv}</span>
+                    )}
                     {skill.kind === "active" ? (
                       <span style={{ marginLeft: "auto", fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.textMuted }}>
                         耗神 {skill.mp}{skill.cooldown ? ` · 冷卻 ${skill.cooldown} 回合` : ""}{skill.range ? ` · 射程 ${skill.range}` : ""}
                       </span>
                     ) : null}
                   </div>
-                  <div style={{ marginTop: 3, fontSize: 11, color: STYLE.text, lineHeight: 1.55 }}>{skill.desc}</div>
+                  <div style={{ marginTop: 3, fontSize: 11, color: unlocked ? STYLE.text : STYLE.textMuted, lineHeight: 1.55 }}>
+                    {skill.desc}
+                  </div>
                   {skill.effect ? (
-                    <div style={{ marginTop: 2, fontSize: 11, color: STYLE.complete, lineHeight: 1.5 }}>
+                    <div style={{ marginTop: 2, fontSize: 11, color: unlocked ? STYLE.complete : STYLE.textMuted, lineHeight: 1.5 }}>
                       實戰效果：{SKILL_EFFECT_TEXT[skill.effect] ?? skill.effect}
                       {skill.power ? `（倍率 ${skill.power}）` : ""}
                     </div>
