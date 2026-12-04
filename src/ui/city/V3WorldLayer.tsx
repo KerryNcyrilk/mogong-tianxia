@@ -7,7 +7,11 @@ import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibra
 import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
 import type { InternalState } from "../../internal/types.ts"
 import { facilityLevel } from "../../config/facilities.ts"
+import { facilityUnlockInfo, type ProgressionInput } from "../../config/progression.ts"
 import { zoneDisplayName } from "./zoneName.ts"
+
+/** 階段中文序數（鎖定名牌用）。 */
+const STAGE_CN: Record<number, string> = { 1: "一", 2: "二", 3: "三", 4: "四" }
 
 /** v3 世界層：底圖鋪滿 frame，名牌常駐，hover 以同圖裁切提亮做光暈，不再畫方框。 */
 interface Props {
@@ -17,6 +21,10 @@ interface Props {
   scale?: number
   /** 證據截圖用：強制亮起某個 zone，例如 ?focus=gov。 */
   focusId?: string | null
+  /** 四階段解鎖判定；未傳即全部視為已解鎖（舊呼叫端相容）。 */
+  progression?: ProgressionInput
+  /** 點未解鎖建築時的額外提示（由主城補 toast）。 */
+  onLockedNotice?: (text: string) => void
 }
 
 const CHIP = {
@@ -32,7 +40,7 @@ const CHIP = {
   pointerEvents: "none" as const,
 }
 
-export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = null }: Props) {
+export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = null, progression, onLockedNotice }: Props) {
   const [hoverId, setHoverId] = useState<string | null>(null)
   // 校準器（含 localStorage 覆寫）即時接管多邊形與名牌偏移，主城點擊／hover／提亮都跟住走。
   const cal = useSyncExternalStore(subscribeCalibrator, readCalibrator, readCalibrator)
@@ -41,6 +49,13 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
   const activeId = hoverId ?? focusId
   const hovered: V3Zone | null = zones.find((zone) => zone.id === activeId) ?? null
   const chipFont = Math.round(11 * scale)
+
+  /** 四階段鎖定資訊；`gate_n` 作為出征入口永遠保持正常外觀（只鎖城牆強化升級）。 */
+  function lockOf(id: string) {
+    if (!progression || id === "gate_n") return null
+    const info = facilityUnlockInfo(id, progression)
+    return info.unlocked ? null : info
+  }
 
   return (
     <div
@@ -61,8 +76,9 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
         draggable={false}
         style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none" }}
       />
-      {zones.map((zone) =>
-        zone.sprite ? (
+      {zones.map((zone) => {
+        const locked = lockOf(zone.id)
+        return zone.sprite ? (
           <img
             key={`sprite_${zone.id}`}
             data-sprite-id={zone.id}
@@ -75,11 +91,11 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
               top: `${(zone.sprite.y / art.h) * 100}%`,
               width: `${(zone.sprite.w / art.w) * 100}%`,
               pointerEvents: "none",
-              filter: `drop-shadow(0 3px 4px ${STYLE.border})`,
+              filter: locked ? "grayscale(0.85) brightness(0.65)" : `drop-shadow(0 3px 4px ${STYLE.border})`,
             }}
           />
-        ) : null,
-      )}
+        ) : null
+      })}
       <svg
         viewBox={`0 0 ${art.w} ${art.h}`}
         preserveAspectRatio="none"
@@ -112,7 +128,12 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
             style={{ pointerEvents: "all", cursor: "pointer" }}
             onPointerEnter={() => setHoverId(zone.id)}
             onPointerLeave={() => setHoverId((current) => (current === zone.id ? null : current))}
-            onClick={() => onAction(zone.action)}
+            onClick={() => {
+              const locked = lockOf(zone.id)
+              // 睇得到但鎖住：照開面板／升級彈窗預覽，同時 toast 提示解鎖條件。
+              if (locked) onLockedNotice?.(`🔒 未解鎖：${locked.reason}`)
+              onAction(zone.action)
+            }}
           />
         ))}
       </svg>
@@ -125,27 +146,32 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
           ? internal.slots.find((item) => item.kind === zone.levelKind && item.status !== "queued")
           : undefined
         const on = zone.id === activeId
+        const locked = lockOf(zone.id)
         const left = `${(bx / art.w) * 100}%`
         const top = `${(by / art.h) * 100}%`
         const pct = slot && slot.seconds > 0 ? Math.max(0, Math.min(1, 1 - slot.remaining / slot.seconds)) : 0
         return (
           <div key={`chip_${zone.id}`}>
             <div
+              data-ui-id={locked ? `zone_locked_${zone.id}` : `zone_chip_${zone.id}`}
+              title={locked ? `🔒 ${locked.reason}` : undefined}
               style={{
                 ...CHIP,
                 left,
                 top,
                 fontSize: chipFont,
-                background: on ? STYLE.gold : STYLE.border,
-                backgroundImage: on ? undefined : `url(${HUD.buildingBadge})`,
+                background: locked ? STYLE.border : on ? STYLE.gold : STYLE.border,
+                backgroundImage: on || locked ? undefined : `url(${HUD.buildingBadge})`,
                 backgroundSize: "100% 100%",
                 backgroundRepeat: "no-repeat",
-                color: on ? STYLE.border : STYLE.text,
-                border: `1px solid ${on ? STYLE.text : STYLE.gold}`,
-                boxShadow: on ? `0 0 ${Math.round(10 * scale)}px ${STYLE.gold}` : "none",
+                color: locked ? STYLE.textMuted : on ? STYLE.border : STYLE.text,
+                border: `1px solid ${locked ? STYLE.queued : on ? STYLE.text : STYLE.gold}`,
+                boxShadow: on && !locked ? `0 0 ${Math.round(10 * scale)}px ${STYLE.gold}` : "none",
               }}
             >
-              {level !== undefined ? `${zoneDisplayName(zone.label)} Lv.${level}` : zoneDisplayName(zone.label)}
+              {locked
+                ? `🔒 ${zoneDisplayName(zone.label)} · 階段${STAGE_CN[locked.stage] ?? locked.stage}`
+                : level !== undefined ? `${zoneDisplayName(zone.label)} Lv.${level}` : zoneDisplayName(zone.label)}
             </div>
             {slot && slot.status === "building" && slot.remaining > 0 ? (
               <div

@@ -24,6 +24,9 @@ export function CornerButtons({
   onSfxVolume,
   checkinReady,
   onCheckin,
+  stageTitle,
+  testUnlockAll = false,
+  onToggleTestUnlock,
 }: {
   scale: number
   outside: boolean
@@ -37,8 +40,13 @@ export function CornerButtons({
   onBgmVolume: (value: number) => void
   onSfxVolume: (value: number) => void
   /** WP-35A-2-E：今日可否簽到（本地日期，未領即亮）。 */
-  checkinReady: boolean
-  onCheckin: () => void
+  checkinReady?: boolean
+  onCheckin?: () => void
+  /** 四階段：目前在階段徽章顯示的文字（如「階段一・立基」或「🔓 測試全開」）。 */
+  stageTitle?: string
+  /** 測試一鍵全開狀態（預設關）。 */
+  testUnlockAll?: boolean
+  onToggleTestUnlock?: () => void
 }) {
   const size = Math.round(40 * scale)
   const [open, setOpen] = useState(false)
@@ -64,14 +72,73 @@ export function CornerButtons({
   const row = { display: "flex", alignItems: "center", gap: Math.round(6 * scale), marginTop: Math.round(6 * scale) }
 
   return (
-    <div style={{ position: "absolute", right: Math.round(10 * scale), top: Math.round(8 * scale), display: "flex", flexDirection: "column", gap: Math.round(4 * scale) }}>
+    <div style={{ position: "absolute", right: Math.round(10 * scale), top: Math.round(8 * scale), display: "flex", flexDirection: "column", alignItems: "flex-end", gap: Math.round(4 * scale) }}>
+      {stageTitle ? (
+        <div
+          data-ui-id="progression_stage_badge"
+          title="四階段成長進度（官府＋烽火／主線里程碑）"
+          style={{
+            background: STYLE.panel,
+            color: testUnlockAll ? STYLE.gold : STYLE.text,
+            border: `1px solid ${testUnlockAll ? STYLE.gold : STYLE.border}`,
+            padding: `${Math.round(2 * scale)}px ${Math.round(8 * scale)}px`,
+            fontFamily: STYLE.fontValue,
+            fontSize: Math.round(11 * scale),
+            lineHeight: 1.3,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {stageTitle}
+        </div>
+      ) : null}
+      {onToggleTestUnlock ? (
+        <button
+          type="button"
+          data-ui-id="test_unlock_all_toggle"
+          aria-pressed={testUnlockAll}
+          aria-label={testUnlockAll ? "關閉測試全開" : "開啟測試全開"}
+          title={testUnlockAll ? "測試全開：開（七兵種／全設施／4 武將位）· 點此關閉" : "測試全開：關 · 點此一鍵全開（驗收用）"}
+          onClick={onToggleTestUnlock}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: Math.round(4 * scale),
+            background: testUnlockAll ? STYLE.gold : STYLE.panel,
+            color: testUnlockAll ? STYLE.border : STYLE.textMuted,
+            border: `1px solid ${testUnlockAll ? STYLE.gold : STYLE.border}`,
+            padding: `${Math.round(2 * scale)}px ${Math.round(6 * scale)}px`,
+            fontFamily: STYLE.fontValue,
+            fontSize: Math.round(11 * scale),
+            lineHeight: 1.3,
+            cursor: "pointer" as const,
+            whiteSpace: "nowrap",
+          }}
+        >
+          <span
+            style={{
+              display: "inline-grid",
+              placeItems: "center",
+              width: Math.round(16 * scale),
+              height: Math.round(16 * scale),
+              background: testUnlockAll ? STYLE.border : STYLE.panelRaise,
+              color: testUnlockAll ? STYLE.gold : STYLE.textMuted,
+              border: `1px solid ${testUnlockAll ? STYLE.gold : STYLE.border}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: Math.round(11 * scale),
+            }}
+          >
+            {testUnlockAll ? "解" : "鎖"}
+          </span>
+          {testUnlockAll ? "測試全開：開" : "測試全開：關"}
+        </button>
+      ) : null}
       <button
         type="button"
         data-ui-id="ring_checkin"
         aria-label={checkinReady ? "今日可簽到" : "今日已簽到"}
         title={checkinReady ? "每日簽到：點此領今日補給" : "今日已簽到，明日再來"}
         onClick={onCheckin}
-        style={style(checkinReady)}
+        style={style(Boolean(checkinReady))}
       >
         <span style={{ fontFamily: STYLE.fontTitle, fontSize: Math.round(15 * scale), color: checkinReady ? STYLE.border : STYLE.textMuted, pointerEvents: "none" }}>
           簽

@@ -12,6 +12,7 @@ import {
   techUnlockedAt,
   type TechGroup,
 } from "../../config/techTree.ts"
+import { LockBar } from "./LockBar.tsx"
 
 const box: CSSProperties = {
   background: STYLE.panel,
@@ -44,6 +45,10 @@ export interface TechPanelProps {
   academyCap?: number
   /** WP-36B：頂欄「升級書院」——關閉本面板並開 stable 的升級彈窗。 */
   onUpgradeAcademy?: () => void
+  /** 四階段：書院未解鎖時只可預覽，不可研習。 */
+  locked?: boolean
+  /** 鎖定原因（四階段條件文案）。 */
+  lockReason?: string
 }
 
 const GROUPS: TechGroup[] = ["domestic", "military", "defence"]
@@ -60,6 +65,8 @@ export function TechPanel({
   academyLevel = 1,
   academyCap = 15,
   onUpgradeAcademy,
+  locked = false,
+  lockReason,
 }: TechPanelProps) {
   const progress = techProgress(tech)
   const level = Math.max(1, Math.floor(academyLevel || 1))
@@ -70,7 +77,8 @@ export function TechPanel({
         type="button"
         data-ui-id="tech_upgrade_academy"
         style={{ ...panelBtn, color: STYLE.gold, borderColor: STYLE.gold }}
-        disabled={level >= academyCap}
+        disabled={locked || level >= academyCap}
+        title={locked ? `🔒 ${lockReason ?? "書院未解鎖"}` : undefined}
         onClick={() => {
           if (onUpgradeAcademy) onUpgradeAcademy()
         }}
@@ -92,6 +100,7 @@ export function TechPanel({
         note={`已研 ${progress.learned} / ${progress.total} · 書院等級決定高階墨經解鎖`}
         actions={actions}
       />
+      {locked ? <LockBar reason={lockReason} hint="書院尚在封存，墨經仍可預覽，未解鎖前不可研習。" /> : null}
       <div data-ui-id="tech_cost_line" style={{ fontFamily: STYLE.fontValue, color: STYLE.textMuted, fontSize: 11, marginBottom: 8 }}>
         刀幣 {coin} · 木 {wood} · 石 {stone} · 鐵 {iron}
       </div>
@@ -107,7 +116,7 @@ export function TechPanel({
             const unlocked = techUnlockedAt(def, level)
             const cost = techCost(def, techLv)
             const affordable = coin >= cost.coin && wood >= cost.wood && stone >= cost.stone && iron >= cost.iron
-            const ok = unlocked && !capped && affordable
+            const ok = !locked && unlocked && !capped && affordable
             const parts = [`刀 ${cost.coin}`]
             if (cost.wood) parts.push(`木 ${cost.wood}`)
             if (cost.stone) parts.push(`石 ${cost.stone}`)
@@ -141,11 +150,11 @@ export function TechPanel({
                 <button
                   type="button"
                   data-ui-id={`tech_study_${def.id}`}
-                  data-locked={unlocked ? undefined : "1"}
+                  data-locked={!locked && unlocked ? undefined : "1"}
                   style={{ ...btn, borderColor: ok ? STYLE.gold : STYLE.textMuted, color: ok ? STYLE.gold : STYLE.textMuted, cursor: ok ? "pointer" : "default" }}
-                  onClick={() => { if (ok) onStudy(def.id) }}
+                  onClick={() => { if (ok && !locked) onStudy(def.id) }}
                 >
-                  {unlocked ? (capped ? "滿級" : "研習") : `需 Lv.${need}`}
+                  {locked ? "🔒 未解鎖" : unlocked ? (capped ? "滿級" : "研習") : `需 Lv.${need}`}
                 </button>
               </div>
             )

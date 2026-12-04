@@ -43,12 +43,25 @@ describe("① 出征黑幕：父層心跳唔再重開計時器", () => {
   })
 })
 
-describe("② 徵兵：七兵種只要有資源即可徵", () => {
-  test("解鎖表全部 barrack 1，開局無建築鎖", () => {
-    for (const unit of ["blade", "halberd", "bow", "shield", "cavalry", "scholar", "beast"]) {
-      expect(UNIT_UNLOCK[unit]).toEqual({ barrack: 1 })
-      expect(unitUnlockState(unit, { barrack: 1, stable: 1, academy: 1, workshop: 1 }).unlocked).toBe(true)
-    }
+describe("② 徵兵：四階段兵種解鎖（舊「全開」規格已被取代）", () => {
+  test("解鎖表對齊四階段：刀兵 1／弓盾 3／戟騎 5／學獸 7", () => {
+    expect(UNIT_UNLOCK.blade).toEqual({ stage: 1, gov: 1 })
+    expect(UNIT_UNLOCK.bow).toEqual({ stage: 2, gov: 3 })
+    expect(UNIT_UNLOCK.shield).toEqual({ stage: 2, gov: 3 })
+    expect(UNIT_UNLOCK.halberd).toEqual({ stage: 3, gov: 5 })
+    expect(UNIT_UNLOCK.cavalry).toEqual({ stage: 3, gov: 5 })
+    expect(UNIT_UNLOCK.scholar).toEqual({ stage: 4, gov: 7 })
+    expect(UNIT_UNLOCK.beast).toEqual({ stage: 4, gov: 7 })
+  })
+
+  test("只傳建築等級：官府達標即開，唔達標即鎖", () => {
+    expect(unitUnlockState("blade", { gov: 1 }).unlocked).toBe(true)
+    expect(unitUnlockState("bow", { gov: 1 }).unlocked).toBe(false)
+    expect(unitUnlockState("bow", { gov: 3 }).unlocked).toBe(true)
+    expect(unitUnlockState("cavalry", { gov: 3 }).unlocked).toBe(false)
+    expect(unitUnlockState("cavalry", { gov: 5 }).unlocked).toBe(true)
+    expect(unitUnlockState("beast", { gov: 5 }).unlocked).toBe(false)
+    expect(unitUnlockState("beast", { gov: 7 }).unlocked).toBe(true)
   })
 
   test("徵兵面板文案明示全開，且每行仍各自落單", () => {

@@ -83,37 +83,47 @@ describe("WP-37B-2 四將聲望門檻 200／800／2000", () => {
   })
 })
 
-describe("WP-37B-3 七兵種解鎖（2026-12-02 改為全開）", () => {
-  it("規格：七兵種全部只需徵兵營 Lv.1，不再有建築鎖", () => {
-    const units = ["blade", "halberd", "bow", "shield", "cavalry", "scholar", "beast"]
-    for (const unit of units) expect(UNIT_UNLOCK[unit]).toEqual({ barrack: 1 })
+describe("WP-37B-3 七兵種四階段解鎖", () => {
+  it("規格：四階段解鎖表（刀 Lv.1／弓盾 Lv.3／戟騎 Lv.5／學獸 Lv.7）", () => {
+    expect(UNIT_UNLOCK.blade).toEqual({ stage: 1, gov: 1 })
+    expect(UNIT_UNLOCK.bow).toEqual({ stage: 2, gov: 3 })
+    expect(UNIT_UNLOCK.shield).toEqual({ stage: 2, gov: 3 })
+    expect(UNIT_UNLOCK.halberd).toEqual({ stage: 3, gov: 5 })
+    expect(UNIT_UNLOCK.cavalry).toEqual({ stage: 3, gov: 5 })
+    expect(UNIT_UNLOCK.scholar).toEqual({ stage: 4, gov: 7 })
+    expect(UNIT_UNLOCK.beast).toEqual({ stage: 4, gov: 7 })
   })
 
-  it("開局（各建築 Lv.1）七兵種全部可徵", () => {
-    const base = { barrack: 1, stable: 1, academy: 1, workshop: 1 }
+  it("開局（官府 Lv.1）僅刀兵解鎖，其餘六兵種鎖住並附解鎖條件；官府 Lv.7 全開", () => {
+    const lv1 = { gov: 1, barrack: 1, stable: 1, academy: 1, workshop: 1 }
+    expect(unitUnlockState("blade", lv1).unlocked).toBe(true)
+    for (const unit of ["bow", "shield", "halberd", "cavalry", "scholar", "beast"]) {
+      const state = unitUnlockState(unit, lv1)
+      expect(state.unlocked).toBe(false)
+      expect(state.text.length).toBeGreaterThan(0)
+    }
+    const lv7 = { gov: 7, barrack: 1, stable: 1, academy: 1, workshop: 1 }
     for (const unit of ["blade", "halberd", "bow", "shield", "cavalry", "scholar", "beast"]) {
-      const state = unitUnlockState(unit, base)
-      expect(state.unlocked).toBe(true)
-      expect(state.text).toBe("")
-      expect(state.needs).toEqual([])
+      expect(unitUnlockState(unit, lv7).unlocked).toBe(true)
     }
   })
 
-  it("徵兵面板仍讀解鎖狀態（保留鎖頭路徑，但實測永不觸發）", () => {
+  it("徵兵面板讀解鎖狀態並顯示鎖頭與四階段提示", () => {
     expect(recruit).toContain("unitUnlockState")
     expect(recruit).toContain("recruit-unlock-")
-    expect(recruit).toContain("鎖：")
+    expect(recruit).toContain("🔒")
     expect(cityScreen).toContain("levels={internal.levels}")
   })
 })
 
 describe("WP-37B-4 雙開局預設", () => {
-  it("正式白手起家：3,000／2,000／2,000／1,500／1,000，只帶 120 刀兵", () => {
-    expect(FORMAL_START.resources.coin).toBe(3000)
-    expect(FORMAL_START.resources.food).toBe(2000)
-    expect(FORMAL_START.resources.wood).toBe(2000)
-    expect(FORMAL_START.resources.stone).toBe(1500)
-    expect(FORMAL_START.resources.iron).toBe(1000)
+  it("正式白手起家：精簡資源（糧木 1,200／石 900／鐵 600／刀幣 2,500／人口 150），只帶 120 刀兵", () => {
+    expect(FORMAL_START.resources.coin).toBe(2500)
+    expect(FORMAL_START.resources.food).toBe(1200)
+    expect(FORMAL_START.resources.wood).toBe(1200)
+    expect(FORMAL_START.resources.stone).toBe(900)
+    expect(FORMAL_START.resources.iron).toBe(600)
+    expect(FORMAL_START.resources.pop).toBe(150)
     expect(FORMAL_START.troops).toEqual({ blade: 120 })
   })
 
@@ -124,8 +134,8 @@ describe("WP-37B-4 雙開局預設", () => {
     expect(boot.roster.troops.blade).toBe(120)
     expect(boot.roster.troops.cavalry).toBe(0)
     expect(boot.roster.troops.beast).toBe(0)
-    expect(boot.internal.resources.coin).toBe(3000)
-    expect(boot.internal.resources.stone).toBe(1500)
+    expect(boot.internal.resources.coin).toBe(2500)
+    expect(boot.internal.resources.stone).toBe(900)
     // 武將保留墨翟一人 Lv.1
     expect(boot.roster.generals).toHaveLength(1)
     expect(boot.roster.generals[0]!.level).toBe(1)

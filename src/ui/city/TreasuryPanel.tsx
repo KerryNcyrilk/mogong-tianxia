@@ -11,6 +11,7 @@ import {
   consumablesOf,
   type ConsumableCategory,
 } from "../../config/itemsConsumable.ts"
+import { LockBar } from "./LockBar.tsx"
 
 const frame: CSSProperties = {
   background: STYLE.panel,
@@ -61,6 +62,8 @@ export function TreasuryPanel({
   onGo,
   jade = 0,
   onBuyTreasure,
+  locked = false,
+  lockReason,
 }: {
   roster: RosterState
   onUse: (id: string, count: number) => void
@@ -70,6 +73,10 @@ export function TreasuryPanel({
   jade?: number
   /** WP-39C ④：兌換某款珍寶（結算交回主城）。 */
   onBuyTreasure?: (id: string) => void
+  /** 四階段：高階寶庫·珍寶兌換未解鎖（只鎖兌換頁，消耗品照用）。 */
+  locked?: boolean
+  /** 鎖定原因（四階段條件文案）。 */
+  lockReason?: string
 }) {
   const [tab, setTab] = useState<TreasuryTab>("all")
   const [picked, setPicked] = useState<string>(CONSUMABLES[0]?.id ?? "")
@@ -111,18 +118,20 @@ export function TreasuryPanel({
 
       {tab === "treasure" ? (
         <div data-ui-id="treasury_treasure" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {locked ? <LockBar reason={lockReason} hint="高階寶庫尚未開啟，珍寶清單仍可預覽，未解鎖前不可兌換。" /> : null}
           <p style={{ width: "100%", margin: "0 0 4px", fontSize: 12, color: STYLE.textMuted }}>
             以玉石兌換：急築令、回神丹、工坊祝福符（現有 {Math.floor(jade)} 玉）。
           </p>
           {TREASURE_GOODS.map((good) => {
-            const can = jade >= good.jade
+            const can = !locked && jade >= good.jade
             return (
               <div
                 key={good.id}
                 data-ui-id={`treasure_good_${good.id}`}
-                style={{ ...cell, width: 196, cursor: "default", gap: 6 }}
+                data-locked={locked ? "true" : undefined}
+                style={{ ...cell, width: 196, cursor: "default", gap: 6, background: locked ? STYLE.border : STYLE.panelRaise }}
               >
-                <span style={{ fontSize: 13, color: STYLE.gold }}>{good.name}</span>
+                <span style={{ fontSize: 13, color: locked ? STYLE.textMuted : STYLE.gold }}>{good.name}</span>
                 <span style={{ fontFamily: STYLE.fontValue, fontSize: 12, color: can ? STYLE.text : STYLE.textMuted }}>
                   {good.jade} 玉
                 </span>
@@ -134,7 +143,7 @@ export function TreasuryPanel({
                   onClick={() => onBuyTreasure?.(good.id)}
                   style={{ ...tabBase, minWidth: 76, color: can ? STYLE.text : STYLE.textMuted, cursor: can ? "pointer" : "default" }}
                 >
-                  兌換
+                  {locked ? "🔒 未解鎖" : "兌換"}
                 </button>
               </div>
             )

@@ -9,6 +9,7 @@ import { popCapBonus, popSpeedReduction } from "../../config/troopCaps.ts"
 import { recruitSeconds } from "../../config/economy.ts"
 import { troopCapsOf } from "../../config/troopCaps.ts"
 import { unitUnlockState } from "../../config/unitUnlock.ts"
+import { currentStageLabel, currentStageOf, isTestUnlockAll, type ProgressionInput } from "../../config/progression.ts"
 import type { RosterState } from "../../general/types.ts"
 import type { InternalState } from "../../internal/types.ts"
 
@@ -36,6 +37,7 @@ export function RecruitPanel({
   barrackLevel,
   drillLevel,
   levels = {},
+  progression,
   notice,
   onRecruit,
   onClose,
@@ -51,6 +53,8 @@ export function RecruitPanel({
   drillLevel: number
   /** WP-37B：內政建築等級（馬廄／書院／工坊）——七兵種解鎖鏈。 */
   levels?: Readonly<Record<string, number>>
+  /** 四階段兵種解鎖；未傳時以 `levels.gov` 對照階段官府門檻（舊呼叫端相容）。 */
+  progression?: ProgressionInput
   notice: string
   onRecruit: (unit: string, amount: number) => void
   onClose: () => void
@@ -67,6 +71,12 @@ export function RecruitPanel({
   const runningByUnit = new Map(building.map((job) => [job.unit, job]))
 
   const caps = useMemo(() => troopCapsOf(GENERAL_CONFIG, barrackLevel), [barrackLevel])
+  const stageLabel = progression ? currentStageLabel(progression) : isTestUnlockAll() ? "🔓 測試全開" : `階段${"一二三四"[currentStageOf({ govLevel: levels.gov ?? 1 }) - 1]}`
+  const storeNote = progression && progression.testUnlockAll === false
+    ? `四階段兵種解鎖 · 當前${stageLabel}`
+    : isTestUnlockAll() || progression?.testUnlockAll === true
+      ? "🔓 測試全開模式 · 七兵種全開"
+      : `四階段兵種解鎖 · 當前${stageLabel}`
   const totals = useMemo(() => {
     const bag = { coin: 0, food: 0, iron: 0, pop: 0, men: 0 }
     for (const [unit, men] of Object.entries(picks)) {
@@ -102,7 +112,7 @@ export function RecruitPanel({
         dataId="recruit_header"
         title="徵兵營"
         level={barrackLevel}
-        note={<span data-ui-id="recruit_store">七兵種全開 · 各自獨立上限</span>}
+        note={<span data-ui-id="recruit_store">{storeNote}</span>}
         actions={
           <>
             <button
@@ -156,7 +166,7 @@ export function RecruitPanel({
 
 
       <p data-ui-id="recruit_limits_note" style={{ margin: "6px 0 10px", color: STYLE.textMuted, lineHeight: 1.6 }}>
-        步長 1；七兵種全開，只要資源足、未達兵種上限即可徵（各自上限：
+        步長 1；七兵種全開（按四階段解鎖），只要資源足、未達兵種上限即可徵（各自上限：
         {caps.map((row) => `${row.name} ${row.cap.toLocaleString()}`).join("　")}）
         <br />
         存糧 {Math.floor(internal.resources.food).toLocaleString()}　刀幣{" "}
@@ -169,10 +179,10 @@ export function RecruitPanel({
 
       {GENERAL_CONFIG.troops.map((troupe) => {
         const held = heldOf(picks, troupe.id)
-        const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, barrackLevel, troupe.id, held, internal.resources.pop)
+        const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, barrackLevel, troupe.id, held, internal.resources.pop, progression)
         const current = Math.floor(roster.troops[troupe.id] ?? 0)
-        // WP-37B：建築未達標 → 整行鎖，顯示鎖頭＋所需等級。
-        const unlock = unitUnlockState(troupe.id, levels)
+        // 四階段：兵種未解鎖 → 整行暗化＋🔒，slider／快捷鍵／徵兵全部停用。
+        const unlock = unitUnlockState(troupe.id, levels, progression)
         const raw = picks[troupe.id] ?? 0
         const picked = Math.min(raw, limits.max)
         const preview = recruitPreview(troupe.id, picked)
@@ -186,21 +196,24 @@ export function RecruitPanel({
         const rowLocked = Boolean(job)
         const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortCoin || shortFood || shortIron || limits.max <= 0
         const setPick = (value: number) => {
-          if (rowLocked) return
+          if (rowLocked || !unlock.unlocked) return
           const clamped = Math.max(0, Math.min(limits.max, Math.floor(value)))
           setPicks((prev) => ({ ...prev, [troupe.id]: clamped }))
         }
         const costColor = (short: boolean) => (short ? STYLE.cinnabar : STYLE.complete)
+        const dim = !unlock.unlocked
         return (
           <div
             key={troupe.id}
             data-troop-id={troupe.id}
             data-ui-id={`recruit-row-${troupe.id}`}
-            style={{ padding: "8px 0", borderBottom: `1px solid ${STYLE.border}` }}
+            data-locked={dim ? "true" : undefined}
+            title={dim ? `🔒 ${unlock.text}` : undefined}
+            style={{ padding: "8px 0", borderBottom: `1px solid ${STYLE.border}`, background: dim ? STYLE.border : "transparent" }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <img src={HUD.unit[troupe.id]} alt={troupe.name} style={{ width: 22, height: 22, objectFit: "contain" }} />
-              <span style={{ width: 44, color: STYLE.text }}>{troupe.name}</span>
+              <img src={HUD.unit[troupe.id]} alt={troupe.name} style={{ width: 22, height: 22, objectFit: "contain", filter: dim ? "grayscale(1) brightness(0.6)" : undefined }} />
+              <span style={{ width: 44, color: dim ? STYLE.textMuted : STYLE.text }}>{troupe.name}</span>
               <span data-ui-id={`recruit-have-${troupe.id}`} style={{ width: 140, fontFamily: STYLE.fontValue, color: STYLE.textMuted }}>
                 現有 {current.toLocaleString()}／{Number.isFinite(unitCap) ? unitCap.toLocaleString() : "∞"}
               </span>
@@ -208,7 +221,7 @@ export function RecruitPanel({
                 data-ui-id={`recruit-unlock-${troupe.id}`}
                 style={{ fontFamily: STYLE.fontValue, color: unlock.unlocked ? (limits.max > 0 ? STYLE.textMuted : STYLE.cinnabar) : STYLE.cinnabar, fontSize: 11 }}
               >
-                {unlock.unlocked ? `可徵 ${limits.max.toLocaleString()}` : `鎖：${unlock.text}`}
+                {unlock.unlocked ? `可徵 ${limits.max.toLocaleString()}` : `🔒 ${unlock.text}`}
               </span>
               <span style={{ marginLeft: "auto", fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.textMuted }}>
                 每 {RECRUIT_BATCH}：刀幣 {recruitPreview(troupe.id, RECRUIT_BATCH).cost.coin} 糧{" "}
@@ -259,7 +272,7 @@ export function RecruitPanel({
                 max={Math.max(1, limits.max)}
                 step={1}
                 value={picked}
-                disabled={rowLocked || limits.max <= 0}
+                disabled={rowLocked || !unlock.unlocked || limits.max <= 0}
                 onChange={(event) => setPick(Number(event.target.value))}
                 style={{ flex: 1, minWidth: 120, accentColor: STYLE.gold }}
               />
@@ -270,7 +283,7 @@ export function RecruitPanel({
                 max={limits.max}
                 step={1}
                 value={picked}
-                disabled={rowLocked}
+                disabled={rowLocked || !unlock.unlocked}
                 onChange={(event) => setPick(Number(event.target.value))}
                 style={{
                   width: 72,
@@ -294,7 +307,7 @@ export function RecruitPanel({
                   key={quick.key}
                   type="button"
                   data-ui-id={`recruit-quick-${troupe.id}-${quick.key}`}
-                  disabled={rowLocked || limits.max <= 0}
+                  disabled={rowLocked || !unlock.unlocked || limits.max <= 0}
                   onClick={() => setPick(quick.value)}
                   style={{
                     minWidth: 44,

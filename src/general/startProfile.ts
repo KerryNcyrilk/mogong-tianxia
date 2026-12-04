@@ -1,10 +1,11 @@
 /**
- * WP-37B：雙開局預設（單一真相）。
+ * 四階段成長：雙開局預設（單一真相）。
  *
- * - formal（預設新檔）：刀幣 3,000／糧 2,000／木 2,000／石 1,500／鐵 1,000，
- *   只帶 120 刀兵＋墨翟 Lv.1，全建築 Lv.1——真正白手起家。
+ * - formal（預設新檔）：刀幣 2,500／糧 1,200／木 1,200／石 900／鐵 600，人口 150，
+ *   只帶 120 刀兵＋墨翟 Lv.1，六棟第一階段建築 Lv.1——真正白手起家、唔會開局爆倉。
+ *   人口 150 對應 Lv.1 上限 330（民居 +180/級、官府 +150/級）。
  * - dev（`?dev=1` 控制台一鍵）：資源各 60,000（刀幣 30,000）、七兵種齊 3,961、
- *   核心建築跳級，方便驗收中後期。
+ *   官府 Lv.7＋核心建築跳級，方便驗收中後期與全階段功能。
  *
  * 純函數＋一個「寫檔」包裝；紅線 `data/generals.json` 零改動（開局兵力在此覆寫）。
  */
@@ -25,14 +26,15 @@ export interface StartSpec {
 }
 
 export const FORMAL_START: StartSpec = {
-  resources: { pop: 320, jade: 60, coin: 3000, food: 2000, wood: 2000, iron: 1000, stone: 1500 },
+  resources: { pop: 150, jade: 50, coin: 2500, food: 1200, wood: 1200, iron: 600, stone: 900 },
   troops: { blade: 120 },
+  buildings: { gov: 1, house: 1, farm: 1, forest: 1, barrack: 1, drill: 1 },
 }
 
 export const DEV_START: StartSpec = {
   resources: { pop: 320, jade: 6000, coin: 30000, food: 60000, wood: 60000, iron: 60000, stone: 60000 },
   troops: { blade: 1200, halberd: 800, bow: 960, shield: 640, cavalry: 320, scholar: 40, beast: 1 },
-  buildings: { barrack: 10, stable: 3, academy: 3, workshop: 6, drill: 5, market: 5, tavern: 5 },
+  buildings: { gov: 7, barrack: 10, stable: 3, academy: 3, workshop: 6, drill: 5, market: 5, tavern: 5 },
 }
 
 export function specOf(profile: StartProfile): StartSpec {

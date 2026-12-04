@@ -10,6 +10,14 @@ import { coinCapFor, taxPerBatch, wallDurability, wallReduction, type PeerageRow
 import { troopCapFor } from "../../config/troopCaps.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { nextGeneralSlotText } from "../../config/generalSlots.ts"
+import {
+  PROGRESSION_STAGES,
+  currentStageLabel,
+  currentStageOf,
+  facilityUnlockInfo,
+  unlockedGeneralSlots,
+  type ProgressionInput,
+} from "../../config/progression.ts"
 
 
 function fmt(seconds: number): string {
@@ -34,6 +42,7 @@ export function UpgradeDialog({
   building,
   internal,
   scale,
+  progression,
   onConfirm,
   onClose,
   forceReason = null,
@@ -47,6 +56,8 @@ export function UpgradeDialog({
   building: BuildingDef
   internal: InternalState
   scale: number
+  /** 四階段解鎖；未傳時退回單純官府等級判斷（舊呼叫端相容）。 */
+  progression?: ProgressionInput
   onConfirm: () => void
   onClose: () => void
   /** 開發預覽用。官方呼叫不傳，仍走資源／隊列判斷。人口滿不是官方升級曲線。 */
@@ -63,7 +74,9 @@ export function UpgradeDialog({
   const facility = FACILITIES.find((item) => item.id === building.kind || (building.kind === "gate" && item.id === "gate_n"))
   const gov = facilityLevel(internal.levels, "gov")
   const cap = facility ? capFor(facility.id, gov) : Number.POSITIVE_INFINITY
-  const capped = facility ? upgradeBlock(building.kind, internal.levels) : ""
+  const capped = facility ? upgradeBlock(facility.id, internal.levels, progression) : ""
+  const lockInfo = facility && progression ? facilityUnlockInfo(facility.id, progression) : null
+  const locked = lockInfo !== null && !lockInfo.unlocked
   const level = internal.levels[building.kind] ?? 1
   const next = level + 1
   const seconds = duration(building, next)
@@ -139,6 +152,28 @@ export function UpgradeDialog({
             關閉
           </button>
         </div>
+        {locked ? (
+          <div
+            data-ui-id="upgrade_lock_bar"
+            title={`🔒 ${lockInfo?.reason ?? ""}`}
+            style={{
+              marginTop: Math.round(8 * scale),
+              padding: `${Math.round(5 * scale)}px ${Math.round(8 * scale)}px`,
+              background: STYLE.border,
+              border: `1px solid ${STYLE.cinnabar}`,
+              boxShadow: `inset 0 0 0 1px ${STYLE.queued}`,
+              color: STYLE.cinnabar,
+              fontFamily: STYLE.fontTitle,
+              fontSize: Math.round(12 * scale),
+              lineHeight: 1.45,
+            }}
+          >
+            🔒 未解鎖：{lockInfo?.reason}
+            <span style={{ display: "block", color: STYLE.textMuted, fontFamily: STYLE.fontValue, fontSize: Math.round(10 * scale), marginTop: 2 }}>
+              仍可打開面板預覽，升級／建造要等條件達成。
+            </span>
+          </div>
+        ) : null}
         {facility?.product ? (
           <p data-ui-id="upgrade_product" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.text }}>
             {facility.label}產出：現 Lv.{level} +{productionPerHour(facility.id, level)}／時 → 下 Lv.{Math.min(next, cap)} +{productionPerHour(facility.id, Math.min(next, cap))}／時（+{productionDelta(facility.id, Math.min(next, cap))}/時）
@@ -164,6 +199,41 @@ export function UpgradeDialog({
           <p data-ui-id="upgrade_cap" style={{ margin: `${Math.round(10 * scale)}px 0 0`, fontFamily: STYLE.fontValue, fontSize: Math.round(12 * scale), color: STYLE.textMuted }}>
             {facility.popPerLevel ? `人口上限 +${facility.popPerLevel}／級　` : ""}等級上限 Lv.{cap}（官府 Lv.{gov} 支撐）
           </p>
+        ) : null}
+        {facility?.id === "gov" && progression ? (
+          (() => {
+            const stage = currentStageOf(progression)
+            const nextDef = PROGRESSION_STAGES[stage]
+            const preview = nextDef
+              ? nextDef.facilities.map((id) => FACILITIES.find((item) => item.id === id)?.label ?? id).join(" · ")
+              : ""
+            return (
+              <div
+                data-ui-id="gov_stage_panel"
+                style={{
+                  marginTop: Math.round(9 * scale),
+                  padding: `${Math.round(6 * scale)}px ${Math.round(8 * scale)}px`,
+                  background: STYLE.border,
+                  boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                  fontFamily: STYLE.fontTitle,
+                  fontSize: Math.round(11 * scale),
+                  lineHeight: 1.55,
+                }}
+              >
+                <div style={{ color: STYLE.gold }}>現在：{currentStageLabel(progression)}　（武將位 {unlockedGeneralSlots(progression)} 位）</div>
+                {nextDef ? (
+                  <>
+                    <div style={{ color: STYLE.complete }}>
+                      下一階段 {nextDef.title}：需 {nextDef.requirement}
+                    </div>
+                    <div style={{ color: STYLE.textMuted }}>解鎖預覽：{preview}</div>
+                  </>
+                ) : (
+                  <div style={{ color: STYLE.textMuted }}>已達最終階段（階段四・墨攻），全力備戰北門烽火。</div>
+                )}
+              </div>
+            )
+          })()
         ) : null}
         {facility?.id === "gov" ? (
           (() => {
@@ -203,7 +273,7 @@ export function UpgradeDialog({
                   升級後將解鎖　{unlocked.length > 0 ? unlocked.join(" · ") : "上限續升"}
                 </p>
                 <p data-ui-id="gov_general_slot" style={{ margin: `0 0 ${Math.round(9 * scale)}px`, textAlign: "center", fontSize: Math.round(11 * scale), color: STYLE.gold }}>
-                  麾下開將：{nextGeneralSlotText(prestige)}
+                  麾下開將：{progression ? `四階段 ${unlockedGeneralSlots(progression)} 位（階段一 1 → 階段四 4）` : nextGeneralSlotText(prestige)}
                 </p>
                 {capRows.map((row, rowIndex) => (
                   <div

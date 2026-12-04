@@ -10,6 +10,7 @@ import { lineupLimit } from "../../general/lineup.ts"
 import { GENERALS75, TIER75_META, TIERS75, general75Of, pool75ForTavern, stats75Of } from "../../config/generals75.ts"
 import { recruited75, recruited75Count } from "../../general/tavern75.ts"
 import { TAVERN_PITY, formatCooldown, freeRemainMs, pityRemain } from "../../general/tavernRefresh.ts"
+import { LockBar } from "./LockBar.tsx"
 
 const box: CSSProperties = {
   background: STYLE.panel,
@@ -61,6 +62,8 @@ export function TavernPanel({
   onRecruit,
   onDismiss,
   onFeast,
+  locked: lockedProp = false,
+  lockReason,
 }: {
   roster: RosterState
   config: GeneralConfig
@@ -81,13 +84,17 @@ export function TavernPanel({
   onRecruit: (id: string) => void
   onDismiss: (id: string) => void
   onFeast: (id: string) => void
+  /** 四階段：酒館未解鎖時只可預覽，不可尋訪／招募。 */
+  locked?: boolean
+  /** 鎖定原因（四階段條件文案）。 */
+  lockReason?: string
 }) {
   const [selected, setSelected] = useState<string | null>(null)
   const odds = oddsFor(tavernLevel)
   // WP-39D：room 只用來顯示聲望上限，不再攔截招募。
   const room = hireRoom(roster, rank, prestige)
   const freeRemain = freeRemainMs(roster, now)
-  const locked = tavernLevel < TAVERN_LEVEL_REQUIRED
+  const locked = lockedProp || tavernLevel < TAVERN_LEVEL_REQUIRED
   const owned = roster.generals
   const picked = owned.find((item) => item.id === selected) ?? owned[0] ?? null
 
@@ -100,7 +107,7 @@ export function TavernPanel({
         dataId="tavern_header"
         title="酒館"
         level={tavernLevel}
-        note={locked ? `需 Lv.${TAVERN_LEVEL_REQUIRED} 才可尋訪` : undefined}
+        note={locked ? `🔒 ${lockReason ?? `需 Lv.${TAVERN_LEVEL_REQUIRED} 才可尋訪`}` : undefined}
         actions={
           <span style={{ display: "flex", gap: 6 }}>
             {onOpenRoster ? (
@@ -114,6 +121,8 @@ export function TavernPanel({
           </span>
         }
       />
+
+      {lockedProp ? <LockBar reason={lockReason ?? `需酒館 Lv.${TAVERN_LEVEL_REQUIRED}`} hint="酒館未開，候選名單仍可預覽，未解鎖前不可尋訪或招募。" /> : null}
 
       <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
         名冊 {roster.generals.length} 人（不設上限）· 出戰 {lineupLimit(prestige)}/4（聲望 {prestige}，聲望上限 byPrestige {room.byPrestige}）　刀幣 {wallet.coin}　玉 {wallet.jade}
@@ -194,7 +203,7 @@ export function TavernPanel({
                   {name}　<span style={{ color }}>{label}</span>　{system === "brawler" || system === "commander" ? "猛將" : "智將"}　攻{stats.atk} 防{stats.def} 智{stats.int} 精{stats.spi} 速{stats.spd} 統{stats.cmd}
                   {named ? <span style={{ color: STYLE.textMuted }}>　（{named.state}·{named.title}）</span> : null}
                 </span>
-                <button type="button" data-ui-id={`tavern_hire_${id}`} onClick={() => onRecruit(id)} style={btn}>
+                <button type="button" data-ui-id={`tavern_hire_${id}`} onClick={() => onRecruit(id)} disabled={lockedProp} style={{ ...btn, color: lockedProp ? STYLE.textMuted : STYLE.text, cursor: lockedProp ? "not-allowed" : "pointer" }}>
                   招募
                 </button>
               </div>

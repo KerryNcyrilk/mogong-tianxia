@@ -64,33 +64,40 @@ describe("WP-18 設施登記表", () => {
     expect(productionPerHour("gov", 10)).toBe(0)
   })
 
-  it("官府未達門檻即未解鎖；官府 1 有 10 棟可用（書院獨立開局可用）", () => {
+  it("四階段官府門檻：階段一 6 棟、階段二 6 棟、階段三 4 棟、階段四 1 棟", () => {
+    // 階段一（官府 1）：官府、民居、農田、森林、徵兵營、點兵校場。
+    expect(FACILITIES.filter((item) => item.unlockGov <= 1).length).toBe(6)
     expect(isUnlocked("market", 1)).toBe(false)
-    expect(isUnlocked("market", 2)).toBe(true)
-    // WP-36B 覆寫：書院獨立第 17 區 academy，開局 unlockGov 1；stable（馬廐）回復 4。
-    expect(isUnlocked("academy", 1)).toBe(true)
-    expect(isUnlocked("stable", 1)).toBe(false)
-    expect(isUnlocked("stable", 4)).toBe(true)
-    expect(isUnlocked("shrine", 5)).toBe(true)
-    expect(FACILITIES.filter((item) => item.unlockGov <= 1).length).toBe(10)
+    expect(isUnlocked("market", 3)).toBe(true)
+    // 階段二（官府 3）：礦山、石窟、北門、書院、市集、池塘。
+    expect(isUnlocked("academy", 1)).toBe(false)
+    expect(isUnlocked("academy", 3)).toBe(true)
+    expect(isUnlocked("gate_n", 1)).toBe(false)
+    expect(isUnlocked("gate_n", 3)).toBe(true)
+    // 階段三（官府 5）：馬廐、工坊、酒館、亭院。
+    expect(isUnlocked("stable", 4)).toBe(false)
+    expect(isUnlocked("stable", 5)).toBe(true)
+    // 階段四（官府 7）：寶塔。
+    expect(isUnlocked("shrine", 5)).toBe(false)
+    expect(isUnlocked("shrine", 7)).toBe(true)
   })
 
   it("官府 Lv.1–15 解鎖總覽每級遞增，上限同步", () => {
     const rows = govUnlockTable()
     expect(rows.length).toBe(15)
-    expect(rows[0].newlyUnlocked.sort()).toEqual(
-      ["academy", "barrack", "drill", "farm", "forest", "gate_n", "gov", "house", "mine", "quarry"].sort(),
-    )
-    expect(rows[1].newlyUnlocked.sort()).toEqual(["market", "pond", "tavern"].sort())
-    // stable 馬廐回復官府 4 級解鎖
-    expect(rows[3].newlyUnlocked).toEqual(["stable"])
-    expect(rows[4].newlyUnlocked).toEqual(["shrine"])
+    expect(rows[0].newlyUnlocked.sort()).toEqual(["barrack", "drill", "farm", "forest", "gov", "house"].sort())
+    // 階段二：官府 3 一次開 6 棟
+    expect(rows[2].newlyUnlocked.sort()).toEqual(["academy", "gate_n", "market", "mine", "pond", "quarry"].sort())
+    // 階段三：官府 5 開 4 棟
+    expect(rows[4].newlyUnlocked.sort()).toEqual(["pavilion", "stable", "tavern", "workshop"].sort())
+    // 階段四：官府 7 開寶塔
+    expect(rows[6].newlyUnlocked).toEqual(["shrine"])
     expect(rows[0].caps).toEqual({ resource: 3, population: 4, military: 2, special: 1 })
     expect(rows[14].caps).toEqual({ resource: 30, population: 25, military: 20, special: 15 })
   })
 
   it("升級檢核：未解鎖／到頂／已滿級三種原因", () => {
-    expect(upgradeBlock("market", { gov: 1 })).toBe("需官府 Lv.2")
+    expect(upgradeBlock("market", { gov: 1 })).toBe("需官府 Lv.3")
     expect(upgradeBlock("farm", { gov: 1, farm: 3 })).toBe("已達當前上限 Lv.3（需升官府）")
     expect(upgradeBlock("gov", { gov: 15 })).toBe("已滿級（Lv.15）")
     expect(upgradeBlock("farm", { gov: 5, farm: 1 })).toBe("")

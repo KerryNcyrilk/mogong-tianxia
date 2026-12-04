@@ -5,6 +5,7 @@ import { FaceButton, Panel } from "./parts.tsx"
 import { Portrait } from "./Portrait.tsx"
 import { STYLE, controlNode, uiNode, type UiProfile } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
+import { generalSlotUnlockInfo, unitUnlockInfo, type ProgressionInput } from "../../config/progression.ts"
 
 /**
  * WP-32：左欄 HUD 按 Kerry 參考圖重排（寫實古風，非 Q 版）。
@@ -125,6 +126,7 @@ export function LeftPanel({
   activeId,
   monarch = null,
   troopBandTop = 560,
+  progression,
 }: {
   profile: UiProfile
   log: string
@@ -144,6 +146,8 @@ export function LeftPanel({
   monarch?: { name: string; avatarId: string; system: string } | null
   /** 兵力帶頂線（720 座標）：由主城底欄高度換算，令左 HUD 與聊天欄同一水平帶。 */
   troopBandTop?: number
+  /** 四階段解鎖：武將位 1–4 與七兵種是否可見可用；未傳即全部解鎖（舊呼叫端相容）。 */
+  progression?: ProgressionInput
 }) {
   const generalView = general ?? MOCK_GENERAL
   const troopRows = troops?.length ? troops : MOCK_TROOPS
@@ -388,16 +392,22 @@ export function LeftPanel({
             {[0, 1, 2, 3].map((index) => {
               const row = slots[index]
               const slotState = classifyGeneralSlot(row)
-              if (slotState === "locked") {
+              const slotInfo = progression ? generalSlotUnlockInfo(index + 1, progression) : null
+              const isLockedSlot = slotState === "locked" || (slotState === "empty" && Boolean(slotInfo && !slotInfo.unlocked))
+              if (isLockedSlot) {
                 const need = row?.needPrestige ?? 0
+                const lockTitle = slotInfo && !slotInfo.unlocked
+                  ? `🔒 未開啟 · ${slotInfo.reason}`
+                  : need > 0 ? `🔒 未開啟 · 需聲望 ${need} 解鎖` : "🔒 未開啟 · 聲望解鎖"
                 return (
                   <button
                     key={`slot_${index}`}
                     type="button"
                     data-ui-id={`left_slot_${index}`}
                     data-slot-state="locked"
+                    data-locked="true"
                     aria-label="未開啟"
-                    title={need > 0 ? `未開啟 · 需聲望 ${need} 解鎖` : "未開啟 · 聲望解鎖"}
+                    title={lockTitle}
                     onClick={() => onAction(`MOCK_槽位鎖:${index + 1}:${need}`)}
                     style={{
                       ...flatBtn,
@@ -683,15 +693,32 @@ export function LeftPanel({
                     </div>
                   )
                 }
+                const unitLock = progression && row.id ? unitUnlockInfo(row.id, progression) : null
+                const locked = unitLock !== null && !unitLock.unlocked
                 return (
                   <div
                     key={`troop_${index}`}
                     data-ui-id={`left_troop_${index}`}
                     data-troop-id={row.id ?? ""}
-                    style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 4px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}`, minHeight: 0 }}
+                    data-locked={locked ? "true" : undefined}
+                    title={locked ? `🔒 ${row.name}：${unitLock?.reason ?? ""}` : undefined}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "0 4px",
+                      background: locked ? STYLE.border : STYLE.panelRaise,
+                      boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.border}`,
+                      minHeight: 0,
+                    }}
                   >
                     {row.id && HUD.unit[row.id] ? (
-                      <img src={HUD.unit[row.id]} alt={row.name} draggable={false} style={{ width: 14, height: 14, objectFit: "contain", flex: "0 0 auto" }} />
+                      <img
+                        src={HUD.unit[row.id]}
+                        alt={row.name}
+                        draggable={false}
+                        style={{ width: 14, height: 14, objectFit: "contain", flex: "0 0 auto", filter: locked ? "grayscale(1) brightness(0.6)" : undefined }}
+                      />
                     ) : (
                       <span
                         style={{
@@ -709,12 +736,13 @@ export function LeftPanel({
                         {row.name.slice(0, 1)}
                       </span>
                     )}
-                    <span style={{ flex: 1, fontSize: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle }}>
+                    <span style={{ flex: 1, fontSize: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle, color: locked ? STYLE.textMuted : STYLE.text }}>
+                      {locked ? "🔒 " : ""}
                       {row.name}
                     </span>
                     <span
                       data-ui-id={`left_troop_count_${index}`}
-                      style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.text, flex: "0 0 auto", fontVariantNumeric: "tabular-nums" }}
+                      style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: locked ? STYLE.textMuted : STYLE.text, flex: "0 0 auto", fontVariantNumeric: "tabular-nums" }}
                     >
                       {row.count}
                     </span>
