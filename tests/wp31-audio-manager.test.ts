@@ -154,7 +154,8 @@ describe("WP-31 UI 與場景接線", () => {
     expect(screenSource).toContain('import { getAudioSettings, playBgm, playSfx, setAudioMuted, setBgmVolume, setSfxVolume, subscribeAudio')
     expect(screenSource).toContain('mapOpen && gateTab === "world" ? "worldmap"')
     expect(screenSource).toContain('? "strategy" : "city"')
-    expect(screenSource).toContain("if (stageId === null) playBgm(townScene)")
+    expect(screenSource).toContain("if (stageId === null && siegeRun === null) playBgm(townScene)")
+    expect(screenSource).toContain("[townScene, stageId, siegeRun]")
   })
 
   it("戰鬥／S9 以上／勝敗短樂各自掛對場景與打擊聲", () => {

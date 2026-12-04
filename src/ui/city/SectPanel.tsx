@@ -4,13 +4,8 @@ import { DEFAULT_SECT_POS, SECT_POS_KEY, decodePanelPos, dragPanelPos, encodePan
 import {
   QUESTS,
   QUEST_COUNT,
-  SIEGE_WAVES,
   claimableQuests,
   currentQuest,
-  delayCost,
-  nextWave,
-  siegeCountdown,
-  siegeUnlocked,
   type QuestContext,
   type QuestReward,
 } from "../../config/questsAndSiege.ts"
@@ -54,21 +49,13 @@ function rewardText(reward: QuestReward): string {
 export interface SectPanelProps {
   ctx: QuestContext
   claimed: readonly string[]
-  siege: { clearedWaves: number; lastAt: number } | undefined
-  now: number
-  govLevel: number
-  /** 我方守城戰力。 */
-  power: number
   onClaim: (id: string) => void
   onGo: (zone: string) => void
-  onAutoDefend: () => void
-  onDelay: (cost: number) => void
-  onDefendInPerson: () => void
   onClose: () => void
 }
 
-/** WP-28C 主城左上「墨門卷宗」：可收合 18 步主線＋北門烽火入口。 */
-export function SectPanel({ ctx, claimed, siege, now, govLevel, power, onClaim, onGo, onAutoDefend, onDelay, onDefendInPerson, onClose }: SectPanelProps) {
+/** WP-28C 主城左上「墨門卷宗」：專注 18 步主線卷宗，可拖曳／釘住／復位／收合／關閉。 */
+export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelProps) {
   const [open, setOpen] = useState(true)
   const [pos, setPos] = useState<PanelPos>(() => {
     try {
@@ -126,11 +113,6 @@ export function SectPanel({ ctx, claimed, siege, now, govLevel, power, onClaim, 
   const togglePin = () => savePos({ ...pos, pinned: !pos.pinned })
   const current = currentQuest(ctx)
   const ready = claimableQuests(claimed, ctx)
-  const unlocked = siegeUnlocked(ctx.clearedStages)
-  const clearedWaves = siege?.clearedWaves ?? 0
-  const wave = nextWave(clearedWaves)
-  const countdown = siege ? siegeCountdown(siege.lastAt, now) : 0
-  const cost = delayCost(govLevel)
   const done = claimed.length
 
   if (!open) {
@@ -229,40 +211,6 @@ export function SectPanel({ ctx, claimed, siege, now, govLevel, power, onClaim, 
         </div>
       )}
 
-      <div style={{ borderTop: `1px solid ${STYLE.border}`, margin: "8px 0 6px" }} />
-
-      <div data-ui-id="siege_block">
-        <div style={{ fontSize: 12, color: STYLE.gold, marginBottom: 3 }}>
-          北門烽火 {clearedWaves}/{SIEGE_WAVES.length}
-        </div>
-        {!unlocked ? (
-          <div style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.textMuted }}>
-            通關兩場後，秦軍將叩北門。
-          </div>
-        ) : wave ? (
-          <>
-            <div style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.textMuted }}>
-              下一波：{wave.name}（強度 {wave.power}）· 我方戰力 {power}
-            </div>
-            <div style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.textMuted }}>
-              {countdown > 0 ? `約 ${Math.ceil(countdown / 60_000)} 分鐘後叩城` : "秦軍已至，請即刻迎擊"}
-            </div>
-            <div style={{ display: "flex", gap: 5, marginTop: 5, flexWrap: "wrap" }}>
-              <button type="button" data-ui-id="siege_fight" style={{ ...btn, color: STYLE.cinnabar }} onClick={onDefendInPerson}>
-                親自守城
-              </button>
-              <button type="button" data-ui-id="siege_auto" style={btn} onClick={onAutoDefend}>
-                自動迎擊
-              </button>
-              <button type="button" data-ui-id="siege_delay" style={btn} onClick={() => onDelay(cost)}>
-                緩兵 {cost}
-              </button>
-            </div>
-          </>
-        ) : (
-          <div style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.gold }}>五波盡退，北門暫安。</div>
-        )}
-      </div>
       {QUESTS.length !== QUEST_COUNT ? null : null}
     </div>
   )

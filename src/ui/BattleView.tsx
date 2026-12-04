@@ -13,6 +13,7 @@ import {
   settleSides,
   type BoardState,
   type BoardUnit,
+  type SiegeBoardInit,
 } from "../combat/board.ts"
 import { cellKey } from "../combat/grid.ts"
 import { modifierOf, victoryLine } from "../config/stageModifiers.ts"
@@ -205,8 +206,21 @@ function BattleCoach({ open, onClose }: { open: boolean; onClose: () => void }) 
 }
 
 /** B2 手動棋盤：一格一步移動／攻擊／待機，另有託管切換。B7 出征時由外部傳入 Squad[] 與結算回呼。 */
-function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: readonly Squad[]; onFinish?: (board: BoardState) => void; field?: FieldId; stageId?: string } = {}) {
-  const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads, stageId) : boardWithGeneral()))
+function ManualBoard({
+  squads,
+  onFinish,
+  field = "yecun",
+  stageId,
+  siege,
+}: {
+  squads?: readonly Squad[]
+  onFinish?: (board: BoardState) => void
+  field?: FieldId
+  stageId?: string
+  /** 北門烽火：守城參數（城防耐久／箭塔射界），缺省即標準戰役。 */
+  siege?: SiegeBoardInit
+} = {}) {
+  const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads, stageId, siege) : boardWithGeneral()))
   const [selected, setSelected] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
   const [coach, setCoach] = useState(false)
@@ -642,6 +656,15 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
   const barOpen = Boolean(mine) && allyTurn
   // WP-40 ③：本關勝敗條件與地形，戰場頂部常駐顯示，唔靠玩家記。
   const stageRule = stageId ? modifierOf(stageId) : null
+  // 北門烽火：城防耐久百分比（0–100），供耐久度條與結算沿用。
+  const wallPct = board.siege
+    ? Math.max(0, Math.min(100, Math.round((board.siege.wallHp / Math.max(1, board.siege.wallMaxHp)) * 100)))
+    : 0
+  // 只播報「剛結束那一回合」的箭塔／破城事件，避免舊戰報長期掛在棋盤上方。
+  const towerEvent = board.siege?.lastTowerEvent ?? null
+  const breachEvent = board.siege?.lastBreachEvent ?? null
+  const freshTowerEvent = towerEvent && towerEvent.turn >= board.turn - 1 ? towerEvent : null
+  const freshBreachEvent = breachEvent && breachEvent.turn >= board.turn - 1 ? breachEvent : null
 
   return (
     <div data-ui-id="battle_fullscreen" style={{ position: "relative", width: "100%", height: "100%", minHeight: 0, overflow: "hidden" }}>
@@ -709,6 +732,8 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
                 terrain={stageRule?.terrain}
                 decals={decals}
                 turn={board.turn}
+                arrowZoneMaxX={board.siege?.arrowZoneMaxX}
+                wallBreachMaxX={board.siege?.breachMaxX}
               />
             </CanvasBoundary>
           </Board3D>
@@ -717,7 +742,54 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
         <CutinOverlay cutin={cutin} onDone={() => setCutin(null)} />
       </div>
 
-      {stageRule ? (
+      {board.siege ? (
+        <div
+          data-ui-id="battle_objective"
+          style={{
+            position: "absolute",
+            left: 10,
+            top: 10,
+            zIndex: 30,
+            maxWidth: 360,
+            padding: "6px 10px",
+            background: "#1A120C",
+            boxShadow: "inset 0 0 0 1px #6E8B4F, inset 0 0 0 2px #1A120C",
+            color: "#E8DCC0",
+            fontFamily: "serif",
+            fontSize: 12,
+            lineHeight: 1.6,
+          }}
+        >
+          <div data-ui-id="siege_wall_bar" style={{ margin: 0 }}>
+            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+              <span style={{ color: "#C9A227", letterSpacing: "0.06em" }}>北門城防</span>
+              <span style={{ fontFamily: "serif", fontSize: 12 }}>
+                {wallPct}%（{board.siege.wallHp} / {board.siege.wallMaxHp}）
+              </span>
+            </div>
+            <div style={{ position: "relative", height: 8, margin: "4px 0 3px", background: "#3A2A1C", boxShadow: "inset 0 0 0 1px #6E8B4F" }}>
+              <div
+                data-ui-id="siege_wall_fill"
+                style={{
+                  height: "100%",
+                  width: `${wallPct}%`,
+                  background: wallPct > 60 ? "#6E8B4F" : wallPct > 30 ? "#C9A227" : "#A5342A",
+                  transition: "width 180ms ease-out",
+                }}
+              />
+            </div>
+            <p style={{ margin: 0, color: "#9C8F78", fontSize: 11 }}>
+              城牆 Lv.{board.siege.wallLevel} · 箭塔齊射 {board.siege.towerDamage} 傷（城前 0–{board.siege.arrowZoneMaxX} 列）
+            </p>
+          </div>
+          <p data-ui-id="battle_objective_victory" style={{ margin: "3px 0 0", color: "#C9A227" }}>
+            勝敗條件：守住城防並全殲敵軍（城防歸零或全滅即敗）
+          </p>
+          <p data-ui-id="battle_objective_affix" style={{ margin: "2px 0 0", color: "#E8DCC0" }}>
+            {board.siege.waveName} · {board.siege.tierLabel}
+          </p>
+        </div>
+      ) : stageRule ? (
         <div
           data-ui-id="battle_objective"
           style={{
@@ -741,6 +813,46 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
           <p data-ui-id="battle_objective_affix" style={{ margin: "1px 0 0", color: stageRule.affix.effect === "none" ? "#9C8F78" : "#E8DCC0" }}>
             {stageRule.affix.label}——{stageRule.affix.note}
           </p>
+        </div>
+      ) : null}
+
+      {/* 北門烽火：上一回合剛結算的箭塔齊射／城門受創，置中不擋棋盤操作。 */}
+      {board.siege && (freshTowerEvent || freshBreachEvent) ? (
+        <div
+          data-ui-id="siege_event_banner"
+          style={{
+            position: "absolute",
+            left: "50%",
+            top: 10,
+            transform: "translateX(-50%)",
+            zIndex: 30,
+            maxWidth: 420,
+            padding: "5px 12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 2,
+            alignItems: "center",
+            pointerEvents: "none",
+            background: "#1A120C",
+            boxShadow: "inset 0 0 0 1px #C9A227",
+            color: "#E8DCC0",
+            fontFamily: "serif",
+            fontSize: 12,
+            lineHeight: 1.6,
+            textAlign: "center",
+          }}
+        >
+          {freshTowerEvent ? (
+            <span style={{ color: "#E8C868" }}>
+              城牆箭塔齊射：命中 {UNIT_LABEL[freshTowerEvent.targetType]} 造成{" "}
+              {formatDamage(freshTowerEvent.damage)} 傷害{freshTowerEvent.killed ? "（擊破）" : ""}
+            </span>
+          ) : null}
+          {freshBreachEvent ? (
+            <span style={{ color: "#E08A7E" }}>
+              警報：{freshBreachEvent.attackers} 支敵軍攻門，城防受創 -{formatDamage(freshBreachEvent.damage)}！
+            </span>
+          ) : null}
         </div>
       ) : null}
 
@@ -871,22 +983,27 @@ function ManualBoard({ squads, onFinish, field = "yecun", stageId }: { squads?: 
             {board.log.length === 0 ? (
               <li style={{ listStyle: "none", marginLeft: -16, color: "#9C8F78" }}>尚未交手。</li>
             ) : (
-              board.log.slice(-14).map((entry, index) => (
-                <li key={`${entry.kind}-${entry.turn}-${index}`}>
-                  {entry.turn}回 {entry.unitId}
-                  {entry.kind === "skill"
-                    ? ` 施 ${entry.skillId ?? "技"} 於 ${entry.targetId}（${formatDamage(entry.damage ?? 0)}）`
-                    : entry.kind === "attack"
-                      ? ` 攻 ${entry.targetId}（${formatDamage(entry.damage ?? 0)}${entry.crit ? " · 暴擊" : ""}）`
-                      : entry.kind === "move"
-                        ? ` 移至 ${entry.to ? `${entry.to.x},${entry.to.y}` : "?"}`
-                        : entry.kind === "wait"
-                          ? " 待機"
-                          : entry.kind === "retreat"
-                            ? " 撤退"
-                            : " 切換託管"}
-                </li>
-              ))
+              board.log.slice(-14).map((entry, index) => {
+                const text =
+                  entry.kind === "skill" && entry.skillId === "箭塔齊射"
+                    ? `${entry.turn}回 城牆箭塔 齊射 ${entry.targetId}（-${formatDamage(entry.damage ?? 0)}）`
+                    : entry.kind === "skill" && entry.skillId === "城門受創"
+                      ? `${entry.turn}回 敵軍攻城 北門城防受創（-${formatDamage(entry.damage ?? 0)}）`
+                      : `${entry.turn}回 ${entry.unitId}${
+                          entry.kind === "skill"
+                            ? ` 施 ${entry.skillId ?? "技"} 於 ${entry.targetId}（${formatDamage(entry.damage ?? 0)}）`
+                            : entry.kind === "attack"
+                              ? ` 攻 ${entry.targetId}（${formatDamage(entry.damage ?? 0)}${entry.crit ? " · 暴擊" : ""}）`
+                              : entry.kind === "move"
+                                ? ` 移至 ${entry.to ? `${entry.to.x},${entry.to.y}` : "?"}`
+                                : entry.kind === "wait"
+                                  ? " 待機"
+                                  : entry.kind === "retreat"
+                                    ? " 撤退"
+                                    : " 切換託管"
+                        }`
+                return <li key={`${entry.kind}-${entry.turn}-${index}`}>{text}</li>
+              })
             )}
           </ol>
         ) : null}
@@ -1147,14 +1264,17 @@ export function ExpeditionBoard({
   onFinish,
   field,
   stageId,
+  siege,
 }: {
   squads: readonly Squad[]
   onFinish: (board: BoardState) => void
   field?: FieldId
   /** WP-40：帶關卡 id 即套用該關地形／詞綴／勝利條件。 */
   stageId?: string
+  /** 北門烽火：守城參數（城防耐久／箭塔射界），缺省即標準戰役。 */
+  siege?: SiegeBoardInit
 }) {
-  return <ManualBoard squads={squads} onFinish={onFinish} field={field} stageId={stageId} />
+  return <ManualBoard squads={squads} onFinish={onFinish} field={field} stageId={stageId} siege={siege} />
 }
 
 export function BattleView() {
