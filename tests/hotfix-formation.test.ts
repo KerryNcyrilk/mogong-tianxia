@@ -175,7 +175,8 @@ describe("HOTFIX-FORMATION-SYMPTOM：校場點擊鏈路", () => {
     expect(drill).toContain("const [pickId, setPickId]")
     expect(drill).toContain("roster.generals.find((item) => item.id === pickId)")
     expect(drill).toContain("item.id === roster.activeId")
-    expect(drill).toContain("一鍵補滿")
+    expect(drill).toContain("drill_fill")
+    expect(drill).toContain("補兵")
     expect(drill).toContain("全部遣返")
   })
 

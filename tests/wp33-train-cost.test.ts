@@ -81,6 +81,7 @@ describe("WP-33 修煉按工時收費", () => {
   it("面板顯示費用與預付工時文案，且按鈕帶費用標記", () => {
     expect(drillSource).toContain("drill_cost_")
     expect(drillSource).toContain("TRAIN_COST_PER_HOUR")
-    expect(drillSource).toContain("按預付工時封頂")
+    expect(drillSource).not.toContain("按預付工時封頂")
+    expect(drillSource).not.toContain("需 Lv.20 全功能")
   })
 })

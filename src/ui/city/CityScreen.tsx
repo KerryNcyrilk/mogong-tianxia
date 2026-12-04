@@ -23,7 +23,7 @@ import { asset } from "../../lib/asset.ts"
 import { V3_LAYOUT } from "../../demo/cityV3.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
-import { GOV_PANEL_BOX, PAVILION_PANEL_BOX, placeDesignBox } from "./panelChrome.tsx"
+import { DRILL_PANEL_BOX, GOV_PANEL_BOX, MARKET_PANEL_BOX, PAVILION_PANEL_BOX, placeDesignBox } from "./panelChrome.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { addDrops, lootOf, salvageItem, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
@@ -2375,8 +2375,14 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {drillOpen ? (
-          <CityModal label="drill" onClose={() => setDrillOpen(false)}>
+          <CityModal
+            label="drill"
+            chrome="bare"
+            place={placeDesignBox(DRILL_PANEL_BOX, scale, mapW, mapH, compact)}
+            onClose={() => setDrillOpen(false)}
+          >
             <DrillPanel
+              scale={scale}
               roster={roster}
               config={GENERAL_CONFIG}
               drillLevel={facilityLevel(internal.levels, "drill")}
@@ -2573,8 +2579,14 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {marketOpen ? (
-          <CityModal label="market" onClose={() => setMarketOpen(false)}>
+          <CityModal
+            label="market"
+            chrome="bare"
+            place={placeDesignBox(MARKET_PANEL_BOX, scale, mapW, mapH, compact)}
+            onClose={() => setMarketOpen(false)}
+          >
             <MarketPanel
+              scale={scale}
               levels={internal.levels}
               resources={internal.resources}
               now={now}

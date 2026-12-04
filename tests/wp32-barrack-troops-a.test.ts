@@ -206,20 +206,22 @@ describe("WP-32 舊存檔遷移", () => {
   })
 })
 
-describe("WP-32 校場版面定稿（取消預先編排隊伍）", () => {
-  it("無「格1／格2／格3」「派兵入格」「一鍵自動編隊」字樣", () => {
+describe("WP-32 點兵校場 v2（無 12×8 戰陣）", () => {
+  it("右欄三格與編隊鈕在，手動 12×8 格仔不在", () => {
     for (const word of ["格1", "格2", "格3", "派兵入格", "一鍵自動編隊"]) {
-      expect(drillSource.includes(word)).toBe(false)
+      expect(drillSource.includes(word)).toBe(true)
     }
     expect(drillSource.includes("drill_cell_")).toBe(false)
+    expect(drillSource).not.toContain("已佈")
+    expect(drillSource).not.toContain("士令")
   })
 
-  it("每兵種有可拉動滑桿、數量輸入、補兵與全部補兵", () => {
+  it("每兵種有可拉動滑桿、數量輸入、補兵與一鍵補滿", () => {
     expect(drillSource).toContain('type="range"')
     expect(drillSource).toContain("drill_slider_")
     expect(drillSource).toContain("drill_input_")
     expect(drillSource).toContain("drill_assign_")
-    expect(drillSource).toContain("全部補兵")
+    expect(drillSource).toContain("補兵")
     expect(drillSource).toContain("drill_fill")
     expect(drillSource).toContain("遣返")
   })

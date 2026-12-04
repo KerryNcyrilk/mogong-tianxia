@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
+import { DRILL_PANEL_BOX, MARKET_PANEL_BOX, placeDesignBox } from "../src/ui/city/panelChrome.tsx"
 import {
   MARKET_BASE_RATE,
   MARKET_KEYS,
@@ -57,12 +58,12 @@ describe("WP-33 市集：版面與數量鈕", () => {
   })
 
   it("頂欄有市集牌匾、升級市集、關閉", () => {
-    expect(marketSource).toMatch(/dataId="market"/)
-    expect(marketSource).toMatch(/title="市集"/)
-    expect(marketSource).toMatch(/PanelHeader/)
+    expect(marketSource).toMatch(/data-ui-id="market_plaque"/)
+    expect(marketSource).toMatch(/市集/)
+    expect(marketSource).toMatch(/woodFrameStyle/)
     expect(marketSource).toMatch(/升級市集/)
     expect(marketSource).toMatch(/market_close/)
-    expect(marketSource).toMatch(/level=\{level\}/)
+    expect(marketSource).toMatch(/Lv\.\{level\}/)
   })
 
   it("左欄行情快報：改價倒數、傳聞條、五資源行情表", () => {
@@ -120,6 +121,23 @@ describe("WP-33 市集：全書面語", () => {
     expect(MARKET_MIN_AMOUNT).toBe(10)
     expect(marketSource).toMatch(/MARKET_MIN_AMOUNT/)
     expect(marketSource).toMatch(/需官府 Lv\.2 解鎖市集/)
+  })
+
+  it("市集與點兵校場同鎖在 (336,16) 760×488，右緣 1096", () => {
+    const market = placeDesignBox(MARKET_PANEL_BOX, 1, 1004, 560, false)
+    const drill = placeDesignBox(DRILL_PANEL_BOX, 1, 1004, 560, false)
+    expect(market).toEqual({ left: 336, top: 16, width: 760, height: 488 })
+    expect(drill).toEqual(market)
+    expect(market.left + market.width).toBe(1096)
+    expect(market.top + market.height).toBe(504)
+  })
+
+  it("玩家可見處不寫折耗、基準匯率或測試刷新", () => {
+    expect(marketSource).not.toContain("折耗")
+    expect(marketSource).not.toContain("封頂 65%")
+    expect(marketSource).not.toContain("基準 2:1")
+    expect(marketSource).not.toContain("未上榜資源")
+    expect(marketSource).not.toContain("立即刷新行情（測試）")
   })
 })
 
