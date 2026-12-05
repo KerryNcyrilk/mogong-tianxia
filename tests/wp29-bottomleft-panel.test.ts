@@ -18,31 +18,50 @@ describe("WP-29 左下角武將與兵力面板", () => {
     expect(leftSource).toContain("<Portrait")
   })
 
-  it("資訊區：姓名／經驗條／狀態＋圓形加號", () => {
+  it("資訊區：姓名／經驗條／狀態，狀態列不再有加號", () => {
     expect(leftSource).toContain("left_general_name")
     expect(leftSource).toContain("left_general_exp")
     expect(leftSource).toContain("width: `${pct}%`")
     expect(leftSource).toContain("left_general_status")
-    expect(leftSource).toContain("left_status_plus")
-    expect(leftSource).toContain("MOCK_點兵校場")
+    expect(leftSource).toContain("民心")
+    expect(leftSource).not.toContain("left_status_plus")
+    expect(leftSource).not.toContain("MOCK_點兵校場")
+    // 資源列加號保留；點兵校場入口仍在主城，只是離開左欄狀態列。
+    expect(leftSource).toContain("`${resource.id}_plus`")
+    expect(screenSource).toContain('message === "MOCK_列陣" || message === "MOCK_點兵校場"')
   })
 
-  it("技能／裝備兩掣接線", () => {
+  it("技能／裝備兩掣並排，左欄不再放名冊鈕", () => {
     expect(leftSource).toContain("left_btn_skill")
     expect(leftSource).toContain("left_btn_equip")
     expect(leftSource).toContain("MOCK_技能")
     expect(leftSource).toContain("MOCK_裝備")
+    expect(leftSource).toContain('data-ui-id="left_general_actions"')
+    expect(leftSource).toContain('gridTemplateColumns: "1fr 1fr", gap: 5')
+    expect(leftSource).not.toContain("left_btn_roster")
+    expect(leftSource).not.toContain("MOCK_麾下")
+    expect(leftSource).not.toContain("1fr 1fr 1fr")
   })
 
-  it("兵力 2×4：7 兵種＋第 8 格補充", () => {
-    expect(leftSource).toContain("left_troop_title")
-    expect(leftSource).toContain("left_troop_matrix")
+  it("兵力緊接按鈕：標題＋兩欄七兵種，神獸橫跨整列，沒有補充格", () => {
+    const actions = leftSource.indexOf('data-ui-id="left_general_actions"')
+    const troops = leftSource.indexOf('data-ui-id="left_troop_panel"')
+    const title = leftSource.indexOf('data-ui-id="left_troop_title"')
+    const matrix = leftSource.indexOf('data-ui-id="left_troop_matrix"')
+    expect(actions).toBeGreaterThan(-1)
+    expect(troops).toBeGreaterThan(actions)
+    expect(title).toBeGreaterThan(troops)
+    expect(matrix).toBeGreaterThan(title)
+    expect(leftSource).toContain("共 {totalTroops.toLocaleString()}")
     expect(leftSource).toContain('gridTemplateColumns: "1fr 1fr"')
     expect(leftSource).toContain('gridTemplateRows: "repeat(4, 1fr)"')
     expect(leftSource).toContain("[0, 1, 2, 3, 4, 5, 6]")
-    expect(leftSource).toContain("left_troop_refill")
-    expect(leftSource).toContain("⊕ 補充")
-    expect(leftSource).toContain("MOCK_徵兵營")
+    expect(leftSource).toContain('gridColumn: spanFull ? "1 / -1" : undefined')
+    expect(leftSource).toContain("height: panel.h - (warPanel.y - panel.y)")
+    expect(leftSource).not.toContain("left_troop_refill")
+    expect(leftSource).not.toContain("⊕ 補充")
+    expect(leftSource).not.toContain("MOCK_徵兵營")
+    expect(leftSource).not.toContain("troopBandTop")
   })
 
   it("CityScreen 傳 4 槽資料並即時切換", () => {

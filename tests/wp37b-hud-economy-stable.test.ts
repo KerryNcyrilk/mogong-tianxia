@@ -221,24 +221,40 @@ describe("WP-37B-5 馬廄方案 A", () => {
 })
 
 describe("WP-37B-1 左下角 HUD 精準 Grid", () => {
-  it("雙欄 40px 1fr、左右等高、nowrap＋hidden、低 gap（WP-39A 底欄拉高後壓縮）", () => {
+  it("武將槽依欄高成正方形、縫 3px，nowrap＋hidden", () => {
     expect(leftPanel).toContain('data-ui-id="left_war_grid"')
-    expect(leftPanel).toContain('gridTemplateColumns: "40px 1fr"')
+    expect(leftPanel).toContain('data-ui-id="left_slot_sizer"')
+    expect(leftPanel).toContain('containerType: "size"')
+    expect(leftPanel).toContain("const SLOT_SEAM = 3")
+    expect(leftPanel).toContain("calc((100cqh - ${SLOT_SEAM * 3}px) / 4)")
+    expect(leftPanel).toContain("gap: SLOT_SEAM")
+    expect(leftPanel).toContain('alignSelf: "stretch"')
     expect(leftPanel).toContain('gridTemplateRows: "repeat(4, 1fr)"')
     expect(leftPanel).toContain('whiteSpace: "nowrap"')
     expect(leftPanel).toContain("overflow: \"hidden\"")
+    expect(leftPanel).not.toContain("GENERAL_SLOT")
+    expect(leftPanel).not.toContain('justifyContent: "space-between"')
+    expect(leftPanel).not.toContain('gridTemplateColumns: "40px 1fr"')
+    expect(leftPanel).not.toContain('alignSelf: "start"')
+    expect(leftPanel).not.toContain("repeat(4, 40px)")
   })
 
-  it("4 個 1:1 頭像槽：固定 64×64、LV 角標、選中高亮、空槽？", () => {
-    expect(leftPanel).toContain("width: 40")
-    expect(leftPanel).toContain("height: 40")
+  it("4 個 1:1 頭像槽填滿格子、LV 角標、選中高亮、空槽？", () => {
+    expect(leftPanel).toContain('width: "100%"')
+    expect(leftPanel).toContain('height: "100%"')
+    expect(leftPanel).toContain("<Portrait")
+    expect(leftPanel).toContain("fill")
+    expect(leftPanel).not.toContain("GENERAL_SLOT")
+    expect(leftPanel).not.toContain("width: 40")
+    expect(leftPanel).not.toContain("height: 40")
     expect(leftPanel).toContain("left_slot_lv_")
+    expect(leftPanel).toContain("未開啟")
     expect(leftPanel).toContain("LV.")
     expect(leftPanel).toContain('?')
     expect(leftPanel).toContain("STYLE.complete")
   })
 
-  it("右欄四區：名／技能裝備／兵力題／4×2 兵力，數字 tabular-nums", () => {
+  it("右欄：名／技能裝備／兵力題／兩欄兵力，神獸橫跨，數字 tabular-nums", () => {
     expect(leftPanel).toContain("left_general_name")
     expect(leftPanel).toContain("left_general_exp")
     expect(leftPanel).toContain("left_general_status")
@@ -247,7 +263,9 @@ describe("WP-37B-1 左下角 HUD 精準 Grid", () => {
     expect(leftPanel).toContain("left_troop_title")
     expect(leftPanel).toContain("left_troop_matrix")
     expect(leftPanel).toContain("fontVariantNumeric: \"tabular-nums\"")
-    expect(leftPanel).toContain("⊕ 補充")
+    expect(leftPanel).toContain('gridColumn: spanFull ? "1 / -1" : undefined')
+    expect(leftPanel).not.toContain("⊕ 補充")
+    expect(leftPanel).not.toContain("left_btn_roster")
   })
 
   it("左上方君主／資源列完全未動（資源列與君主區 id 仍在）", () => {

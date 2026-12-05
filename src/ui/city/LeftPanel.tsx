@@ -11,7 +11,8 @@ import { generalSlotUnlockInfo, unitUnlockInfo, type ProgressionInput } from "..
  * WP-32：左欄 HUD 按 Kerry 參考圖重排（寫實古風，非 Q 版）。
  * 上半：君主區（頭像＋名＋聲望/爵位/聯盟）→ 四粒橫排入口（領俸祿／排行／寶庫／信件）
  *      → 城池名列 → 七行資源（圖標＋名＋數值＋存量條＋圓形加號）。
- * 下半：武將牌匾＋4 槽（2×2）＋姓名/經驗/狀態/技能裝備；兵力牌匾＋2×4 兵種＋補充。
+ * 下半：武將牌匾＋4 槽＋姓名/經驗/狀態，按鈕只留技能與裝備。
+ * 兵力標題與七兵種緊接按鈕，與武將資訊同一塊直到左欄底；神獸橫跨兵力網格兩欄。
  */
 
 /** WP-16：資源小圖標用 `public/art/ui/hud_res_*.png`，未登記就退回單字底托。 */
@@ -112,6 +113,10 @@ function SectionPlate({ id, text, right }: { id: string; text: string; right?: R
 /** WP-39A：聯盟入口暫時隱藏（保留資料結構，方便日後重開）。 */
 const SHOW_ALLIANCE = false
 
+/** 四格之間的細縫。邊長 =（欄高 − 三條縫）/ 4，由容器高度算出，保持正方形。 */
+const SLOT_SEAM = 3
+const slotTrack = `calc((100cqh - ${SLOT_SEAM * 3}px) / 4)`
+
 export function LeftPanel({
   profile,
   log,
@@ -125,7 +130,6 @@ export function LeftPanel({
   generals,
   activeId,
   monarch = null,
-  troopBandTop = 560,
   progression,
 }: {
   profile: UiProfile
@@ -144,8 +148,6 @@ export function LeftPanel({
   activeId?: string | null
   /** WP-39C：自訂君主名號與頭像。 */
   monarch?: { name: string; avatarId: string; system: string } | null
-  /** 兵力帶頂線（720 座標）：由主城底欄高度換算，令左 HUD 與聊天欄同一水平帶。 */
-  troopBandTop?: number
   /** 四階段解鎖：武將位 1–4 與七兵種是否可見可用；未傳即全部解鎖（舊呼叫端相容）。 */
   progression?: ProgressionInput
 }) {
@@ -366,28 +368,42 @@ export function LeftPanel({
         data-ui-id="left_war_panel"
         style={{
           ...place(warPanel, panel),
+          height: panel.h - (warPanel.y - panel.y),
           display: "flex",
           flexDirection: "column",
           gap: 4,
           padding: "4px 6px 6px",
           background: STYLE.panel,
+          overflow: "hidden",
         }}
       >
         <SectionPlate id="left_general_plate" text="武 將" />
-        {/* WP-37B：雙欄 Grid——左 4 個 1:1 頭像，右 4 區（名／技能裝備／兵力題／兵力網格）嚴格等高。 */}
+        {/* 左欄四槽與右欄同高。槽邊長跟欄高走，中間只留 SLOT_SEAM。 */}
+        <div data-ui-id="left_slot_sizer" style={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex", containerType: "size" }}>
         <div
           data-ui-id="left_war_grid"
           style={{
             display: "grid",
-            gridTemplateColumns: "40px 1fr",
+            gridTemplateColumns: `${slotTrack} minmax(0, 1fr)`,
+            gridTemplateRows: "minmax(0, 1fr)",
             gap: 6,
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
             whiteSpace: "nowrap",
             overflow: "hidden",
           }}
         >
           <div
             data-ui-id="left_general_slots"
-            style={{ display: "grid", gridTemplateRows: "repeat(4, 1fr)", gap: 3, width: 40 }}
+            style={{
+              alignSelf: "stretch",
+              display: "grid",
+              gridTemplateRows: "repeat(4, minmax(0, 1fr))",
+              gap: SLOT_SEAM,
+              minWidth: 0,
+              minHeight: 0,
+            }}
           >
             {[0, 1, 2, 3].map((index) => {
               const row = slots[index]
@@ -412,8 +428,10 @@ export function LeftPanel({
                     style={{
                       ...flatBtn,
                       position: "relative",
-                      width: 40,
-                      height: 40,
+                      width: "100%",
+                      height: "100%",
+                      minWidth: 0,
+                      minHeight: 0,
                       padding: 0,
                       overflow: "hidden",
                       flexDirection: "column",
@@ -428,10 +446,8 @@ export function LeftPanel({
                     <svg
                       data-ui-id={`left_slot_lock_${index}`}
                       viewBox="0 0 20 20"
-                      width={16}
-                      height={16}
                       aria-hidden="true"
-                      style={{ display: "block", marginBottom: 6 }}
+                      style={{ position: "absolute", left: "50%", top: "42%", width: "42%", height: "42%", transform: "translate(-50%, -50%)", display: "block" }}
                     >
                       <path
                         d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9"
@@ -475,16 +491,18 @@ export function LeftPanel({
                     onClick={() => onAction("MOCK_招賢")}
                     style={{
                       ...flatBtn,
-                      width: 40,
-                      height: 40,
+                      width: "100%",
+                      height: "100%",
+                      minWidth: 0,
+                      minHeight: 0,
                       padding: 0,
+                      fontSize: 22,
                       background: STYLE.panel,
                       backgroundImage: `url(${HUD.avatarFrame})`,
                       backgroundSize: "100% 100%",
                       backgroundRepeat: "no-repeat",
                       boxShadow: `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${STYLE.gold}`,
                       color: STYLE.textMuted,
-                      fontSize: 16,
                     }}
                   >
                     ？
@@ -503,8 +521,10 @@ export function LeftPanel({
                   style={{
                     ...flatBtn,
                     position: "relative",
-                    width: 40,
-                    height: 40,
+                    width: "100%",
+                    height: "100%",
+                    minWidth: 0,
+                    minHeight: 0,
                     overflow: "hidden",
                     padding: 0,
                     border: 0,
@@ -514,7 +534,7 @@ export function LeftPanel({
                       : `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${STYLE.gold}`,
                   }}
                 >
-                  <Portrait id={row.id} system={row.archetype ?? "brawler"} tier={row.tier ?? undefined} size={40} />
+                  <Portrait id={row.id} system={row.archetype ?? "brawler"} tier={row.tier ?? undefined} fill />
                   <span
                     data-ui-id={`left_slot_lv_${index}`}
                     style={{
@@ -536,7 +556,7 @@ export function LeftPanel({
             })}
           </div>
 
-          <div style={{ display: "grid", gridTemplateRows: "auto auto auto 1fr", gap: 4, minWidth: 0 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, minHeight: 0 }}>
             {/* ① 姓名／經驗／狀態 */}
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
@@ -578,69 +598,30 @@ export function LeftPanel({
                   {status}
                   {morale !== undefined ? ` · 民心${morale}` : ""}
                 </span>
-                <button
-                  type="button"
-                  data-ui-id="left_status_plus"
-                  title="前往點兵校場／修煉"
-                  onClick={() => onAction("MOCK_點兵校場")}
-                  style={{
-                    width: 20,
-                    height: 20,
-                    flex: "0 0 auto",
-                    borderRadius: 10,
-                    border: 0,
-                    padding: 0,
-                    cursor: "pointer",
-                    background: STYLE.panelRaise,
-                    boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-                    color: STYLE.gold,
-                    fontSize: 12,
-                    lineHeight: 1,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  ＋
-                </button>
               </div>
             </div>
 
-            {/* ② 技能｜裝備（等寬雙鈕） */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 5 }}>
+            {/* ② 技能｜裝備（等寬雙鈕，緊接其下即兵力） */}
+            <div data-ui-id="left_general_actions" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
               <button type="button" data-ui-id="left_btn_skill" style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_技能")}>
                 技能
               </button>
               <button type="button" data-ui-id="left_btn_equip" style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_裝備")}>
                 裝備
               </button>
-              <button type="button" data-ui-id="left_btn_roster" style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_麾下")}>
-                麾下
-              </button>
             </div>
 
-          </div>
-        </div>
-      </div>
-
-      {/* ===== 兵力帶：與底欄同一水平帶（top = 720 - 底欄高），左 HUD 與聊天欄頂線齊平 ===== */}
-      <div
-        data-ui-id="left_troop_panel"
-        style={{
-          position: "absolute",
-          left: 0,
-          top: troopBandTop,
-          width: 276,
-          height: 720 - troopBandTop,
-          display: "flex",
-          flexDirection: "column",
-          gap: 3,
-          padding: "3px 6px 6px",
-          boxSizing: "border-box",
-          background: STYLE.panel,
-          boxShadow: `inset 0 1px 0 ${STYLE.gold}`,
-        }}
-      >
+            {/* ③ 兵力：跟姓名／經驗／狀態／按鈕同一塊，直接排在按鈕下面 */}
+            <div
+              data-ui-id="left_troop_panel"
+              style={{
+                flex: 1,
+                minHeight: 0,
+                display: "flex",
+                flexDirection: "column",
+                gap: 3,
+              }}
+            >
             {/* ③ 兵力題列 */}
             <div
               id="left_troop_title"
@@ -660,6 +641,7 @@ export function LeftPanel({
             >
               {[0, 1, 2, 3, 4, 5, 6].map((index) => {
                 const row = rows[index]
+                const spanFull = index === 6
                 if (!row) {
                   const label = ["刀兵", "戟兵", "弓兵", "盾兵", "騎兵", "學者", "神獸"][index]
                   return (
@@ -667,7 +649,8 @@ export function LeftPanel({
                       key={`troop_${index}`}
                       data-ui-id={`left_troop_${index}`}
                       data-troop-id=""
-                      style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 4px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}`, minHeight: 0 }}
+                      data-span={spanFull ? "full" : undefined}
+                      style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 4px", background: STYLE.panelRaise, boxShadow: `inset 0 0 0 1px ${STYLE.border}`, minHeight: 0, gridColumn: spanFull ? "1 / -1" : undefined }}
                     >
                       <span
                         style={{
@@ -700,6 +683,7 @@ export function LeftPanel({
                     key={`troop_${index}`}
                     data-ui-id={`left_troop_${index}`}
                     data-troop-id={row.id ?? ""}
+                    data-span={spanFull ? "full" : undefined}
                     data-locked={locked ? "true" : undefined}
                     title={locked ? `🔒 ${row.name}：${unitLock?.reason ?? ""}` : undefined}
                     style={{
@@ -710,6 +694,7 @@ export function LeftPanel({
                       background: locked ? STYLE.border : STYLE.panelRaise,
                       boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.border}`,
                       minHeight: 0,
+                      gridColumn: spanFull ? "1 / -1" : undefined,
                     }}
                   >
                     {row.id && HUD.unit[row.id] ? (
@@ -749,15 +734,11 @@ export function LeftPanel({
                   </div>
                 )
               })}
-              <button
-                type="button"
-                data-ui-id="left_troop_refill"
-                onClick={() => onAction("MOCK_徵兵營")}
-                style={{ ...flatBtn, minHeight: 0, background: STYLE.panel, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, color: STYLE.gold, fontSize: 10 }}
-              >
-                ⊕ 補充
-              </button>
             </div>
+            </div>
+          </div>
+        </div>
+        </div>
       </div>
     </Panel>
   )

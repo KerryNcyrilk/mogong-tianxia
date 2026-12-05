@@ -18,7 +18,7 @@ import { applyFormationPref } from "../../general/formationPref.ts"
 import { applyStartProfile } from "../../general/startProfile.ts"
 import { STABLE_DRAW_FOOD, stableAura, stableDraw, stableDrawLeft, stableDrawTaken } from "../../config/stable.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
-import { cityFrame, profileOf, troopBandTopOf, v3CoverFrame } from "./rects.ts"
+import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
 import { V3_ART_SIZE as V3_ART, WIDE_WORLD } from "./rects.ts"
 import { asset } from "../../lib/asset.ts"
 import { V3_LAYOUT } from "../../demo/cityV3.ts"
@@ -1575,8 +1575,6 @@ export function CityScreen() {
    * 之前 vh>950 揀 1920 檔（本身已 ×1.5），落入 276×720 的縮放框就變 2.25 倍，
    * 左欄武將卡被截、底欄待建格擠疊——這就係 Kerry 見到嘅「底圖拉大後 HUD 偏差」。
    */
-  // 2026-12-02 實機：左 HUD 的兵力帶要同底欄同一水平帶——底欄多高，兵力帶就由哪一行開始。
-  const barBandTop = troopBandTopOf(barH, scale)
   const bleedArt = asset(V3_LAYOUT.art.src)
   // WP-47：v3 底圖左右各留 800px 的「同場景延伸段」（4096×1440），核心 2496×1440 置中。
   // 世界層仍然用原本的 contain 框（17 個熱區座標不動），只係把延伸段鋪在下面，
@@ -1608,7 +1606,6 @@ export function CityScreen() {
               generals={leftGenerals}
               activeId={roster.activeId}
               monarch={monarch}
-              troopBandTop={barBandTop}
               progression={progression}
             />
           </div>
@@ -1673,7 +1670,6 @@ export function CityScreen() {
                   generals={leftGenerals}
                   activeId={roster.activeId}
                   monarch={monarch}
-                  troopBandTop={560}
                   progression={progression}
                 />
               </div>

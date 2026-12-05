@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, test } from "vitest"
-import { troopBandTopOf, cityFrame, v3CoverFrame, V3_ART_SIZE, profileOf } from "../src/ui/city/rects.ts"
+import { cityFrame, v3CoverFrame, V3_ART_SIZE, profileOf } from "../src/ui/city/rects.ts"
 import { UNIT_UNLOCK, unitUnlockState } from "../src/config/unitUnlock.ts"
 import { curtainTotal } from "../src/ui/battle/InvasionCurtain.tsx"
 
@@ -71,28 +71,30 @@ describe("② 徵兵：四階段兵種解鎖（舊「全開」規格已被取代
   })
 })
 
-describe("③ 左 HUD 兵力帶跟底欄同一水平帶", () => {
-  test("720 基準、底欄 160 高 → 兵力帶頂線 560", () => {
-    expect(troopBandTopOf(160, 1)).toBe(560)
-    expect(troopBandTopOf(304, 1.9)).toBe(560)
+describe("③ 左 HUD 兵力跟武將資訊同一塊", () => {
+  test("兵力在武將塊內、緊接技能與裝備，伸到左欄底，不再釘在聊天欄", () => {
+    const order = ["left_war_panel", "left_general_name", "left_btn_skill", "left_btn_equip", "left_troop_title", "left_troop_matrix"]
+    let cursor = -1
+    for (const id of order) {
+      const at = LEFT.indexOf(`data-ui-id="${id}"`)
+      expect(at).toBeGreaterThan(cursor)
+      cursor = at
+    }
+    expect(LEFT).toContain("height: panel.h - (warPanel.y - panel.y)")
+    expect(LEFT).toContain('gridColumn: spanFull ? "1 / -1" : undefined')
+    expect(LEFT).not.toContain("troopBandTop")
+    expect(LEFT).not.toContain("left_troop_refill")
+    expect(LEFT).not.toContain("left_btn_roster")
+    expect(LEFT).not.toContain("MOCK_麾下")
+    expect(CITY).not.toContain("troopBandTop")
   })
 
-  test("底欄被拉高，頂線隨之上升（永遠 = 720 − barH/scale）", () => {
-    expect(troopBandTopOf(220, 1)).toBe(500)
-    expect(troopBandTopOf(120, 1)).toBe(600)
-    // 夾限：極端值不會把兵力帶推出 360–640
-    expect(troopBandTopOf(0, 1)).toBe(640)
-    expect(troopBandTopOf(2000, 1)).toBe(360)
-  })
-
-  test("主城把換算值傳入左欄；兵力帶獨立成層", () => {
-    expect(CITY).toContain("troopBandTopOf(barH, scale)")
-    expect(CITY).toContain("troopBandTop={barBandTop}")
-    expect(LEFT).toContain('data-ui-id="left_troop_panel"')
-    expect(LEFT).toContain("top: troopBandTop")
-    expect(LEFT).toContain("height: 720 - troopBandTop")
-    // 兵力帶要緊貼底欄頂線：一條金色細線做接縫
-    expect(LEFT).toContain("inset 0 1px 0 ${STYLE.gold}")
+  test("1280×720 左欄仍寬 276，底欄高度不變", () => {
+    const frame = cityFrame(1280, 720)
+    expect(frame.compact).toBe(false)
+    expect(frame.leftW).toBe(276)
+    expect(frame.barH).toBe(160)
+    expect(frame.scale).toBe(1)
   })
 })
 
@@ -118,8 +120,8 @@ describe("④ 底圖左右帶用同圖模糊補滿", () => {
       const f = cityFrame(vw, vh)
       expect(f.mapW).toBeGreaterThan(0)
       expect(f.mapH).toBeGreaterThan(0)
-      expect(troopBandTopOf(f.barH, f.scale)).toBeGreaterThanOrEqual(360)
-      expect(troopBandTopOf(f.barH, f.scale)).toBeLessThanOrEqual(640)
+      expect(f.barH).toBeGreaterThan(0)
+      expect(f.leftW).toBeGreaterThanOrEqual(0)
     }
   })
 })

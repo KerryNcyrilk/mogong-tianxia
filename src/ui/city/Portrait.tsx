@@ -10,21 +10,26 @@ export function Portrait({
   system,
   tier,
   size = 36,
+  fill = false,
 }: {
   id: string
   system: string
   tier?: string | null
   size?: number
+  /** 鋪滿父層正方形（左欄武將槽），不另寫死像素。 */
+  fill?: boolean
 }) {
   const frame = tier ? tierFrameOf(tier) : null
   return (
     <span
       data-ui-id="portrait"
       style={{
-        width: size,
-        height: size,
-        flex: `0 0 ${size}px`,
-        display: "inline-block",
+        width: fill ? "100%" : size,
+        height: fill ? "100%" : size,
+        flex: fill ? "1 1 auto" : `0 0 ${size}px`,
+        display: fill ? "block" : "inline-block",
+        minWidth: fill ? 0 : undefined,
+        minHeight: fill ? 0 : undefined,
         position: "relative",
         backgroundImage: frame ? `url(${frame})` : "none",
         backgroundSize: "100% 100%",
