@@ -152,7 +152,7 @@ export function ExpeditionView({
     onClose()
   }
   const leaveToDrill = () => {
-    playBgm("strategy")
+    playBgm("city")
     onGoDrill?.()
   }
   /** WP-31：戰場場景由本層獨佔——出征即切 battle／boss_siege，離場回主城。 */
