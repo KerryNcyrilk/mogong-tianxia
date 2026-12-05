@@ -6,6 +6,7 @@ import {
   activeUnitId,
   applyCommand,
   autoCommands,
+  aliveTroops,
   createBoard,
   pathTo,
   reachable,
@@ -81,16 +82,17 @@ function freshBattle(): BattleState {
 }
 
 function toSquad(unit: BoardUnit): Squad {
+  const hpPer = unit.hpPer > 0 ? unit.hpPer : Math.max(1, unit.maxHp / Math.max(1, unit.count))
   return {
     id: unit.id,
     side: unit.side,
     type: unit.type,
     atk: unit.atk,
     def: unit.def,
-    count: Math.max(1, Math.round(unit.hp / Math.max(1, unit.maxHp / 10))),
+    count: aliveTroops({ hp: unit.hp, count: unit.count, hpPer }),
     hp: unit.hp,
     maxHp: unit.maxHp,
-    hpPer: unit.maxHp / 10,
+    hpPer,
     range: unit.range,
     move: unit.move,
     x: unit.x,
@@ -1043,13 +1045,14 @@ function ManualBoard({
         >
           {shown ? (
             <span data-ui-id="battle_action_owner" style={{ fontSize: 12, color: "#C8A96B", whiteSpace: "nowrap" }}>
-              {shown.id}　{UNIT_LABEL[shown.type]} · {formatDamage(shown.hp)}/{formatDamage(shown.maxHp)}
+              {shown.id}　{UNIT_LABEL[shown.type]} · {formatDamage(aliveTroops(shown))}/{formatDamage(shown.count)} 兵
             </span>
           ) : null}
           <span style={{ width: 64, height: 6, flex: "0 0 auto", background: "#3A2A1C", boxShadow: "inset 0 0 0 1px #6E8F4F", position: "relative" }} title={`精神 ${spirit}／${spiritMax}`}>
             <span style={{ position: "absolute", inset: 0, width: `${spiritPct}%`, background: "#55603F" }} />
           </span>
-          <span style={{ fontSize: 11, color: "#9C8F78", whiteSpace: "nowrap" }}>{spirit}／{spiritMax}</span>
+          <span data-ui-id="battle_spirit_label" style={{ fontSize: 11, color: "#9C8F78", whiteSpace: "nowrap" }}>精神</span>
+          <span data-ui-id="battle_spirit_value" style={{ fontSize: 11, color: "#9C8F78", whiteSpace: "nowrap" }}>{spirit}／{spiritMax}</span>
           {shown && ultimateSkill(shown) ? (
             <button
               type="button"

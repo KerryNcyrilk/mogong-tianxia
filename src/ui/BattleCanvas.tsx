@@ -1086,7 +1086,7 @@ function paint(
 
     // 兵力數字：高對比（淺字深描邊），置於血條正下方，兩行都不壓腳。
     const count = new Text({
-      text: formatDamage(squad.hp),
+      text: formatDamage(squad.count),
       style: {
         fill: 0xf6efe2,
         fontSize: 12,

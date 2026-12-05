@@ -1,7 +1,8 @@
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
-import { tick } from "../../internal/engine.ts"
+import { save as saveInternal, tick } from "../../internal/engine.ts"
 import type { InternalState } from "../../internal/types.ts"
 import type { RosterState } from "../../general/types.ts"
+import { save as saveRoster } from "../../general/engine.ts"
 
 export const LAST_AT_KEY = "mogong.internal.lastAt"
 const OFFLINE_CAP_HOURS = 12
@@ -12,6 +13,17 @@ export function markSaved(at = Date.now()): void {
   } catch {
     // 私隱模式忽略
   }
+}
+
+/** 內政與名冊一起落地。新檔與定期自動存檔都走這裡，避免只寫內政、重載時名冊倒灌。 */
+export function persistPlayState(
+  internal: InternalState,
+  roster: RosterState,
+  storage?: Pick<Storage, "setItem">,
+): void {
+  saveInternal(internal, storage)
+  saveRoster(roster, storage)
+  if (!storage) markSaved()
 }
 
 export interface OfflineReport {

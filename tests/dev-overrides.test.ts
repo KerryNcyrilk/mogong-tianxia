@@ -89,6 +89,7 @@ function piece(partial: Partial<BoardUnit> & { id: string; side: Side; hp: numbe
     skills: [],
     cd: {},
     ...partial,
+    hpPer: partial.hpPer ?? 10,
   }
 }
 

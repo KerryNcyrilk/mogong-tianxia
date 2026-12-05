@@ -8,6 +8,7 @@ import { commandCapByUnit, hireCapByRank, spiritMax2009, stats2009, skillsFor, t
 import { EMPTY_SLOT, expToNext } from "./engine.ts"
 import { pavilionExpBonus } from "../config/scenic.ts"
 import { GENERAL_SLOT_CAP, generalSlotCap } from "../config/generalSlots.ts"
+import { unitUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 
 export const FEAST_COIN = 300
 export const TRAIN_EXP_PER_HOUR = 12
@@ -172,6 +173,7 @@ export function assignTroops(
   unit: string,
   count: number,
   slotIndex: number,
+  progression?: ProgressionInput,
 ): { state: RosterState; ok: boolean; reason?: string; cap?: number } {
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
@@ -180,24 +182,32 @@ export function assignTroops(
   const wanted = Math.max(0, Math.floor(count))
   if (wanted > cap) return { state, ok: false, reason: "over-cap", cap }
   if (wanted > 0 && wanted < config.formation.minCount) return { state, ok: false, reason: "bad-count", cap }
-  if (wanted > (state.troops[unit] ?? 0)) return { state, ok: false, reason: "not-enough-troops", cap }
-  // P0-CORE-LOOP：slotIndex 傳 -1 代表「為此將此兵種新開一格」——編隊格按（武將 × 兵種）
-  // 動態擴充，不再受舊版全軍共用 3 格硬上限；多將可各自帶滿 7 兵種。
+  if (progression && wanted > 0 && !unitUnlockInfo(unit, progression).unlocked) {
+    return { state, ok: false, reason: "locked", cap }
+  }
+  // slotIndex < 0：先復用前段空槽（無武將且無兵種），空槽用盡才擴充，避免寫進戰場站位之外。
   const next = clone(state)
   let targetIndex = slotIndex
   if (targetIndex < 0) {
-    next.formation.push({ ...EMPTY_SLOT })
-    targetIndex = next.formation.length - 1
+    const free = next.formation.findIndex((slot) => !slot?.generalId && !slot?.unit)
+    if (free >= 0) targetIndex = free
+    else {
+      next.formation.push({ ...EMPTY_SLOT })
+      targetIndex = next.formation.length - 1
+    }
   }
-  const slot = state.formation[targetIndex]
-  if (slotIndex >= 0 && !slot) return { state, ok: false, reason: "no-slot" }
+  const prior = state.formation[targetIndex]
+  if (slotIndex >= 0 && !prior) return { state, ok: false, reason: "no-slot" }
   // WP-32 方案 A：一將可領多格多兵種（此前 `general-busy` 只准一人一隊）。
   const sameUnit = state.formation.some(
     (entry, index) => index !== targetIndex && entry?.generalId === id && entry?.unit === unit,
   )
   if (sameUnit) return { state, ok: false, reason: "unit-busy", cap }
+  // 既有槽加兵：原兵數會先回池，庫存只須覆蓋增量。
+  const returned = prior?.unit === unit ? Math.max(0, Math.floor(prior.count)) : 0
+  if (wanted > (state.troops[unit] ?? 0) + returned) return { state, ok: false, reason: "not-enough-troops", cap }
   const target = next.formation[targetIndex]
-  if (!target) return { state: next, ok: false, reason: "no-slot" }
+  if (!target) return { state, ok: false, reason: "no-slot" }
   if (target.unit) next.troops[target.unit] = (next.troops[target.unit] ?? 0) + target.count
   target.generalId = id
   target.unit = unit
@@ -214,6 +224,7 @@ export function assignTroops(
 export function autoFormation(
   state: RosterState,
   config: GeneralConfig,
+  progression?: ProgressionInput,
 ): { state: RosterState; ok: boolean; placed: number; reason?: "no-general" | "no-troops" } {
   if (state.generals.length === 0) return { state, ok: false, placed: 0, reason: "no-general" }
   const next = clone(state)
@@ -239,6 +250,7 @@ export function autoFormation(
     const caps = commandCapByUnit(stats2009(general, config).cmd)
     let chosen: { unit: string; count: number } | null = null
     for (const unit of UNIT_ORDER) {
+      if (progression && !unitUnlockInfo(unit, progression).unlocked) continue
       const stock = next.troops[unit] ?? 0
       const cap = caps[unit] ?? 0
       const take = Math.min(stock, cap)
@@ -318,6 +330,7 @@ export function fillGeneral(
   state: RosterState,
   id: string,
   config: GeneralConfig,
+  progression?: ProgressionInput,
 ): { state: RosterState; ok: boolean; reason?: string; added?: number } {
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
@@ -329,6 +342,7 @@ export function fillGeneral(
   // ① 既有格：先補到上限
   for (const slot of next.formation) {
     if (slot.generalId !== id || !slot.unit) continue
+    if (progression && !unitUnlockInfo(slot.unit, progression).unlocked) continue
     const cap = caps[slot.unit] ?? 0
     const stock = Math.floor(next.troops[slot.unit] ?? 0)
     const take = Math.min(cap - Math.floor(slot.count), stock)
@@ -340,6 +354,7 @@ export function fillGeneral(
 
   // ② 未持有的兵種：開新格（P0-CORE-LOOP：無空格就擴充，不再受 3 格限制）
   for (const row of config.troops) {
+    if (progression && !unitUnlockInfo(row.id, progression).unlocked) continue
     const cap = caps[row.id] ?? 0
     if (cap < minCount) continue
     if (next.formation.some((slot) => slot.generalId === id && slot.unit === row.id)) continue

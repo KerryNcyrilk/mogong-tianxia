@@ -1,15 +1,29 @@
 import type { Squad, UnitType } from "../combat/types.ts"
-import type { GeneralConfig, RosterState } from "../general/types.ts"
+import type { FormationSlot, GeneralConfig, RosterState } from "../general/types.ts"
 import { battleGeneral } from "../general/engine.ts"
 import { SANDBOX_UNITS } from "../sandbox/scenario.ts"
 import { TIERS } from "../config/generals2009.ts"
 import { generalOverride } from "../dev/devOverrides.ts"
 import type { DeployedSlot, ExpeditionReason, Stage, StageFile } from "./types.ts"
 
+/** 會實際上場的編隊：跳過空槽，依有效隊伍順序對上關卡攻擊方站位，多餘槽不上場。 */
+export function slotsToDeploy(formation: readonly FormationSlot[], positionCount: number): { index: number }[] {
+  const chosen: { index: number }[] = []
+  const limit = Math.max(0, positionCount)
+  for (let index = 0; index < formation.length; index += 1) {
+    const slot = formation[index]
+    if (!slot?.generalId || !slot.unit || slot.count <= 0) continue
+    if (chosen.length >= limit) break
+    chosen.push({ index })
+  }
+  return chosen
+}
+
 /**
- * B7 §2.2：點兵校場三格 → Squad[]。兵數在編隊時已由兵池扣除，
+ * B7 §2.2：點兵校場編隊 → Squad[]。兵數在編隊時已由兵池扣除，
  * 戰後只按存活數回池，所以這裡不再二次扣兵。
- * 敵方按 data/stages.json 的關卡編制，攻防取 sandbox 同一張數值表（與 B2 棋盤同尺度）。
+ * 敵方按關卡編制，攻防取 sandbox 同一張數值表（與 B2 棋盤同尺度）。
+ * 站位只用關卡已定義的攻擊方座標；空槽不佔位，原 slotIndex 仍寫回結算。
  */
 export function buildSquads(
   roster: RosterState,
@@ -29,9 +43,11 @@ export function buildSquads(
   const deployed: DeployedSlot[] = []
   let seq = 1
 
-  for (let index = 0; index < roster.formation.length; index += 1) {
+  const chosen = slotsToDeploy(roster.formation, file.attacker.positions.length)
+  for (let spawnIndex = 0; spawnIndex < chosen.length; spawnIndex += 1) {
+    const index = chosen[spawnIndex]!.index
     const slot = roster.formation[index]
-    const position = file.attacker.positions[index]
+    const position = file.attacker.positions[spawnIndex]
     if (!slot?.generalId || !slot.unit || !position) continue
     const unit = slot.unit as UnitType
     const row = SANDBOX_UNITS[unit]
