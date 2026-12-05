@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./upgrade.css";
 
 @theme inline {
   --font-serif: "Songti TC", "Noto Serif TC", "WenQuanYi Micro Hei", serif;

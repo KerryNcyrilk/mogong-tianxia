@@ -1950,6 +1950,26 @@ export function CityScreen() {
                       facilityLevel(internal.levels, "gate_n"),
                       siegeWallReduce,
                     )}
+                    lineup={Array.from({ length: 4 }, (_, index) => {
+                      const row = roster.generals[index]
+                      if (!row) return null
+                      const troops = roster.formation
+                        .filter((cell) => cell?.generalId === row.id)
+                        .reduce((sum, cell) => sum + Math.floor((cell?.count as number) ?? 0), 0)
+                      return { slot: index, id: row.id, name: row.name, troops, archetype: row.archetype }
+                    })}
+                    lineupTroops={roster.generals.slice(0, 4).reduce((sum, row) => {
+                      return (
+                        sum +
+                        roster.formation
+                          .filter((cell) => cell?.generalId === row.id)
+                          .reduce((cellSum, cell) => cellSum + Math.floor((cell?.count as number) ?? 0), 0)
+                      )
+                    }, 0)}
+                    onDeploy={() => {
+                      closeSiegeModal()
+                      setDrillOpen(true)
+                    }}
                     onFight={doDefendInPerson}
                     onAuto={doAutoDefend}
                     onPostpone={closeSiegeModal}

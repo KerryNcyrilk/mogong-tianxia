@@ -3,7 +3,7 @@ import { STYLE } from "./tokens.ts"
 import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import { Portrait } from "./Portrait.tsx"
 import type { RosterState } from "../../general/types.ts"
-import { general75Of, TIER75_META, type Tier75 } from "../../config/generals75.ts"
+import { general75Of, GENERALS75, TIER75_META, type Tier75 } from "../../config/generals75.ts"
 import { troopsTotalOf } from "../../general/camp.ts"
 import { LINEUP_SLOTS, isProtectedGeneral, lineupLimit } from "../../general/lineup.ts"
 import { generalSlotUnlockInfo, type ProgressionInput } from "../../config/progression.ts"
@@ -54,6 +54,7 @@ export function RosterPanel({
 }) {
   const [pickedSlot, setPickedSlot] = useState(0)
   const [filter, setFilter] = useState<FilterId>("all")
+  const [view, setView] = useState<"mine" | "all75">("mine")
   const limit = lineupLimit(prestige, progression)
   const pickedInfo = progression ? generalSlotUnlockInfo(pickedSlot + 1, progression) : null
   const pickedLocked = pickedSlot >= limit || (pickedInfo !== null && !pickedInfo.unlocked)
@@ -80,6 +81,71 @@ export function RosterPanel({
         actions={<button type="button" onClick={onClose} style={panelBtn}>關閉</button>}
       />
 
+      <div data-ui-id="roster_view_tabs" style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+        {([
+          { id: "mine" as const, label: `麾下 ${roster.generals.length}` },
+          { id: "all75" as const, label: `全名冊 ${GENERALS75.length}` },
+        ]).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            data-ui-id={`roster_view_${tab.id}`}
+            onClick={() => setView(tab.id)}
+            style={{
+              ...panelBtn,
+              padding: "7px 16px",
+              letterSpacing: 1,
+              background: view === tab.id ? STYLE.gold : STYLE.panelRaise,
+              color: view === tab.id ? STYLE.border : STYLE.text,
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+        <span style={{ marginLeft: "auto", alignSelf: "center", fontSize: 11, color: STYLE.textMuted }}>
+          名將錄共 {GENERALS75.length} 人，頭像依品階上框
+        </span>
+      </div>
+
+      {view === "all75" ? (
+        <div data-ui-id="roster_all75" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 5 }}>
+          {[...GENERALS75].map((entry) => {
+            const owned = roster.generals.find((row) => row.id === entry.id)
+            const tier = entry.tier
+            return (
+              <div
+                key={entry.id}
+                data-ui-id={`roster75_${entry.id}`}
+                data-owned={owned ? "true" : "false"}
+                title={`${entry.name}（${entry.state}）· ${entry.title}`}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "4px 6px",
+                  background: owned ? STYLE.panelRaise : STYLE.panel,
+                  boxShadow: `inset 0 0 0 1px ${owned ? STYLE.gold : STYLE.border}`,
+                }}
+              >
+                <Portrait id={entry.id} system={entry.system} tier={tier} size={34} />
+                <span style={{ display: "flex", flexDirection: "column", minWidth: 0, gap: 1 }}>
+                  <span style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
+                    <span style={{ fontFamily: STYLE.fontTitle, fontSize: 12, color: TIER_COLOR[tier] }}>{entry.name}</span>
+                    <span style={{ fontFamily: STYLE.fontValue, fontSize: 9, color: STYLE.textMuted }}>{entry.state}</span>
+                  </span>
+                  <span style={{ fontFamily: STYLE.fontValue, fontSize: 9, color: STYLE.textMuted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {TIER75_META[tier].label} · {entry.title}
+                  </span>
+                  <span style={{ fontFamily: STYLE.fontValue, fontSize: 9, color: owned ? STYLE.complete : STYLE.queued }}>
+                    {owned ? `已入麾下 Lv.${owned.level}` : `未招募 · 酒館 Lv.${entry.tavernLevel}`}
+                  </span>
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+      <>
       <div data-ui-id="roster_lineup" style={{ display: "grid", gridTemplateColumns: `repeat(${LINEUP_SLOTS}, minmax(0, 1fr))`, gap: 6, marginBottom: 8 }}>
         {lineup.map((row, index) => {
           const locked = index >= limit
@@ -218,6 +284,8 @@ export function RosterPanel({
       <p style={{ margin: "8px 0 0", fontSize: 11, color: STYLE.textMuted, lineHeight: 1.5 }}>
         名冊不設上限：酒館可持續招募全部名將；出戰位隨四階段成長（階段一 1 位 → 階段四 4 位）。開局君主不可解僱。
       </p>
+      </>
+      )}
     </div>
   )
 }

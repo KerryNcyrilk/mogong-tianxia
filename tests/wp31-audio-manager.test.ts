@@ -9,6 +9,7 @@ import {
   AUDIO_KEY,
   BGM_FILES,
   BGM_SCENES,
+  BGM_SCENE_GAIN,
   DEFAULT_AUDIO,
   FADE_MS,
   ONE_SHOT_SCENES,
@@ -16,6 +17,7 @@ import {
   SFX_IDS,
   SFX_SYNTH,
   audioUrl,
+  bgmPlayVolume,
   clamp01,
   decodeAudioSettings,
   encodeAudioSettings,
@@ -171,5 +173,23 @@ describe("WP-31 UI 與場景接線", () => {
   it("素材目錄與對照表已備妥，放檔即生效", () => {
     expect(audioSource).toContain('bgm/city.mp3')
     expect(audioSource).toContain("sfx/${id}.ogg")
+  })
+})
+
+describe("WP-31D 逐場景響度補償", () => {
+  it("battle 響度補償低於主城，避免入戰鬥突然響 13dB", () => {
+    expect(BGM_SCENE_GAIN.city).toBe(1)
+    expect(BGM_SCENE_GAIN.battle).toBeLessThan(0.5)
+    expect(BGM_SCENE_GAIN.boss_siege).toBeLessThan(BGM_SCENE_GAIN.city)
+    expect(BGM_SCENE_GAIN.worldmap).toBeLessThan(1)
+    expect(bgmPlayVolume(1, "battle")).toBe(BGM_SCENE_GAIN.battle)
+    expect(bgmPlayVolume(1, "city")).toBe(1)
+    expect(bgmPlayVolume(0.5, null)).toBe(0.5)
+  })
+
+  it("音量設定變更與解鎖淡入都經同一支換算", () => {
+    expect(audioSource).toContain("bgmPlayVolume(settings.bgm, currentScene)")
+    expect(audioSource).toContain("bgmPlayVolume(next.bgm, currentScene)")
+    expect(audioSource).toContain("fade(0, bgmPlayVolume(settings.bgm, scene), el)")
   })
 })

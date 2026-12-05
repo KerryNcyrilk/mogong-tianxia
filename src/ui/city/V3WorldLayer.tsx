@@ -165,12 +165,15 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
                 backgroundSize: "100% 100%",
                 backgroundRepeat: "no-repeat",
                 color: locked ? STYLE.textMuted : on ? STYLE.border : STYLE.text,
+              display: locked ? "inline-flex" : "block",
+              alignItems: "center",
+              gap: locked ? 4 : 0,
                 border: `1px solid ${locked ? STYLE.queued : on ? STYLE.text : STYLE.gold}`,
                 boxShadow: on && !locked ? `0 0 ${Math.round(10 * scale)}px ${STYLE.gold}` : "none",
               }}
             >
               {locked
-                ? `🔒 ${zoneDisplayName(zone.label)} · 階段${STAGE_CN[locked.stage] ?? locked.stage}`
+                ? <><img src={HUD.status.lock} alt="" style={{ width: 14, height: 14, flex: "0 0 auto" }} /><span>{zoneDisplayName(zone.label)} · 階段{STAGE_CN[locked.stage] ?? locked.stage}</span></>
                 : level !== undefined ? `${zoneDisplayName(zone.label)} Lv.${level}` : zoneDisplayName(zone.label)}
             </div>
             {slot && slot.status === "building" && slot.remaining > 0 ? (
@@ -187,11 +190,7 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
                   pointerEvents: "none",
                 }}
               >
-                <svg className="mg-hammer" viewBox="0 0 24 26" width="100%" height="100%">
-                  <rect x="10.4" y="8.4" width="3" height="16" rx="1.2" fill="#3A2A1C" stroke="#1A120C" strokeWidth="0.9" />
-                  <path d="M3.6 2.6h16.8l-1.8 6.6H5.4z" fill="#C8A96B" stroke="#1A120C" strokeWidth="0.9" />
-                  <path d="M5.4 9.2h13.2l-.5 1.6H5.9z" fill="#9C8F78" stroke="#1A120C" strokeWidth="0.5" />
-                </svg>
+                <img className="mg-hammer" src={HUD.status.hammer} alt="" width="100%" height="100%" />
               </div>
             ) : null}
             {slot ? (

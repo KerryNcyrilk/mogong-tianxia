@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
 import { NO_TROOPS_HINT, hasAnyTroops, trainLine } from "../../general/drillHints.ts"
 import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
+import { HUD } from "./hudAssets.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct } from "../../general/engine.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
@@ -177,7 +178,8 @@ export function DrillPanel({
               const lock = progression ? unitUnlockInfo(row.id, progression) : null
               const locked = Boolean(lock && !lock.unlocked)
               const raw = draft[row.id]
-              const value = locked ? 0 : Math.max(0, Math.min(room, raw ?? room))
+              // 滑桿代表「今次想撥幾多」，預設 0；一鍵補兵與全部遣返之後清空草稿，滑桿即返回 0，避免出現「麾下 0 但進度條滿」。
+              const value = locked ? 0 : Math.max(0, Math.min(room, raw ?? 0))
               const slotIndex = roster.formation.findIndex((cell) => cell.generalId === active.id && cell.unit === row.id)
               // 無此將此兵種的格時傳 -1，由 assignTroops 先復用空槽。
               const target = slotIndex
@@ -191,31 +193,91 @@ export function DrillPanel({
                     ? `兵數需 ≥ ${minCount}`
                     : ""
               const controlsOff = locked || Boolean(blocked) || value <= 0
+              const fillPct = cap > 0 ? Math.min(100, Math.round((own / cap) * 100)) : 0
               return (
                 <div
                   key={row.id}
                   data-ui-id={`drill_row_${row.id}`}
                   data-locked={locked ? "true" : "false"}
                   style={{
-                    marginBottom: 6,
-                    background: locked ? STYLE.border : STYLE.panel,
-                    boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.border}`,
-                    padding: 4,
+                    marginBottom: 7,
+                    background: locked ? STYLE.border : STYLE.panelRaise,
+                    boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.gold}, inset 0 0 0 2px ${STYLE.border}`,
+                    padding: "6px 8px 7px",
                   }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                    <span style={{ color: locked ? STYLE.textMuted : STYLE.text }}>
-                      {locked ? "🔒 " : ""}{row.name}　麾下 {own}／上限 {cap}
-                      <span style={{ color: STYLE.textMuted }}>　兵營 {pool}</span>
+                  {/* 標題行：兵種名（大字）＋ 麾下／上限（重點數字）＋ 兵營存量 */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                    {HUD.unit[row.id] ? (
+                      <img
+                        src={HUD.unit[row.id]}
+                        alt={row.name}
+                        draggable={false}
+                        style={{ width: 20, height: 20, objectFit: "contain", flex: "0 0 auto", filter: locked ? "grayscale(1) brightness(0.6)" : undefined }}
+                      />
+                    ) : null}
+                    <span
+                      style={{
+                        minWidth: 44,
+                        flex: "0 0 auto",
+                        color: locked ? STYLE.textMuted : STYLE.gold,
+                        fontFamily: STYLE.fontTitle,
+                        fontSize: 14,
+                        letterSpacing: 1,
+                      }}
+                    >
+                      {row.name}
                     </span>
-                    <span style={{ color: STYLE.textMuted }}>{locked ? "未解鎖" : `可撥 ${room}`}</span>
+                    <span style={{ display: "flex", alignItems: "baseline", gap: 3, flex: 1, minWidth: 0, fontFamily: STYLE.fontValue }}>
+                      <span style={{ fontSize: 9, color: STYLE.textMuted }}>麾下</span>
+                      <strong data-ui-id={`drill_own_${row.id}`} style={{ fontSize: 15, fontWeight: 600, color: locked ? STYLE.textMuted : STYLE.text }}>
+                        {own.toLocaleString()}
+                      </strong>
+                      <span style={{ fontSize: 11, color: STYLE.textMuted }}>／上限 {cap.toLocaleString()}</span>
+                      {fillPct >= 100 ? (
+                        <span data-ui-id={`drill_full_${row.id}`} style={{ marginLeft: 4, padding: "0 4px", fontFamily: STYLE.fontTitle, fontSize: 9, color: STYLE.border, background: STYLE.complete, letterSpacing: 1 }}>
+                          滿編
+                        </span>
+                      ) : null}
+                    </span>
+                    <span
+                      data-ui-id={`drill_pool_${row.id}`}
+                      style={{
+                        flex: "0 0 auto",
+                        padding: "2px 6px",
+                        fontFamily: STYLE.fontValue,
+                        fontSize: 10,
+                        color: locked ? STYLE.textMuted : pool > 0 ? STYLE.complete : STYLE.textMuted,
+                        boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      兵營 {pool.toLocaleString()}
+                    </span>
                   </div>
-                  <div style={{ display: "flex", gap: 4, alignItems: "center", marginTop: 2 }}>
+
+                  {/* 編制條：麾下對上限，滿與未滿一眼可辨 */}
+                  <div
+                    data-ui-id={`drill_bar_${row.id}`}
+                    data-fill={fillPct}
+                    style={{ position: "relative", height: 6, margin: "6px 0", background: STYLE.border, boxShadow: `inset 0 0 0 1px ${STYLE.panel}` }}
+                  >
+                    <span
+                      style={{
+                        display: "block",
+                        height: "100%",
+                        width: `${fillPct}%`,
+                        background: locked ? STYLE.queued : fillPct >= 100 ? STYLE.complete : STYLE.gold,
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
                     <input
                       type="range"
                       data-ui-id={`drill_slider_${row.id}`}
                       min={0}
-                      max={locked ? 0 : room}
+                      max={Math.max(0, room)}
                       value={value}
                       disabled={locked}
                       onChange={(event) => {
@@ -236,8 +298,21 @@ export function DrillPanel({
                         const next = Number(event.target.value)
                         setDraft((prev) => ({ ...prev, [row.id]: Number.isFinite(next) ? Math.max(0, Math.min(room, Math.floor(next))) : 0 }))
                       }}
-                      style={{ width: 74, background: locked ? STYLE.border : STYLE.panelRaise, color: locked ? STYLE.textMuted : STYLE.text, border: `1px solid ${locked ? STYLE.queued : STYLE.gold}`, padding: "4px 6px" }}
+                      style={{ width: 72, background: locked ? STYLE.border : STYLE.panel, color: locked ? STYLE.textMuted : STYLE.text, border: 0, boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.gold}`, padding: "4px 6px", fontFamily: STYLE.fontValue }}
                     />
+                    <button
+                      type="button"
+                      data-ui-id={`drill_max_${row.id}`}
+                      disabled={locked || Boolean(blocked) || room <= 0}
+                      onClick={() => {
+                        if (locked || blocked) return
+                        setDraft((prev) => ({ ...prev, [row.id]: room }))
+                      }}
+                      title="一次撥到上限"
+                      style={{ ...btn, minWidth: 34, padding: "4px 5px", color: locked || blocked || room <= 0 ? STYLE.textMuted : STYLE.gold, cursor: locked || blocked || room <= 0 ? "not-allowed" : "pointer" }}
+                    >
+                      全撥
+                    </button>
                     <button
                       type="button"
                       data-ui-id={`drill_assign_${row.id}`}
@@ -247,7 +322,7 @@ export function DrillPanel({
                         onAssign(target, active.id, row.id, own + value)
                         setDraft((prev) => ({ ...prev, [row.id]: 0 }))
                       }}
-                      style={{ ...btn, background: controlsOff ? STYLE.queued : STYLE.panelRaise, color: controlsOff ? STYLE.textMuted : STYLE.text, cursor: controlsOff ? "not-allowed" : "pointer" }}
+                      style={{ ...btn, minWidth: 52, background: controlsOff ? STYLE.queued : STYLE.gold, color: controlsOff ? STYLE.textMuted : STYLE.border, fontFamily: STYLE.fontTitle, cursor: controlsOff ? "not-allowed" : "pointer" }}
                     >
                       補兵
                     </button>
@@ -258,16 +333,17 @@ export function DrillPanel({
                       onClick={() => {
                         if (!active || own <= 0) return
                         onRecallUnit(active.id, row.id)
+                        setDraft((prev) => ({ ...prev, [row.id]: 0 }))
                       }}
-                      style={{ ...btn, color: own <= 0 ? STYLE.textMuted : STYLE.cinnabar, cursor: own <= 0 ? "not-allowed" : "pointer" }}
+                      style={{ ...btn, minWidth: 52, color: own <= 0 ? STYLE.textMuted : STYLE.cinnabar, cursor: own <= 0 ? "not-allowed" : "pointer" }}
                     >
                       遣返
                     </button>
                   </div>
                   {locked ? (
-                    <p data-ui-id={`drill_lock_${row.id}`} style={{ margin: "2px 0 0", color: STYLE.cinnabar, fontSize: 11 }}>{blocked}</p>
+                    <p data-ui-id={`drill_lock_${row.id}`} style={{ margin: "3px 0 0", color: STYLE.cinnabar, fontSize: 10 }}>{blocked}</p>
                   ) : value > 0 && blocked ? (
-                    <p style={{ margin: "2px 0 0", color: STYLE.cinnabar, fontSize: 11 }}>{blocked}</p>
+                    <p style={{ margin: "3px 0 0", color: STYLE.cinnabar, fontSize: 10 }}>{blocked}</p>
                   ) : null}
                 </div>
               )
@@ -276,7 +352,12 @@ export function DrillPanel({
               <button
                 type="button"
                 data-ui-id="drill_fill"
-                onClick={() => active && onFill(active.id)}
+                onClick={() => {
+                  if (!active) return
+                  onFill(active.id)
+                  // 一鍵補滿後清空草稿，滑桿、數字與編制條即時跟隨新數值。
+                  setDraft({})
+                }}
                 style={{ ...btn, background: STYLE.gold, color: STYLE.border }}
               >
                 全部補兵
@@ -284,7 +365,11 @@ export function DrillPanel({
               <button
                 type="button"
                 data-ui-id="drill_recall_all"
-                onClick={() => active && onRecallAll(active.id)}
+                onClick={() => {
+                  if (!active) return
+                  onRecallAll(active.id)
+                  setDraft({})
+                }}
                 style={{ ...btn, color: STYLE.cinnabar }}
               >
                 全部遣返

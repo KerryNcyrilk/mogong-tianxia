@@ -20,6 +20,8 @@ import {
   BGM_SCENES,
   DEFAULT_AUDIO,
   FADE_MS,
+  bgmPlayVolume,
+  currentBgmScene,
   markAudioUnlocked,
   playBgm,
   resetAudioManagerForTest,
@@ -151,7 +153,7 @@ describe("WP-31C 真 BGM 檔與播放狀態機", () => {
       markAudioUnlocked()
       vi.advanceTimersByTime(FADE_MS)
       const el = FakeAudio.instances[0]
-      expect(el.volume).toBeCloseTo(0.7, 5)
+      expect(el.volume).toBeCloseTo(bgmPlayVolume(0.7, currentBgmScene()), 5)
       expect(el.paused).toBe(false)
 
       setAudioMuted(true)
@@ -163,7 +165,7 @@ describe("WP-31C 真 BGM 檔與播放狀態機", () => {
       setAudioMuted(false)
       expect(el.playCount).toBe(plays + 1)
       expect(el.paused).toBe(false)
-      expect(el.volume).toBeCloseTo(0.7, 5)
+      expect(el.volume).toBeCloseTo(bgmPlayVolume(0.7, currentBgmScene()), 5)
       expect(synth.startSynthBgm).not.toHaveBeenCalled()
       expect(DEFAULT_AUDIO.bgm).toBeGreaterThan(0)
     })

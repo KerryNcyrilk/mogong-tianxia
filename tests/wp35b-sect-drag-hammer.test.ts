@@ -90,14 +90,14 @@ describe("WP-35B 建築升級錘仔", () => {
     expect(css).toContain("prefers-reduced-motion: reduce")
   })
 
-  it("錘仔只用白名單色，無 rgba", () => {
+  it("錘仔使用透明素材，無內聯 rgba／透明度", () => {
     const layer = read("src/ui/city/V3WorldLayer.tsx")
+    const assets = read("src/ui/city/hudAssets.ts")
     const start = layer.indexOf("build_hammer_")
     const snippet = layer.slice(start, start + 1200)
+    expect(snippet).toContain('src={HUD.status.hammer}')
     expect(snippet).not.toContain("rgba(")
     expect(snippet).not.toContain("opacity")
-    for (const hex of ["#3A2A1C", "#1A120C", "#C8A96B", "#9C8F78"]) {
-      expect(snippet).toContain(hex)
-    }
+    expect(assets).toContain('hammer: ui("status_hammer.webp")')
   })
 })

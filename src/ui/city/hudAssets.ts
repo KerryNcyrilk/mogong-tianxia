@@ -18,6 +18,10 @@ export const HUD = {
   btnDisabled: ui("hud_btn_disabled.png"),
   buildingBadge: ui("hud_building_badge.png"),
   stageBanner: ui("hud_stage_banner.png"),
+  status: {
+    hammer: ui("status_hammer.webp"),
+    lock: ui("status_lock.webp"),
+  },
   res: {
     res_pop: ui("hud_res_population.png"),
     res_jade: ui("hud_res_jade.png"),
