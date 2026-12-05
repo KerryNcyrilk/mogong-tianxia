@@ -123,7 +123,7 @@ describe("WP-39D-B 裝備行囊與分解", () => {
 })
 
 describe("WP-39D-C 三頁分流接線", () => {
-  it("三個獨立面板存在，左下角三個入口齊備", () => {
+  it("三個獨立面板存在，左欄只留技能與裝備", () => {
     const roster = read("src/ui/city/RosterPanel.tsx")
     expect(roster).toContain('data-ui-id="roster_panel"')
     expect(roster).toContain('data-ui-id="roster_lineup"')
@@ -144,7 +144,10 @@ describe("WP-39D-C 三頁分流接線", () => {
     const left = read("src/ui/city/LeftPanel.tsx")
     expect(left).toContain('data-ui-id="left_btn_skill"')
     expect(left).toContain('data-ui-id="left_btn_equip"')
-    expect(left).toContain('data-ui-id="left_btn_roster"')
+    expect(left).not.toContain('data-ui-id="left_btn_roster"')
+    expect(left).not.toContain("MOCK_麾下")
+    expect(read("src/ui/city/SkillPanel.tsx")).toContain('data-ui-id="skill_to_roster"')
+    expect(read("src/ui/city/TavernPanel.tsx")).toContain('data-ui-id="tavern_to_roster"')
   })
 
   it("技能／裝備不再跳名冊或工坊；酒館招募按鈕不再受 room 阻擋", () => {

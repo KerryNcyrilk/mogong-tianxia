@@ -238,7 +238,7 @@ describe("WP-37B-1 左下角 HUD 精準 Grid", () => {
     expect(leftPanel).toContain("STYLE.complete")
   })
 
-  it("右欄四區：名／技能裝備／兵力題／4×2 兵力，數字 tabular-nums", () => {
+  it("右欄：名／技能裝備／兵力題／兩欄兵力，神獸橫跨，數字 tabular-nums", () => {
     expect(leftPanel).toContain("left_general_name")
     expect(leftPanel).toContain("left_general_exp")
     expect(leftPanel).toContain("left_general_status")
@@ -247,7 +247,9 @@ describe("WP-37B-1 左下角 HUD 精準 Grid", () => {
     expect(leftPanel).toContain("left_troop_title")
     expect(leftPanel).toContain("left_troop_matrix")
     expect(leftPanel).toContain("fontVariantNumeric: \"tabular-nums\"")
-    expect(leftPanel).toContain("⊕ 補充")
+    expect(leftPanel).toContain('gridColumn: spanFull ? "1 / -1" : undefined')
+    expect(leftPanel).not.toContain("⊕ 補充")
+    expect(leftPanel).not.toContain("left_btn_roster")
   })
 
   it("左上方君主／資源列完全未動（資源列與君主區 id 仍在）", () => {
