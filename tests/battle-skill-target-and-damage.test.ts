@@ -43,22 +43,23 @@ function highDefenceMirror(state: ReturnType<typeof createBoard>): ReturnType<ty
 }
 
 describe("戰鬥輸入與整數修正", () => {
-  it("合法普攻在雙方防禦極高時仍至少扣 1，預覽與實際同源", () => {
+  it("合法普攻在防禦極高時仍打出破甲傷害，預覽與實際同源", () => {
     const initial = highDefenceMirror(
       createBoard([squad("mo", "attacker", "shield", 0), squad("qin", "defender", "shield", 1)]),
     )
-    expect(previewStrike(initial, "mo", "qin")?.loss).toBe(1)
+    // 盾兵 atk 240，同兵種無克制：240 × 30% = 72。
+    expect(previewStrike(initial, "mo", "qin")?.loss).toBe(72)
 
     const forward = applyCommand(initial, { type: "attack", unitId: "mo", targetId: "qin" })
     expect(forward.ok).toBe(true)
-    expect(forward.state.log.at(-1)?.damage).toBe(1)
-    expect(forward.state.units.find((unit) => unit.id === "qin")?.hp).toBe(1399)
+    expect(forward.state.log.at(-1)?.damage).toBe(72)
+    expect(forward.state.units.find((unit) => unit.id === "qin")?.hp).toBe(1328)
 
     const enemyTurn = { ...initial, side: "defender" as const }
     const back = applyCommand(enemyTurn, { type: "attack", unitId: "qin", targetId: "mo" })
     expect(back.ok).toBe(true)
-    expect(back.state.log.at(-1)?.damage).toBe(1)
-    expect(back.state.units.find((unit) => unit.id === "mo")?.hp).toBe(1399)
+    expect(back.state.log.at(-1)?.damage).toBe(72)
+    expect(back.state.units.find((unit) => unit.id === "mo")?.hp).toBe(1328)
   })
 
   it("血量、傷害與兵力的顯示一律取整，不再出現小數點", () => {

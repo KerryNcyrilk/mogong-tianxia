@@ -85,12 +85,16 @@ describe("WP-13 平衡層", () => {
     expect(up3.state.resources.iron).toBe(1e6 - 600)
   })
 
-  it("棋盤普攻乘人數同武將光環：弓可破盾、刀仍然被盾克", () => {
+  it("棋盤普攻乘人數同武將光環：弓剋盾，刀被盾壓但不再免疫", () => {
     const bow = unit({ type: "bow", atk: 11, def: 6, count: 600, generalAtk: 12 })
     const shield = unit({ type: "shield", side: "defender", atk: 6, def: 14, count: 300 })
     const blade = unit({ type: "blade", atk: 10, def: 8, count: 600, generalAtk: 18 })
-    expect(boardDamage({ id: bow.type, atk: bow.atk, def: bow.def, spd: 50, range: 3, hp: 1, side: "attacker" }, { id: shield.type, atk: shield.atk, def: shield.def, spd: 50, range: 1, hp: 1, side: "defender" }, { count: bow.count, attackerAtk: 12 })).toBeGreaterThan(0)
-    expect(boardDamage({ id: blade.type, atk: blade.atk, def: blade.def, spd: 50, range: 1, hp: 1, side: "attacker" }, { id: shield.type, atk: shield.atk, def: shield.def, spd: 50, range: 1, hp: 1, side: "defender" }, { count: blade.count, attackerAtk: 18 })).toBe(0)
+    const bowHit = boardDamage({ id: bow.type, atk: bow.atk, def: bow.def, spd: 50, range: 3, hp: 1, side: "attacker" }, { id: shield.type, atk: shield.atk, def: shield.def, spd: 50, range: 1, hp: 1, side: "defender" }, { count: bow.count, attackerAtk: 12 })
+    const bladeHit = boardDamage({ id: blade.type, atk: blade.atk, def: blade.def, spd: 50, range: 1, hp: 1, side: "attacker" }, { id: shield.type, atk: shield.atk, def: shield.def, spd: 50, range: 1, hp: 1, side: "defender" }, { count: blade.count, attackerAtk: 18 })
+    expect(bowHit).toBeGreaterThan(0)
+    // 刀被盾克：傷害遠低於弓，但仍保留 30% 破甲，唔會出現「永遠扣 1」。
+    expect(bladeHit).toBeGreaterThan(0)
+    expect(bladeHit).toBeLessThan(bowHit)
   })
 
   it("技能傷害跟新公式（取整後 ×power），並寫 damageLog", () => {

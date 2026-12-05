@@ -459,13 +459,14 @@ describe("v4.0 F outcome", () => {
 })
 
 describe("v4.0 G bounds", () => {
-  test("G negative damage clamps to 0", () => {
+  test("G 破甲底線：防禦再高都保留 30% 攻擊，攻 0 才真係 0", () => {
     const atk = 4
     const defense = 100
     const raw = (atk * 1.25 - defense) * 1
     expect(raw).toBe(-95)
     expect(Math.floor(raw)).toBeLessThan(0)
-    expect(calcDamage(snap({ id: "dao", atk, side: "attacker" }), snap({ id: "ji", def: defense, side: "defender" }))).toBe(0)
+    // 5 × 30% = 1.5 → floor 1；唔再係 0，避免高防兵種打唔死。
+    expect(calcDamage(snap({ id: "dao", atk, side: "attacker" }), snap({ id: "ji", def: defense, side: "defender" }))).toBe(1)
     expect(calcDamage(snap({ id: "a", atk: 0, side: "attacker" }), snap({ id: "d", def: 25, side: "defender" }))).toBe(0)
   })
 
@@ -488,9 +489,9 @@ describe("v4.0 G bounds", () => {
     expect(damage).toBe(atk)
   })
 
-  test("G defense above the attack value deals 0", () => {
+  test("G 防禦略高於攻擊時仍打出 30% 破甲傷害", () => {
     const damage = calcDamage(snap({ id: "a", atk: 80, side: "attacker" }), snap({ id: "d", def: 81, side: "defender" }))
-    expect(damage).toBe(0)
+    expect(damage).toBe(24)
   })
 })
 
@@ -558,7 +559,7 @@ describe("grid slice kept from the first combat tests", () => {
     expect(lossesFromDamage(damage, 10)).toBe(437)
   })
 
-  test("negative base damage on the grid slice clamps to 0, with or without attack aura", () => {
+  test("grid slice 同樣走 30% 破甲底線，有無攻擊光環都唔會變 0", () => {
     const plain = hit({ atk: 1.4, def: 3, count: 20, attackerType: "shield", defenderType: "shield" })
     const aura = calculateDamage({
       atk: 1.4,
@@ -570,8 +571,9 @@ describe("grid slice kept from the first combat tests", () => {
       defenderGeneral: null,
       retaliation: false,
     })
-    expect(plain).toBe(0)
-    expect(aura).toBe(0)
+    // 1.4 × 20 × 30% = 8.4 → 8；光環 70 → 攻 1.89，×20×30% = 11.34 → 11。
+    expect(plain).toBe(8)
+    expect(aura).toBe(11)
   })
 
   test("retaliation uses the same formula with advantage forced to 1, once per unit per turn", () => {
@@ -652,7 +654,7 @@ describe("grid slice kept from the first combat tests", () => {
       id: "shield",
       side: "attacker",
       type: "shield",
-      atk: 1,
+      atk: 0,
       def: 100,
       count: 10,
       hp: 1000,
@@ -664,7 +666,7 @@ describe("grid slice kept from the first combat tests", () => {
       id: "blade",
       side: "defender",
       type: "blade",
-      atk: 1,
+      atk: 0,
       def: 100,
       count: 10,
       hp: 400,
