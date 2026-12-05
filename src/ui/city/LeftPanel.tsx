@@ -113,8 +113,9 @@ function SectionPlate({ id, text, right }: { id: string; text: string; right?: R
 /** WP-39A：聯盟入口暫時隱藏（保留資料結構，方便日後重開）。 */
 const SHOW_ALLIANCE = false
 
-/** 左欄寬 276 的四分之一。武將槽保持正方形，並沿右欄全高均分。 */
-const GENERAL_SLOT = 69
+/** 四格之間的細縫。邊長 =（欄高 − 三條縫）/ 4，由容器高度算出，保持正方形。 */
+const SLOT_SEAM = 3
+const slotTrack = `calc((100cqh - ${SLOT_SEAM * 3}px) / 4)`
 
 export function LeftPanel({
   profile,
@@ -377,15 +378,17 @@ export function LeftPanel({
         }}
       >
         <SectionPlate id="left_general_plate" text="武 將" />
-        {/* 左欄四槽與右欄（姓名到兵力）同高，槽為 69px 正方形並上下均分。 */}
+        {/* 左欄四槽與右欄同高。槽邊長跟欄高走，中間只留 SLOT_SEAM。 */}
+        <div data-ui-id="left_slot_sizer" style={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex", containerType: "size" }}>
         <div
           data-ui-id="left_war_grid"
           style={{
             display: "grid",
-            gridTemplateColumns: `${GENERAL_SLOT}px 1fr`,
+            gridTemplateColumns: `${slotTrack} minmax(0, 1fr)`,
             gridTemplateRows: "minmax(0, 1fr)",
             gap: 6,
             flex: 1,
+            minWidth: 0,
             minHeight: 0,
             whiteSpace: "nowrap",
             overflow: "hidden",
@@ -395,10 +398,10 @@ export function LeftPanel({
             data-ui-id="left_general_slots"
             style={{
               alignSelf: "stretch",
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-              width: GENERAL_SLOT,
+              display: "grid",
+              gridTemplateRows: "repeat(4, minmax(0, 1fr))",
+              gap: SLOT_SEAM,
+              minWidth: 0,
               minHeight: 0,
             }}
           >
@@ -425,9 +428,10 @@ export function LeftPanel({
                     style={{
                       ...flatBtn,
                       position: "relative",
-                      width: GENERAL_SLOT,
-                      height: GENERAL_SLOT,
-                      flexShrink: 0,
+                      width: "100%",
+                      height: "100%",
+                      minWidth: 0,
+                      minHeight: 0,
                       padding: 0,
                       overflow: "hidden",
                       flexDirection: "column",
@@ -442,10 +446,8 @@ export function LeftPanel({
                     <svg
                       data-ui-id={`left_slot_lock_${index}`}
                       viewBox="0 0 20 20"
-                      width={28}
-                      height={28}
                       aria-hidden="true"
-                      style={{ display: "block", marginBottom: 6 }}
+                      style={{ position: "absolute", left: "50%", top: "42%", width: "42%", height: "42%", transform: "translate(-50%, -50%)", display: "block" }}
                     >
                       <path
                         d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9"
@@ -489,17 +491,18 @@ export function LeftPanel({
                     onClick={() => onAction("MOCK_招賢")}
                     style={{
                       ...flatBtn,
-                      width: GENERAL_SLOT,
-                      height: GENERAL_SLOT,
-                      flexShrink: 0,
+                      width: "100%",
+                      height: "100%",
+                      minWidth: 0,
+                      minHeight: 0,
                       padding: 0,
+                      fontSize: 22,
                       background: STYLE.panel,
                       backgroundImage: `url(${HUD.avatarFrame})`,
                       backgroundSize: "100% 100%",
                       backgroundRepeat: "no-repeat",
                       boxShadow: `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${STYLE.gold}`,
                       color: STYLE.textMuted,
-                      fontSize: 16,
                     }}
                   >
                     ？
@@ -518,9 +521,10 @@ export function LeftPanel({
                   style={{
                     ...flatBtn,
                     position: "relative",
-                    width: GENERAL_SLOT,
-                    height: GENERAL_SLOT,
-                      flexShrink: 0,
+                    width: "100%",
+                    height: "100%",
+                    minWidth: 0,
+                    minHeight: 0,
                     overflow: "hidden",
                     padding: 0,
                     border: 0,
@@ -530,7 +534,7 @@ export function LeftPanel({
                       : `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${STYLE.gold}`,
                   }}
                 >
-                  <Portrait id={row.id} system={row.archetype ?? "brawler"} tier={row.tier ?? undefined} size={GENERAL_SLOT} />
+                  <Portrait id={row.id} system={row.archetype ?? "brawler"} tier={row.tier ?? undefined} fill />
                   <span
                     data-ui-id={`left_slot_lv_${index}`}
                     style={{
@@ -733,6 +737,7 @@ export function LeftPanel({
             </div>
             </div>
           </div>
+        </div>
         </div>
       </div>
     </Panel>

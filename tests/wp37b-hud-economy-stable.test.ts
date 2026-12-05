@@ -221,28 +221,34 @@ describe("WP-37B-5 馬廄方案 A", () => {
 })
 
 describe("WP-37B-1 左下角 HUD 精準 Grid", () => {
-  it("武將槽 69px 沿右欄全高均分，nowrap＋hidden（WP-39A 底欄拉高後壓縮）", () => {
+  it("武將槽依欄高成正方形、縫 3px，nowrap＋hidden", () => {
     expect(leftPanel).toContain('data-ui-id="left_war_grid"')
-    expect(leftPanel).toContain("const GENERAL_SLOT = 69")
-    expect(leftPanel).toContain("gridTemplateColumns: `${GENERAL_SLOT}px 1fr`")
-    expect(leftPanel).toContain('justifyContent: "space-between"')
+    expect(leftPanel).toContain('data-ui-id="left_slot_sizer"')
+    expect(leftPanel).toContain('containerType: "size"')
+    expect(leftPanel).toContain("const SLOT_SEAM = 3")
+    expect(leftPanel).toContain("calc((100cqh - ${SLOT_SEAM * 3}px) / 4)")
+    expect(leftPanel).toContain("gap: SLOT_SEAM")
     expect(leftPanel).toContain('alignSelf: "stretch"')
     expect(leftPanel).toContain('gridTemplateRows: "repeat(4, 1fr)"')
     expect(leftPanel).toContain('whiteSpace: "nowrap"')
     expect(leftPanel).toContain("overflow: \"hidden\"")
+    expect(leftPanel).not.toContain("GENERAL_SLOT")
+    expect(leftPanel).not.toContain('justifyContent: "space-between"')
     expect(leftPanel).not.toContain('gridTemplateColumns: "40px 1fr"')
     expect(leftPanel).not.toContain('alignSelf: "start"')
     expect(leftPanel).not.toContain("repeat(4, 40px)")
   })
 
-  it("4 個 1:1 頭像槽：69px 正方形、LV 角標、選中高亮、空槽？", () => {
-    expect(leftPanel).toContain("width: GENERAL_SLOT")
-    expect(leftPanel).toContain("height: GENERAL_SLOT")
-    expect(leftPanel).toContain("size={GENERAL_SLOT}")
-    expect(leftPanel).toContain("flexShrink: 0")
+  it("4 個 1:1 頭像槽填滿格子、LV 角標、選中高亮、空槽？", () => {
+    expect(leftPanel).toContain('width: "100%"')
+    expect(leftPanel).toContain('height: "100%"')
+    expect(leftPanel).toContain("<Portrait")
+    expect(leftPanel).toContain("fill")
+    expect(leftPanel).not.toContain("GENERAL_SLOT")
     expect(leftPanel).not.toContain("width: 40")
     expect(leftPanel).not.toContain("height: 40")
     expect(leftPanel).toContain("left_slot_lv_")
+    expect(leftPanel).toContain("未開啟")
     expect(leftPanel).toContain("LV.")
     expect(leftPanel).toContain('?')
     expect(leftPanel).toContain("STYLE.complete")
