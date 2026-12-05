@@ -87,8 +87,9 @@ describe("WP-26 第 2／3 項：兵力數字＋精簡血條、不遮腳", () => 
     expect(CANVAS).not.toMatch(/feetY - 18/)
   })
 
-  test("以 formatDamage(squad.hp) 繪兵力數字，帶深色描邊", () => {
-    expect(CANVAS).toMatch(/text: formatDamage\(squad\.hp\)/)
+  test("以 formatDamage(squad.count) 繪存活兵數，帶深色描邊", () => {
+    expect(CANVAS).toMatch(/text: formatDamage\(squad\.count\)/)
+    expect(CANVAS).not.toMatch(/text: formatDamage\(squad\.hp\)/)
     expect(CANVAS).toMatch(/stroke: \{ color: 0x1b1712, width: 3 \}/)
     // 條身收窄至 6px
     expect(CANVAS).toMatch(/barW \* ratio, 6\)/)

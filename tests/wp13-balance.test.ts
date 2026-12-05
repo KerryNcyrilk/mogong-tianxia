@@ -30,6 +30,7 @@ function unit(partial: Partial<BoardUnit> & { type: BoardUnit["type"]; atk: numb
     generalDef: partial.generalDef ?? 0,
     skills: partial.skills ?? [],
     cd: {},
+    hpPer: partial.hpPer ?? 10,
   }
 }
 

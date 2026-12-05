@@ -42,7 +42,7 @@ import { ACADEMY_NAME, isAcademyZone } from "./zoneName.ts"
 import { HUD } from "./hudAssets.ts"
 import { underDevOf, underDevText } from "./actions.ts"
 import { getAudioSettings, playBgm, playSfx, setAudioMuted, setBgmVolume, setSfxVolume, subscribeAudio, type BgmScene } from "../../audio/audioManager.ts"
-import { markSaved, settleOffline, type OfflineReport } from "./persist.ts"
+import { markSaved, persistPlayState, settleOffline, type OfflineReport } from "./persist.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
 import { popSpeedReduction } from "../../config/troopCaps.ts"
@@ -57,6 +57,7 @@ import {
   isTestUnlockAll,
   subscribeTestUnlockAll,
   toggleTestUnlockAll,
+  unitUnlockInfo,
   type ProgressionInput,
 } from "../../config/progression.ts"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
@@ -107,6 +108,7 @@ import {
 import { TAVERN_PITY, formatCooldown, freeRefresh, freeRemainMs, jadeRefresh, paidRefresh } from "../../general/tavernRefresh.ts"
 import type { RosterState } from "../../general/types.ts"
 import { STAGE_FILE, stageById } from "../../demo/stages.ts"
+import { slotsToDeploy } from "../../demo/squads.ts"
 import { TreasuryPanel } from "./TreasuryPanel.tsx"
 import { consumableOf } from "../../config/itemsConsumable.ts"
 import { grantItems, itemCount, takeItems } from "../../general/treasury.ts"
@@ -557,6 +559,12 @@ export function CityScreen() {
   internalRef.current = internal
   rosterRef.current = roster
 
+  // 真·新檔套用正式開局後立刻寫入內政與名冊，避免只留在記憶體。
+  useEffect(() => {
+    if (!boot.fresh) return
+    persistPlayState(internalRef.current, rosterRef.current)
+  }, [boot.fresh])
+
   // 北門烽火：敵情倒數歸 0 且無其他彈窗／戰鬥時，自動彈一次軍情（本波看過即不再打擾）。
   const siegeModalBlocked =
     mapOpen ||
@@ -668,8 +676,7 @@ export function CityScreen() {
           }
         }
         if (ticks % 15 === 0) {
-          save(next)
-          markSaved()
+          persistPlayState(next, rosterRef.current)
         }
         return next
       })
@@ -1991,7 +1998,7 @@ export function CityScreen() {
                   <StageMap
                     file={STAGE_FILE}
                     formation={formationSummary(roster, GENERAL_CONFIG)}
-                    ready={roster.formation.some((slot) => slot?.generalId)}
+                    ready={slotsToDeploy(roster.formation, STAGE_FILE.attacker.positions.length).length > 0}
                     blocker={formationBlocker(roster, GENERAL_CONFIG)}
                     roster={roster}
                     config={GENERAL_CONFIG}
@@ -2709,6 +2716,7 @@ export function CityScreen() {
               drillLevel={facilityLevel(internal.levels, "drill")}
               pavilionLevel={facilityLevel(internal.levels, "pavilion")}
               note={drillAutoNote}
+              progression={progression}
               wallet={{ food: internal.resources.food, coin: internal.resources.coin }}
               now={now}
               onGoRecruit={() => {
@@ -2728,10 +2736,12 @@ export function CityScreen() {
               }}
               onAssign={(slotIndex, id, unit, count) => {
                 const record = roster.generals.find((item) => item.id === id)
-                const result = assignTroops(roster, GENERAL_CONFIG, id, unit, count, slotIndex)
+                const result = assignTroops(roster, GENERAL_CONFIG, id, unit, count, slotIndex, progression)
                 if (!result.ok) {
                   const reason =
-                    result.reason === "over-cap"
+                    result.reason === "locked"
+                      ? `🔒 未解鎖：${unitUnlockInfo(unit, progression).reason}`
+                      : result.reason === "over-cap"
                       ? `統率上限不足：${record?.name ?? "武將"} 上限 ${result.cap ?? 0}`
                       : result.reason === "not-enough-troops"
                         ? "兵營存量不足"
@@ -2768,7 +2778,7 @@ export function CityScreen() {
                 notify(`已遣返 ${result.returned ?? 0} 兵回兵營`)
               }}
               onFill={(id) => {
-                const result = fillGeneral(roster, id, GENERAL_CONFIG)
+                const result = fillGeneral(roster, id, GENERAL_CONFIG, progression)
                 if (!result.ok) {
                   setDrillAutoNote("兵營無可撥兵力：先去軍營徵兵")
                   notify("一鍵補滿失敗：兵營無兵")

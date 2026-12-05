@@ -50,21 +50,28 @@ function withTwoGenerals(state = createRoster(GENERAL_CONFIG, T0)) {
 }
 
 describe("P0-2 編隊格動態擴充", () => {
-  it("slotIndex=-1 為新兵種開新格，突破舊 3 格上限", () => {
+  it("slotIndex=-1 先填滿空槽 0..2，滿了才擴充第 4 格", () => {
     let state = createRoster(GENERAL_CONFIG, T0)
     const id = state.generals[0].id
     expect(state.formation).toHaveLength(GENERAL_CONFIG.formation.slots)
 
-    const a = assignTroops(state, GENERAL_CONFIG, id, "blade", 100, -1)
-    expect(a.ok).toBe(true)
-    expect(a.state.formation).toHaveLength(GENERAL_CONFIG.formation.slots + 1)
-    state = a.state
+    const units = ["blade", "bow", "shield"] as const
+    const counts = [100, 60, 40]
+    for (let index = 0; index < units.length; index += 1) {
+      const step = assignTroops(state, GENERAL_CONFIG, id, units[index], counts[index], -1)
+      expect(step.ok, units[index]).toBe(true)
+      expect(step.state.formation).toHaveLength(GENERAL_CONFIG.formation.slots)
+      expect(step.state.formation[index]?.unit).toBe(units[index])
+      expect(step.state.formation[index]?.count).toBe(counts[index])
+      state = step.state
+    }
 
-    const b = assignTroops(state, GENERAL_CONFIG, id, "bow", 60, -1)
-    expect(b.ok).toBe(true)
-    expect(b.state.formation).toHaveLength(GENERAL_CONFIG.formation.slots + 2)
-    expect(troopsOf(b.state, id).blade).toBe(100)
-    expect(troopsOf(b.state, id).bow).toBe(60)
+    const extra = assignTroops(state, GENERAL_CONFIG, id, "halberd", 40, -1)
+    expect(extra.ok).toBe(true)
+    expect(extra.state.formation).toHaveLength(GENERAL_CONFIG.formation.slots + 1)
+    expect(extra.state.formation[3]?.unit).toBe("halberd")
+    expect(troopsOf(extra.state, id).blade).toBe(100)
+    expect(troopsOf(extra.state, id).bow).toBe(60)
   })
 
   it("多武將各自帶兵互不搶格", () => {
@@ -93,7 +100,12 @@ describe("P0-2 編隊格動態擴充", () => {
   it("deserialize 保留已擴充的編隊格數", () => {
     const base = createRoster(GENERAL_CONFIG, T0)
     const id = base.generals[0].id
-    const grown = assignTroops(base, GENERAL_CONFIG, id, "blade", 100, -1).state
+    let grown = base
+    for (const unit of ["blade", "bow", "shield", "halberd"] as const) {
+      const step = assignTroops(grown, GENERAL_CONFIG, id, unit, 40, -1)
+      expect(step.ok, unit).toBe(true)
+      grown = step.state
+    }
     expect(grown.formation.length).toBeGreaterThan(GENERAL_CONFIG.formation.slots)
     const raw = JSON.stringify({ version: 3, state: grown })
     const loaded = deserialize(raw, GENERAL_CONFIG)

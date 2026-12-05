@@ -8,6 +8,7 @@ import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
 import { aggregateTech } from "../../config/techTree.ts"
 import { DRILL_LEVEL_REQUIRED, TRAIN_COST_PER_HOUR, TRAIN_EXP_PER_HOUR, spiritOf, trainCost, troopsOf, troopsTotalOf } from "../../general/camp.ts"
 import { FORMATION_PREFS, type FormationPref } from "../../general/formationPref.ts"
+import { unitUnlockInfo, type ProgressionInput } from "../../config/progression.ts"
 
 const box: CSSProperties = {
   background: STYLE.panel,
@@ -53,6 +54,7 @@ export function DrillPanel({
   wallet,
   now = Date.now(),
   onGoRecruit,
+  progression,
 }: {
   roster: RosterState
   config: GeneralConfig
@@ -74,6 +76,8 @@ export function DrillPanel({
   now?: number
   /** WP-36B：無兵時一鍵前往徵兵營。 */
   onGoRecruit?: () => void
+  /** 四階段兵種解鎖；未傳則不鎖（舊呼叫相容）。 */
+  progression?: ProgressionInput
 }) {
   const [pickId, setPickId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, number>>({})
@@ -170,36 +174,54 @@ export function DrillPanel({
               const own = Math.floor(mine[row.id] ?? 0)
               const pool = Math.floor(roster.troops[row.id] ?? 0)
               const room = Math.max(0, Math.min(cap - own, pool))
+              const lock = progression ? unitUnlockInfo(row.id, progression) : null
+              const locked = Boolean(lock && !lock.unlocked)
               const raw = draft[row.id]
-              const value = Math.max(0, Math.min(room, raw ?? room))
+              const value = locked ? 0 : Math.max(0, Math.min(room, raw ?? room))
               const slotIndex = roster.formation.findIndex((cell) => cell.generalId === active.id && cell.unit === row.id)
-              // P0-CORE-LOOP：無格即新開（-1 代表擴充），不再有「編隊格已滿」互卡。
+              // 無此將此兵種的格時傳 -1，由 assignTroops 先復用空槽。
               const target = slotIndex
-              const blocked =
-                room <= 0
+              const blocked = locked
+                ? `🔒 ${lock?.reason || "兵種尚未解鎖"}`
+                : room <= 0
                   ? cap <= own
                     ? `已達統率上限 ${cap}`
                     : "兵營無此兵種"
                   : value < minCount
                     ? `兵數需 ≥ ${minCount}`
                     : ""
+              const controlsOff = locked || Boolean(blocked) || value <= 0
               return (
-                <div key={row.id} data-ui-id={`drill_row_${row.id}`} style={{ marginBottom: 6 }}>
+                <div
+                  key={row.id}
+                  data-ui-id={`drill_row_${row.id}`}
+                  data-locked={locked ? "true" : "false"}
+                  style={{
+                    marginBottom: 6,
+                    background: locked ? STYLE.border : STYLE.panel,
+                    boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.border}`,
+                    padding: 4,
+                  }}
+                >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                    <span>
-                      {row.name}　麾下 {own}／上限 {cap}
+                    <span style={{ color: locked ? STYLE.textMuted : STYLE.text }}>
+                      {locked ? "🔒 " : ""}{row.name}　麾下 {own}／上限 {cap}
                       <span style={{ color: STYLE.textMuted }}>　兵營 {pool}</span>
                     </span>
-                    <span style={{ color: STYLE.textMuted }}>可撥 {room}</span>
+                    <span style={{ color: STYLE.textMuted }}>{locked ? "未解鎖" : `可撥 ${room}`}</span>
                   </div>
                   <div style={{ display: "flex", gap: 4, alignItems: "center", marginTop: 2 }}>
                     <input
                       type="range"
                       data-ui-id={`drill_slider_${row.id}`}
                       min={0}
-                      max={room}
+                      max={locked ? 0 : room}
                       value={value}
-                      onChange={(event) => setDraft((prev) => ({ ...prev, [row.id]: Number(event.target.value) }))}
+                      disabled={locked}
+                      onChange={(event) => {
+                        if (locked) return
+                        setDraft((prev) => ({ ...prev, [row.id]: Number(event.target.value) }))
+                      }}
                       style={{ flex: 1, accentColor: STYLE.gold }}
                     />
                     <input
@@ -208,22 +230,24 @@ export function DrillPanel({
                       min={0}
                       max={room}
                       value={value}
+                      disabled={locked}
                       onChange={(event) => {
+                        if (locked) return
                         const next = Number(event.target.value)
                         setDraft((prev) => ({ ...prev, [row.id]: Number.isFinite(next) ? Math.max(0, Math.min(room, Math.floor(next))) : 0 }))
                       }}
-                      style={{ width: 74, background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, padding: "4px 6px" }}
+                      style={{ width: 74, background: locked ? STYLE.border : STYLE.panelRaise, color: locked ? STYLE.textMuted : STYLE.text, border: `1px solid ${locked ? STYLE.queued : STYLE.gold}`, padding: "4px 6px" }}
                     />
                     <button
                       type="button"
                       data-ui-id={`drill_assign_${row.id}`}
-                      disabled={Boolean(blocked) || value <= 0}
+                      disabled={controlsOff}
                       onClick={() => {
-                        if (!active || blocked || value <= 0) return
+                        if (!active || locked || blocked || value <= 0) return
                         onAssign(target, active.id, row.id, own + value)
                         setDraft((prev) => ({ ...prev, [row.id]: 0 }))
                       }}
-                      style={{ ...btn, background: blocked || value <= 0 ? STYLE.queued : STYLE.panelRaise, color: blocked || value <= 0 ? STYLE.textMuted : STYLE.text, cursor: blocked || value <= 0 ? "not-allowed" : "pointer" }}
+                      style={{ ...btn, background: controlsOff ? STYLE.queued : STYLE.panelRaise, color: controlsOff ? STYLE.textMuted : STYLE.text, cursor: controlsOff ? "not-allowed" : "pointer" }}
                     >
                       補兵
                     </button>
@@ -240,7 +264,9 @@ export function DrillPanel({
                       遣返
                     </button>
                   </div>
-                  {value > 0 && blocked ? (
+                  {locked ? (
+                    <p data-ui-id={`drill_lock_${row.id}`} style={{ margin: "2px 0 0", color: STYLE.cinnabar, fontSize: 11 }}>{blocked}</p>
+                  ) : value > 0 && blocked ? (
                     <p style={{ margin: "2px 0 0", color: STYLE.cinnabar, fontSize: 11 }}>{blocked}</p>
                   ) : null}
                 </div>

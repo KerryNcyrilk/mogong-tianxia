@@ -22,8 +22,10 @@ export interface BoardUnit {
   maxHp: number
   range: number
   move: number
-  /** 帶兵人數（WP-13：普攻打擊力乘此數）。 */
+  /** 帶兵人數（WP-13：普攻打擊力乘此數）。傷害仍用此初始人數，不隨損血改寫。 */
   count: number
+  /** 每兵生命。存活兵數由 hp／hpPer 換算，不改傷害公式用的 count。 */
+  hpPer: number
   x: number
   y: number
   index: number
@@ -266,6 +268,12 @@ function resolveLeaders(state: BoardState, rule: StageModifier | null): Pick<Boa
 }
 
 
+/** 真實存活兵數：力竭為 0，否則不超過出戰人數，且按每兵生命向上取整。 */
+export function aliveTroops(unit: Pick<BoardUnit, "hp" | "count" | "hpPer">): number {
+  if (unit.hp <= 0) return 0
+  return Math.min(unit.count, Math.ceil(unit.hp / Math.max(1, unit.hpPer)))
+}
+
 function unitFromSquad(squad: Squad, index: number): BoardUnit {
   return {
     id: squad.id,
@@ -279,6 +287,7 @@ function unitFromSquad(squad: Squad, index: number): BoardUnit {
     range: squad.range,
     move: MOVE_BY_TYPE[squad.type] ?? 2,
     count: Math.max(1, squad.count),
+    hpPer: Math.max(1, squad.hpPer || 1),
     x: squad.x,
     y: squad.y,
     index,
@@ -623,6 +632,7 @@ function spawnAmbush(state: BoardState): BoardState {
     count,
     hp: count * per,
     maxHp: count * per,
+    hpPer: per,
     index: state.units.length,
     skills: [],
     cd: {},
