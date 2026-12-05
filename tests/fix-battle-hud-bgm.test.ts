@@ -19,6 +19,7 @@ vi.mock("../src/audio/synthBgm.ts", () => ({
 
 import {
   FADE_MS,
+  bgmPlayVolume,
   currentBgmScene,
   markAudioUnlocked,
   playBgm,
@@ -137,7 +138,9 @@ describe("修復 1 & 2：BGM 單軌不重疊與撤退切回主城", () => {
     vi.advanceTimersByTime(FADE_MS)
     expect(cityTrack.paused).toBe(true)
     expect(cityTrack.volume).toBe(0)
-    expect(battleTrack.volume).toBeCloseTo(0.5, 5)
+    // 入戰鬥唔可以用主城同一音量：battle 有場景響度補償，實際音量低於設定值。
+    expect(battleTrack.volume).toBeCloseTo(bgmPlayVolume(0.5, "battle"), 5)
+    expect(battleTrack.volume).toBeLessThan(0.5)
     expect(activeAudios()).toEqual([battleTrack])
   })
 

@@ -18,12 +18,24 @@ import { generalSlotUnlockInfo, unitUnlockInfo, type ProgressionInput } from "..
 /** WP-16：資源小圖標用 `public/art/ui/hud_res_*.png`，未登記就退回單字底托。 */
 function ResIcon({ id, name }: { id: string; name: string }) {
   const src = HUD.res[id]
-  if (src) {
-    return <img src={src} alt={name} draggable={false} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
-  }
   return (
-    <span style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", background: STYLE.panel, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, fontSize: 10 }}>
-      {name.slice(0, 1)}
+    <span
+      style={{
+        display: "grid",
+        placeItems: "center",
+        width: "100%",
+        height: "100%",
+        padding: 2,
+        boxSizing: "border-box",
+        background: STYLE.panelRaise,
+        boxShadow: `inset 0 0 0 1px ${STYLE.gold}, inset 0 0 0 2px ${STYLE.border}`,
+      }}
+    >
+      {src ? (
+        <img src={src} alt={name} draggable={false} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+      ) : (
+        <span style={{ fontFamily: STYLE.fontTitle, fontSize: 10, color: STYLE.gold }}>{name.slice(0, 1)}</span>
+      )}
     </span>
   )
 }
@@ -275,6 +287,7 @@ export function LeftPanel({
         const text = resources?.[resource.id]?.value ?? resource.value
         const ratio = stockRatio(text)
         const isCoin = resource.id === "res_coin"
+        const isPop = resource.id === "res_pop"
         // WP-39A：滿倉時保留「現值 / 上限」，後綴金色「滿」，進度條鎖 100% 實金。
         const full = ratio !== null && ratio >= 1
         const shownText = full ? text.replace(/\s*滿$/, "") : text
@@ -318,14 +331,34 @@ export function LeftPanel({
               {full ? (
                 <span
                   data-ui-id={`${resource.id}_full_tag`}
-                  style={{ color: STYLE.gold, fontFamily: STYLE.fontTitle, fontSize: 10, flex: "0 0 auto" }}
+                  style={{
+                    flex: "0 0 auto",
+                    padding: "0 3px",
+                    color: STYLE.border,
+                    background: STYLE.gold,
+                    fontFamily: STYLE.fontTitle,
+                    fontSize: 9,
+                    lineHeight: "12px",
+                    letterSpacing: 0,
+                  }}
                 >
                   滿
                 </span>
               ) : null}
             </div>
-            <div data-ui-id={`${resource.id}_bar`} style={{ ...place(bar, panel), background: STYLE.border }}>
-              {ratio !== null || isCoin ? (
+            <div
+              data-ui-id={`${resource.id}_bar`}
+              data-static={isPop ? "1" : "0"}
+              style={{ ...place(bar, panel), background: STYLE.border }}
+            >
+              {isPop ? (
+                // 人口只受官府與民居上限約束、不會自然增長，因此不畫存量條；改用一條細金線表示上限刻度。
+                <span
+                  data-ui-id="res_pop_static"
+                  aria-hidden="true"
+                  style={{ display: "block", height: 1, marginTop: Math.max(0, Math.round((bar.h - 1) / 2)), background: STYLE.gold }}
+                />
+              ) : ratio !== null || isCoin ? (
                 <span
                   style={{
                     display: "block",

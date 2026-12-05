@@ -22,9 +22,9 @@ describe("WP-30 官府升級彈窗", () => {
     expect(upgradeSource).toContain("gov_unlock_note")
   })
 
-  it("兩行暗條四檔對照（去金框格線），含「徵兵營」新名", () => {
+  it("兩行四檔容量對照，含「徵兵營」新名", () => {
     expect(upgradeSource).toContain("gov_cap_row_")
-    expect(upgradeSource).toContain("background: STYLE.border")
+    expect(upgradeSource).toContain("mg-gov-cap-cell")
     expect(upgradeSource).toContain('id: "gov_cap_resource"')
     expect(upgradeSource).toContain('id: "gov_cap_pop"')
     expect(upgradeSource).toContain('id: "gov_cap_military"')

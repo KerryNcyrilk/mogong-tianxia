@@ -54,6 +54,28 @@ export const BGM_CREDITS: Record<BgmScene, { title: string; artist: string; lice
 /** 單次短樂：播完即停，不 loop。 */
 export const ONE_SHOT_SCENES: readonly BgmScene[] = ["victory", "defeat"]
 
+/**
+ * 每場景響度補償：各曲本身母帶音量差好遠（ffmpeg volumedetect 實測平均音量）：
+ * city -26.2dB、strategy -27.2、worldmap -16.6、battle -12.9、boss_siege -15.5、victory -24.0、defeat -24.2。
+ * 直接同一 volume 播，battle 會比主城響近 13dB，所以逐場景換算去 -22dB 基準；主城與策略曲保持 1.0 做基準。
+ */
+export const BGM_SCENE_GAIN: Record<BgmScene, number> = {
+  city: 1,
+  strategy: 1,
+  worldmap: 0.54,
+  battle: 0.35,
+  boss_siege: 0.47,
+  victory: 1,
+  defeat: 1,
+}
+
+/** 當前場景的實際播放音量：使用者音量 × 場景補償。 */
+export function bgmPlayVolume(bgm: number, scene: BgmScene | null): number {
+  const gain = scene ? BGM_SCENE_GAIN[scene] : 1
+  return clamp01(bgm * gain)
+}
+
+
 export const SFX_IDS = [
   // 14 戰鬥
   "battle_start",
@@ -229,7 +251,7 @@ function persist(next: AudioSettings): AudioSettings {
   setSynthMuted(settings.muted)
   setSynthVolume(settings.sfx)
   setSynthBgmVolume(settings.muted ? 0 : settings.bgm)
-  if (currentAudio) currentAudio.volume = settings.muted ? 0 : clamp01(settings.bgm)
+  if (currentAudio) currentAudio.volume = settings.muted ? 0 : bgmPlayVolume(settings.bgm, currentScene)
   emit()
   return { ...settings }
 }
@@ -247,7 +269,7 @@ export function setAudioMuted(value: boolean): AudioSettings {
   } else if (currentAudio && unlocked) {
     stopFade()
     stopOtherAudios(currentAudio)
-    currentAudio.volume = clamp01(next.bgm)
+    currentAudio.volume = bgmPlayVolume(next.bgm, currentScene)
     safePlayAudio(currentAudio, bgmGeneration)
   } else if (!currentAudio && currentScene && unlocked) {
     stopOtherAudios(null)
@@ -273,7 +295,7 @@ export function markAudioUnlocked(): void {
   if (currentAudio) {
     stopSynthBgm()
     safePlayAudio(currentAudio, bgmGeneration)
-    fade(0, clamp01(settings.bgm), currentAudio)
+    fade(0, bgmPlayVolume(settings.bgm, currentScene), currentAudio)
     return
   }
   if (currentScene) synthFallback(currentScene)
@@ -443,7 +465,7 @@ export function playBgm(scene: BgmScene): void {
     return
   }
   safePlayAudio(el, generation)
-  fade(0, clamp01(settings.bgm), el)
+  fade(0, bgmPlayVolume(settings.bgm, scene), el)
 }
 
 export function stopBgm(): void {

@@ -328,6 +328,7 @@ export function RecruitPanel({
                 type="button"
                 data-ui-id={`recruit-confirm-${troupe.id}`}
                 disabled={disabled}
+                title={disabled ? (limits.max <= 0 ? "無可徵額度" : "資源不足或兵種未解鎖") : `徵兵 ${picked.toLocaleString()} 名`}
                 onClick={
                   disabled
                     ? undefined
@@ -337,20 +338,29 @@ export function RecruitPanel({
                       }
                 }
                 style={{
-                  minWidth: 72,
-                  minHeight: 30,
+                  minWidth: 92,
+                  minHeight: 40,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 1,
                   background: disabled ? STYLE.queued : STYLE.gold,
-                  backgroundImage: `url(${disabled ? HUD.btnDisabled : HUD.btnPrimary})`,
-                  backgroundSize: "100% 100%",
-                  backgroundRepeat: "no-repeat",
                   color: disabled ? STYLE.textMuted : STYLE.border,
                   border: 0,
+                  boxShadow: disabled
+                    ? `inset 0 0 0 1px ${STYLE.border}`
+                    : `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${STYLE.gold}, 0 1px 0 ${STYLE.border}`,
                   fontFamily: STYLE.fontTitle,
-                  fontSize: 12,
+                  fontSize: 13,
+                  letterSpacing: 2,
                   cursor: disabled ? "not-allowed" : "pointer",
                 }}
               >
-                徵兵
+                <span>{limits.max <= 0 ? "無額度" : shortCoin || shortFood || shortIron ? "資源不足" : "徵　兵"}</span>
+                <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, letterSpacing: 0 }}>
+                  {limits.max <= 0 ? "—" : shortCoin || shortFood || shortIron ? "欠資源" : `×${picked.toLocaleString()}`}
+                </span>
               </button>
             </div>
 

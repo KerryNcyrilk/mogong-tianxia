@@ -55,6 +55,7 @@ export const MOCK_GENERAL = {
   level: 12,
   expPct: 64,
   status: "待命",
+  troopLine: "統 32　帶兵上限 步 1,080／騎 320／學 120／獸 1",
 } as const
 
 export const MOCK_RESOURCES: readonly MockResource[] = [

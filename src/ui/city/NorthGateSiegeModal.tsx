@@ -1,7 +1,16 @@
 import type { CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
+import { Portrait } from "./Portrait.tsx"
 import type { SiegeWave } from "../../config/questsAndSiege.ts"
 import type { NorthGateSiegeBattlePlan, SiegeDifficultyTier } from "../../config/northGateSiege.ts"
+
+export interface SiegeLineupRow {
+  slot: number
+  id: string
+  name: string
+  troops: number
+  archetype: string
+}
 
 export interface NorthGateSiegeModalProps {
   scale: number
@@ -14,6 +23,12 @@ export interface NorthGateSiegeModalProps {
   wallReduce: number
   /** 我方城防代守戰力（可選；提供時在兵力對比卡多顯示一行）。 */
   power?: number
+  /** 出戰位佈陣情況（四階段 1–4 位）。 */
+  lineup?: readonly (SiegeLineupRow | null)[]
+  /** 佈陣兵力合計。 */
+  lineupTroops?: number
+  /** 開啟點兵校場佈置兵力。 */
+  onDeploy?: () => void
   onFight: () => void
   onAuto: () => void
   onPostpone: () => void
@@ -44,6 +59,9 @@ export function NorthGateSiegeModal({
   wallLevel,
   wallReduce,
   power,
+  lineup = [],
+  lineupTroops = 0,
+  onDeploy,
   onFight,
   onAuto,
   onPostpone,
@@ -54,7 +72,7 @@ export function NorthGateSiegeModal({
   const card: CSSProperties = {
     background: STYLE.panelRaise,
     boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
-    padding: 8,
+    padding: 7,
   }
   const label: CSSProperties = {
     margin: 0,
@@ -63,11 +81,11 @@ export function NorthGateSiegeModal({
     letterSpacing: 1,
   }
   const value: CSSProperties = {
-    margin: "3px 0 0",
+    margin: "2px 0 0",
     fontFamily: STYLE.fontValue,
-    fontSize: Math.round(12 * scale),
+    fontSize: Math.round(11 * scale),
     color: STYLE.text,
-    lineHeight: 1.7,
+    lineHeight: 1.55,
   }
 
   return (
@@ -76,8 +94,10 @@ export function NorthGateSiegeModal({
       style={{
         width: Math.round(660 * scale),
         maxWidth: "100%",
-        maxHeight: "100%",
-        overflow: "auto",
+        maxHeight: "min(620px, calc(100vh - 220px))",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
         background: STYLE.panel,
         boxShadow: `inset 0 0 0 2px ${STYLE.border}, inset 0 0 0 3px ${STYLE.gold}`,
         color: STYLE.text,
@@ -86,6 +106,7 @@ export function NorthGateSiegeModal({
         boxSizing: "border-box",
       }}
     >
+      <div data-ui-id="siege_scroll" style={{ minHeight: 0, overflow: "auto", flex: 1, margin: "0 -2px", padding: "0 2px" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
         <span style={{ color: STYLE.gold, fontSize: Math.round(16 * scale), letterSpacing: 2 }}>
           北門烽火 · 第 {wave.wave} 波　{wave.name}
@@ -112,7 +133,7 @@ export function NorthGateSiegeModal({
         </span>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8, alignItems: "start" }}>
         <div data-ui-id="siege_enemy_comp" style={card}>
           <p style={label}>來襲敵軍編制</p>
           {plan.composition.map((row, index) => (
@@ -143,8 +164,82 @@ export function NorthGateSiegeModal({
             箭塔齊射 {plan.towerDamage} 傷（射界 0–{plan.arrowZoneMaxX} 列）；敵軍貼近 0–{plan.breachMaxX} 列即扣城防
           </p>
           <p style={{ ...value, margin: "2px 0 0", color: STYLE.textMuted }}>
-            守城要訣：卡住城門前，讓箭塔每回合清掉最貼門的敵軍。
+            要訣：卡住城門前，讓箭塔每回合清最貼門的敵軍。
           </p>
+        </div>
+      </div>
+
+      <div data-ui-id="siege_deploy_card" style={{ ...card, marginTop: 8 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+          <p style={label}>佈陣兵力</p>
+          <span data-ui-id="siege_deploy_total" style={{ marginLeft: "auto", fontFamily: STYLE.fontValue, fontSize: Math.round(11 * scale), color: lineupTroops > 0 ? STYLE.complete : STYLE.cinnabar }}>
+            {lineupTroops > 0 ? `合計 ${lineupTroops.toLocaleString()} 兵` : "未佈兵，城門空虛"}
+          </span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, marginTop: 6 }}>
+          {[0, 1, 2, 3].map((index) => {
+            const row = lineup[index] ?? null
+            return (
+              <div
+                key={`siege_slot_${index}`}
+                data-ui-id={`siege_slot_${index}`}
+                data-empty={row ? "false" : "true"}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 2,
+                  padding: "5px 4px",
+                  background: STYLE.panel,
+                  boxShadow: row ? `inset 0 0 0 1px ${STYLE.gold}` : `inset 0 0 0 1px ${STYLE.border}`,
+                }}
+              >
+                <span style={{ fontFamily: STYLE.fontTitle, fontSize: Math.round(9 * scale), color: row ? STYLE.gold : STYLE.textMuted, letterSpacing: 1 }}>
+                  出戰位 {index + 1}
+                </span>
+                {row ? (
+                  <>
+                    <Portrait id={row.id} system={row.archetype} size={Math.round(32 * scale)} />
+                    <span style={{ fontFamily: STYLE.fontTitle, fontSize: Math.round(11 * scale), color: STYLE.text, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {row.name}
+                    </span>
+                    <span data-ui-id={`siege_slot_troops_${index}`} style={{ fontFamily: STYLE.fontValue, fontSize: Math.round(10 * scale), color: row.troops > 0 ? STYLE.complete : STYLE.cinnabar }}>
+                      兵 {row.troops.toLocaleString()}
+                    </span>
+                  </>
+                ) : (
+                  <span style={{ display: "grid", placeItems: "center", height: Math.round(48 * scale), color: STYLE.textMuted, fontSize: Math.round(10 * scale) }}>
+                    未派將
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+          <span style={{ flex: 1, minWidth: 180, fontFamily: STYLE.fontValue, fontSize: Math.round(10 * scale), color: STYLE.textMuted, lineHeight: 1.6 }}>
+            先到點兵校場補滿殘兵；迎擊只帶出陣兵力，代守則靠城牆耐久硬扛。
+          </span>
+          <button
+            type="button"
+            data-ui-id="siege_deploy"
+            disabled={!onDeploy}
+            onClick={() => onDeploy?.()}
+            style={{
+              minWidth: Math.round(120 * scale),
+              minHeight: Math.round(34 * scale),
+              background: onDeploy ? STYLE.gold : STYLE.queued,
+              color: onDeploy ? STYLE.border : STYLE.textMuted,
+              border: 0,
+              boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: Math.round(13 * scale),
+              letterSpacing: 2,
+              cursor: onDeploy ? "pointer" : "not-allowed",
+            }}
+          >
+            佈 置 兵 力
+          </button>
         </div>
       </div>
 
@@ -152,11 +247,13 @@ export function NorthGateSiegeModal({
         <p style={label}>戰利品預覽（守城勝利發放）</p>
         <p style={{ ...value, margin: "2px 0 0", color: STYLE.gold }}>{rewardLine(wave.reward)}</p>
         <p style={{ ...value, margin: "2px 0 0", color: STYLE.textMuted }}>
-          敗北或撤退不滅檔：只損少許糧草，建築、武將、裝備與傷兵全部保留。
+          敗北或撤退不滅檔：只損少許糧草，其餘全保留。
         </p>
       </div>
 
-      <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+      </div>
+
+      <div data-ui-id="siege_actions" style={{ display: "flex", gap: 8, marginTop: 8, paddingTop: 8, flexWrap: "wrap", borderTop: `1px solid ${STYLE.border}`, flex: "0 0 auto" }}>
         <button
           type="button"
           data-ui-id="siege_fight"
