@@ -12,7 +12,7 @@ SFX 走 `src/audio/richBattleSfx.ts` 多層次擬音引擎），唔會拋錯、�
 
 | 場景 id | 檔名 | 曲目 | 聽感 | 授權 |
 | --- | --- | --- | --- | --- |
-| `city` | `bgm/city.mp3` | Kevin MacLeod《Heroic Age》 | 銅管弦樂英雄進行曲，主城 | CC BY 4.0 |
+| `city` | `bgm/city.mp3` | Kevin MacLeod《Ishikari Lore》 | 古箏與竹笛氣質的柔和東亞民謠，主城長駐 | CC BY 4.0 |
 | `strategy` | `bgm/strategy.mp3` | Kevin MacLeod《Eastminster》 | 沉穩古典管弦，內政 | CC BY 4.0 |
 | `worldmap` | `bgm/worldmap.mp3` | Kevin MacLeod《Crusade》 | 89 BPM 穩步史詩進行，天下圖 | CC BY 4.0 |
 | `battle` | `bgm/battle.mp3` | Kevin MacLeod《Clash Defiant》 | 戰號、銅管、合唱與戰鼓 | CC BY 4.0 |
@@ -20,7 +20,8 @@ SFX 走 `src/audio/richBattleSfx.ts` 多層次擬音引擎），唔會拋錯、�
 | `victory` | `bgm/victory.mp3` | Kevin MacLeod《Call to Adventure》開頭號角 | 短凱旋，單次 | CC BY 4.0 |
 | `defeat` | `bgm/defeat.mp3` | Kevin MacLeod《Anguish》 | 低沉哀鳴後收束，單次 | CC BY 4.0 |
 
-`city`／`strategy` 沿用先前已淡入淡出的 48 秒剪輯，只改封裝為 MP3。
+`city` 取 incompetech《Ishikari Lore》（專輯 Far East，箏與笛）68 秒起的 48 秒，避開 66 秒的低頻重擊；1.2 秒淡入、1.5 秒淡出（淡出起點 46.5 秒）。
+`strategy` 沿用先前已淡入淡出的 48 秒剪輯，只改封裝為 MP3。
 `worldmap`／`battle`／`boss_siege` 由 incompetech 原檔截 48 秒，1.2 秒淡入、1.5 秒淡出，避免循環硬切。
 `victory` 取《Call to Adventure》開頭 14 秒號角；`defeat` 取《Anguish》16 秒起的 18 秒，尾端 3 秒淡出。
 《Cartoon Battle》與帶 Theora 視訊軌的舊 `.ogg` 已移除。
@@ -63,11 +64,13 @@ SFX 走 `src/audio/richBattleSfx.ts` 多層次擬音引擎），唔會拋錯、�
 七首 BGM 皆為 Kevin MacLeod（incompetech.com）作品，授權 Creative Commons Attribution 4.0。
 本專案有做截段、淡入淡出與 MP3 轉檔。
 
-> Music by Kevin MacLeod (incompetech.com)
-> Licensed under Creative Commons: By Attribution 4.0 License
+> Ishikari Lore Kevin MacLeod (incompetech.com)
+> Licensed under Creative Commons: By Attribution 4.0
 > http://creativecommons.org/licenses/by/4.0/
 >
-> 《Heroic Age》《Eastminster》《Crusade》《Clash Defiant》《The Descent》《Call to Adventure》《Anguish》
+> 《Ishikari Lore》《Eastminster》《Crusade》《Clash Defiant》《The Descent》《Call to Adventure》《Anguish》
+>
+> 其餘六首同樣為 Kevin MacLeod (incompetech.com)，Licensed under Creative Commons: By Attribution 4.0。
 
 署名在主城右上音量浮卡（`data-ui-id="audio_credit"`），曲名由 `BGM_CREDITS` 列出。
 Kenney（CC0）仍是音效素材的預定來源；目前音效缺檔時走合成兜底。

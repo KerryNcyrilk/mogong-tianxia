@@ -42,7 +42,7 @@ export const BGM_FILES: Record<BgmScene, string> = {
 
 /** 遊戲內署名。全部 Kevin MacLeod／incompetech，CC BY 4.0。 */
 export const BGM_CREDITS: Record<BgmScene, { title: string; artist: string; license: string; source: string }> = {
-  city: { title: "Heroic Age", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
+  city: { title: "Ishikari Lore", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
   strategy: { title: "Eastminster", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
   worldmap: { title: "Crusade", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
   battle: { title: "Clash Defiant", artist: "Kevin MacLeod", license: "CC BY 4.0", source: "https://incompetech.com" },
