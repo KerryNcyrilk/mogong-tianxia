@@ -483,7 +483,7 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     troops,
     formation,
     formationPref,
-    // WP-35A-2-E：舊存檔無簽到欄 → 從未領過。
+    // 舊存檔可能帶 checkin。每日簽到入口已移除；缺欄、壞值或未知形狀一律容忍，不可拋錯。
     checkin: (() => {
       const raw = asRecord(body.checkin)
       const last = asString(raw?.last)

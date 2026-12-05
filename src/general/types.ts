@@ -112,7 +112,7 @@ export interface RosterState {
   claimedQuests?: string[]
   /** WP-32：一鍵陣勢偏好（balance／spear／guard），進戰場按此排左側出發區。 */
   formationPref?: "balance" | "spear" | "guard"
-  /** WP-35A-2-E：每日簽到（上次領取本地日期＋連續日數）。 */
+  /** 舊存檔相容：每日簽到入口已移除。載入時仍容忍此欄，缺欄或壞值不可令反序列化失敗。 */
   checkin?: { last: string; streak: number }
   /** WP-28C：北門烽火進度（已擊退波數＋上一波時間）。 */
   siege?: { clearedWaves: number; lastAt: number }

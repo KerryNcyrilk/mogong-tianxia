@@ -22,8 +22,6 @@ export function CornerButtons({
   sfx,
   onBgmVolume,
   onSfxVolume,
-  checkinReady,
-  onCheckin,
   stageTitle,
   testUnlockAll = false,
   onToggleTestUnlock,
@@ -39,9 +37,6 @@ export function CornerButtons({
   sfx: number
   onBgmVolume: (value: number) => void
   onSfxVolume: (value: number) => void
-  /** WP-35A-2-E：今日可否簽到（本地日期，未領即亮）。 */
-  checkinReady?: boolean
-  onCheckin?: () => void
   /** 四階段：目前在階段徽章顯示的文字（如「階段一・立基」或「🔓 測試全開」）。 */
   stageTitle?: string
   /** 測試一鍵全開狀態（預設關）。 */
@@ -134,18 +129,6 @@ export function CornerButtons({
       ) : null}
       <button
         type="button"
-        data-ui-id="ring_checkin"
-        aria-label={checkinReady ? "今日可簽到" : "今日已簽到"}
-        title={checkinReady ? "每日簽到：點此領今日補給" : "今日已簽到，明日再來"}
-        onClick={onCheckin}
-        style={style(Boolean(checkinReady))}
-      >
-        <span style={{ fontFamily: STYLE.fontTitle, fontSize: Math.round(15 * scale), color: checkinReady ? STYLE.border : STYLE.textMuted, pointerEvents: "none" }}>
-          簽
-        </span>
-      </button>
-      <button
-        type="button"
         data-ui-id="ring_exit"
         aria-label={outside ? "回城" : "出城"}
         title={outside ? "回城" : "出城"}
@@ -176,7 +159,7 @@ export function CornerButtons({
           style={{
             position: "absolute",
             right: size + Math.round(6 * scale),
-            top: size * 4 + Math.round(8 * scale),
+            top: size * 3 + Math.round(8 * scale),
             width: cardW,
             background: STYLE.panel,
             border: `1px solid ${STYLE.gold}`,

@@ -105,7 +105,6 @@ import {
   statsOf,
 } from "../../general/engine.ts"
 import { TAVERN_PITY, formatCooldown, freeRefresh, freeRemainMs, jadeRefresh, paidRefresh } from "../../general/tavernRefresh.ts"
-import { canCheckin, checkinOf, claimCheckin } from "../../general/dailyCheckin.ts"
 import type { RosterState } from "../../general/types.ts"
 import { STAGE_FILE, stageById } from "../../demo/stages.ts"
 import { TreasuryPanel } from "./TreasuryPanel.tsx"
@@ -1376,7 +1375,7 @@ export function CityScreen() {
   function rushFirstJob() {
     const have = itemCount(rosterRef.current, "item_rush_order")
     if (have <= 0) {
-      notify("寶庫無急築令：簽到第 7 日、關卡首通、古塔首通可得")
+      notify("寶庫無急築令：關卡首通、古塔首通可得")
       return
     }
     useTreasuryItem("item_rush_order", 1)
@@ -1884,36 +1883,6 @@ export function CityScreen() {
               notify("出征選關：揀關卡即刻入 12×8 棋盤")
             }}
             onIntel={() => notify(underDevText("情報"))}
-            checkinReady={canCheckin(roster, now)}
-            onCheckin={() => {
-              const result = claimCheckin(rosterRef.current, Date.now())
-              if (!result.ok) {
-                notify(`今日已簽到（連續 ${checkinOf(rosterRef.current).streak} 日），明日再來`)
-                return
-              }
-              let nextRoster = result.state
-              const reward = result.reward
-              if (reward) {
-                if (reward.shards) nextRoster = { ...nextRoster, shards: (nextRoster.shards ?? 0) + reward.shards }
-                if (reward.item) nextRoster = grantItems(nextRoster, reward.item, reward.itemCount ?? 1)
-                let nextInternal = internalRef.current
-                const add = (key: "coin" | "food" | "wood" | "iron" | "stone", value?: number) => {
-                  if (!value) return
-                  nextInternal = withResource(nextInternal, INTERNAL_CONFIG, key, nextInternal.resources[key] + value)
-                }
-                add("coin", reward.coin)
-                add("food", reward.food)
-                add("wood", reward.wood)
-                add("iron", reward.iron)
-                add("stone", reward.stone)
-                setInternal(nextInternal)
-                save(nextInternal)
-              }
-              setRoster(nextRoster)
-              saveRoster(nextRoster)
-              markSaved()
-              notify(`第 ${result.day} 日簽到：${reward?.label ?? "補給已入庫"}`)
-            }}
             muted={audio.muted}
             bgm={audio.bgm}
             sfx={audio.sfx}
