@@ -73,6 +73,18 @@ export interface FormationSlot {
   count: number
 }
 
+/** 五步墨翟新手引導狀態（存於名冊存檔，缺欄的舊存檔一律視為已完成）。 */
+export interface TutorialState {
+  /** 目前步驟 1–5。 */
+  step: 1 | 2 | 3 | 4 | 5
+  /** 五步全部完成（含賞賜發放）。 */
+  completed: boolean
+  /** 玩家主動跳過引導。 */
+  skipped: boolean
+  /** 已發賞賜的步驟（防重複發放）。 */
+  claimedSteps: number[]
+}
+
 export interface RosterState {
   schema: number
   generals: GeneralRecord[]
@@ -118,6 +130,8 @@ export interface RosterState {
   siege?: { clearedWaves: number; lastAt: number }
   /** WP-36A：寶庫消耗品（道具 id → 數量）；精鐵碎片仍以 `shards` 為真相，唔另存。 */
   inventory?: Record<string, number>
+  /** 五步墨翟新手引導；缺欄（舊存檔）一律視為已完成。 */
+  tutorial?: TutorialState
 }
 
 /** 行囊一件：uid 保證同款多件可分辨。 */

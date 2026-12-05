@@ -2,11 +2,14 @@
  * 四階段成長型解鎖系統：單一真相來源。
  *
  * 以「官府等級（govLevel）＋北門烽火（siegeClearedWaves）／主線里程碑
- * （clearedStages、claimedQuests、prestige）」驅動四階段漸進解鎖：
+ * （clearedStages、claimedQuests、prestige）＋新手引導進度（tutorialStep／tutorialCompleted）」
+ * 驅動四階段漸進解鎖：
  *
- * - 階段一・立基（官府 Lv.1–2）：官府、農田、森林、民居、徵兵營、點兵校場；刀兵；1 個武將位。
- * - 階段二・固城（官府 Lv.3–4）：礦山、石窟、北門、書院、市集、池塘；弓兵、盾兵；2 個武將位。
- * - 階段三・強兵（官府 Lv.5–6）：馬廐、工坊、酒館、亭院；戟兵、騎兵；3 個武將位。
+ * - 基礎建築 8 棟（階段一・立基，新手引導內逐步點亮）：
+ *   官府、民居（第 1 步）、農田／森林（第 2 步）、礦山／石窟（官府 Lv.2＋第 4 步）、
+ *   徵兵營／點兵校場（第 5 步）。
+ * - 階段二・固城（官府 Lv.3–4）：市集、北門塔、墨家書院、池塘；弓兵、盾兵；2 個武將位。
+ * - 階段三・強兵（官府 Lv.5–6）：工坊、馬廐、酒館、亭院；戟兵、騎兵；3 個武將位。
  * - 階段四・墨攻（官府 Lv.7+／晉爵）：寶塔、高階寶庫；學者、神獸；4 個武將位。
  *
  * `testUnlockAll` 為測試／驗收一鍵全開開關（預設關閉，持久化於 localStorage），
@@ -25,6 +28,10 @@ export interface ProgressionInput {
   prestige?: number
   /** 未傳時自動讀取全域 testUnlockAll 開關 */
   testUnlockAll?: boolean
+  /** 新手引導目前步驟（1–5）；未傳時視為已完成（向下相容）。 */
+  tutorialStep?: number
+  /** 新手引導是否已完成／跳過；未傳時預設 `true`（舊存檔、舊測試一律視為已完成）。 */
+  tutorialCompleted?: boolean
 }
 
 export interface ProgressionStageDef {
@@ -48,7 +55,7 @@ export const PROGRESSION_STAGES: readonly ProgressionStageDef[] = [
     short: "立基",
     minGov: 1,
     requirement: "開局預設（官府 Lv.1）",
-    facilities: ["gov", "farm", "forest", "house", "barrack", "drill"],
+    facilities: ["gov", "house", "farm", "forest", "barrack", "drill"],
     units: ["blade"],
     generalSlots: 1,
   },
@@ -58,7 +65,7 @@ export const PROGRESSION_STAGES: readonly ProgressionStageDef[] = [
     short: "固城",
     minGov: 3,
     requirement: "官府 Lv.3 且通關第 1 關（或完成 3 步主線）",
-    facilities: ["mine", "quarry", "gate_n", "academy", "market", "pond"],
+    facilities: ["market", "gate_n", "academy", "pond"],
     units: ["bow", "shield"],
     generalSlots: 2,
   },
@@ -68,7 +75,7 @@ export const PROGRESSION_STAGES: readonly ProgressionStageDef[] = [
     short: "強兵",
     minGov: 5,
     requirement: "官府 Lv.5 且擊退北門烽火 1 波（或通關 3 關）",
-    facilities: ["stable", "workshop", "tavern", "pavilion"],
+    facilities: ["workshop", "stable", "tavern", "pavilion"],
     units: ["halberd", "cavalry"],
     generalSlots: 3,
   },
@@ -88,10 +95,29 @@ function stageDef(stage: ProgressionStage): ProgressionStageDef {
   return PROGRESSION_STAGES[stage - 1]!
 }
 
+/** 基礎建築 8 棟：新手引導內由少到多逐步點亮。 */
+export const BASIC_FACILITY_IDS = ["gov", "house", "farm", "forest", "mine", "quarry", "barrack", "drill"] as const
+
+/** 後期開放 9 棟：完成新手引導後分三層解鎖。 */
+export const LATE_FACILITY_IDS = ["market", "gate_n", "academy", "pond", "workshop", "stable", "tavern", "pavilion", "shrine"] as const
+
+/** 基礎建築各自所處階段（礦山／石窟屬階段二官府 Lv.2，其餘屬階段一）。 */
+const BASIC_STAGE: Readonly<Record<string, ProgressionStage>> = {
+  gov: 1,
+  house: 1,
+  farm: 1,
+  forest: 1,
+  barrack: 1,
+  drill: 1,
+  mine: 2,
+  quarry: 2,
+}
+
 /** 設施 id → 所屬階段（17 棟設施＋高階寶庫功能）。 */
 export const FACILITY_STAGE: Readonly<Record<string, ProgressionStage>> = (() => {
   const table: Record<string, ProgressionStage> = {}
   for (const def of PROGRESSION_STAGES) for (const id of def.facilities) table[id] = def.stage
+  for (const [id, stage] of Object.entries(BASIC_STAGE)) table[id] = stage
   return table
 })()
 
@@ -208,6 +234,16 @@ function unlockedFlag(input: ProgressionInput): boolean {
   return input.testUnlockAll === undefined ? isTestUnlockAll() : input.testUnlockAll === true
 }
 
+/** 新手引導是否已完成／跳過（未傳欄位一律視為已完成，向下相容）。 */
+function tutorialDone(input: ProgressionInput): boolean {
+  return input.tutorialCompleted !== false
+}
+
+function tutorialStepOf(input: ProgressionInput): number {
+  const raw = Math.round(input.tutorialStep ?? 5)
+  return Math.min(5, Math.max(1, Number.isFinite(raw) ? raw : 5))
+}
+
 function govMetOf(stage: ProgressionStage, input: ProgressionInput): boolean {
   return Math.max(1, Math.floor(input.govLevel || 0)) >= stageDef(stage).minGov
 }
@@ -245,7 +281,13 @@ export function stageRequirementStatus(stage: ProgressionStage, input: Progressi
   const bypassed = unlockedFlag(input)
   const govMet = govMetOf(stage, input)
   const milestoneMet = milestoneMetOf(stage, input)
-  const unlocked = bypassed || (govMet && milestoneMet)
+  const tutorialMet = tutorialDone(input) || bypassed || stage === 1
+  const unlocked = bypassed || (tutorialMet && govMet && milestoneMet)
+  const reason = unlocked
+    ? ""
+    : tutorialMet
+      ? `${def.title}：${def.requirement}`
+      : `${def.title}：先完成新手引導，並${def.requirement}`
   return {
     unlocked,
     stage,
@@ -253,13 +295,14 @@ export function stageRequirementStatus(stage: ProgressionStage, input: Progressi
     govMet,
     milestoneMet,
     minGov: def.minGov,
-    reason: unlocked ? "" : `${def.title}：${def.requirement}`,
+    reason,
     bypassed,
   }
 }
 
 export function currentStageOf(input: ProgressionInput): ProgressionStage {
   if (unlockedFlag(input)) return 4
+  if (!tutorialDone(input)) return 1
   const gov = Math.max(1, Math.floor(input.govLevel || 0))
   let best: ProgressionStage = 1
   for (const def of PROGRESSION_STAGES) {
@@ -287,8 +330,56 @@ function infoFor(stage: ProgressionStage, input: ProgressionInput): UnlockInfo {
   }
 }
 
+/** 基礎建築 8 棟的逐步點亮規則（未解鎖時 reason 一律正式書面繁體中文）。 */
+function basicUnlockInfo(id: string, input: ProgressionInput): UnlockInfo {
+  const stage: ProgressionStage = BASIC_STAGE[id] ?? 1
+  const stageTitle = stageDef(stage).title
+  const bypassed = unlockedFlag(input)
+  const completed = tutorialDone(input) || bypassed
+  const step = tutorialStepOf(input)
+  const gov = Math.max(1, Math.floor(input.govLevel || 0))
+
+  if (bypassed) {
+    return { unlocked: true, stage, stageTitle, reason: "", bypassed: true }
+  }
+
+  switch (id) {
+    case "gov":
+      return { unlocked: true, stage: 1, stageTitle, reason: "", bypassed: false }
+    case "house":
+      return completed || step >= 1
+        ? { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
+        : { unlocked: false, stage, stageTitle, reason: "新手引導第 1 步「安民收稅」完成後開放", bypassed: false }
+    case "farm":
+    case "forest":
+      return completed || step >= 2
+        ? { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
+        : { unlocked: false, stage, stageTitle, reason: "新手引導第 2 步「開墾糧木」時開放", bypassed: false }
+    case "mine":
+    case "quarry": {
+      if (gov < 2) {
+        return { unlocked: false, stage, stageTitle, reason: "官府升至 Lv.2 後開放（新手引導第 3 步）", bypassed: false }
+      }
+      if (!completed && step < 4) {
+        return { unlocked: false, stage, stageTitle, reason: "新手引導第 4 步「開採鐵石」時開放", bypassed: false }
+      }
+      return { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
+    }
+    case "barrack":
+    case "drill":
+      return completed || step >= 5
+        ? { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
+        : { unlocked: false, stage, stageTitle, reason: "新手引導第 5 步「建營點兵」時開放", bypassed: false }
+    default:
+      return { unlocked: false, stage, stageTitle, reason: "尚未開放", bypassed: false }
+  }
+}
+
 export function facilityUnlockInfo(id: string, input: ProgressionInput): UnlockInfo {
-  const stage = FACILITY_STAGE[id] ?? 1
+  if (BASIC_FACILITY_IDS.includes(id as (typeof BASIC_FACILITY_IDS)[number])) {
+    return basicUnlockInfo(id, input)
+  }
+  const stage = FACILITY_STAGE[id] ?? 4
   return infoFor(stage, input)
 }
 
@@ -318,6 +409,81 @@ export function featureUnlockInfo(feature: "treasury_premium", input: Progressio
   return facilityUnlockInfo(feature, input)
 }
 
+// ————————————————— 硬性互動守衛（未解鎖一律禁止開介面） —————————————————
+
+const FACILITY_NAMES: Readonly<Record<string, string>> = {
+  gov: "官府",
+  house: "民居",
+  farm: "農田",
+  forest: "森林",
+  mine: "礦山",
+  quarry: "石窟",
+  barrack: "徵兵營",
+  drill: "點兵校場",
+  market: "市集",
+  gate_n: "北門塔",
+  academy: "墨家書院",
+  pond: "池塘",
+  workshop: "工坊",
+  stable: "馬廐",
+  tavern: "酒館",
+  pavilion: "亭院",
+  shrine: "寶塔",
+  treasury_premium: "高階寶庫",
+}
+
+/** 建築 id → 玩家可見正式名稱。 */
+export function facilityDisplayName(id: string): string {
+  return FACILITY_NAMES[id] ?? id
+}
+
+/** 未解鎖時的正式鎖定提示；已解鎖回空字串。 */
+export function facilityLockNotice(id: string, input: ProgressionInput): string {
+  const info = facilityUnlockInfo(id, input)
+  if (info.unlocked) return ""
+  return `🔒 ${facilityDisplayName(id)}未解鎖：${info.reason}`
+}
+
+/** UI 入口統一守衛：allowed=false 時只可顯示 notice，絕不可開啟面板。 */
+export function canOpenFacilityPanel(id: string, input: ProgressionInput): { allowed: boolean; notice: string } {
+  const notice = facilityLockNotice(id, input)
+  return { allowed: notice === "", notice }
+}
+
+const ACTION_FACILITY: Readonly<Record<string, string>> = {
+  MOCK_列陣: "drill",
+  MOCK_點兵校場: "drill",
+  MOCK_點兵場: "barrack",
+  MOCK_出城: "gate_n",
+  MOCK_徵兵: "barrack",
+  MOCK_徵兵營: "barrack",
+  MOCK_招賢: "tavern",
+  MOCK_酒館: "tavern",
+  MOCK_馬廐: "stable",
+  MOCK_工坊: "workshop",
+  MOCK_書院: "academy",
+  MOCK_墨家書院: "academy",
+  MOCK_市集: "market",
+  MOCK_池塘: "pond",
+  MOCK_亭院: "pavilion",
+  MOCK_寶塔: "shrine",
+}
+
+/** 把 `MOCK_*`／`MOCK_升級:xx`／`MOCK_資源:xx` 入口映射至對應建築 id；非建築入口回 null。 */
+export function facilityIdForAction(message: string): string | null {
+  const fixed = ACTION_FACILITY[message]
+  if (fixed) return fixed
+  if (message.startsWith("MOCK_升級:")) {
+    const id = message.slice("MOCK_升級:".length)
+    return id || null
+  }
+  if (message.startsWith("MOCK_資源:")) {
+    const id = message.slice("MOCK_資源:".length)
+    return id || null
+  }
+  return null
+}
+
 /** 由內政／名冊存檔組出判定輸入（缺欄一律安全補預設）。 */
 export function buildProgressionInput(
   internal: InternalState,
@@ -325,6 +491,7 @@ export function buildProgressionInput(
   prestige: number,
   testUnlockAll?: boolean,
 ): ProgressionInput {
+  const tutorial = roster.tutorial
   return {
     govLevel: internal.levels.gov ?? 1,
     clearedStages: roster.clearedStages ?? [],
@@ -332,6 +499,9 @@ export function buildProgressionInput(
     siegeClearedWaves: roster.siege?.clearedWaves ?? 0,
     prestige,
     testUnlockAll,
+    // 舊存檔缺 tutorial 欄 → 視為已完成引導（向下相容）。
+    tutorialStep: tutorial?.step ?? 5,
+    tutorialCompleted: tutorial ? tutorial.completed || tutorial.skipped : true,
   }
 }
 

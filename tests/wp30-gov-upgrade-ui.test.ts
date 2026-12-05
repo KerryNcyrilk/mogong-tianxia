@@ -16,7 +16,7 @@ describe("WP-30 官府升級彈窗", () => {
     expect(upgradeSource).toContain("gov_pop_big")
     expect(upgradeSource).toContain("人口上限")
     expect(upgradeSource).toContain("現 {popNow.toLocaleString()} → {popNext.toLocaleString()}")
-    expect(upgradeSource).toContain("+{150}／級")
+    expect(upgradeSource).toContain("+{60}／級")
     expect(upgradeSource).toContain("gov_cap_note")
     expect(upgradeSource).toContain("本級可將其他建築升至 Lv.")
     expect(upgradeSource).toContain("gov_unlock_note")

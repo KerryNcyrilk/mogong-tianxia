@@ -172,11 +172,11 @@ describe("北門出戰補兵與戰場兵數", () => {
     }
   })
 
-  it("新檔正式開局存檔後，內政自動存檔再重載仍是 120 刀兵", () => {
+  it("新檔正式開局存檔後，內政自動存檔再重載仍是白手興家 0 兵（不倒灌 3961）", () => {
     const store = memoryStore()
     const started = applyStartProfile(createRoster(GENERAL_CONFIG, T0), createState(INTERNAL_CONFIG, T0), "formal")
-    expect(started.roster.troops.blade).toBe(120)
-    expect(troopSum(started.roster.troops)).toBe(120)
+    expect(started.roster.troops.blade).toBe(0)
+    expect(troopSum(started.roster.troops)).toBe(0)
     persistPlayState(started.internal, started.roster, store)
 
     const ticked = tick(started.internal, INTERNAL_CONFIG, 15)
@@ -186,8 +186,8 @@ describe("北門出戰補兵與戰場兵數", () => {
     const internal = loadInternal(INTERNAL_CONFIG, store)
     expect(loaded).not.toBeNull()
     expect(internal).not.toBeNull()
-    expect(loaded!.troops.blade).toBe(120)
-    expect(troopSum(loaded!.troops)).toBe(120)
+    expect(loaded!.troops.blade).toBe(0)
+    expect(troopSum(loaded!.troops)).toBe(0)
     for (const unit of ["halberd", "bow", "shield", "cavalry", "scholar", "beast"]) {
       expect(loaded!.troops[unit] ?? 0, unit).toBe(0)
     }

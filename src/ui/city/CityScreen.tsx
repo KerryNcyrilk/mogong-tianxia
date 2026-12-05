@@ -49,8 +49,11 @@ import { popSpeedReduction } from "../../config/troopCaps.ts"
 import { addPrestige, capFor, FACILITIES, facilityLevel, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
 import {
   buildProgressionInput,
+  canOpenFacilityPanel,
   currentStageLabel,
   currentStageOf,
+  facilityIdForAction,
+  facilityLockNotice,
   facilityUnlockInfo,
   featureUnlockInfo,
   generalSlotUnlockInfo,
@@ -60,6 +63,8 @@ import {
   unitUnlockInfo,
   type ProgressionInput,
 } from "../../config/progression.ts"
+import { TUTORIAL_NEXT_GOAL, TUTORIAL_STEPS, tutorialGoalMet, tutorialRecruitCapSeconds, tutorialRewardText } from "../../config/tutorial.ts"
+import { MoDiTutorialBar } from "./MoDiTutorialBar.tsx"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
 import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits } from "../../config/recruitQueue.ts"
 import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, type MarketKey } from "../../config/market.ts"
@@ -459,6 +464,12 @@ export function CityScreen() {
   }
 
   const goZone = (zone: string) => {
+    // 硬性守衛：未解鎖建築禁止打開任何介面（出征選關另計引導條件）。
+    if (zone === "gate_n") {
+      if (expeditionDenied()) return
+    } else if (FACILITIES.some((item) => item.id === zone) && facilityDenied(zone)) {
+      return
+    }
     closeModals()
     if (zone === "tavern") setTavernOpen(true)
     else if (zone === "drill") setDrillOpen(true)
@@ -603,6 +614,29 @@ export function CityScreen() {
     setLog(text)
   }
 
+  /** 即時重建 progression（點擊時以最新存檔為準，避免閉包舊值）。 */
+  function liveProgression(): ProgressionInput {
+    return buildProgressionInput(internalRef.current, rosterRef.current, readPrestige(), isTestUnlockAll())
+  }
+
+  /** 硬性互動守衛：未解鎖建築一律只提示並拒絕開啟任何面板。 */
+  function facilityDenied(id: string): boolean {
+    const gate = canOpenFacilityPanel(id, liveProgression())
+    if (gate.allowed) return false
+    notify(gate.notice)
+    playSfx("ui_denied")
+    return true
+  }
+
+  /** 出征選關入口：引導未完成（且未開測試全開）時禁止出城。 */
+  function expeditionDenied(): boolean {
+    const live = liveProgression()
+    if (live.tutorialCompleted !== false || live.testUnlockAll === true) return false
+    notify("🔒 出征選關未解鎖：請先完成新手引導第 5 步「建營點兵」")
+    playSfx("ui_denied")
+    return true
+  }
+
   useEffect(() => {
     if (!toast) return
     const timer = window.setTimeout(() => setToast(null), 2600)
@@ -616,7 +650,7 @@ export function CityScreen() {
     // 證據／開發用：?offline=<分鐘> 模擬上一次存檔時間，方便截離線收益彈窗。
     const minutes = Number(param("offline") ?? 0)
     if (minutes > 0) markSaved(Date.now() - minutes * 60_000)
-    const report = settleOffline(internal)
+    const report = settleOffline(internal, buildProgressionInput(internal, rosterRef.current, readPrestige(), isTestUnlockAll()))
     if (!report) return
     setInternal(report.state)
     save(report.state)
@@ -638,7 +672,9 @@ export function CityScreen() {
     const timer = window.setInterval(() => {
       setInternal((current) => {
         const seconds = scaledTickSeconds(INTERNAL_CONFIG.tickSeconds)
-        let next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech))
+        // 未解鎖資源設施產率歸 0：每次 tick 以最新存檔重建 progression（閉包內不得用舊值）。
+        const live = buildProgressionInput(current, rosterRef.current, readPrestige(), isTestUnlockAll())
+        let next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech), live)
         ticks += 1
         for (const slot of next.slots) {
           if (slot.status === "done") {
@@ -733,7 +769,8 @@ export function CityScreen() {
       },
       simulateOffline: (seconds) => {
         const current = internalRef.current
-        const next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech))
+        const live = buildProgressionInput(current, rosterRef.current, readPrestige(), isTestUnlockAll())
+        const next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech), live)
         const rows = INTERNAL_CONFIG.resources
           .map((def) => ({
             key: def.key,
@@ -824,6 +861,90 @@ export function CityScreen() {
     [internal, roster, prestige, testUnlockAll],
   )
   const stageNow = currentStageOf(progression)
+
+  // ————— 五步墨翟新手引導：條狀提示、目標高亮、自動偵測發賞 —————
+  const tutorial = roster.tutorial
+  const tutorialActive = Boolean(tutorial && !tutorial.completed && !tutorial.skipped && !testUnlockAll)
+  const tutorialStep = tutorial?.step ?? 5
+  const tutorialDef = tutorialActive ? TUTORIAL_STEPS[tutorialStep - 1] ?? null : null
+  const tutorialTargets: readonly string[] = tutorialDef ? tutorialDef.targets : []
+
+  useEffect(() => {
+    const row = rosterRef.current
+    const state = row.tutorial
+    if (!state || state.completed || state.skipped) return
+    if (isTestUnlockAll()) return
+    if (state.claimedSteps.includes(state.step)) return
+    if (!tutorialGoalMet(state.step, internalRef.current.levels, row)) return
+    const def = TUTORIAL_STEPS[state.step - 1]
+    if (!def) return
+    let nextInternal = internalRef.current
+    for (const key of ["coin", "food", "wood", "iron", "stone"] as const) {
+      const amount = def.reward[key] ?? 0
+      if (amount > 0) nextInternal = withResource(nextInternal, INTERNAL_CONFIG, key, nextInternal.resources[key] + amount)
+    }
+    const claimed = [...state.claimedSteps, state.step]
+    const nextTutorial = state.step >= 5
+      ? { step: 5 as const, completed: true, skipped: false, claimedSteps: claimed }
+      : { step: (state.step + 1) as 1 | 2 | 3 | 4, completed: false, skipped: false, claimedSteps: claimed }
+    const nextRoster: RosterState = { ...row, tutorial: nextTutorial }
+    setInternal(nextInternal)
+    save(nextInternal)
+    setRoster(nextRoster)
+    saveRoster(nextRoster)
+    markSaved()
+    if (def.reward.prestige) addPrestige(def.reward.prestige)
+    playSfx("quest_complete")
+    notify(
+      state.step >= 5
+        ? `第 5 步「${def.title}」完成：${tutorialRewardText(def.reward)}。${TUTORIAL_NEXT_GOAL}`
+        : `第 ${state.step} 步「${def.title}」完成：賞賜 ${tutorialRewardText(def.reward)}`,
+    )
+  }, [internal, roster])
+
+  /** 引導「前往目標」：直達本步第一個目標（徵兵營則開收兵面板）。 */
+  function goTutorialTarget() {
+    const row = rosterRef.current
+    const state = row.tutorial
+    if (!state || state.completed) return
+    const def = TUTORIAL_STEPS[state.step - 1]
+    if (!def) return
+    const target = def.targets[0] ?? "house"
+    if (target === "barrack" || target === "drill") {
+      if (facilityDenied("barrack")) return
+      closeModals()
+      setBarrackOpen(true)
+      notify("徵兵營 · 徵召首批刀兵（引導期間工期壓縮至 3 秒）")
+      return
+    }
+    openUpgrade(target)
+  }
+
+  /** 跳過引導：即刻視為完成，未發放之賞賜不補發；設施恢復四階段解鎖。 */
+  function skipTutorial() {
+    const row = rosterRef.current
+    if (!row.tutorial || row.tutorial.completed) return
+    const next: RosterState = { ...row, tutorial: { ...row.tutorial, completed: true, skipped: true } }
+    setRoster(next)
+    saveRoster(next)
+    markSaved()
+    playSfx("ui_click")
+    notify("已跳過新手引導：設施恢復四階段解鎖，未發放之賞賜不再補發")
+  }
+
+  function tutorialProgressText(step: number): string {
+    const lv = (id: string) => facilityLevel(internal.levels, id)
+    if (step === 1) return `進度：民居 Lv.${lv("house")} → Lv.2（人口上限 80 → 160）`
+    if (step === 2) return `進度：農田 Lv.${lv("farm")}、森林 Lv.${lv("forest")} → 各 Lv.2`
+    if (step === 3) return `進度：官府 Lv.${lv("gov")} → Lv.2（解鎖礦山與石窟）`
+    if (step === 4) return `進度：礦山 Lv.${lv("mine")}、石窟 Lv.${lv("quarry")} → 各 Lv.2`
+    const bladeInArmy = Math.floor(roster.troops.blade ?? 0)
+    const bladeInLine = roster.formation.reduce((sum, slot) => (slot.generalId && slot.unit === "blade" ? sum + slot.count : sum), 0)
+    return `進度：麾下刀兵 ${bladeInLine}／已徵刀兵 ${bladeInArmy}（於點兵校場編入墨翟麾下）`
+  }
+
+  // 未解鎖資源設施 → 產率歸 0（與 tick 同一真相）；玉石自然產率恆為 0。
+  const resourceFacilityId: Record<string, string> = { food: "farm", wood: "forest", iron: "mine", stone: "quarry" }
   const resourceView: Record<string, { value: string; yieldText: string }> = {}
   for (const def of INTERNAL_CONFIG.resources) {
     const cap = def.key === "pop"
@@ -835,9 +956,13 @@ export function CityScreen() {
     const full = cap !== null && raw >= cap
     // WP-39A：滿倉時亦必須保留「現值 / 上限」，只加「滿」標記，禁止退化成單一數字。
     const shown = `${raw.toLocaleString()}/${cap !== null ? cap.toLocaleString() : "—"}${full ? " 滿" : ""}`
+    const gateId = resourceFacilityId[def.key]
+    const gated = def.key === "jade" || (gateId !== undefined && !facilityUnlockInfo(gateId, progression).unlocked)
     resourceView[def.id] = {
       value: shown,
-      yieldText: `${cap !== null && raw >= cap ? "滿" : `+${Math.round(def.rate * (def.key === "food" ? 1 + pondFarmBonus(facilityLevel(internal.levels, "pond")) : 1) * moraleMultiplier(internal, INTERNAL_CONFIG) * (def.taxable ? rate.tax * 5 : 1))}/時`}`,
+      yieldText: gated
+        ? "+0/時"
+        : `${cap !== null && raw >= cap ? "滿" : `+${Math.round(def.rate * (def.key === "food" ? 1 + pondFarmBonus(facilityLevel(internal.levels, "pond")) : 1) * moraleMultiplier(internal, INTERNAL_CONFIG) * (def.taxable ? rate.tax * 5 : 1))}/時`}`,
     }
   }
   const queueView = internal.slots.map((slot, index) => {
@@ -996,6 +1121,8 @@ export function CityScreen() {
   function openUpgrade(kind: string) {
     const building = INTERNAL_CONFIG.buildings.find((item) => item.kind === kind)
     if (!building) return
+    // 硬性互動守衛：未解鎖建築（含 gate_n 城牆強化）一律禁開升級彈窗。
+    if (facilityDenied(kind)) return
     closeModals()
     setUpgradePreview(null)
     setUpgradeForce(null)
@@ -1007,7 +1134,8 @@ export function CityScreen() {
     // 邏輯層雙重守衛：未解鎖設施一律拒絕（唔扣資源、唔入隊列）。
     const info = facilityUnlockInfo(upgradeKind, progression)
     if (!info.unlocked) {
-      notify(`🔒 未解鎖：${info.reason}`)
+      notify(facilityLockNotice(upgradeKind, progression))
+      playSfx("ui_denied")
       return
     }
     const result = enqueue(internal, INTERNAL_CONFIG, upgradeKind, progression)
@@ -1034,6 +1162,13 @@ export function CityScreen() {
   }
 
   function leftAction(message: string) {
+    // 硬性互動守衛：全部 MOCK_* 入口先映射至建築 id；未解鎖只提示、絕不開任何面板。
+    const actionFacility = facilityIdForAction(message)
+    if (actionFacility === "gate_n") {
+      if (expeditionDenied()) return
+    } else if (actionFacility && facilityDenied(actionFacility)) {
+      return
+    }
     // WP-21：市集 zone 嘅 action 仍係 MOCK_升級:market（紅線檔唔改），UI 層改開交易彈窗。
     if (message === "MOCK_升級:market" || message === "MOCK_市集") {
       closeModals()
@@ -1755,8 +1890,22 @@ export function CityScreen() {
               focusId={focusId}
               progression={progression}
               onLockedNotice={(text) => notify(text)}
+              tutorialTargets={tutorialTargets}
             />
             <CityAtmosphereCanvas frame={v3frame} />
+            {tutorialActive && tutorialDef && !inBattle && !anyModalOpen ? (
+              <MoDiTutorialBar
+                step={tutorialStep}
+                title={tutorialDef.title}
+                goal={tutorialDef.goal}
+                hint={tutorialDef.hint}
+                rewardText={tutorialRewardText(tutorialDef.reward)}
+                progressText={tutorialProgressText(tutorialStep)}
+                scale={scale}
+                onGo={goTutorialTarget}
+                onSkip={skipTutorial}
+              />
+            ) : null}
           {!inBattle && !sectOpen && !anyModalOpen ? (
             <button
               type="button"
@@ -1866,15 +2015,27 @@ export function CityScreen() {
             testUnlockAll={testUnlockAll}
             onToggleTestUnlock={() => {
               const next = toggleTestUnlockAll()
+              if (next) {
+                // 測試全開：引導即刻視為完成（可隨時跳過，設施即時全解鎖）。
+                const row = rosterRef.current
+                if (row.tutorial && !row.tutorial.completed) {
+                  const done = { ...row, tutorial: { ...row.tutorial, completed: true, skipped: true } }
+                  setRoster(done)
+                  saveRoster(done)
+                  markSaved()
+                }
+              }
               notify(next ? "🔓 測試全開：已開啟（設施／兵種／武將位全解鎖）" : "測試全開：已關閉（恢復四階段真實判定）")
             }}
             onToggleExit={() => {
+              if (!mapOpen && expeditionDenied()) return
               setMapOpen((current) => !current)
               notify(mapOpen ? "回城" : "出征選關")
             }}
             onExplore={() => {
               // HOTFIX-FORMATION-EXPEDITION：「探險」唔再只彈「開發中」——
               // 未編隊直接送玩家去點兵校場（有原因），已編隊直接開出征選關。
+              if (expeditionDenied()) return
               const blocker = formationBlocker(roster, GENERAL_CONFIG)
               if (blocker) {
                 setMapOpen(false)
@@ -1991,7 +2152,11 @@ export function CityScreen() {
                       key={tab.id}
                       type="button"
                       data-ui-id={`gate_tab_${tab.id}`}
-                      onClick={() => setGateTab(tab.id)}
+                      onClick={() => {
+                        // 北門塔強化頁籤嚴格受守衛：未解鎖只提示，不切入。
+                        if (tab.id === "wall" && facilityDenied("gate_n")) return
+                        setGateTab(tab.id)
+                      }}
                       style={{
                         flex: 1,
                         minHeight: Math.round(30 * scale),
@@ -2032,6 +2197,7 @@ export function CityScreen() {
                       notify("一鍵掃蕩：大軍出城，戰報即回")
                     }}
                     onGoDrill={() => {
+                      if (facilityDenied("drill")) return
                       setMapOpen(false)
                       setDrillOpen(true)
                       notify("前往點兵校場：揀武將 → 揀兵種 → 按「一鍵自動編隊」")
@@ -2135,7 +2301,7 @@ export function CityScreen() {
                     return
                   }
                   const drill = facilityLevel(internal.levels, "drill")
-                  const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost)
+                  const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined)
                   applySettlement({ roster, internal: result.internal })
                   playSfx("city_recruit")
                   markSaved()
@@ -2234,6 +2400,12 @@ export function CityScreen() {
         {compact ? (
           <CompactBar
             onAction={(message) => {
+              const actionFacility = facilityIdForAction(message)
+              if (actionFacility === "gate_n") {
+                if (expeditionDenied()) return
+              } else if (actionFacility && facilityDenied(actionFacility)) {
+                return
+              }
               if (message === "MOCK_內政") {
                 closeModals()
                 setLeftOpen(true)
@@ -2322,6 +2494,12 @@ export function CityScreen() {
           queueCap={Math.max(1, internal.buildQueueCap ?? 1)}
           onUnlockQueue={unlockBuildQueue}
           onAction={(message) => {
+            const actionFacility = facilityIdForAction(message)
+            if (actionFacility === "gate_n") {
+              if (expeditionDenied()) return
+            } else if (actionFacility && facilityDenied(actionFacility)) {
+              return
+            }
             if (message === "MOCK_建築") {
               openUpgrade("house")
               return
@@ -2376,6 +2554,7 @@ export function CityScreen() {
               notify(`再戰北門：第 ${fresh.wave.wave} 波 ${fresh.wave.name}`)
             }}
             onGoDrill={() => {
+              if (facilityDenied("drill")) return
               setSiegeRun(null)
               setDrillOpen(true)
               notify("回城：點兵校場已開，按「一鍵自動編隊」即刻入陣")
@@ -2406,6 +2585,7 @@ export function CityScreen() {
               window.setTimeout(() => setStageId(id), 0)
             }}
             onGoDrill={() => {
+              if (facilityDenied("drill")) return
               setStageId(null)
               setDrillOpen(true)
               notify("回城：點兵校場已開，按「一鍵自動編隊」即刻入陣")
@@ -2528,6 +2708,7 @@ export function CityScreen() {
                   notify(`分解回收：刀幣 +${result.coin}　生鐵 +${result.iron}${result.shard > 0 ? `　碎片 +${result.shard}` : ""}`)
                 }}
                 onGoForge={() => {
+                  if (facilityDenied("workshop")) return
                   setEquipOpen(false)
                   setForgeOpen(true)
                   notify("工坊 · 強化與定向鍛造")
@@ -2736,6 +2917,7 @@ export function CityScreen() {
               wallet={{ food: internal.resources.food, coin: internal.resources.coin }}
               now={now}
               onGoRecruit={() => {
+                if (facilityDenied("barrack")) return
                 setDrillOpen(false)
                 setBarrackOpen(true)
               }}
@@ -2891,7 +3073,7 @@ export function CityScreen() {
                   return
                 }
                 const drill = facilityLevel(internal.levels, "drill")
-                const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost)
+                const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined)
                 applySettlement({ roster, internal: result.internal })
                 playSfx("city_recruit")
                 markSaved()
@@ -2961,6 +3143,7 @@ export function CityScreen() {
               onBuyTreasure={buyTreasure}
               onClose={() => setTreasuryOpen(false)}
               onGo={(where) => {
+                if (where === "forge" && facilityDenied("workshop")) return
                 closeModals()
                 if (where === "forge") {
                   setForgeOpen(true)
@@ -2968,6 +3151,10 @@ export function CityScreen() {
                   return
                 }
                 notify("營造隊列位於主城底欄，可直接施用急築令")
+              }}
+              onLockedNotice={(text) => {
+                notify(text)
+                playSfx("ui_denied")
               }}
             />
           </CityModal>

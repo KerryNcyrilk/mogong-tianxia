@@ -9,6 +9,7 @@ import { coinCapFor, taxPerBatch, wallDurability, wallReduction, type PeerageRow
 import { troopCapFor } from "../../config/troopCaps.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { nextGeneralSlotText } from "../../config/generalSlots.ts"
+import { tutorialBuildSpec } from "../../config/tutorial.ts"
 import {
   PROGRESSION_STAGES,
   currentStageLabel,
@@ -73,8 +74,12 @@ export function UpgradeDialog({
   const locked = lockInfo !== null && !lockInfo.unlocked
   const level = internal.levels[building.kind] ?? 1
   const next = level + 1
-  const seconds = duration(building, next)
-  const cost = buildCostForLevel(building.cost as Record<string, number>, next) as Partial<Record<ResourceKey, number>>
+  // 新手引導：目標建築升 Lv.2 時採用特惠造價與快速工期（與 enqueue 同一真相）。
+  const tutorialSpec = progression
+    ? tutorialBuildSpec(facility?.id ?? building.kind, next, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
+    : null
+  const seconds = tutorialSpec?.seconds ?? duration(building, next)
+  const cost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next)) as Partial<Record<ResourceKey, number>>
   const affordable = canPay(internal, cost)
   const building2 = internal.slots.some((slot) => slot.kind === building.kind && slot.status !== "queued")
   const queueFull = !internal.slots.some((slot) => slot.kind === "" || slot.status === "queued")
@@ -143,8 +148,8 @@ export function UpgradeDialog({
         <div data-ui-id="upgrade_lock_bar" className="mg-upgrade-lock" title={`🔒 ${lockInfo?.reason ?? ""}`}>
           <img src={HUD.status.lock} alt="未解鎖" width={34} height={34} />
           <div>
-            <strong>未解鎖：{lockInfo?.reason}</strong>
-            <span>仍可預覽升級收益與成本，條件達成後方可操作。</span>
+            <strong>🔒 {facility?.label ?? building.label}未解鎖：{lockInfo?.reason}</strong>
+            <span>條件達成後方可興建與升級；未解鎖前不開放介面操作。</span>
           </div>
         </div>
       ) : null}
@@ -171,7 +176,7 @@ export function UpgradeDialog({
               <span className="mg-card-kicker">核心增益</span>
               <div data-ui-id="gov_pop_big" className="mg-gov-pop">
                 <span>人口上限</span>
-                <strong>+{150}／級</strong>
+                <strong>+{60}／級</strong>
                 <small data-ui-id="gov_pop_now">現 {popNow.toLocaleString()} → {popNext.toLocaleString()}</small>
               </div>
               <div className="mg-gov-cap-grid">
