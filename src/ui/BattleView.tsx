@@ -396,17 +396,17 @@ function ManualBoard({
     return pathTo(board, mine.id, hoverCell)
   }, [board, mine, hoverCell, moveCells])
 
-  const run = (command: Parameters<typeof applyCommand>[1]) => {
+  const run = (command: Parameters<typeof applyCommand>[1]): boolean => {
     const result = applyCommand(board, command)
     if (!result.ok) {
       if (result.reason === "skill-locked" && command.type === "skill") {
         const actorUnit = board.units.find((unit) => unit.id === command.unitId)
         const targetSkill = actorUnit?.skills.find((item) => item.id === command.skillId)
         setNotice(skillLockedNotice(command.skillId, targetSkill?.name))
-        return
+        return false
       }
       setNotice(REASON_TEXT[result.reason ?? ""] ?? "這一步不成立。")
-      return
+      return false
     }
     if (command.type === "move") {
       const from = board.units.find((unit) => unit.id === command.unitId)
@@ -423,6 +423,7 @@ function ManualBoard({
     setHoverCell(null)
     setAttackHint(false)
     setNotice("")
+    return true
   }
 
   const onCellClick = (cell: { x: number; y: number }) => {
@@ -477,11 +478,17 @@ function ManualBoard({
     }
     if (foe) {
       if (skillMode) {
-        run({ type: "skill", unitId: moverId, skillId: skillMode, targetId: foe.id })
-        setSkillMode(null)
+        const cast = run({ type: "skill", unitId: moverId, skillId: skillMode, targetId: foe.id })
+        if (cast) setSkillMode(null)
         return
       }
       run({ type: "attack", unitId: moverId, targetId: foe.id })
+      return
+    }
+    // 技能已進入選目標狀態時，空格不是移動指令；否則未選目標會誤走一格。
+    if (skillMode) {
+      const skill = board.units.find((unit) => unit.id === moverId)?.skills.find((item) => item.id === skillMode)
+      setNotice(`${skill?.name ?? "技能"}：請點選射程內的敵軍；再按一次技能鍵可取消。`)
       return
     }
     run({ type: "move", unitId: moverId, to: cell })
@@ -1114,9 +1121,16 @@ function ManualBoard({
                       setSkillMode(null)
                       return
                     }
+                    if (skillMode === skill.id) {
+                      setSkillMode(null)
+                      setNotice(`已取消施放${skill.name}。`)
+                      return
+                    }
                     setSelected(shown.id)
+                    setUltimateMode(false)
+                    setAttackHint(false)
                     setSkillMode(skill.id)
-                    setNotice(`${skill.name}（精神 ${skill.mp ?? 0}）：點射程 ${skill.range} 內的敵軍`)
+                    setNotice(`${skill.name}（精神 ${skill.mp ?? 0}）：點射程 ${skill.range} 內的敵軍；再按一次取消`)
                   }}
                   disabled={locked || cooling || noMp}
                   title={
@@ -1153,6 +1167,8 @@ function ManualBoard({
             active={attackHint}
             onClick={() => {
               setAttackHint((current) => !current)
+              setSkillMode(null)
+              setUltimateMode(false)
               setSelected(mine?.id ?? null)
               setNotice(attackHint ? "" : "已選攻擊：請點射程內閃紅框的敵軍。")
             }}

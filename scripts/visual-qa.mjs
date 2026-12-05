@@ -249,6 +249,22 @@ async function main() {
       if (await coach.isVisible().catch(() => false)) await coach.click({ force: true }).catch(() => {})
       await sleep(300)
       await shot(page, "06_battle_board.png", "⑥ 第 1 關戰場棋盤")
+
+      // 技能未選目標：點空格不得誤移動；再按同一技能可取消。
+      const skill = page.locator('[data-ui-id^="skill_"]:not([disabled])').first()
+      if (!(await skill.isVisible().catch(() => false))) throw new Error("沒有可施放技能供無目標回歸測試")
+      await skill.click({ timeout: 4000 })
+      await page.locator('[data-ui-id="battle_cell_11_7"]').first().click({ force: true, timeout: 4000 })
+      const targetNotice = (await page.locator('[data-ui-id="battle_notice"]').innerText()).trim()
+      if (!targetNotice.includes("再按一次技能鍵可取消")) throw new Error(`空格提示不正確：${targetNotice}`)
+      await page.locator('[data-ui-id="battle_log_toggle"]').first().click({ timeout: 4000 })
+      const emptyLog = (await page.locator('[data-ui-id="battle_log"]').innerText()).includes("尚未交手")
+      if (!emptyLog) throw new Error("技能未選目標後點空格仍產生移動／攻擊戰報")
+      await page.locator('[data-ui-id="battle_log_toggle"]').first().click({ timeout: 4000 })
+      await skill.click({ timeout: 4000 })
+      const cancelNotice = (await page.locator('[data-ui-id="battle_notice"]').innerText()).trim()
+      if (!cancelNotice.includes("已取消施放")) throw new Error(`技能再按取消失敗：${cancelNotice}`)
+      record("⑦ 技能無目標不誤移動、再按可取消", true)
     } catch (error) {
       record("⑥ 戰場棋盤", false, String(error).slice(0, 160))
     }

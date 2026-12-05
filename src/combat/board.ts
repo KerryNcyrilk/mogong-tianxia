@@ -842,7 +842,9 @@ function computeStrike(state: BoardState, attacker: BoardUnit, target: BoardUnit
   const crit = critRoll(state, attacker, target)
   if (crit) damage = Math.round(damage * 1.5)
   const wipe = damage >= target.hp && target.hp > 0
-  const loss = Math.min(target.hp, damage)
+  // 手動棋盤沒有「命中但 0 傷」：只要是合法攻擊且目標仍存活，至少扣 1。
+  // 舊版資料表 minDamage=0 令高防單位偶發完全不扣血，預覽與實際扣血在這裡同源封底。
+  const loss = target.hp > 0 ? Math.min(target.hp, Math.max(1, Math.round(damage))) : 0
   return { loss, counter: counterMultiplier(attacker.type, target.type), crit, wipe }
 }
 
