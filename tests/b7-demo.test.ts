@@ -111,6 +111,7 @@ describe("GB7-3 戰後結算", () => {
     expect(report.outcome).toBe("win")
     expect(report.enemyDeployed).toBe(30)
     expect(report.expPerGeneral).toBe(40)
+    expect(report.expTotal).toBe(report.enemyDeployed * 4)
     expect(report.lootCoin).toBe(60)
     expect(settled.internal.resources.coin).toBe(internal.resources.coin + 60)
     expect(settled.internal.morale).toBe(internal.morale + 5)
@@ -139,6 +140,7 @@ describe("GB7-3 戰後結算", () => {
     expect(settled.report.lootCoin).toBe(0)
     expect(settled.internal.morale).toBe(internal.morale - 8)
     expect(settled.report.expPerGeneral).toBe(Math.floor(settled.report.enemyKilled * 0.4))
+    expect(settled.report.expTotal).toBe(Math.floor(settled.report.enemyKilled * 0.4))
   })
 
   it("撤退：判負、保留 70%、不算全滅", () => {

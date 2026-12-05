@@ -15,7 +15,7 @@ describe("WP-45：CI 實機視覺驗收", () => {
     expect(workflow).not.toContain("needs:")
   })
 
-  it("以 Playwright Chromium 開 vite preview，並上傳 6 張截圖 artifact", () => {
+  it("以 Playwright Chromium 開 vite preview，並上傳 7 張截圖 artifact", () => {
     expect(workflow).toContain("playwright@")
     expect(workflow).toContain("playwright install --with-deps chromium")
     expect(workflow).toContain("node scripts/visual-qa.mjs")
@@ -31,20 +31,24 @@ describe("WP-45：CI 實機視覺驗收", () => {
     expect(script).toContain("process.exitCode = 1")
   })
 
-  it("六張截圖檔名與驗收項目齊全", () => {
+  it("七張截圖檔名與驗收項目齊全", () => {
     for (const file of [
       "01_city_main.png",
       "02_recruit_panel.png",
       "03_treasury_panel.png",
       "04_general_equip_panel.png",
       "05_stage_select.png",
-      "06_battle_board.png",
+      "06_settlement_seal.png",
+      "07_battle_board.png",
     ]) {
       expect(script).toContain(file)
     }
     expect(script).toContain("battle_curtain")
     expect(script).toContain("battle_cell_layer")
     expect(script).toContain("battle_objective")
+    expect(script).toContain("settle_screen")
+    expect(script).toContain("settle_seal")
+    expect(script).toContain("expedition-board")
     expect(script).toContain("?dev=1")
     expect(script).toContain("GITHUB_STEP_SUMMARY")
   })

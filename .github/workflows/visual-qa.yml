@@ -1,6 +1,6 @@
 name: visual-qa
 
-# WP-45：獨立實機視覺驗收——不拖慢 ci-gates，另起一個 job 用 Playwright Chromium 開真瀏覽器截 6 張圖。
+# WP-45：獨立實機視覺驗收——不拖慢 ci-gates，另起一個 job 用 Playwright Chromium 開真瀏覽器截 7 張圖。
 # PR 對 main、push 到 main、以及手動 workflow_dispatch 都跑。
 
 on:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   screenshots:
-    name: 實機截圖 6 張
+    name: 實機截圖 7 張
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -43,7 +43,7 @@ jobs:
           npm i --no-save playwright@1.48.2
           npx playwright install --with-deps chromium
 
-      - name: Visual QA（6 張截圖＋零報錯守衛）
+      - name: Visual QA（7 張截圖＋零報錯守衛）
         env:
           QA_BASE: http://127.0.0.1:4173/
           QA_OUT: visual-qa-out
