@@ -150,10 +150,10 @@ describe("WP-31 UI 與場景接線", () => {
     expect(cornerSource.includes("rgba(")).toBe(false)
   })
 
-  it("主城三場景互切，戰場交給 ExpeditionView", () => {
+  it("主城與建築彈窗共用 city，只有天下圖切 worldmap，戰場交給 ExpeditionView", () => {
     expect(screenSource).toContain('import { getAudioSettings, playBgm, playSfx, setAudioMuted, setBgmVolume, setSfxVolume, subscribeAudio')
-    expect(screenSource).toContain('mapOpen && gateTab === "world" ? "worldmap"')
-    expect(screenSource).toContain('? "strategy" : "city"')
+    expect(screenSource).toContain('const townScene: BgmScene = mapOpen && gateTab === "world" ? "worldmap" : "city"')
+    expect(screenSource).not.toContain('? "strategy" : "city"')
     expect(screenSource).toContain("if (stageId === null && siegeRun === null) playBgm(townScene)")
     expect(screenSource).toContain("[townScene, stageId, siegeRun]")
   })

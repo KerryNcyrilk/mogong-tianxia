@@ -240,8 +240,8 @@ export function CityScreen() {
   const [sectOpen, setSectOpen] = useState(() => localStorage.getItem("mogong.sect.v1") !== "closed")
 
   useEffect(() => subscribeAudio((next) => setAudioState(next)), [])
-  /** WP-31：主城／內政彈窗／天下圖三場景互切；戰場場景由 ExpeditionView 獨佔，避免互相覆蓋。 */
-  const townScene: BgmScene = mapOpen && gateTab === "world" ? "worldmap" : tavernOpen || drillOpen || techOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || barrackOpen || marketOpen || treasuryOpen || leftOpen || upgradeKind !== null ? "strategy" : "city"
+  /** 主城與所有建築／內政彈窗共用主 BGM；只有真正進入天下圖才切 worldmap。 */
+  const townScene: BgmScene = mapOpen && gateTab === "world" ? "worldmap" : "city"
   useEffect(() => {
     // 北門守城戰開打後（siegeRun）由戰場獨佔 BGM，主城 effect 不可覆蓋 "battle"／"boss_siege"。
     if (stageId === null && siegeRun === null) playBgm(townScene)
