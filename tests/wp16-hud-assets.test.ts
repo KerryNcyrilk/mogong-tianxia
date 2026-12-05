@@ -85,11 +85,11 @@ describe("WP-16 接入 HUD", () => {
     expect(leftSource).toMatch(/HUD.unit\[/)
   })
 
-  it("底欄底紋、圓鈕銅環與頂欄圖標", () => {
+  it("底欄底紋與圓鈕銅環；四粒圓鈕不再掛頂欄 PNG", () => {
     expect(bottomSource).toMatch(/HUD.bottomBarBg/)
     expect(cornerSource).toMatch(/HUD.topRing/)
     for (const key of ["exit", "explore", "intel", "sound"]) {
-      expect(cornerSource).toMatch(new RegExp(`HUD.top.${key}`))
+      expect(cornerSource.includes(`HUD.top.${key}`)).toBe(false)
     }
   })
 
