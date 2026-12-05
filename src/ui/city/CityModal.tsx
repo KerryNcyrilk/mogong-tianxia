@@ -13,10 +13,13 @@ export function CityModal({
   label,
   onClose,
   children,
+  bare = false,
 }: {
   label: string
   onClose: () => void
   children: ReactNode
+  /** 官府升級自備木框，不再套深色共用外框。其他彈窗維持原框。 */
+  bare?: boolean
 }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -50,17 +53,21 @@ export function CityModal({
         style={{
           maxWidth: "100%",
           maxHeight: "100%",
-          overflow: "auto",
-          background: STYLE.panel,
+          overflow: bare ? "visible" : "auto",
           color: STYLE.text,
-          borderStyle: "solid",
-          borderWidth: 10,
-          borderImageSource: `url(${HUD.modalFrame})`,
-          borderImageSlice: 64,
-          borderImageRepeat: "stretch",
-          boxShadow: `inset 0 0 0 2px ${STYLE.gold}`,
           boxSizing: "border-box",
           fontFamily: STYLE.fontTitle,
+          ...(bare
+            ? { background: "transparent", border: 0, boxShadow: "none" }
+            : {
+                background: STYLE.panel,
+                borderStyle: "solid",
+                borderWidth: 10,
+                borderImageSource: `url(${HUD.modalFrame})`,
+                borderImageSlice: 64,
+                borderImageRepeat: "stretch",
+                boxShadow: `inset 0 0 0 2px ${STYLE.gold}`,
+              }),
         }}
       >
         {children}
