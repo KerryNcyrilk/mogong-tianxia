@@ -211,10 +211,10 @@ describe("2. 邏輯層雙重守衛（不可繞過）", () => {
     boot.internal.resources.iron = 50_000
     const p1: ProgressionInput = { govLevel: 1, clearedStages: [], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
 
-    // 刀兵可徵
+    // 刀兵可徵（白手興家開局 0 兵，徵 50 後剛好 50）
     const okBlade = recruitTroops(boot.roster, boot.internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 50, 1, 150, p1)
     expect(okBlade.ok).toBe(true)
-    expect(okBlade.roster.troops.blade).toBe(170)
+    expect(okBlade.roster.troops.blade).toBe(50)
 
     // 弓兵、騎兵、神獸均被鎖
     for (const unit of ["bow", "shield", "halberd", "cavalry", "scholar", "beast"]) {
@@ -251,33 +251,29 @@ describe("2. 邏輯層雙重守衛（不可繞過）", () => {
   })
 })
 
-describe("3. 精簡開局資源與人口上限成長", () => {
-  it("新存檔（formal）糧／木／鐵／石落於 500–1,500，不再 5000 人口與 6 萬資源爆倉", () => {
-    for (const key of ["food", "wood", "iron", "stone"] as const) {
-      expect(FORMAL_START.resources[key]).toBeGreaterThanOrEqual(500)
-      expect(FORMAL_START.resources[key]).toBeLessThanOrEqual(1500)
-    }
-    expect(FORMAL_START.resources.pop).toBeLessThan(330)
-    expect(FORMAL_START.resources.pop).toBeGreaterThanOrEqual(100)
-    expect(FORMAL_START.troops).toEqual({ blade: 120 })
+describe("3. 白手興家開局資源與人口上限成長", () => {
+  it("新存檔（formal）刀幣 300／糧木 250／鐵石 0／人口 20、七兵種全 0，絕不爆倉", () => {
+    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 300, food: 250, wood: 250, iron: 0, stone: 0 })
+    expect(FORMAL_START.troops).toEqual({})
+    expect(FORMAL_START.buildings).toEqual({ gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 })
     expect(DEV_START.buildings?.gov).toBe(7)
   })
 
-  it("初始人口上限依官府與民居等級動態計算（Lv.1/1 = 330），民居升級同步拉高上限", () => {
+  it("初始人口上限依官府與民居等級動態計算（Lv.1/1 = 80），民居升級同步拉高上限", () => {
     const boot = applyStartProfile(createRoster(GENERAL_CONFIG, T0), createState(INTERNAL_CONFIG, T0), "formal")
     expect(popCapForState(boot.internal, INTERNAL_CONFIG)).toBe(popCapacity(1, 1))
-    expect(popCapForState(boot.internal, INTERNAL_CONFIG)).toBe(330)
-    expect(formatResource(boot.internal, INTERNAL_CONFIG, "pop")).toBe("150/330")
+    expect(popCapForState(boot.internal, INTERNAL_CONFIG)).toBe(80)
+    expect(formatResource(boot.internal, INTERNAL_CONFIG, "pop")).toBe("20/80")
 
-    // 經過很長時間 tick，人口停於 330，不會衝上 5000
+    // 經過很長時間 tick，人口停於 80，不會衝上 5000
     const afterTick = tick(boot.internal, INTERNAL_CONFIG, 3600 * 100)
-    expect(afterTick.resources.pop).toBe(330)
+    expect(afterTick.resources.pop).toBe(80)
 
-    // 民居升至 Lv.3 後人口上限增至 150 + 3×180 = 690
+    // 民居升至 Lv.3 後人口上限增至 80 + 0×60 + 2×80 = 240
     const upgraded = { ...boot.internal, levels: { ...boot.internal.levels, house: 3 } }
-    expect(popCapForState(upgraded, INTERNAL_CONFIG)).toBe(690)
+    expect(popCapForState(upgraded, INTERNAL_CONFIG)).toBe(240)
     const afterHouse = tick(upgraded, INTERNAL_CONFIG, 3600 * 100)
-    expect(afterHouse.resources.pop).toBe(690)
+    expect(afterHouse.resources.pop).toBe(240)
   })
 })
 

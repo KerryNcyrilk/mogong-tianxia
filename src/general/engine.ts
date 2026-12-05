@@ -386,6 +386,28 @@ function asRecord(value: unknown): Unknown | null {
 }
 
 /**
+ * 新手引導存檔正規化：缺欄（舊存檔）一律補成「已完成」，有欄則逐項洗成安全值。
+ * 舊存檔只會多一個 `tutorial` 欄，既有資源／兵力／建築一個都唔會被截斷。
+ */
+function normalizeTutorial(raw: unknown): RosterState["tutorial"] {
+  const row = asRecord(raw)
+  if (!row) return { step: 5, completed: true, skipped: false, claimedSteps: [] }
+  const stepRaw = Math.round(asNumber(row.step, 5))
+  const step = Math.min(5, Math.max(1, stepRaw)) as 1 | 2 | 3 | 4 | 5
+  const claimed = Array.isArray(row.claimedSteps)
+    ? (row.claimedSteps as unknown[])
+      .map((item) => Math.round(asNumber(item, 0)))
+      .filter((item) => item >= 1 && item <= 5)
+    : []
+  return {
+    step,
+    completed: row.completed === true,
+    skipped: row.skipped === true,
+    claimedSteps: Array.from(new Set(claimed)).sort((a, b) => a - b),
+  }
+}
+
+/**
  * HOTFIX-FORMATION-EXPEDITION：舊存檔逐欄補齊。
  *
  * 舊版（WP-16／WP-19 期）缺 `grid`／`spirit`／`training`，`formation` 亦可能係 `[null, null, null]`；
@@ -516,6 +538,8 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     siege: asRecord(body.siege) ? (body.siege as RosterState["siege"]) : merged.siege,
     // WP-36A：舊存檔無寶庫欄 → 補空字典；精鐵碎片沿用 `shards`，唔會因遷移蒸發。
     inventory: asRecord(body.inventory) ? { ...(body.inventory as Record<string, number>) } : { ...(merged.inventory ?? {}) },
+    // 新手引導：舊存檔缺 `tutorial` 欄 → 一律視為已完成，絕不清空或截斷既有資源／兵力／建築。
+    tutorial: normalizeTutorial(body.tutorial),
   }
   // WP-21B：舊存檔（無 loot／gear 欄）自動遷移補齊，schema 版本不變。
   return ensureInventory(ensureLoot(result))

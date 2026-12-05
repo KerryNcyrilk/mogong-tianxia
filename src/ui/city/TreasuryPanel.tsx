@@ -64,6 +64,7 @@ export function TreasuryPanel({
   onBuyTreasure,
   locked = false,
   lockReason,
+  onLockedNotice,
 }: {
   roster: RosterState
   onUse: (id: string, count: number) => void
@@ -77,6 +78,8 @@ export function TreasuryPanel({
   locked?: boolean
   /** 鎖定原因（四階段條件文案）。 */
   lockReason?: string
+  /** 未解鎖時點「珍寶兌換」頁籤 → 只提示，禁止切入兌換介面。 */
+  onLockedNotice?: (text: string) => void
 }) {
   const [tab, setTab] = useState<TreasuryTab>("all")
   const [picked, setPicked] = useState<string>(CONSUMABLES[0]?.id ?? "")
@@ -104,7 +107,14 @@ export function TreasuryPanel({
             key={row.id}
             type="button"
             data-ui-id={`treasury_tab_${row.id}`}
-            onClick={() => setTab(row.id)}
+            onClick={() => {
+              // 硬性守衛：高階寶庫未解鎖時，「珍寶兌換」頁籤只提示、禁止切入。
+              if (row.id === "treasure" && locked) {
+                onLockedNotice?.(`🔒 高階寶庫未解鎖：${lockReason ?? "完成新手引導並達階段四・墨攻後開放"}`)
+                return
+              }
+              setTab(row.id)
+            }}
             style={{
               ...tabBase,
               background: tab === row.id ? STYLE.gold : STYLE.panelRaise,
@@ -118,7 +128,7 @@ export function TreasuryPanel({
 
       {tab === "treasure" ? (
         <div data-ui-id="treasury_treasure" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {locked ? <LockBar reason={lockReason} hint="高階寶庫尚未開啟，珍寶清單仍可預覽，未解鎖前不可兌換。" /> : null}
+          {locked ? <LockBar reason={lockReason} hint="高階寶庫尚未開啟，珍寶兌換頁暫不可進入；條件達成後方可兌換。" /> : null}
           <p style={{ width: "100%", margin: "0 0 4px", fontSize: 12, color: STYLE.textMuted }}>
             以玉石兌換：急築令、回神丹、工坊祝福符（現有 {Math.floor(jade)} 玉）。
           </p>
