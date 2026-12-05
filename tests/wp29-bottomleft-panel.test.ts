@@ -18,13 +18,17 @@ describe("WP-29 左下角武將與兵力面板", () => {
     expect(leftSource).toContain("<Portrait")
   })
 
-  it("資訊區：姓名／經驗條／狀態＋圓形加號", () => {
+  it("資訊區：姓名／經驗條／狀態，狀態列不再有加號", () => {
     expect(leftSource).toContain("left_general_name")
     expect(leftSource).toContain("left_general_exp")
     expect(leftSource).toContain("width: `${pct}%`")
     expect(leftSource).toContain("left_general_status")
-    expect(leftSource).toContain("left_status_plus")
-    expect(leftSource).toContain("MOCK_點兵校場")
+    expect(leftSource).toContain("民心")
+    expect(leftSource).not.toContain("left_status_plus")
+    expect(leftSource).not.toContain("MOCK_點兵校場")
+    // 資源列加號保留；點兵校場入口仍在主城，只是離開左欄狀態列。
+    expect(leftSource).toContain("`${resource.id}_plus`")
+    expect(screenSource).toContain('message === "MOCK_列陣" || message === "MOCK_點兵校場"')
   })
 
   it("技能／裝備兩掣並排，左欄不再放名冊鈕", () => {

@@ -221,17 +221,27 @@ describe("WP-37B-5 馬廄方案 A", () => {
 })
 
 describe("WP-37B-1 左下角 HUD 精準 Grid", () => {
-  it("雙欄 40px 1fr、左右等高、nowrap＋hidden、低 gap（WP-39A 底欄拉高後壓縮）", () => {
+  it("武將槽 69px 沿右欄全高均分，nowrap＋hidden（WP-39A 底欄拉高後壓縮）", () => {
     expect(leftPanel).toContain('data-ui-id="left_war_grid"')
-    expect(leftPanel).toContain('gridTemplateColumns: "40px 1fr"')
+    expect(leftPanel).toContain("const GENERAL_SLOT = 69")
+    expect(leftPanel).toContain("gridTemplateColumns: `${GENERAL_SLOT}px 1fr`")
+    expect(leftPanel).toContain('justifyContent: "space-between"')
+    expect(leftPanel).toContain('alignSelf: "stretch"')
     expect(leftPanel).toContain('gridTemplateRows: "repeat(4, 1fr)"')
     expect(leftPanel).toContain('whiteSpace: "nowrap"')
     expect(leftPanel).toContain("overflow: \"hidden\"")
+    expect(leftPanel).not.toContain('gridTemplateColumns: "40px 1fr"')
+    expect(leftPanel).not.toContain('alignSelf: "start"')
+    expect(leftPanel).not.toContain("repeat(4, 40px)")
   })
 
-  it("4 個 1:1 頭像槽：固定 64×64、LV 角標、選中高亮、空槽？", () => {
-    expect(leftPanel).toContain("width: 40")
-    expect(leftPanel).toContain("height: 40")
+  it("4 個 1:1 頭像槽：69px 正方形、LV 角標、選中高亮、空槽？", () => {
+    expect(leftPanel).toContain("width: GENERAL_SLOT")
+    expect(leftPanel).toContain("height: GENERAL_SLOT")
+    expect(leftPanel).toContain("size={GENERAL_SLOT}")
+    expect(leftPanel).toContain("flexShrink: 0")
+    expect(leftPanel).not.toContain("width: 40")
+    expect(leftPanel).not.toContain("height: 40")
     expect(leftPanel).toContain("left_slot_lv_")
     expect(leftPanel).toContain("LV.")
     expect(leftPanel).toContain('?')

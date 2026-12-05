@@ -113,6 +113,9 @@ function SectionPlate({ id, text, right }: { id: string; text: string; right?: R
 /** WP-39A：聯盟入口暫時隱藏（保留資料結構，方便日後重開）。 */
 const SHOW_ALLIANCE = false
 
+/** 左欄寬 276 的四分之一。武將槽保持正方形，並沿右欄全高均分。 */
+const GENERAL_SLOT = 69
+
 export function LeftPanel({
   profile,
   log,
@@ -374,12 +377,12 @@ export function LeftPanel({
         }}
       >
         <SectionPlate id="left_general_plate" text="武 將" />
-        {/* 左 4 個 40px 頭像槽靠上；右欄由姓名到兵力網格連成一塊，兵力緊接技能／裝備。 */}
+        {/* 左欄四槽與右欄（姓名到兵力）同高，槽為 69px 正方形並上下均分。 */}
         <div
           data-ui-id="left_war_grid"
           style={{
             display: "grid",
-            gridTemplateColumns: "40px 1fr",
+            gridTemplateColumns: `${GENERAL_SLOT}px 1fr`,
             gridTemplateRows: "minmax(0, 1fr)",
             gap: 6,
             flex: 1,
@@ -390,7 +393,14 @@ export function LeftPanel({
         >
           <div
             data-ui-id="left_general_slots"
-            style={{ alignSelf: "start", display: "grid", gridTemplateRows: "repeat(4, 40px)", gap: 3, width: 40 }}
+            style={{
+              alignSelf: "stretch",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              width: GENERAL_SLOT,
+              minHeight: 0,
+            }}
           >
             {[0, 1, 2, 3].map((index) => {
               const row = slots[index]
@@ -415,8 +425,9 @@ export function LeftPanel({
                     style={{
                       ...flatBtn,
                       position: "relative",
-                      width: 40,
-                      height: 40,
+                      width: GENERAL_SLOT,
+                      height: GENERAL_SLOT,
+                      flexShrink: 0,
                       padding: 0,
                       overflow: "hidden",
                       flexDirection: "column",
@@ -431,8 +442,8 @@ export function LeftPanel({
                     <svg
                       data-ui-id={`left_slot_lock_${index}`}
                       viewBox="0 0 20 20"
-                      width={16}
-                      height={16}
+                      width={28}
+                      height={28}
                       aria-hidden="true"
                       style={{ display: "block", marginBottom: 6 }}
                     >
@@ -478,8 +489,9 @@ export function LeftPanel({
                     onClick={() => onAction("MOCK_招賢")}
                     style={{
                       ...flatBtn,
-                      width: 40,
-                      height: 40,
+                      width: GENERAL_SLOT,
+                      height: GENERAL_SLOT,
+                      flexShrink: 0,
                       padding: 0,
                       background: STYLE.panel,
                       backgroundImage: `url(${HUD.avatarFrame})`,
@@ -506,8 +518,9 @@ export function LeftPanel({
                   style={{
                     ...flatBtn,
                     position: "relative",
-                    width: 40,
-                    height: 40,
+                    width: GENERAL_SLOT,
+                    height: GENERAL_SLOT,
+                      flexShrink: 0,
                     overflow: "hidden",
                     padding: 0,
                     border: 0,
@@ -517,7 +530,7 @@ export function LeftPanel({
                       : `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${STYLE.gold}`,
                   }}
                 >
-                  <Portrait id={row.id} system={row.archetype ?? "brawler"} tier={row.tier ?? undefined} size={40} />
+                  <Portrait id={row.id} system={row.archetype ?? "brawler"} tier={row.tier ?? undefined} size={GENERAL_SLOT} />
                   <span
                     data-ui-id={`left_slot_lv_${index}`}
                     style={{
@@ -581,31 +594,6 @@ export function LeftPanel({
                   {status}
                   {morale !== undefined ? ` · 民心${morale}` : ""}
                 </span>
-                <button
-                  type="button"
-                  data-ui-id="left_status_plus"
-                  title="前往點兵校場／修煉"
-                  onClick={() => onAction("MOCK_點兵校場")}
-                  style={{
-                    width: 20,
-                    height: 20,
-                    flex: "0 0 auto",
-                    borderRadius: 10,
-                    border: 0,
-                    padding: 0,
-                    cursor: "pointer",
-                    background: STYLE.panelRaise,
-                    boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-                    color: STYLE.gold,
-                    fontSize: 12,
-                    lineHeight: 1,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  ＋
-                </button>
               </div>
             </div>
 
