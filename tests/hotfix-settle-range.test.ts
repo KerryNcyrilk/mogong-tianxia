@@ -25,10 +25,11 @@ describe("HOTFIX 結算白屏 ＋ 移動範圍可讀性", () => {
     expect(mainSource).toContain("window.location.reload")
   })
 
-  it("結算面板有實色全屏層，唔會被父層 overflow 切走留白", () => {
+  it("結算為原戰場上的全屏疊層，並壓過教學卡，唔會被父層 overflow 切走", () => {
     expect(expeditionSource).toContain('data-ui-id="settle_screen"')
-    expect(expeditionSource).toMatch(/background: "#1A120C"/)
-    expect(expeditionSource).toContain("zIndex: 130")
+    expect(expeditionSource).toContain('data-settlement-overlay="same-battle"')
+    expect(expeditionSource).toContain('background: "rgba(16,12,8,0.68)"')
+    expect(expeditionSource).toContain("zIndex: 180")
   })
 
   it("可走範圍改為實色青綠＋金邊＋格心點，並整體呼吸", () => {

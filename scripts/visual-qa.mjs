@@ -4,7 +4,7 @@
  *
  * 目的：雲主機無瀏覽器，多輪視覺／版面改動只能靠源碼斷言；本腳本在 CI 的 Ubuntu runner
  * 起 `vite preview`，用真瀏覽器開 `?dev=1`，全程監聽 `pageerror` 與 `console.error`，
- * 順序截 6 張圖上傳 artifact，並把檢查表寫入 Job Summary。
+ * 順序截 7 張圖上傳 artifact，並把檢查表寫入 Job Summary。
  *
  * 任何未捕獲 JS 錯誤、白屏（城市根節點唔出現）、或任一截圖步驟失敗 → exit 1 報紅。
  */
@@ -232,7 +232,48 @@ async function main() {
       record("⑤ 出征選關情報", false, String(error).slice(0, 160))
     }
 
-    // ── ⑥ 進入第 1 關：入戰黑幕收起、12×8 地形格、目標橫幅 ──
+    // ── ⑥ 大勝同頁戰績冊：原棋盤保留、朱砂印與真實結算資料 ──
+    try {
+      if (!battleReady) throw new Error("編隊未準備好，無法驗收掃蕩結算")
+      await page.evaluate(() => {
+        const key = "mogong.general.v1"
+        const raw = localStorage.getItem(key)
+        if (!raw) throw new Error("找不到名冊存檔")
+        const data = JSON.parse(raw)
+        data.state.clearedStages = [...new Set([...(data.state.clearedStages || []), "s_yecun"])]
+        localStorage.setItem(key, JSON.stringify(data))
+      })
+      await page.reload({ waitUntil: "domcontentloaded" })
+      await page.waitForSelector('[data-zone-id="gov"]', { timeout: 15000 })
+      await clearModals(page)
+      const collapseAgain = page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
+      if (await collapseAgain.isVisible().catch(() => false)) await collapseAgain.click({ force: true }).catch(() => {})
+      await page.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 6000 })
+      await page.waitForSelector('[data-ui-id="stage_sweep_s_yecun"]', { timeout: 10000 })
+      await page.locator('[data-ui-id="stage_sweep_s_yecun"]').first().click({ force: true, timeout: 5000 })
+      await page.waitForSelector('[data-ui-id="settle_screen"]', { timeout: 20000 })
+      await sleep(900)
+      const boardVisible = await page.locator('[data-ui-id="expedition-board"]').isVisible()
+      if (!boardVisible) throw new Error("結算出現後原棋盤被卸走")
+      const stamp = (await page.locator('[data-ui-id="settle_seal"]').innerText()).replace(/\s/g, "")
+      if (stamp !== "大勝") throw new Error(`勝場印文錯誤：${stamp}`)
+      const summary = await page.locator('[data-ui-id="settle_summary"]').innerText()
+      for (const label of ["戰果", "回合", "出戰兵力", "存留兵力", "折損兵力", "武將經驗", "繳獲刀幣"]) {
+        if (!summary.includes(label)) throw new Error(`戰績冊缺少欄位：${label}`)
+      }
+      await shot(page, "06_settlement_seal.png", "⑥ 大勝同頁宣紙戰績冊＋朱砂蓋印")
+      await page.locator('[data-ui-id="settle-back"]').click({ timeout: 5000 })
+      await page.waitForSelector('[data-zone-id="gov"]', { timeout: 8000 })
+      await page.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 6000 })
+      await page.waitForSelector('[data-ui-id="stage_go_s_yecun"]', { timeout: 8000 })
+    } catch (error) {
+      record("⑥ 大勝同頁蓋印", false, String(error).slice(0, 160))
+      const back = page.locator('[data-ui-id="settle-back"]').first()
+      if (await back.isVisible().catch(() => false)) await back.click({ force: true }).catch(() => {})
+      await page.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 5000 }).catch(() => {})
+    }
+
+    // ── ⑦ 進入第 1 關：入戰黑幕收起、12×8 地形格、目標橫幅 ──
     try {
       if (!battleReady) throw new Error("選關按鈕仍 disabled（編隊／兵力不足）")
       await page.locator('[data-ui-id="stage_go_s_yecun"]').first().click({ timeout: 6000 })
@@ -248,7 +289,7 @@ async function main() {
       const coach = page.locator('[data-ui-id="battle_coach_close"]').first()
       if (await coach.isVisible().catch(() => false)) await coach.click({ force: true }).catch(() => {})
       await sleep(300)
-      await shot(page, "06_battle_board.png", "⑥ 第 1 關戰場棋盤")
+      await shot(page, "07_battle_board.png", "⑦ 第 1 關戰場棋盤")
 
       // 技能未選目標：點空格不得誤移動；再按同一技能可取消。
       const skill = page.locator('[data-ui-id^="skill_"]:not([disabled])').first()
@@ -264,9 +305,9 @@ async function main() {
       await skill.click({ timeout: 4000 })
       const cancelNotice = (await page.locator('[data-ui-id="battle_notice"]').innerText()).trim()
       if (!cancelNotice.includes("已取消施放")) throw new Error(`技能再按取消失敗：${cancelNotice}`)
-      record("⑦ 技能無目標不誤移動、再按可取消", true)
+      record("⑧ 技能無目標不誤移動、再按可取消", true)
     } catch (error) {
-      record("⑥ 戰場棋盤", false, String(error).slice(0, 160))
+      record("⑦ 戰場棋盤", false, String(error).slice(0, 160))
     }
 
     // 白屏守衛：城市根節點仍在。
@@ -289,7 +330,7 @@ async function main() {
   const summary = [
     "## Visual QA（Playwright · 1440×810 · Chromium headless）",
     "",
-    `- 截圖：**${shots.length}／6**（artifact \`visual-qa-screenshots\`）`,
+    `- 截圖：**${shots.length}／7**（artifact \`visual-qa-screenshots\`）`,
     `- 檢查項：**${passed}／${results.length} 通過**`,
     `- pageerror：**${pageErrors.length}**；console.error：**${consoleErrors.length}**`,
     "",

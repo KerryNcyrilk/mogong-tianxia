@@ -137,6 +137,7 @@ export function settleBattle(input: {
       outcome,
       enemyDeployed,
       enemyKilled,
+      expTotal,
       expPerGeneral: share,
       levels,
       lootCoin,

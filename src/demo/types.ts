@@ -57,6 +57,7 @@ export interface SettleReport {
   outcome: SettleOutcome
   enemyDeployed: number
   enemyKilled: number
+  expTotal: number
   expPerGeneral: number
   levels: { generalId: string; name: string; from: number; to: number }[]
   lootCoin: number

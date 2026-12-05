@@ -1224,7 +1224,7 @@ function ManualBoard({
         </p>
       ) : null}
 
-      <BattleCoach open={coach} onClose={closeCoach} />
+      <BattleCoach open={coach && !board.over} onClose={closeCoach} />
     </div>
   )
 }
