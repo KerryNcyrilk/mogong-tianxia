@@ -89,6 +89,7 @@ describe("WP-15 零死掣", () => {
 describe("WP-15 移除玩家端存檔", () => {
   it("右上圓鈕只剩出城／探險／情報／音效", () => {
     expect(cornerSource).not.toMatch(/ring_save/)
+    expect(cornerSource).not.toMatch(/ring_checkin/)
     expect(cornerSource).not.toMatch(/>\s*存檔\s*</)
     for (const id of ["ring_exit", "ring_explore", "ring_intel", "ring_sound"]) {
       expect(cornerSource).toContain(id)

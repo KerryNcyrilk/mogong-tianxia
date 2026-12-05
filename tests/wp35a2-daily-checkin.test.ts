@@ -84,13 +84,16 @@ describe("WP-35A-2-E 純日期每日簽到", () => {
     expect(checkinOf(weird).streak).toBe(0)
   })
 
-  it("UI 交線：右上簽到鈕與領取發放", () => {
+  it("畫面不再掛每日簽到入口或領取回呼", () => {
     const corner = read("src/ui/city/CornerButtons.tsx")
-    expect(corner).toContain('data-ui-id="ring_checkin"')
-    expect(corner).toContain("checkinReady")
+    expect(corner).not.toContain('data-ui-id="ring_checkin"')
+    expect(corner).not.toContain("checkinReady")
+    expect(corner).not.toContain("每日簽到")
     const screen = read("src/ui/city/CityScreen.tsx")
-    expect(screen).toContain("claimCheckin(rosterRef.current")
-    expect(screen).toContain("checkinReady={canCheckin(roster, now)}")
+    expect(screen).not.toContain("claimCheckin")
+    expect(screen).not.toContain("canCheckin")
+    expect(screen).not.toContain("每日簽到")
+    expect(screen).not.toContain("今日已簽到")
   })
 
   it("嚴禁在線計時寶箱：簽到模組不讀任何 tick／session 時間累計", () => {
