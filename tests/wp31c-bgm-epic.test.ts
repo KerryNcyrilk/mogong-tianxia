@@ -86,6 +86,27 @@ describe("WP-31C 真 BGM 檔與播放狀態機", () => {
     }
   })
 
+  it("主城署名鎖《Ishikari Lore》與 CC BY 4.0，其他場景曲名不變", () => {
+    expect(BGM_CREDITS.city).toEqual({
+      title: "Ishikari Lore",
+      artist: "Kevin MacLeod",
+      license: "CC BY 4.0",
+      source: "https://incompetech.com",
+    })
+    expect(BGM_CREDITS.strategy.title).toBe("Eastminster")
+    expect(BGM_CREDITS.worldmap.title).toBe("Crusade")
+    expect(BGM_CREDITS.battle.title).toBe("Clash Defiant")
+    expect(BGM_CREDITS.boss_siege.title).toBe("The Descent")
+    expect(BGM_CREDITS.victory.title).toBe("Call to Adventure")
+    expect(BGM_CREDITS.defeat.title).toBe("Anguish")
+    for (const scene of BGM_SCENES) {
+      if (scene === "city") continue
+      expect(BGM_CREDITS[scene].artist).toBe("Kevin MacLeod")
+      expect(BGM_CREDITS[scene].license).toBe("CC BY 4.0")
+      expect(BGM_CREDITS[scene].source).toBe("https://incompetech.com")
+    }
+  })
+
   describe("解鎖與解除靜音", () => {
     beforeEach(() => {
       installBrowser()
