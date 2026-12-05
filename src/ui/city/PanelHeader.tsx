@@ -78,7 +78,21 @@ export function PanelHeader({
       {level === undefined ? null : (
         <span style={{ fontFamily: STYLE.fontValue, fontSize: 13, color: STYLE.text }}>Lv.{level}</span>
       )}
-      {note ? <span style={{ color: STYLE.textMuted, fontSize: 11 }}>{note}</span> : null}
+      {note ? (
+        <span
+          style={{
+            background: STYLE.panel,
+            border: `1px solid ${STYLE.queued}`,
+            color: STYLE.text,
+            fontFamily: STYLE.fontValue,
+            fontSize: 11,
+            lineHeight: 1.4,
+            padding: "2px 7px",
+          }}
+        >
+          {note}
+        </span>
+      ) : null}
       {actions ? <div style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>{actions}</div> : null}
     </header>
   )
