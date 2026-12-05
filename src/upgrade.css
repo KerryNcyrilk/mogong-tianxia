@@ -81,6 +81,58 @@
 .mg-upgrade-confirm small { margin-top: 2px; font-size: 10px; letter-spacing: 0; }
 .mg-upgrade-confirm.is-disabled { color: #e0d3b8; background: #6b625a; border-color: #8b806e; cursor: not-allowed; letter-spacing: 0.04em; }
 .mg-upgrade-total { margin: 7px 0 0; color: #6c5a43; font-size: 9px; text-align: center; }
+/* 官府升級專用：木框由 border-image 貼上，內頁用既有色票近似羊皮紙，不另繪新圖。 */
+.mg-gov-sheet { position: relative; max-height: calc(100vh - 28px); color: #2b1f17; }
+.mg-gov-plaque { position: absolute; left: 50%; top: -20px; z-index: 5; width: 292px; height: 42px; display: flex; align-items: center; justify-content: center; background: #c8a96b; transform: translateX(-50%); clip-path: polygon(7% 0, 93% 0, 100% 50%, 93% 100%, 7% 100%, 0 50%); }
+.mg-gov-plaque-face { position: relative; width: calc(100% - 4px); height: calc(100% - 4px); display: flex; align-items: center; justify-content: center; background-color: #3a2a1c; background-repeat: no-repeat; background-size: 100% 100%; clip-path: polygon(6.5% 0, 93.5% 0, 100% 50%, 93.5% 100%, 6.5% 100%, 0 50%); }
+.mg-gov-plaque h3 { margin: 0; padding-left: 0.28em; color: #f0e3c2; font-size: 18px; font-weight: 600; letter-spacing: 0.28em; }
+.mg-gov-close { position: absolute; right: 28px; top: 50%; width: 22px; height: 22px; padding: 0; border: 0; background: transparent; color: #f0e3c2; font-family: inherit; font-size: 18px; line-height: 1; transform: translateY(-50%); cursor: pointer; }
+.mg-gov-paper { position: relative; margin: 16px 12px 12px; padding: 16px 20px 14px; background: repeating-linear-gradient(0deg, rgba(93, 66, 35, 0.045) 0 1px, transparent 1px 5px), linear-gradient(180deg, #f7f0dc 0%, #e6d3b0 100%); box-shadow: inset 0 0 0 1px #c8a96b; }
+.mg-gov-corner { position: absolute; width: 16px; height: 16px; border-color: #8b6d3e; border-style: solid; border-width: 0; }
+.mg-gov-corner.is-tl { top: 7px; left: 7px; border-top-width: 2px; border-left-width: 2px; box-shadow: inset 6px 6px 0 -4px #8b6d3e; }
+.mg-gov-corner.is-tr { top: 7px; right: 7px; border-top-width: 2px; border-right-width: 2px; box-shadow: inset -6px 6px 0 -4px #8b6d3e; }
+.mg-gov-corner.is-bl { bottom: 7px; left: 7px; border-bottom-width: 2px; border-left-width: 2px; box-shadow: inset 6px -6px 0 -4px #8b6d3e; }
+.mg-gov-corner.is-br { right: 7px; bottom: 7px; border-bottom-width: 2px; border-right-width: 2px; box-shadow: inset -6px -6px 0 -4px #8b6d3e; }
+.mg-gov-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+.mg-gov-eyebrow { color: #3a2a1c; font-size: 14px; letter-spacing: 0.32em; }
+.mg-gov-level { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
+.mg-gov-level img { width: 52px; height: 52px; object-fit: contain; }
+.mg-gov-level strong { color: #2b1f17; font-size: 18px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; }
+.mg-gov-level em { color: #4b3b29; font-family: "Noto Sans TC", "Microsoft YaHei", sans-serif; font-size: 15px; font-style: normal; white-space: nowrap; }
+.mg-gov-start { width: 76px; height: 30px; font-size: 14px; letter-spacing: 0.16em; }
+.mg-gov-start:disabled { cursor: not-allowed; }
+.mg-gov-track { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.mg-gov-pill { padding: 3px 12px; font-size: 12px; letter-spacing: 0.08em; white-space: nowrap; }
+.mg-gov-pill.is-on { color: #2b1f17; background: linear-gradient(180deg, #e7c98a, #c8a96b); box-shadow: inset 0 0 0 1px #8b6d3e; }
+.mg-gov-pill.is-off { color: #6c5a43; background: #f6edd8; box-shadow: inset 0 0 0 1px #c8a96b; }
+.mg-gov-track-line { width: 42px; height: 3px; background: linear-gradient(90deg, #c8a96b, #8b6d3e); }
+.mg-gov-next { flex: 1 1 240px; min-width: 0; color: #4b3b29; font-size: 12px; line-height: 1.45; }
+.mg-gov-cols { display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 16px; margin-top: 14px; }
+.mg-gov-pop { text-align: center; }
+.mg-gov-pop > span { display: block; color: #4b3b29; font-size: 13px; letter-spacing: 0.42em; }
+.mg-gov-pop strong { display: block; margin: 2px 0; color: #3f6a45; font-size: 34px; font-weight: 650; letter-spacing: 0.02em; }
+.mg-gov-pop small { color: #6c5a43; font-family: "Noto Sans TC", "Microsoft YaHei", sans-serif; font-size: 13px; }
+.mg-gov-caps { display: grid; gap: 0; margin-top: 10px; border-top: 1px solid #cbb892; }
+.mg-gov-cap-row { display: grid; grid-template-columns: 1fr 1fr; }
+.mg-gov-cap-cell { display: flex; justify-content: space-between; gap: 8px; padding: 7px 8px; border-bottom: 1px solid #cbb892; color: #2b1f17; font-size: 12px; }
+.mg-gov-cap-cell + .mg-gov-cap-cell { border-left: 1px solid #cbb892; }
+.mg-gov-cap-cell strong { font-family: "Noto Sans TC", "Microsoft YaHei", sans-serif; font-weight: 500; white-space: nowrap; }
+.mg-gov-cap-cell i { color: #8b6d3e; font-style: normal; }
+.mg-gov-cap-cell b { color: #3f6a45; font-weight: 650; }
+.mg-gov-after { padding-left: 16px; border-left: 1px solid #c8a96b; }
+.mg-gov-after h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; letter-spacing: 0.14em; }
+.mg-gov-after p { margin: 3px 0; font-size: 13px; line-height: 1.55; }
+.mg-gov-preview { color: #4b3b29; font-size: 12px; }
+.mg-gov-salary { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #cbb892; font-size: 14px; }
+.mg-gov-salary > span { flex: 1; min-width: 0; }
+.mg-gov-salary button { flex: 0 0 auto; width: 112px; height: 30px; font-size: 13px; letter-spacing: 0.08em; }
+.mg-gov-costs { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #cbb892; }
+.mg-gov-cost { flex: 1; min-width: 0; color: #2b1f17; font-family: "Noto Sans TC", "Microsoft YaHei", sans-serif; font-size: 12px; text-align: center; white-space: nowrap; }
+.mg-gov-cost.is-short { color: #a5342a; padding: 3px 4px; box-shadow: inset 0 0 0 1px #a5342a; }
+.mg-gov-confirm { width: 100%; min-height: 54px; margin-top: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 0; font-family: inherit; font-size: 20px; letter-spacing: 0.28em; cursor: pointer; }
+.mg-gov-confirm.is-disabled { letter-spacing: 0.2em; cursor: not-allowed; }
+.mg-gov-confirm small { margin-top: 2px; font-family: "Noto Sans TC", "Microsoft YaHei", sans-serif; font-size: 12px; letter-spacing: 0.04em; }
+
 @media (max-width: 680px) {
   .mg-upgrade-dialog { max-height: calc(100vh - 24px); padding: 12px; }
   .mg-upgrade-header { flex-wrap: wrap; gap: 9px; padding: 10px; }
@@ -94,4 +146,10 @@
   .mg-upgrade-cost-grid { grid-template-columns: 1fr 1fr; }
   .mg-upgrade-salary { align-items: flex-start; flex-direction: column; }
   .mg-wall-gains { grid-template-columns: 1fr; }
+  .mg-gov-cols { grid-template-columns: 1fr; }
+  .mg-gov-after { padding-left: 0; border-left: 0; padding-top: 8px; border-top: 1px solid #cbb892; }
+  .mg-gov-costs { flex-wrap: wrap; }
+  .mg-gov-cost { flex: 1 1 45%; }
+  .mg-gov-head { grid-template-columns: 1fr auto; }
+  .mg-gov-level { grid-column: 1 / -1; justify-content: flex-start; }
 }

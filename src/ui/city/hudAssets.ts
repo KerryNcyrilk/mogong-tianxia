@@ -47,3 +47,11 @@ export const HUD = {
     sound: ui("hud_top_sound.png"),
   } as Readonly<Record<string, string>>,
 } as const
+
+/** 官府升級木框與金鈕。只服務官府面板，不改其他建築的共用卷宗。 */
+export const PANEL = {
+  woodFrame: ui("panel_wood_frame_nineslice_512.png"),
+  btnWood: ui("panel_btn_wood_small.png"),
+  btnGoldChip: ui("panel_btn_gold_chip.png"),
+  btnGoldPlaque: ui("panel_btn_gold_plaque.png"),
+} as const

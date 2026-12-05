@@ -1,5 +1,6 @@
 import { STYLE } from "./tokens.ts"
-import { HUD } from "./hudAssets.ts"
+import { HUD, PANEL } from "./hudAssets.ts"
+import { textureButton, woodFrameStyle } from "./panelChrome.tsx"
 import { buildingArt } from "../../art/buildings.ts"
 import { canPay, duration } from "../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../internal/types.ts"
@@ -35,7 +36,256 @@ const LABEL: Record<ResourceKey, string> = {
   stone: "石頭",
 }
 
-/** 全建築共用升級卷宗：統一骨架與視覺，各建築保留自己的真實收益、成本與鎖定規則。 */
+const GOV_COST_KEYS = ["coin", "wood", "stone", "iron"] as const
+const STAGE_CN = ["", "一", "二", "三", "四"] as const
+
+function firstGap(
+  internal: InternalState,
+  cost: Partial<Record<ResourceKey, number>>,
+): { key: ResourceKey; gap: number } | null {
+  for (const key of GOV_COST_KEYS) {
+    const need = cost[key] ?? 0
+    const have = Math.floor(internal.resources[key] ?? 0)
+    if (have < need) return { key, gap: need - have }
+  }
+  return null
+}
+
+/** 官府升級：木框羊皮紙。其他建築繼續走下方共用卷宗。 */
+function GovUpgradeSheet({
+  facility,
+  building,
+  internal,
+  scale,
+  progression,
+  peerage,
+  prestige,
+  level,
+  next,
+  seconds,
+  cost,
+  reason,
+  locked,
+  lockReason,
+  onConfirm,
+  onClose,
+  onClaimSalary,
+}: {
+  facility: (typeof FACILITIES)[number]
+  building: BuildingDef
+  internal: InternalState
+  scale: number
+  progression?: ProgressionInput
+  peerage?: PeerageRow
+  prestige: number
+  level: number
+  next: number
+  seconds: number
+  cost: Partial<Record<ResourceKey, number>>
+  reason: string
+  locked: boolean
+  lockReason: string
+  onConfirm: () => void
+  onClose: () => void
+  onClaimSalary?: (origin?: HTMLElement | null) => void
+}) {
+  const govLevel = facilityLevel(internal.levels, "gov")
+  const nowTiers = capTiersOf(govLevel)
+  const nextGov = Math.min(next, capFor("gov", govLevel))
+  const nextTiers = capTiersOf(nextGov)
+  const houseLevel = facilityLevel(internal.levels, "house")
+  const popNow = popCapacity(govLevel, houseLevel)
+  const popNext = popCapacity(nextGov, houseLevel)
+  // 沿用現行「本級」四檔最高值（官府 Lv.1 為 4）。左側格子才是升一級後的 a→b。
+  const maxOther = Math.max(nowTiers.resource, nowTiers.population, nowTiers.military, nowTiers.special)
+  const unlocked = FACILITIES.filter((item) => item.unlockGov === nextGov).map((item) => item.label)
+  const progressInput = progression ?? { govLevel }
+  const stageNow = currentStageOf(progressInput)
+  const nextDef = stageNow < 4 ? PROGRESSION_STAGES[stageNow] : undefined
+  const stageNames = nextDef
+    ? nextDef.facilities.map((id) => FACILITIES.find((item) => item.id === id)?.label ?? id).join("、")
+    : ""
+  const capRows: { id: string; label: string; a: number; b: number }[][] = [
+    [
+      { id: "gov_cap_resource", label: "資源", a: nowTiers.resource, b: nextTiers.resource },
+      { id: "gov_cap_pop", label: "民居／徵兵營", a: nowTiers.population, b: nextTiers.population },
+    ],
+    [
+      { id: "gov_cap_military", label: "軍事／城牆", a: nowTiers.military, b: nextTiers.military },
+      { id: "gov_cap_special", label: "市集等", a: nowTiers.special, b: nextTiers.special },
+    ],
+  ]
+  const gap = firstGap(internal, cost)
+  const shortLine = reason === "資源不足" && gap ? `尚缺${LABEL[gap.key]} ${gap.gap.toLocaleString()}` : ""
+  const art = buildingArt(building.kind)
+  const blocked = Boolean(reason)
+  const px = (n: number) => Math.round(n * scale)
+
+  return (
+    <section
+      data-ui-id="upgrade_dialog"
+      className="mg-gov-sheet"
+      style={{
+        ...woodFrameStyle(px(22)),
+        width: px(880),
+        maxWidth: "100%",
+        position: "relative",
+        color: STYLE.border,
+        fontFamily: STYLE.fontTitle,
+      }}
+    >
+      <div className="mg-gov-plaque">
+        <div className="mg-gov-plaque-face" style={{ backgroundImage: `url(${PANEL.btnWood})` }}>
+          <h3 data-ui-id="gov_banner">官府升級</h3>
+          <button type="button" data-ui-id="gov_close" className="mg-gov-close" aria-label="關閉" onClick={onClose}>
+            ×
+          </button>
+        </div>
+      </div>
+      <div className="mg-gov-paper">
+        <span className="mg-gov-corner is-tl" />
+        <span className="mg-gov-corner is-tr" />
+        <span className="mg-gov-corner is-bl" />
+        <span className="mg-gov-corner is-br" />
+        {locked ? (
+          <div data-ui-id="upgrade_lock_bar" className="mg-upgrade-lock" title={`🔒 ${lockReason}`}>
+            <img src={HUD.status.lock} alt="未解鎖" width={34} height={34} />
+            <div>
+              <strong>未解鎖：{lockReason}</strong>
+              <span>仍可預覽升級收益與成本，條件達成後方可操作。</span>
+            </div>
+          </div>
+        ) : null}
+        <div className="mg-gov-head">
+          <span className="mg-gov-eyebrow">墨城政務</span>
+          <div className="mg-gov-level">
+            {art ? <img data-ui-id="upgrade_art" src={art} alt="" /> : null}
+            <strong>
+              Lv.{level} → Lv.{next}
+            </strong>
+            <em data-ui-id="gov_duration">工期 {fmt(seconds)}</em>
+          </div>
+          <button
+            type="button"
+            data-ui-id="gov_start"
+            className="mg-gov-start"
+            disabled={blocked}
+            onClick={blocked ? undefined : onConfirm}
+            style={{
+              ...textureButton(PANEL.btnWood, blocked ? STYLE.textMuted : STYLE.gold),
+              cursor: blocked ? "not-allowed" : "pointer",
+            }}
+          >
+            開工
+          </button>
+        </div>
+        <div data-ui-id="gov_stage_panel" className="mg-gov-track">
+          <span className="mg-gov-pill is-on">{currentStageLabel(progressInput)}</span>
+          {nextDef ? <span className="mg-gov-track-line" aria-hidden="true" /> : null}
+          {nextDef ? <span className="mg-gov-pill is-off">{nextDef.title}</span> : null}
+          <span className="mg-gov-next">
+            {nextDef ? `下一階段：${nextDef.requirement}` : "已達最終階段（階段四・墨攻），全力備戰北門烽火。"}
+          </span>
+        </div>
+        <div className="mg-gov-cols">
+          <div data-ui-id="upgrade_gov_caps">
+            <div data-ui-id="gov_pop_big" className="mg-gov-pop">
+              <span>人口上限</span>
+              <strong>+{facility.popPerLevel ?? 150}／級</strong>
+              <small data-ui-id="gov_pop_now">
+                {popNow.toLocaleString()} → {popNext.toLocaleString()}
+              </small>
+            </div>
+            <div className="mg-gov-caps">
+              {capRows.map((row, rowIndex) => (
+                <div key={`gov_cap_row_${rowIndex}`} className="mg-gov-cap-row">
+                  {row.map((cell) => (
+                    <div key={cell.id} data-ui-id={cell.id} className="mg-gov-cap-cell">
+                      <span>{cell.label}</span>
+                      <strong>
+                        {cell.a} <i>→</i> <b>{cell.b}</b>
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="mg-gov-after">
+            <h4>升級後</h4>
+            <p data-ui-id="gov_cap_note">其他建築可升至 Lv.{maxOther}</p>
+            <p data-ui-id="gov_general_slot">
+              {progression ? `武將位 ${unlockedGeneralSlots(progression)} 位` : nextGeneralSlotText(prestige)}
+            </p>
+            <p data-ui-id="gov_unlock_note">{unlocked.length > 0 ? unlocked.join("、") : "上限續升"}</p>
+            {nextDef ? (
+              <p className="mg-gov-preview">
+                階段{STAGE_CN[nextDef.stage]}解鎖預覽：{stageNames}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <div data-ui-id="upgrade_gov_salary" className="mg-gov-salary">
+          <span>
+            {peerage
+              ? `${peerage.name}・第 ${peerage.rank} 階　今日俸祿 刀幣 ${peerage.coin.toLocaleString()}・玉石 ${peerage.jade.toLocaleString()}`
+              : "九階俸祿"}
+          </span>
+          <button
+            type="button"
+            data-ui-id="gov_claim_salary"
+            onClick={(event) => onClaimSalary?.(event.currentTarget)}
+            style={textureButton(PANEL.btnGoldChip, STYLE.border)}
+          >
+            領取俸祿
+          </button>
+        </div>
+        <div className="mg-gov-costs">
+          {GOV_COST_KEYS.map((key) => {
+            const need = cost[key] ?? 0
+            const have = Math.floor(internal.resources[key] ?? 0)
+            const short = have < need
+            return (
+              <div key={key} data-ui-id={`gov_cost_${key}`} className={short ? "mg-gov-cost is-short" : "mg-gov-cost"}>
+                <span>{LABEL[key]}</span>
+                {`　需 ${need.toLocaleString()}／庫 ${have.toLocaleString()}`}
+                {short ? "・不足" : ""}
+              </div>
+            )
+          })}
+        </div>
+        <button
+          type="button"
+          data-ui-id="upgrade_confirm"
+          className={blocked ? "mg-gov-confirm is-disabled" : "mg-gov-confirm"}
+          disabled={blocked}
+          onClick={blocked ? undefined : onConfirm}
+          style={
+            blocked
+              ? {
+                  backgroundColor: STYLE.panel,
+                  backgroundImage: "none",
+                  color: STYLE.text,
+                  border: `1px solid ${STYLE.gold}`,
+                  fontFamily: STYLE.fontTitle,
+                  cursor: "not-allowed",
+                }
+              : {
+                  ...textureButton(PANEL.btnGoldPlaque, STYLE.border),
+                  backgroundColor: STYLE.gold,
+                  cursor: "pointer",
+                }
+          }
+        >
+          <span>{reason || "確認升級"}</span>
+          {shortLine ? <small data-ui-id="gov_confirm_sub">{shortLine}</small> : null}
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/** 全建築共用升級卷宗：統一骨架與視覺，各建築保留自己的真實收益、成本與鎖定規則。官府另走木框羊皮紙。 */
 export function UpgradeDialog({
   building,
   internal,
@@ -81,32 +331,31 @@ export function UpgradeDialog({
   const computed = building2 ? "同一建築已在施工" : queueFull ? "營造隊列已滿" : affordable ? "" : "資源不足"
   const reason = forceReason ? forceReason : capped || computed
   const art = buildingArt(building.kind)
-  const isGov = facility?.id === "gov"
-
-  const nowTiers = capTiersOf(level)
-  const nextGov = isGov ? Math.min(next, capFor("gov", gov)) : next
-  const nextTiers = capTiersOf(nextGov)
-  const houseLevel = facilityLevel(internal.levels, "house")
-  const popNow = popCapacity(gov, houseLevel)
-  const popNext = popCapacity(nextGov, houseLevel)
-  const maxOther = Math.max(nowTiers.resource, nowTiers.population, nowTiers.military, nowTiers.special)
-  const unlocked = FACILITIES.filter((item) => item.unlockGov === nextGov).map((item) => item.label)
-  const capRows: { id: string; label: string; a: number; b: number }[][] = [
-    [
-      { id: "gov_cap_resource", label: "資源", a: nowTiers.resource, b: nextTiers.resource },
-      { id: "gov_cap_pop", label: "民居／徵兵營", a: nowTiers.population, b: nextTiers.population },
-    ],
-    [
-      { id: "gov_cap_military", label: "軍事／城牆", a: nowTiers.military, b: nextTiers.military },
-      { id: "gov_cap_special", label: "市集等", a: nowTiers.special, b: nextTiers.special },
-    ],
-  ]
-  const stage = progression ? currentStageOf(progression) : 0
-  const nextDef = PROGRESSION_STAGES[stage]
-  const stagePreview = nextDef
-    ? nextDef.facilities.map((id) => FACILITIES.find((item) => item.id === id)?.label ?? id).join(" · ")
-    : ""
   const hasSpecificGain = Boolean(facility?.product || facility?.id === "house" || facility?.id === "barrack" || facility?.id === "gate_n")
+
+  if (facility && facility.id === "gov") {
+    return (
+      <GovUpgradeSheet
+        facility={facility}
+        building={building}
+        internal={internal}
+        scale={scale}
+        progression={progression}
+        peerage={peerage}
+        prestige={prestige}
+        level={level}
+        next={next}
+        seconds={seconds}
+        cost={cost}
+        reason={reason}
+        locked={locked}
+        lockReason={lockInfo?.reason ?? ""}
+        onConfirm={onConfirm}
+        onClose={onClose}
+        onClaimSalary={onClaimSalary}
+      />
+    )
+  }
 
   return (
     <section
@@ -124,15 +373,13 @@ export function UpgradeDialog({
         {art ? <img data-ui-id="upgrade_art" className="mg-upgrade-art" src={art} alt="" /> : null}
         <div className="mg-upgrade-heading">
           <span className="mg-upgrade-eyebrow">墨城營造</span>
-          <h3 data-ui-id={facility?.id === "gov" ? "gov_banner" : undefined}>
-            {isGov ? "官府升級" : `${building.label}升級`}
-          </h3>
+          <h3>{building.label}升級</h3>
           <span className="mg-upgrade-subtitle">
-            {isGov ? `官府 · ${level}級 → ${next}級` : `${building.label} · ${level}級 → ${next}級`}
+            {building.label} · {level}級 → {next}級
           </span>
         </div>
         <div className="mg-upgrade-header-meta">
-          <span data-ui-id={facility?.id === "gov" ? "gov_duration" : undefined} className="mg-upgrade-duration">
+          <span className="mg-upgrade-duration">
             Lv.{level} → Lv.{next}　工期 {fmt(seconds)}
           </span>
           <button type="button" className="mg-upgrade-close" onClick={onClose}>關閉</button>
@@ -149,68 +396,23 @@ export function UpgradeDialog({
         </div>
       ) : null}
 
-      {isGov && progression ? (
-        <div data-ui-id="gov_stage_panel" className="mg-upgrade-stage">
-          <span className="mg-stage-current">現在：{currentStageLabel(progression)}　（武將位 {unlockedGeneralSlots(progression)} 位）</span>
-          <span className="mg-stage-line" aria-hidden="true" />
-          {nextDef ? (
-            <span className="mg-stage-next">
-              下一階段 {nextDef.title}：需 {nextDef.requirement}
-              <small>解鎖預覽：{stagePreview}</small>
-            </span>
-          ) : (
-            <span className="mg-stage-next">已達最終階段（階段四・墨攻），全力備戰北門烽火。</span>
-          )}
-        </div>
-      ) : null}
-
       <div className="mg-upgrade-main">
         <div className="mg-upgrade-primary">
-          {isGov ? (
-            <div data-ui-id="upgrade_gov_caps" className="mg-upgrade-card mg-gov-gain">
-              <span className="mg-card-kicker">核心增益</span>
-              <div data-ui-id="gov_pop_big" className="mg-gov-pop">
-                <span>人口上限</span>
-                <strong>+{150}／級</strong>
-                <small data-ui-id="gov_pop_now">現 {popNow.toLocaleString()} → {popNext.toLocaleString()}</small>
-              </div>
-              <div className="mg-gov-cap-grid">
-                {capRows.map((row, rowIndex) => (
-                  <div key={`gov_cap_row_${rowIndex}`} className="mg-gov-cap-row">
-                    {row.map((cell) => (
-                      <div key={cell.id} data-ui-id={cell.id} className="mg-gov-cap-cell">
-                        <span>{cell.label}</span>
-                        <strong>{cell.a} <i>→</i> <b>{cell.b}</b></strong>
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="mg-upgrade-card mg-building-visual">
-              {art ? <img src={art} alt={building.label} /> : null}
-              <span className="mg-card-kicker">{building.label}</span>
-              <strong>Lv.{level} → Lv.{next}</strong>
-              {facility ? (
-                <p data-ui-id="upgrade_cap">
-                  {facility.popPerLevel ? `人口上限 +${facility.popPerLevel}／級　` : ""}等級上限 Lv.{cap}（官府 Lv.{gov} 支撐）
-                </p>
-              ) : null}
-            </div>
-          )}
+          <div className="mg-upgrade-card mg-building-visual">
+            {art ? <img src={art} alt={building.label} /> : null}
+            <span className="mg-card-kicker">{building.label}</span>
+            <strong>Lv.{level} → Lv.{next}</strong>
+            {facility ? (
+              <p data-ui-id="upgrade_cap">
+                {facility.popPerLevel ? `人口上限 +${facility.popPerLevel}／級　` : ""}等級上限 Lv.{cap}（官府 Lv.{gov} 支撐）
+              </p>
+            ) : null}
+          </div>
         </div>
 
         <div className="mg-upgrade-secondary">
           <div className="mg-upgrade-card mg-upgrade-benefits">
             <span className="mg-card-kicker">升級收益</span>
-            {isGov ? (
-              <>
-                <p data-ui-id="gov_cap_note" className="mg-benefit-lead">本級可將其他建築升至 Lv.{maxOther}</p>
-                <p data-ui-id="gov_unlock_note" className="mg-benefit-unlock">升級後將解鎖　{unlocked.length > 0 ? unlocked.join(" · ") : "上限續升"}</p>
-                <p data-ui-id="gov_general_slot" className="mg-benefit-note">麾下開將：{progression ? `四階段 ${unlockedGeneralSlots(progression)} 位（階段一 1 → 階段四 4）` : nextGeneralSlotText(prestige)}</p>
-              </>
-            ) : null}
             {facility?.product ? (
               <p data-ui-id="upgrade_product" className="mg-benefit-lead">
                 {facility.label}產出：現 Lv.{level} +{productionPerHour(facility.id, level)}／時 → 下 Lv.{Math.min(next, cap)} +{productionPerHour(facility.id, Math.min(next, cap))}／時（+{productionDelta(facility.id, Math.min(next, cap))}/時）
@@ -255,7 +457,7 @@ export function UpgradeDialog({
                 </button>
               </div>
             ) : null}
-            {!isGov && !hasSpecificGain ? (
+            {!hasSpecificGain ? (
               <div className="mg-generic-gain"><span>升級後等級</span><strong>Lv.{next}</strong><small>工期 {fmt(seconds)}</small></div>
             ) : null}
             {facility && tech ? (
@@ -278,26 +480,16 @@ export function UpgradeDialog({
         </div>
       </div>
 
-      {isGov ? (
-        <div data-ui-id="upgrade_gov_salary" className="mg-upgrade-salary">
-          <span>{peerage ? `${peerage.name} · 第 ${peerage.rank} 階　今日俸祿 刀幣 ${peerage.coin}　玉石 ${peerage.jade}` : "九階俸祿"}</span>
-          <button type="button" data-ui-id="gov_claim_salary" onClick={(event) => onClaimSalary?.(event.currentTarget)}>領取俸祿</button>
-        </div>
-      ) : null}
-
       <div className="mg-upgrade-costs">
         <div className="mg-cost-heading"><strong>升級成本</strong><span>需求／庫存</span></div>
         <div className="mg-upgrade-cost-grid">
-          {(isGov
-            ? (["coin", "wood", "stone", "iron"] as ResourceKey[])
-            : (Object.keys(cost) as ResourceKey[])
-          ).map((key) => {
+          {(Object.keys(cost) as ResourceKey[]).map((key) => {
             const amount = cost[key]
             const have = Math.floor(internal.resources[key] ?? 0)
             const need = amount ?? 0
             const short = have < need
             return (
-              <div key={key} data-ui-id={isGov ? `gov_cost_${key}` : undefined} className={short ? "mg-cost-item mg-cost-short" : "mg-cost-item"}>
+              <div key={key} className={short ? "mg-cost-item mg-cost-short" : "mg-cost-item"}>
                 <span className="mg-cost-label">{LABEL[key]}</span>
                 <span>需 {need.toLocaleString()}</span>
                 <span>庫 {have.toLocaleString()}{short ? "　不足" : ""}</span>
@@ -307,11 +499,7 @@ export function UpgradeDialog({
         </div>
       </div>
 
-      {!reason ? (
-        <p className="mg-upgrade-note">
-          {isGov ? "確認後會先扣除資源，並加入建造隊列，完成後自動升級。" : "確認後即時扣資源並入營造隊列；完成後自動升級。"}
-        </p>
-      ) : null}
+      {!reason ? <p className="mg-upgrade-note">確認後即時扣資源並入營造隊列；完成後自動升級。</p> : null}
       <button
         type="button"
         data-ui-id="upgrade_confirm"
@@ -319,16 +507,8 @@ export function UpgradeDialog({
         disabled={Boolean(reason)}
         onClick={reason ? undefined : onConfirm}
       >
-        <span>{reason || (isGov ? "確認升級" : `確認升級（扣 ${Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0)}）`)}</span>
-        {!reason && isGov ? (
-          <small data-ui-id="gov_confirm_sub">扣 {Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0).toLocaleString()}</small>
-        ) : null}
+        <span>{reason || `確認升級（扣 ${Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0)}）`}</span>
       </button>
-      {isGov ? (
-        <p data-ui-id="gov_confirm_sum" className="mg-upgrade-total">
-          扣除總額：刀幣 {(cost.coin ?? 0).toLocaleString()} · 木材 {(cost.wood ?? 0).toLocaleString()} · 石頭 {(cost.stone ?? 0).toLocaleString()} · 生鐵 {(cost.iron ?? 0).toLocaleString()}
-        </p>
-      ) : null}
     </section>
   )
 }

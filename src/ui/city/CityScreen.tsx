@@ -2903,7 +2903,7 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {upgradeBuilding ? (
-          <CityModal label="upgrade" onClose={() => {
+          <CityModal label="upgrade" bare={upgradeBuilding.kind === "gov"} onClose={() => {
             setUpgradeKind(null)
             setUpgradePreview(null)
             setUpgradeForce(null)
