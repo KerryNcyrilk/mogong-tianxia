@@ -1,6 +1,7 @@
 import catalog from "../../data/units.json" with { type: "json" }
 import { balance } from "../combat/balance.ts"
 import { counterMultiplier } from "../combat/counter.ts"
+import { ARMOR_PIERCE_FLOOR } from "../combat/damage.ts"
 import type { General, UnitType } from "../combat/types.ts"
 
 /**
@@ -75,7 +76,9 @@ export function explainDamage(input: DamageExplainInput): DamageBreakdown {
   const count = Math.max(1, input.count ?? 1)
   const atkTerm = atkPrime * count * counter * morale
   const defTerm = defPrime * count
-  const raw = atkTerm - defTerm
+  // 與 combat/damage.ts 同一條破甲規則：護甲最多吃掉 70% 攻擊，逐兵封底。
+  const perUnit = Math.max(atkPrime * counter - defPrime, atkPrime * counter * ARMOR_PIERCE_FLOOR)
+  const raw = perUnit * count * morale
   const floorMin = mode === "grid" ? catalog.formula.minDamage * count : balance.DMG_FLOOR * count
   const final =
     mode === "grid" ? Math.max(floorMin, Math.floor(raw)) : Math.max(Math.max(raw, floorMin), 0)
@@ -90,7 +93,7 @@ export function explainDamage(input: DamageExplainInput): DamageBreakdown {
     raw,
     floorMin,
     final,
-    flooredByMin: raw < floorMin,
+    flooredByMin: raw < floorMin || perUnit < atkPrime * counter - defPrime,
   }
 }
 

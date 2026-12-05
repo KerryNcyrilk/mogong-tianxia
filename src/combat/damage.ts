@@ -3,11 +3,23 @@ import { balance } from "./balance.ts"
 import { counterMultiplier } from "./counter.ts"
 import type { DamageInput, General, UnitSnapshot } from "./types.ts"
 
+/**
+ * 破甲底線：護甲最多吃掉 70% 攻擊力，永遠留 30%。
+ * 舊式 `(ATK - DEF)` 在 DEF ≥ ATK 時會歸零，高防兵種就變成「打不死、每下扣 1」。
+ */
+export const ARMOR_PIERCE_FLOOR = 0.3
+
+/** 每個士兵的實際傷害：先扣防，但不低於攻擊力的 30%。 */
+function perUnitDamage(atk: number, def: number): number {
+  const blocked = atk - def
+  return Math.max(blocked, atk * ARMOR_PIERCE_FLOOR)
+}
+
 /** v4.0: floor((ATK * C - DEF) * M), then clamp at minDamage. */
 export function calcDamage(a: UnitSnapshot, d: UnitSnapshot, opts?: { morale?: number }): number {
   const morale = opts?.morale ?? catalog.formula.defaultMorale
   const advantage = counterMultiplier(a.id, d.id)
-  const raw = (a.atk * advantage - d.def) * morale
+  const raw = perUnitDamage(a.atk * advantage, d.def) * morale
   return Math.max(catalog.formula.minDamage, Math.floor(raw))
 }
 
@@ -33,7 +45,7 @@ export function boardDamage(
   const atk = a.atk * auraFactor(opts.attackerAtk)
   const def = d.def * auraFactor(opts.defenderDef)
   const advantage = counterMultiplier(a.id, d.id)
-  const raw = (atk * advantage - def) * count * morale
+  const raw = perUnitDamage(atk * advantage, def) * count * morale
   return Math.max(catalog.formula.minDamage, Math.floor(raw))
 }
 
@@ -51,9 +63,11 @@ export function calculateDamage(input: DamageInput): number {
   const advantage = input.retaliation
     ? 1
     : counterMultiplier(input.attackerType, input.defenderType, false)
-  const base = atkPrime * input.count * advantage - defPrime * input.count
-  const finalDamage = Math.max(base, balance.DMG_FLOOR * input.count)
-  return Math.max(finalDamage, 0)
+  // 逐兵計：護甲最多吃掉 70% 攻擊，避免高防兵種免疫。
+  const perUnit = Math.max(atkPrime * advantage - defPrime, atkPrime * advantage * ARMOR_PIERCE_FLOOR)
+  const finalDamage = Math.max(perUnit * input.count, balance.DMG_FLOOR * input.count)
+  // 與棋盤同一口徑：整數傷害，避免出現 8.4 這種顯示。
+  return Math.max(Math.floor(finalDamage), 0)
 }
 
 export function lossesFromDamage(finalDamage: number, defenderHpPerUnit: number): number {
