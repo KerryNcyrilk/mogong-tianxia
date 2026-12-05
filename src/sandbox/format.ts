@@ -3,8 +3,8 @@ import { UNIT_LABEL } from "../combat/initiative.ts"
 import type { Squad } from "../combat/types.ts"
 
 export function formatDamage(value: number): string {
-  if (Number.isInteger(value)) return String(value)
-  return String(Math.round(value * 100) / 100)
+  // 所有玩家可見的血量、傷害與兵力一律以整數呈現，不再保留兩位小數。
+  return String(Math.round(value))
 }
 
 export function squadName(squad: Squad): string {
