@@ -1757,7 +1757,7 @@ export function CityScreen() {
               onLockedNotice={(text) => notify(text)}
             />
             <CityAtmosphereCanvas frame={v3frame} />
-          {!inBattle && !sectOpen ? (
+          {!inBattle && !sectOpen && !anyModalOpen ? (
             <button
               type="button"
               data-ui-id="sect_dock"

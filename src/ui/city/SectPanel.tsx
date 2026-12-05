@@ -19,8 +19,7 @@ const wrap: CSSProperties = {
   boxShadow: `inset 0 0 0 2px ${STYLE.border}, inset 0 0 0 3px ${STYLE.gold}`,
   color: STYLE.text,
   fontFamily: STYLE.fontTitle,
-  // 40：低於 CityModal(50)，開啟任何彈窗時卷宗收起，不再蓋住面板標題與分頁
-  zIndex: 40,
+  zIndex: 60,
 }
 
 const btn: CSSProperties = {

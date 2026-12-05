@@ -102,7 +102,7 @@ export function DrillPanel({
   return (
     <div
       data-ui-id="drill_panel"
-      style={{ width: 700, maxWidth: "100%", maxHeight: "100%", overflow: "auto", ...box, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
+      style={{ width: 900, maxWidth: "100%", maxHeight: "100%", overflow: "auto", ...box, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
     >
       <PanelHeader
         dataId="drill_header"
@@ -170,6 +170,8 @@ export function DrillPanel({
             <p data-ui-id="drill_active_line" style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
               {active.name}　統帥 {six?.cmd ?? 0}（科技 +{Math.round((commandMul - 1) * 100)}%）　麾下 {mineTotal}　精神 {spiritOf(roster, active, config)}
             </p>
+            {/* 兩欄兵種牌：七個兵種四行排完，不必滾動即可看完全軍 */}
+            <div data-ui-id="drill_unit_grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, alignItems: "start" }}>
             {config.troops.map((row) => {
               const cap = caps?.[row.id] ?? 0
               const own = Math.floor(mine[row.id] ?? 0)
@@ -200,42 +202,74 @@ export function DrillPanel({
                   data-ui-id={`drill_row_${row.id}`}
                   data-locked={locked ? "true" : "false"}
                   style={{
-                    marginBottom: 7,
-                    background: locked ? STYLE.border : STYLE.panelRaise,
-                    boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.gold}, inset 0 0 0 2px ${STYLE.border}`,
-                    padding: "6px 8px 7px",
+                    position: "relative",
+                    marginBottom: 10,
+                    background: locked ? STYLE.border : STYLE.panel,
+                    boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.gold}, inset 0 0 0 3px ${STYLE.border}`,
+                    padding: "10px 11px 10px 15px",
                   }}
                 >
+                  {/* 左側兵種色條：一眼分出每一行 */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: 5,
+                      background: locked ? STYLE.queued : fillPct >= 100 ? STYLE.complete : STYLE.gold,
+                    }}
+                  />
                   {/* 標題行：兵種名（大字）＋ 麾下／上限（重點數字）＋ 兵營存量 */}
-                  <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
                     {HUD.unit[row.id] ? (
-                      <img
-                        src={HUD.unit[row.id]}
-                        alt={row.name}
-                        draggable={false}
-                        style={{ width: 20, height: 20, objectFit: "contain", flex: "0 0 auto", filter: locked ? "grayscale(1) brightness(0.6)" : undefined }}
-                      />
+                      <span
+                        style={{
+                          flex: "0 0 auto",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: 34,
+                          height: 34,
+                          background: STYLE.panelRaise,
+                          boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.gold}`,
+                        }}
+                      >
+                        <img
+                          src={HUD.unit[row.id]}
+                          alt={row.name}
+                          draggable={false}
+                          style={{ width: 26, height: 26, objectFit: "contain", filter: locked ? "grayscale(1) brightness(0.6)" : undefined }}
+                        />
+                      </span>
                     ) : null}
                     <span
                       style={{
-                        minWidth: 44,
+                        minWidth: 52,
                         flex: "0 0 auto",
                         color: locked ? STYLE.textMuted : STYLE.gold,
                         fontFamily: STYLE.fontTitle,
-                        fontSize: 14,
-                        letterSpacing: 1,
+                        fontSize: 17,
+                        fontWeight: 700,
+                        letterSpacing: 2,
                       }}
                     >
                       {row.name}
                     </span>
-                    <span style={{ display: "flex", alignItems: "baseline", gap: 3, flex: 1, minWidth: 0, fontFamily: STYLE.fontValue }}>
-                      <span style={{ fontSize: 9, color: STYLE.textMuted }}>麾下</span>
-                      <strong data-ui-id={`drill_own_${row.id}`} style={{ fontSize: 15, fontWeight: 600, color: locked ? STYLE.textMuted : STYLE.text }}>
+                    <span style={{ display: "flex", alignItems: "baseline", gap: 4, flex: 1, minWidth: 0, fontFamily: STYLE.fontValue }}>
+                      <span style={{ fontSize: 10, color: locked ? STYLE.textMuted : STYLE.text }}>麾下</span>
+                      <strong
+                        data-ui-id={`drill_own_${row.id}`}
+                        style={{ fontSize: 20, fontWeight: 700, lineHeight: 1, color: locked ? STYLE.textMuted : fillPct >= 100 ? STYLE.complete : STYLE.text }}
+                      >
                         {own.toLocaleString()}
                       </strong>
-                      <span style={{ fontSize: 11, color: STYLE.textMuted }}>／上限 {cap.toLocaleString()}</span>
+                      <span style={{ fontSize: 11, color: STYLE.textMuted }}>
+                        ／上限 <strong style={{ fontSize: 13, fontWeight: 600, color: locked ? STYLE.textMuted : STYLE.text }}>{cap.toLocaleString()}</strong>
+                      </span>
                       {fillPct >= 100 ? (
-                        <span data-ui-id={`drill_full_${row.id}`} style={{ marginLeft: 4, padding: "0 4px", fontFamily: STYLE.fontTitle, fontSize: 9, color: STYLE.border, background: STYLE.complete, letterSpacing: 1 }}>
+                        <span data-ui-id={`drill_full_${row.id}`} style={{ marginLeft: 5, padding: "1px 6px", fontFamily: STYLE.fontTitle, fontSize: 10, fontWeight: 700, color: STYLE.border, background: STYLE.complete, letterSpacing: 2 }}>
                           滿編
                         </span>
                       ) : null}
@@ -244,15 +278,21 @@ export function DrillPanel({
                       data-ui-id={`drill_pool_${row.id}`}
                       style={{
                         flex: "0 0 auto",
-                        padding: "2px 6px",
-                        fontFamily: STYLE.fontValue,
-                        fontSize: 10,
-                        color: locked ? STYLE.textMuted : pool > 0 ? STYLE.complete : STYLE.textMuted,
-                        boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        gap: 1,
+                        minWidth: 82,
+                        padding: "3px 8px",
+                        background: STYLE.panelRaise,
+                        boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.gold}`,
                         whiteSpace: "nowrap",
                       }}
                     >
-                      兵營 {pool.toLocaleString()}
+                      <span style={{ fontFamily: STYLE.fontTitle, fontSize: 9, letterSpacing: 2, color: STYLE.textMuted }}>兵營</span>
+                      <strong style={{ fontFamily: STYLE.fontValue, fontSize: 14, fontWeight: 700, lineHeight: 1, color: locked ? STYLE.textMuted : pool > 0 ? STYLE.complete : STYLE.textMuted }}>
+                        {pool.toLocaleString()}
+                      </strong>
                     </span>
                   </div>
 
@@ -260,7 +300,7 @@ export function DrillPanel({
                   <div
                     data-ui-id={`drill_bar_${row.id}`}
                     data-fill={fillPct}
-                    style={{ position: "relative", height: 6, margin: "6px 0", background: STYLE.border, boxShadow: `inset 0 0 0 1px ${STYLE.panel}` }}
+                    style={{ position: "relative", height: 8, margin: "9px 0 8px", background: STYLE.border, boxShadow: `inset 0 0 0 1px ${STYLE.panel}` }}
                   >
                     <span
                       style={{
@@ -280,11 +320,12 @@ export function DrillPanel({
                       max={Math.max(0, room)}
                       value={value}
                       disabled={locked}
+                      title={`今次撥 ${value} / 可撥 ${room}`}
                       onChange={(event) => {
                         if (locked) return
                         setDraft((prev) => ({ ...prev, [row.id]: Number(event.target.value) }))
                       }}
-                      style={{ flex: 1, accentColor: STYLE.gold }}
+                      style={{ flex: 1, minWidth: 40, accentColor: STYLE.gold }}
                     />
                     <input
                       type="number"
@@ -298,7 +339,7 @@ export function DrillPanel({
                         const next = Number(event.target.value)
                         setDraft((prev) => ({ ...prev, [row.id]: Number.isFinite(next) ? Math.max(0, Math.min(room, Math.floor(next))) : 0 }))
                       }}
-                      style={{ width: 72, background: locked ? STYLE.border : STYLE.panel, color: locked ? STYLE.textMuted : STYLE.text, border: 0, boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.gold}`, padding: "4px 6px", fontFamily: STYLE.fontValue }}
+                      style={{ width: 76, background: locked ? STYLE.border : STYLE.panel, color: locked ? STYLE.textMuted : STYLE.text, border: 0, boxShadow: `inset 0 0 0 1px ${locked ? STYLE.queued : STYLE.gold}`, padding: "5px 6px", fontFamily: STYLE.fontValue, fontSize: 13 }}
                     />
                     <button
                       type="button"
@@ -348,6 +389,7 @@ export function DrillPanel({
                 </div>
               )
             })}
+            </div>
             <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
               <button
                 type="button"
