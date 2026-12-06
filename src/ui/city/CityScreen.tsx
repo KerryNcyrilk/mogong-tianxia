@@ -2222,23 +2222,18 @@ export function CityScreen() {
       >
           {skin === "v3" ? (
             <>
-            {/* 超寬屏左右帶：bleed 改用同一張延伸底圖（pano），並與 wide 完全貼合同一個矩形，
-                只做輕微放大＋柔化。舊版用 v11 核心圖＋brightness 0.78，
-                與 pano 延伸段的色調對不上，接縫會突一條硬邊（Kerry 指的左右紅框割裂感）。 */}
+            {/* 超寬屏左右帶：bleed 改用同一張延伸底圖（pano）鋪滿容器，只做柔化，
+                不再用 v11 核心圖＋brightness 0.78（那會令左右帶比核心暗一截，接縫現硬邊）。 */}
             <div
               aria-hidden
               data-ui-id="v3_world_bleed"
               style={{
                 position: "absolute",
-                left: v3frame.x - WIDE_WORLD.margin * worldK,
-                top: v3frame.y - WIDE_WORLD.padTop * worldK,
-                width: WIDE_WORLD.w * worldK,
-                height: WIDE_WORLD.h * worldK,
+                inset: 0,
                 backgroundImage: `url(${wideArt})`,
-                backgroundSize: "100% 100%",
+                backgroundSize: "cover",
                 backgroundPosition: "center",
-                transform: "scale(1.03)",
-                transformOrigin: "center",
+                transform: "scale(1.06)",
                 filter: "blur(18px) brightness(0.99) saturate(1)",
                 pointerEvents: "none",
               }}
