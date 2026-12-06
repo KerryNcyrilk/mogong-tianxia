@@ -200,3 +200,39 @@ body {
   .mg-settle-paper,
   .mg-settlement-stamp { animation: none; }
 }
+
+/* WP-53D：引導聚光燈提示、解鎖破霧、全完成印章。 */
+@keyframes mg-spotlight-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(5px); }
+}
+
+.mg-spotlight-arrow {
+  animation: mg-spotlight-bob 1.2s ease-in-out infinite;
+}
+
+@keyframes mg-unlock-burst {
+  0% { opacity: 0; transform: scale(0.35) rotate(0deg); }
+  22% { opacity: 1; transform: scale(1) rotate(18deg); }
+  70% { opacity: 0.8; transform: scale(1.12) rotate(32deg); }
+  100% { opacity: 0; transform: scale(1.3) rotate(42deg); }
+}
+
+.mg-unlock-burst > div {
+  animation: mg-unlock-burst 1.2s ease-out both;
+}
+
+@keyframes mg-tutorial-seal-in {
+  0% { opacity: 0; transform: translateY(-70px) scale(1.7) rotate(-14deg); }
+  60% { opacity: 1; transform: translateY(4px) scale(0.95) rotate(-6deg); }
+  78% { transform: translateY(-2px) scale(1.03) rotate(-8deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(-7deg); }
+}
+
+.mg-tutorial-seal {
+  animation: mg-tutorial-seal-in 700ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-spotlight-arrow, .mg-unlock-burst > div, .mg-tutorial-seal { animation: none; }
+}

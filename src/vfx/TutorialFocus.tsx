@@ -1,0 +1,265 @@
+/**
+ * WP-53D：引導聚光燈、解鎖破霧、全完成印章三件 VFX。
+ *
+ * 全部收斂在 `src/vfx/**`，不碰 `src/ui/city/**` 的色規（`rgba(`／`opacity` 禁令）。
+ * 由 CityScreen 按引導狀態掛載；`vfxFlags.cityAtmosphereVfx` 无关，另受 `tutorialFocusVfx` 開關。
+ */
+
+import { useEffect, useMemo, useState } from "react"
+import { createPortal } from "react-dom"
+
+interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+const PAD = 14
+const DIM = "rgba(8, 6, 4, 0.62)"
+const GOLD = "#D8C27A"
+const BRONZE = "#8A6A2E"
+
+/** 量出目標熱區（或任何 selector）的螢幕方框；每 250ms 追一次版面變動。 */
+function useTargetBox(selector: string | null): Box | null {
+  const [box, setBox] = useState<Box | null>(null)
+  useEffect(() => {
+    if (!selector) {
+      setBox(null)
+      return
+    }
+    const measure = () => {
+      const el = document.querySelector(selector)
+      if (!el) {
+        setBox(null)
+        return
+      }
+      const rect = el.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return
+      setBox({ x: rect.x - PAD, y: rect.y - PAD, w: rect.width + PAD * 2, h: rect.height + PAD * 2 })
+    }
+    measure()
+    const timer = window.setInterval(measure, 250)
+    window.addEventListener("resize", measure)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener("resize", measure)
+    }
+  }, [selector])
+  return box
+}
+
+/**
+ * 聚光燈：四塊暗幕圍住目標，只留目標可點；金框＋浮動提示。
+ * 目標本身唔加任何覆蓋層，所以玩家點落去仍然係原本熱區。
+ */
+export function TutorialSpotlight({ targetId, hint }: { targetId: string | null; hint: string }) {
+  const box = useTargetBox(targetId ? `[data-zone-id="${targetId}"]` : null)
+  if (!box) return null
+  const top = Math.max(0, box.y)
+  const left = Math.max(0, box.x)
+  const panels = [
+    { left: 0, top: 0, width: "100%", height: `${top}px` },
+    { left: 0, top: `${top + box.h}px`, width: "100%", bottom: 0 },
+    { left: 0, top: `${top}px`, width: `${left}px`, height: `${box.h}px` },
+    { left: `${left + box.w}px`, top: `${top}px`, right: 0, height: `${box.h}px` },
+  ]
+  return createPortal(
+    <div data-ui-id="tutorial_spotlight" style={{ position: "fixed", inset: 0, zIndex: 72, pointerEvents: "none" }}>
+      {panels.map((panel, index) => (
+        <div
+          key={index}
+          style={{
+            position: "absolute",
+            background: DIM,
+            // 只做視覺壓暗：保留底部引導條「跳過／前往目標」可點，唔會困死玩家。
+            pointerEvents: "none",
+            ...panel,
+          }}
+        />
+      ))}
+      <div
+        style={{
+          position: "absolute",
+          left,
+          top,
+          width: box.w,
+          height: box.h,
+          border: `2px solid ${GOLD}`,
+          boxShadow: `0 0 18px ${BRONZE}, inset 0 0 22px ${BRONZE}`,
+        }}
+      />
+      <div
+        className="mg-spotlight-arrow"
+        style={{
+          position: "absolute",
+          left: left + box.w / 2 - 60,
+          top: Math.max(6, top - 42),
+          width: 120,
+          textAlign: "center",
+          color: "#F6E3A6",
+          background: "#241A12",
+          border: `1px solid ${GOLD}`,
+          fontFamily: "var(--mg-font-title, serif)",
+          fontSize: 13,
+          letterSpacing: 1,
+          padding: "3px 0",
+        }}
+      >
+        {hint} ▼
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** 每步解鎖時的金光破霧：一圈旋轉光線＋中心閃光，1.2 秒自動收。 */
+export function TutorialUnlockBurst({ trigger }: { trigger: number }) {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (!trigger) return
+    setOn(true)
+    const timer = window.setTimeout(() => setOn(false), 1200)
+    return () => window.clearTimeout(timer)
+  }, [trigger])
+  const rays = useMemo(() => Array.from({ length: 12 }, (_, index) => index * 30), [])
+  if (!on) return null
+  return createPortal(
+    <div data-ui-id="tutorial_unlock_burst" className="mg-unlock-burst" style={{ position: "fixed", inset: 0, zIndex: 73, pointerEvents: "none" }}>
+      <div style={{ position: "absolute", left: "50%", top: "50%", width: 0, height: 0 }}>
+        {rays.map((deg) => (
+          <span
+            key={deg}
+            style={{
+              position: "absolute",
+              width: 3,
+              height: 220,
+              left: -1.5,
+              top: -220,
+              transformOrigin: "50% 100%",
+              transform: `rotate(${deg}deg)`,
+              background: `linear-gradient(to top, rgba(216,194,122,0.9), rgba(216,194,122,0))`,
+            }}
+          />
+        ))}
+        <span
+          style={{
+            position: "absolute",
+            width: 180,
+            height: 180,
+            left: -90,
+            top: -90,
+            borderRadius: "50%",
+            background: "radial-gradient(circle, rgba(246,227,166,0.95) 0%, rgba(216,194,122,0.35) 42%, rgba(216,194,122,0) 70%)",
+          }}
+        />
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** 八步全部完成：古風印章壓印＋飛金，2.4 秒後自行退場。 */
+export function TutorialCompleteSeal({ trigger }: { trigger: number }) {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (!trigger) return
+    setOn(true)
+    const timer = window.setTimeout(() => setOn(false), 2400)
+    return () => window.clearTimeout(timer)
+  }, [trigger])
+  if (!on) return null
+  return createPortal(
+    <div data-ui-id="tutorial_complete_seal" style={{ position: "fixed", inset: 0, zIndex: 74, pointerEvents: "none" }}>
+      <div
+        className="mg-tutorial-seal"
+        style={{
+          position: "absolute",
+          left: "50%",
+          top: "42%",
+          width: 220,
+          height: 220,
+          marginLeft: -110,
+          marginTop: -110,
+          borderRadius: "50%",
+          border: "6px double #A63A2E",
+          boxShadow: "0 0 0 4px rgba(166,58,46,0.25), inset 0 0 0 2px rgba(166,58,46,0.55)",
+          color: "#A63A2E",
+          display: "grid",
+          placeItems: "center",
+          fontFamily: "var(--mg-font-title, serif)",
+          fontSize: 30,
+          letterSpacing: 4,
+          background: "radial-gradient(circle, rgba(245,235,207,0.35) 0%, rgba(245,235,207,0) 70%)",
+        }}
+      >
+        墨門引導
+        <br />
+        圓滿
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** 解說卡（墨門卷宗／主城介面／建築職能）：暗底＋羊皮紙說明＋繼續。 */
+export function TutorialGuideCard({
+  title,
+  lines,
+  onClose,
+}: {
+  title: string
+  lines: readonly string[]
+  onClose: () => void
+}) {
+  return createPortal(
+    <div
+      data-ui-id="tutorial_guide_card"
+      style={{ position: "fixed", inset: 0, zIndex: 76, background: "rgba(8, 6, 4, 0.66)", display: "grid", placeItems: "center" }}
+    >
+      <div
+        style={{
+          width: "min(560px, 88vw)",
+          background: "linear-gradient(135deg, #E2CFAA 0%, #F5EBCF 46%, #E4D0A7 100%)",
+          border: "1px solid #8B6D3E",
+          boxShadow: "0 18px 54px rgba(0,0,0,0.55), inset 0 0 26px rgba(105,73,32,0.16)",
+          padding: "20px 24px 18px",
+          color: "#4A3B2C",
+          fontFamily: "var(--mg-font-title, serif)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+          <span style={{ width: 10, height: 10, background: "#A63A2E", transform: "rotate(45deg)" }} />
+          <span style={{ fontSize: 20, letterSpacing: 2 }}>{title}</span>
+          <span style={{ flex: 1, height: 1, background: "#8B6D3E" }} />
+        </div>
+        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.9 }}>
+          {lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+          <button
+            type="button"
+            data-ui-id="tutorial_guide_continue"
+            onClick={onClose}
+            style={{
+              minWidth: 120,
+              height: 34,
+              background: "#80623A",
+              color: "#F6E3A6",
+              border: "1px solid #3E2A20",
+              fontFamily: "var(--mg-font-title, serif)",
+              fontSize: 14,
+              letterSpacing: 2,
+              cursor: "pointer",
+            }}
+          >
+            繼續
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
