@@ -5,7 +5,7 @@
  * 不寫 data/cityLayout.json、data/units.json，也不改 src/combat、src/m0。
  */
 import { INTERNAL_CONFIG } from "../internal/config.ts"
-import { claim } from "../internal/engine.ts"
+import { claim, resourceCapFor } from "../internal/engine.ts"
 import type { InternalConfig, InternalState, ResourceKey } from "../internal/types.ts"
 import { getSeasonAt, getSeasonModifiers, isSeason, type Season } from "../config/seasons.ts"
 
@@ -530,16 +530,11 @@ export function applyStartResources<T extends { resources: Record<ResourceKey, n
 
 export function withResource(state: InternalState, config: InternalConfig, key: ResourceKey, value: number): InternalState {
   const safe = Number.isFinite(value) ? Math.max(0, value) : 0
-  const def = config.resources.find((item) => item.key === key)
-  let levels = state.levels
-  if (def?.cap && def.cap.unit > 0) {
-    const cap = def.cap.base + def.cap.unit * (state.levels[key] ?? def.cap.levels)
-    if (safe > cap) {
-      const needed = Math.ceil((safe - def.cap.base) / def.cap.unit)
-      levels = { ...state.levels, [key]: Math.max(state.levels[key] ?? 0, needed) }
-    }
-  }
-  return { ...state, levels, resources: { ...state.resources, [key]: safe } }
+  // WP-52：獎勵／退款／市集入庫同樣受倉庫上限約束；舊版會按溢出值反抬等級鏡像
+  // 撐高上限，現改為直接封頂，絕不寫入膨脹後的等級。
+  const cap = resourceCapFor(state, config, key)
+  const clamped = Number.isFinite(cap) ? Math.min(cap, safe) : safe
+  return { ...state, resources: { ...state.resources, [key]: clamped } }
 }
 
 export function finishBuildQueue(state: InternalState): { state: InternalState; finished: number } {
