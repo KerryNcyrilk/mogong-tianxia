@@ -119,6 +119,16 @@ export interface CityBridge {
   triggerCityEvent?: () => { ok: boolean; title?: string; reason?: string }
   resetCityEventCooldown?: () => void
   cityEventStatus?: () => { cooldownRemainMs: number; activeBuffCount: number; recentIds: readonly string[] }
+  triggerNorthGateSiege?: () => { ok: boolean; reason?: string }
+  triggerNorthGatePatrol?: () => { ok: boolean; title?: string; reason?: string }
+  resetNorthGateCooldown?: () => void
+  northGateStatus?: () => {
+    cooldownRemainMs: number
+    tierLabel: string
+    garrisonTotal: number
+    medals: number
+    hasPending: boolean
+  }
 }
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">

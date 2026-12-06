@@ -1,4 +1,5 @@
 import type { CityEventState } from "../config/cityEvents20.ts"
+import type { NorthGateDefenseState } from "../config/northGateDefense.ts"
 
 export type ResourceKey = "pop" | "jade" | "coin" | "food" | "wood" | "iron" | "stone"
 
@@ -76,6 +77,10 @@ export interface InternalState {
   eventLog: { at: number; id: string; label: string }[]
   /** WP-48A：主城隨機奇遇狀態（冷卻時間戳／近 3 次去重／限時增益）。 */
   cityEventState?: CityEventState
+  /** WP-49A：北門駐防狀態鏡像，確保內政／名冊匯出還原兼容。 */
+  northGateDefense?: NorthGateDefenseState
+  /** WP-49A：墨守勳章鏡像欄位。 */
+  defenseMedal?: number
 }
 
 export interface TickResult {

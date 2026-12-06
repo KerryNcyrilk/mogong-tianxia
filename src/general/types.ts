@@ -1,4 +1,5 @@
 import type { CityEventState } from "../config/cityEvents20.ts"
+import type { NorthGateDefenseState } from "../config/northGateDefense.ts"
 
 export type EquipSlot = "weapon" | "armor" | "horse"
 
@@ -136,6 +137,10 @@ export interface RosterState {
   tutorial?: TutorialState
   /** WP-48A：主城隨機奇遇狀態（冷卻時間戳／近 3 次去重／限時增益）。 */
   cityEventState?: CityEventState
+  /** WP-49A：北門駐防武將、駐軍兵種、墨守勳章與警戒狀態。 */
+  northGateDefense?: NorthGateDefenseState
+  /** WP-49A：墨守勳章專屬貨幣鏡像（與 northGateDefense.defenseMedals 同步）。 */
+  defenseMedal?: number
 }
 
 /** 行囊一件：uid 保證同款多件可分辨。 */

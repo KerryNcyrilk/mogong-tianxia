@@ -6,6 +6,7 @@ import { makeGeneral75, tavern75PoolIds } from "./tavern75.ts"
 import { ensureInventory } from "./treasury.ts"
 import { calcExpeditionSpiritCost, type Season } from "../config/seasons.ts"
 import { emptyCityEventState, normalizeCityEventState } from "../config/cityEvents20.ts"
+import { emptyNorthGateDefense, normalizeNorthGateDefense } from "../config/northGateDefense.ts"
 
 
 const SAVE_KEY = "mogong.general.v1"
@@ -135,6 +136,9 @@ export function createRoster(config: GeneralConfig, now = Date.now()): RosterSta
     claimedQuests: [],
     // WP-48A：奇遇狀態預設值。
     cityEventState: emptyCityEventState(),
+    // WP-49A：北門駐防與墨守勳章預設值。
+    northGateDefense: emptyNorthGateDefense(0),
+    defenseMedal: 0,
   }
 }
 
@@ -547,6 +551,15 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     tutorial: normalizeTutorial(body.tutorial),
     // WP-48A：舊存檔缺 `cityEventState` 欄 → 安全補齊預設值，零白屏不損既有進度。
     cityEventState: normalizeCityEventState(body.cityEventState),
+    // WP-49A：舊存檔缺 `northGateDefense` 欄 → 自動補齊空駐防與 0 勳章，零白屏。
+    ...(() => {
+      const normalized = normalizeNorthGateDefense(
+        body.northGateDefense,
+        new Set(finalGenerals.map((row) => row.id)),
+        body.defenseMedal,
+      )
+      return { northGateDefense: normalized, defenseMedal: normalized.defenseMedals }
+    })(),
   }
   // WP-21B：舊存檔（無 loot／gear 欄）自動遷移補齊，schema 版本不變。
   return ensureInventory(ensureLoot(result))

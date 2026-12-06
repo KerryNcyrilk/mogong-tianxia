@@ -21,6 +21,7 @@ import {
   normalizeCityEventState,
   type CityEventBuffModifiers,
 } from "../config/cityEvents20.ts"
+import { emptyNorthGateDefense, normalizeNorthGateDefense } from "../config/northGateDefense.ts"
 
 const SAVE_KEY = "mogong.internal.v1"
 const SAVE_VERSION = 1
@@ -94,6 +95,9 @@ export function createState(config: InternalConfig, now = Date.now(), seed = 202
     buildQueueCap: 1,
     // WP-48A：主城隨機奇遇預設狀態。
     cityEventState: emptyCityEventState(),
+    // WP-49A：北門駐防狀態預設值。
+    northGateDefense: emptyNorthGateDefense(0),
+    defenseMedal: 0,
   }
 }
 
@@ -396,11 +400,14 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
     const levels: Record<string, number> = { ...merged.levels, ...(state.levels ?? {}) }
     if (levels.academy === undefined) levels.academy = 1
     const resources = { ...merged.resources, ...(state.resources ?? {}) }
+    const normalizedNorthGate = normalizeNorthGateDefense(state.northGateDefense, undefined, state.defenseMedal)
     return {
       ...state,
       levels,
       resources,
       cityEventState: normalizeCityEventState(state.cityEventState),
+      northGateDefense: normalizedNorthGate,
+      defenseMedal: normalizedNorthGate.defenseMedals,
     }
   } catch {
     return null

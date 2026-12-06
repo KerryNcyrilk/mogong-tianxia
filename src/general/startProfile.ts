@@ -15,6 +15,7 @@ import { createState, save as saveInternal } from "../internal/engine.ts"
 import type { RosterState, TutorialState } from "../general/types.ts"
 import type { GeneralConfig } from "../general/types.ts"
 import type { InternalConfig, InternalState } from "../internal/types.ts"
+import { emptyNorthGateDefense } from "../config/northGateDefense.ts"
 
 export type StartProfile = "formal" | "dev"
 
@@ -77,15 +78,20 @@ export function applyStartProfile(
   const spec = specOf(profile)
   const startedAt = Number.isFinite(roster.clock) && roster.clock > 0 ? Math.floor(roster.clock) : Date.now()
   const initEvents = { lastTriggeredAt: startedAt, recentIds: [], activeBuffs: [] }
+  const initNorthGate = emptyNorthGateDefense(startedAt)
   return {
     roster: {
       ...applyStartTroops(roster, spec.troops),
       tutorial: tutorialForProfile(profile),
       cityEventState: initEvents,
+      northGateDefense: initNorthGate,
+      defenseMedal: 0,
     },
     internal: {
       ...applyStartInternal(internal, spec),
       cityEventState: initEvents,
+      northGateDefense: initNorthGate,
+      defenseMedal: 0,
     },
   }
 }
@@ -101,14 +107,19 @@ export function seedStartProfile(
   const baseRoster = createRoster(generalConfig)
   const startedAt = Number.isFinite(baseRoster.clock) && baseRoster.clock > 0 ? Math.floor(baseRoster.clock) : Date.now()
   const initEvents = { lastTriggeredAt: startedAt, recentIds: [], activeBuffs: [] }
+  const initNorthGate = emptyNorthGateDefense(startedAt)
   const roster: RosterState = {
     ...applyStartTroops(baseRoster, spec.troops),
     tutorial: tutorialForProfile(profile),
     cityEventState: initEvents,
+    northGateDefense: initNorthGate,
+    defenseMedal: 0,
   }
   const internal: InternalState = {
     ...applyStartInternal(createState(internalConfig), spec),
     cityEventState: initEvents,
+    northGateDefense: initNorthGate,
+    defenseMedal: 0,
   }
   saveRoster(roster, storage)
   saveInternal(internal, storage)
