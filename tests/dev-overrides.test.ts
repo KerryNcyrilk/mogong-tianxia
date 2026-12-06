@@ -8,7 +8,7 @@ import { STAGE_FILE } from "../src/demo/stages.ts"
 import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { createRoster, setFormation } from "../src/general/engine.ts"
 import { INTERNAL_CONFIG } from "../src/internal/config.ts"
-import { createState, enqueue, tick } from "../src/internal/engine.ts"
+import { createState, enqueue, resourceCapFor, tick } from "../src/internal/engine.ts"
 import { createScenario } from "../src/sandbox/scenario.ts"
 import { adjustBoardHit, stepAutoBoard, troopDamageFactor } from "../src/dev/boardTune.ts"
 import {
@@ -197,9 +197,12 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
 
     const rich = withResource(state, INTERNAL_CONFIG, "coin", state.resources.coin + 10000)
     expect(rich.resources.coin).toBe(state.resources.coin + 10000)
+    // WP-52：超出倉庫上限的入庫一律封頂，且唔會反抬等級鏡像撐高上限。
     const crowded = withResource(state, INTERNAL_CONFIG, "pop", 10000)
-    expect(crowded.resources.pop).toBe(10000)
-    expect(tick(crowded, INTERNAL_CONFIG, 1).resources.pop).toBe(10000)
+    const popCap = resourceCapFor(crowded, INTERNAL_CONFIG, "pop")
+    expect(crowded.resources.pop).toBe(popCap)
+    expect(crowded.levels.pop).toBe(state.levels.pop)
+    expect(tick(crowded, INTERNAL_CONFIG, 1).resources.pop).toBe(popCap)
     expect(finishBuildQueue(state)).toEqual({ state, finished: 0 })
 
     const house = enqueue(state, INTERNAL_CONFIG, "house")

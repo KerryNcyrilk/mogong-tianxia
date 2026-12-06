@@ -54,6 +54,19 @@ export function popCapForState(state: InternalState, config: InternalConfig): nu
   return capOf({ ...def, cap: def.cap ? { ...def.cap, levels: levels.pop ?? def.cap.levels } : null })
 }
 
+/**
+ * WP-52：單一真相的資源上限查詢。
+ * 人口走官府／民居上限；刀幣走民居刀幣庫上限；其餘資源走資源定義的 base＋unit×等級鏡像。
+ * 無上限定義（玉石）回 `Number.POSITIVE_INFINITY`。
+ */
+export function resourceCapFor(state: InternalState, config: InternalConfig, key: ResourceKey): number {
+  if (key === "pop") return popCapForState(state, config)
+  if (key === "coin") return coinCapFor(state.levels.house ?? 1)
+  const def = config.resources.find((item) => item.key === key)
+  if (!def?.cap) return Number.POSITIVE_INFINITY
+  return capOf({ ...def, cap: { ...def.cap, levels: state.levels[key] ?? def.cap.levels } })
+}
+
 export function moraleMultiplier(state: InternalState, config: InternalConfig): number {
   if (state.morale < config.morale.lowGate) return config.morale.lowPenalty
   if (state.morale >= config.morale.highGate) return config.morale.highBonus
@@ -193,13 +206,15 @@ export function tick(
       eventYieldOf(def.key, resolvedEventBuffs) *
       gate
     const gross = income * multiplier * (def.taxable ? rate.tax * 5 : 1)
-    const cap = def.key === "pop"
-      ? popCapForState(next, config)
-      : capOf({ ...def, cap: def.cap ? { ...def.cap, levels: next.levels[def.key] ?? def.cap.levels } : null })
-    const hardCap = def.key === "coin" ? coinCapFor(next.levels.house ?? 1) : cap
+    // WP-52：新進產出一律以上限封頂（Math.min(cap, cur + gain)）；
+    // 舊存檔既有庫存若已高於上限，保留原值（不增不減），唔向下截斷蒸發。
+    const hardCap = resourceCapFor(next, config, def.key)
     const before = next.resources[def.key]
-    // 舊存檔既有庫存若已高於硬上限：保留原值（不增不減），絕不向下截斷蒸發。
-    next.resources[def.key] = Math.max(before, Math.min(hardCap, before + gross))
+    const merged = before + gross
+    const gainCapped = Number.isFinite(hardCap)
+      ? Math.min(hardCap, Math.max(0, merged))
+      : Math.max(0, merged)
+    next.resources[def.key] = Number.isFinite(hardCap) && before > hardCap ? before : gainCapped
   }
 
   const hours = seconds / 3600
@@ -312,7 +327,15 @@ export function cancel(state: InternalState, config: InternalConfig, slotId: str
     if (key === "coin") continue
     const value = Math.floor((amount ?? 0) * config.refundPct)
     refunded[key as ResourceKey] = value
-    next.resources[key as ResourceKey] += value
+    // WP-52：退款入庫同樣封頂；既有存量已超上限則保留原值，唔向下截斷。
+    const refundCap = resourceCapFor(next, config, key as ResourceKey)
+    const refundBefore = next.resources[key as ResourceKey]
+    const refundMerged = refundBefore + value
+    next.resources[key as ResourceKey] = Number.isFinite(refundCap) && refundBefore > refundCap
+      ? refundBefore
+      : Number.isFinite(refundCap)
+        ? Math.min(refundCap, Math.max(0, refundMerged))
+        : Math.max(0, refundMerged)
   }
   slot.kind = ""
   slot.label = "待建"
@@ -354,7 +377,17 @@ export function rollEvents(
 
   function fire(event: EventDef): void {
     const at = next.clock
-    if (event.effect.foodPct) next.resources.food = Math.round(next.resources.food * (1 + event.effect.foodPct))
+    // 成長封頂：既有存量已高於上限時保留原值，新進增量先夾在 0–上限。
+    const clampGain = (key: ResourceKey, current: number, nextValue: number): number => {
+      const cap = resourceCapFor(next, config, key)
+      if (!Number.isFinite(cap)) return Math.max(0, nextValue)
+      return current > cap ? current : Math.min(cap, Math.max(0, nextValue))
+    }
+    if (event.effect.foodPct) {
+      // WP-52：豐收百分比加成後仍以糧食上限封頂，唔會越滾越溢出倉庫。
+      const grown = Math.round(next.resources.food * (1 + event.effect.foodPct))
+      next.resources.food = clampGain("food", next.resources.food, grown)
+    }
     if (event.effect.levelDown) {
       const keys = Object.keys(next.levels)
       const random = nextRandom(next.rng)
@@ -362,10 +395,14 @@ export function rollEvents(
       const key = keys[Math.floor(random.value * keys.length)] ?? keys[0]
       next.levels[key] = Math.max(1, (next.levels[key] ?? 1) - event.effect.levelDown)
     }
-    if (event.effect.pop) next.resources.pop += event.effect.pop
+    if (event.effect.pop) {
+      // WP-52：流民增丁同樣受人口上限約束。
+      next.resources.pop = clampGain("pop", next.resources.pop, next.resources.pop + event.effect.pop)
+    }
     if (event.effect.coin) {
-      if (next.resources.coin + event.effect.coin < 0) return
-      next.resources.coin += event.effect.coin
+      const pending = next.resources.coin + event.effect.coin
+      if (pending < 0) return
+      next.resources.coin = clampGain("coin", next.resources.coin, pending)
     }
     fired.push({ id: event.id, label: event.label, at })
     next.eventLog.push({ at, id: event.id, label: event.label })
@@ -376,11 +413,9 @@ export function rollEvents(
 export function formatResource(state: InternalState, config: InternalConfig, key: ResourceKey): string {
   const def = config.resources.find((item) => item.key === key)
   const value = Math.floor(state.resources[key])
-  if (!def?.cap) return String(value)
-  const cap = key === "pop"
-    ? popCapForState(state, config)
-    : capOf({ ...def, cap: { ...def.cap, levels: state.levels[key] ?? def.cap.levels } })
-  return value >= cap ? `${value}/${cap} 滿` : `${value}/${cap}`
+  const cap = resourceCapFor(state, config, key)
+  if (!def?.cap && key !== "coin") return String(value)
+  return Number.isFinite(cap) && value >= cap ? `${value}/${cap} 滿` : `${value}/${Number.isFinite(cap) ? cap : "—"}`
 }
 
 export function serialize(state: InternalState): string {
@@ -400,6 +435,15 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
     const levels: Record<string, number> = { ...merged.levels, ...(state.levels ?? {}) }
     if (levels.academy === undefined) levels.academy = 1
     const resources = { ...merged.resources, ...(state.resources ?? {}) }
+    // WP-52 舊存檔回壓：舊版 withResource 曾按溢出庫存反抬資源等級鏡像，
+    // 令倉庫上限被撐高；這裡先把異常膨脹的資源等級鏡像還原至定義預設，
+    // 再把超出糧食上限兩倍以上的異常庫存安全回壓到上限（正常遊玩的庫存唔會受影響）。
+    for (const def of config.resources) {
+      if (def.cap && (levels[def.key] ?? 0) > def.cap.levels) levels[def.key] = def.cap.levels
+    }
+    const repaired: InternalState = { ...state, levels, resources }
+    const foodCap = resourceCapFor(repaired, config, "food")
+    if (Number.isFinite(foodCap) && resources.food > foodCap * 2) resources.food = foodCap
     const normalizedNorthGate = normalizeNorthGateDefense(state.northGateDefense, undefined, state.defenseMedal)
     return {
       ...state,
