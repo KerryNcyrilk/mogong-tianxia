@@ -38,6 +38,16 @@ describe("WP-53F 戰棋兩步制 MOVE→ACT", () => {
     expect(hit.state.units.find((unit) => unit.id === "d1")!.hp).toBeLessThan(1200)
   })
 
+  it("原地開火：點自身格進入 ACT 相，之後可攻擊", () => {
+    let board = createBoard([sq("a1", "attacker", 3, 2), sq("d1", "defender", 4, 2)])
+    const stayed = applyCommand(board, { type: "move", unitId: "a1", to: { x: 3, y: 2 } })
+    expect(stayed.ok).toBe(true)
+    board = stayed.state
+    expect(board.pendingMove).toEqual({ unitId: "a1", x: 3, y: 2 })
+    expect(board.units.find((unit) => unit.id === "a1")!.x).toBe(3)
+    expect(applyCommand(board, { type: "attack", unitId: "a1", targetId: "d1" }).ok).toBe(true)
+  })
+
   it("一回合只可移動一次", () => {
     let board = createBoard([sq("a1", "attacker", 1, 2), sq("d1", "defender", 8, 1)])
     board = applyCommand(board, { type: "move", unitId: "a1", to: { x: 2, y: 2 } }).state

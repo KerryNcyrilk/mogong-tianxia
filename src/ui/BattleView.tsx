@@ -367,6 +367,8 @@ function ManualBoard({
   const actor = mine ?? board.units.find((unit) => unit.id === activeAllyId && unit.hp > 0)
   // WP-53F：本回合已移動的部隊進入 ACT 相，不再亮可行格，改為亮可打敵軍。
   const pendingOwn = board.pendingMove && board.pendingMove.unitId === mine?.id ? board.pendingMove : null
+  const pendingUnit = pendingOwn ? board.units.find((unit) => unit.id === pendingOwn.unitId) : undefined
+  const pendingStayed = Boolean(pendingOwn && pendingUnit && pendingUnit.x === pendingOwn.x && pendingUnit.y === pendingOwn.y)
   const moveCells = useMemo(() => {
     if (!mine || board.auto || board.pendingMove) return new Set<string>()
     const set = new Set<string>()
@@ -459,6 +461,15 @@ function ManualBoard({
         setNotice("呢支部隊本回合已行動，換第二支。")
         return
       }
+      // WP-53F：同一支部隊再點一次＝原地進入 ACT 相（原地開火），不取消選取。
+      if (selected === ally.id && !board.pendingMove) {
+        run({ type: "move", unitId: ally.id, to: { x: ally.x, y: ally.y } })
+        return
+      }
+      if (selected === ally.id && board.pendingMove?.unitId === ally.id) {
+        setNotice("已移動：紅底＝可打敵軍；按「復原移動」可退回原位。")
+        return
+      }
       setSelected((prev) => (prev === ally.id ? null : ally.id))
       setSkillMode(null)
       setUltimateMode(false)
@@ -514,6 +525,18 @@ function ManualBoard({
     }
     run({ type: "move", unitId: moverId, to: cell })
   }
+
+  /** WP-53F：右鍵撤銷移動——只在 ACT 相、未出手時生效。 */
+  useEffect(() => {
+    const target = board.pendingMove
+    if (!target || board.auto || board.over || board.side !== "attacker") return
+    const onContextMenu = (event: MouseEvent) => {
+      event.preventDefault()
+      run({ type: "undoMove", unitId: target.unitId })
+    }
+    window.addEventListener("contextmenu", onContextMenu)
+    return () => window.removeEventListener("contextmenu", onContextMenu)
+  }, [board.pendingMove, board.auto, board.over, board.side])
 
   /** 戰畢即結算：只依賴 `over` 布林，timer 存 ref。
    * 舊版依賴 [board, onFinish]——父層每秒 re-render 就換 `onFinish` 引用，
@@ -1098,7 +1121,7 @@ function ManualBoard({
                 style={{ fontSize: 11, color: "#F0D48A", whiteSpace: "nowrap", padding: "1px 6px", boxShadow: "inset 0 0 0 1px #C8A96B" }}
                 title="本回合已移動，仍可攻擊／施技／待機"
               >
-                已移動 · 請出手
+                {pendingStayed ? "原地 · 請出手" : "已移動 · 請出手"}
               </span>
               <button
                 type="button"
