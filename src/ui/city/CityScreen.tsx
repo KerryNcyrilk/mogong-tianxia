@@ -2234,7 +2234,7 @@ export function CityScreen() {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
                 transform: "scale(1.06)",
-                filter: "blur(18px) brightness(0.99) saturate(1)",
+                filter: "blur(20px) brightness(1) saturate(1)",
                 pointerEvents: "none",
               }}
             />

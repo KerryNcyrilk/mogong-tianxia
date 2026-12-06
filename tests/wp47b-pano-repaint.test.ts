@@ -7,7 +7,7 @@ const evidence = (p: string) => new URL(`../docs/evidence/${p}`, import.meta.url
 
 describe("WP-47B 底圖重繪：AI 補畫外圍＋核心原樣回貼", () => {
   it("世界層指向色調校正版 v13，不再用鏡射延伸的 v11", () => {
-    expect(WIDE_WORLD.src).toContain("v13_pano_4096x2000")
+    expect(WIDE_WORLD.src).toContain("v16_pano_4096x2000")
     expect(WIDE_WORLD.src).not.toContain("v11_pano")
   })
 

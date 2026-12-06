@@ -103,13 +103,13 @@ describe("③ 左 HUD 兵力跟武將資訊同一塊", () => {
 })
 
 describe("④ 底圖左右帶用同圖模糊補滿", () => {
-  test("bleed 層改用延伸底圖（pano）並與 wide 同框，色調不再壓暗", () => {
+  test("bleed 層改用延伸底圖（pano）並鋪滿容器，色調不再壓暗", () => {
     expect(CITY).toContain('data-ui-id="v3_world_bleed"')
     expect(CITY).toContain("backgroundImage: `url(${wideArt})`")
     expect(CITY).toContain('backgroundSize: "cover"')
     // 舊版 brightness(0.78) 會令左右帶比核心暗一截，形成紅框所見的割裂硬邊
     expect(CITY).not.toContain("brightness(0.78)")
-    expect(CITY).toContain("blur(18px) brightness(0.99)")
+    expect(CITY).toContain("blur(20px) brightness(1)")
   })
 
   test("contain frame 仍按安全區等比縮放（不裁 shrine）", () => {
