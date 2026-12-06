@@ -6,6 +6,8 @@
  * 純函數，唔讀 localStorage（刷新 offset 由 UI 傳入），唔碰任何紅線檔。
  */
 
+import { getSeasonModifiers, isSeason, type Season } from "./seasons.ts"
+
 /** 市集只做糧／木／鐵／石／刀幣互兌（玉、人口不在市面流通）。 */
 export type MarketKey = "food" | "wood" | "iron" | "stone" | "coin"
 
@@ -125,20 +127,27 @@ export function discountFactor(marketLevel: number): number {
 }
 
 /**
- * 有效匯率：行情倍率（無行情則基準 2）× 折耗係數，取兩位小數。
- * 例：Lv.1 遇上「關中豐登 1.55」＝ 1.55；Lv.15 遇上＝ 1.01。
+ * 有效匯率：行情倍率（無行情則基準 2）× 折耗係數 ÷ 天時匯率優惠（秋季 1.20）。
+ * 非季節修正時取兩位小數；季節優惠時保留精準比率以配合 tradeReceive 精算 +20%。
  */
-export function effectiveRate(resource: MarketKey, quotes: readonly MarketQuote[], marketLevel: number): number {
+export function effectiveRate(
+  resource: MarketKey,
+  quotes: readonly MarketQuote[],
+  marketLevel: number,
+  season?: Season | null,
+): number {
   const hit = quotes.find((quote) => quote.resource === resource)
   const base = hit ? hit.rate : MARKET_BASE_RATE
-  return Math.round(base * discountFactor(marketLevel) * 100) / 100
+  const seasonMult = isSeason(season) ? getSeasonModifiers(season).marketRateMult : 1
+  if (seasonMult === 1) return Math.round(base * discountFactor(marketLevel) * 100) / 100
+  return (base * discountFactor(marketLevel)) / seasonMult
 }
 
-/** 付出 amount 可換得幾多目標（向下取整，最少 0）。 */
+/** 付出 amount 可換得幾多目標（向下取整，最少 0；加 1e-9 消浮點誤差）。 */
 export function tradeReceive(amount: number, rate: number): number {
   const spend = Math.max(0, Math.floor(amount))
   if (rate <= 0) return 0
-  return Math.floor(spend / rate)
+  return Math.floor(spend / rate + 1e-9)
 }
 
 /** 想換取 want 單位目標，最少要付幾多來源。 */

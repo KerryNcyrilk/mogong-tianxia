@@ -3,6 +3,7 @@ import type { InternalConfig, InternalState } from "../internal/types.ts"
 import { priceForMen } from "../dev/devOverrides.ts"
 import { troopCapFor } from "../config/troopCaps.ts"
 import { unitUnlockInfo, type ProgressionInput } from "../config/progression.ts"
+import type { Season } from "../config/seasons.ts"
 
 /**
  * B7 §2.1 徵兵：每 100 兵＝刀幣 300＋糧食 120＋人口 1（價目基準，唔代表步長）。
@@ -30,6 +31,7 @@ export function recruitTroops(
   barrackLevel = 1,
   pop = 0,
   progression?: ProgressionInput,
+  season?: Season | null,
 ): {
   roster: RosterState
   internal: InternalState
@@ -53,7 +55,7 @@ export function recruitTroops(
   const room = Math.max(0, cap - current)
   if (room <= 0) return { roster, internal, ok: false, reason: "pop-cap" }
   const added = Math.min(requested, room)
-  const priced = priceForMen(unit, added)
+  const priced = priceForMen(unit, added, season)
   const cost = { coin: priced.coin, food: priced.food, pop: priced.pop, iron: priced.iron }
   const iron = priced.iron
 
@@ -68,9 +70,9 @@ export function recruitTroops(
       ...internal,
       resources: {
         ...internal.resources,
-        coin: internal.resources.coin - cost.coin,
-        food: internal.resources.food - cost.food,
-        ...(iron > 0 ? { iron: internal.resources.iron - iron } : {}),
+        coin: Math.max(0, internal.resources.coin - cost.coin),
+        food: Math.max(0, internal.resources.food - cost.food),
+        ...(iron > 0 ? { iron: Math.max(0, internal.resources.iron - iron) } : {}),
       },
     },
     ok: true,
@@ -102,15 +104,25 @@ export interface RecruitLimits {
   max: number
 }
 
-/** 資源可負擔兵數：按每 100 兵價目反解，取最緊的一項。 */
-export function affordableMen(unit: string, avail: { coin: number; food: number; iron: number }): number {
-  const per = priceForMen(unit, RECRUIT_BATCH)
+/** 資源可負擔兵數：按每 100 兵價目反解，取最緊的一項，並以實付價校驗邊界防四捨五入超支。 */
+export function affordableMen(
+  unit: string,
+  avail: { coin: number; food: number; iron: number },
+  season?: Season | null,
+): number {
+  const per = priceForMen(unit, RECRUIT_BATCH, season)
   const bounds: number[] = []
   if (per.coin > 0) bounds.push((Math.max(0, avail.coin) / per.coin) * RECRUIT_BATCH)
   if (per.food > 0) bounds.push((Math.max(0, avail.food) / per.food) * RECRUIT_BATCH)
   if (per.iron > 0) bounds.push((Math.max(0, avail.iron) / per.iron) * RECRUIT_BATCH)
   if (bounds.length === 0) return Number.MAX_SAFE_INTEGER
-  return Math.max(0, Math.floor(Math.min(...bounds)))
+  let men = Math.max(0, Math.floor(Math.min(...bounds)))
+  while (men > 0) {
+    const priced = priceForMen(unit, men, season)
+    if (priced.coin <= avail.coin && priced.food <= avail.food && priced.iron <= avail.iron) break
+    men -= 1
+  }
+  return men
 }
 
 /** 上限：兵種獨立額度 ∩ 官府預付後人口 ∩ 預付後資金。 */
@@ -124,6 +136,7 @@ export function recruitLimits(
   held: HeldCost = EMPTY_HELD,
   pop = 0,
   progression?: ProgressionInput,
+  season?: Season | null,
 ): RecruitLimits {
   if (progression && !unitUnlockInfo(unit, progression).unlocked) {
     return { unitRoom: 0, popRoom: 0, resourceRoom: 0, max: 0 }
@@ -135,23 +148,27 @@ export function recruitLimits(
   void internalConfig
   const popRoom = Number.MAX_SAFE_INTEGER
 
-  const resourceRoom = affordableMen(unit, {
-    coin: internal.resources.coin - held.coin,
-    food: internal.resources.food - held.food,
-    iron: internal.resources.iron - held.iron,
-  })
+  const resourceRoom = affordableMen(
+    unit,
+    {
+      coin: internal.resources.coin - held.coin,
+      food: internal.resources.food - held.food,
+      iron: internal.resources.iron - held.iron,
+    },
+    season,
+  )
 
   return { unitRoom, popRoom, resourceRoom, max: Math.max(0, Math.floor(Math.min(unitRoom, popRoom, resourceRoom))) }
 }
 
 /** 多兵種合計預扣：把已選各兵種的 men 加總為一份成本。 */
-export function heldOf(picks: Record<string, number>, excludeUnit?: string): HeldCost {
+export function heldOf(picks: Record<string, number>, excludeUnit?: string, season?: Season | null): HeldCost {
   const total: HeldCost = { coin: 0, food: 0, iron: 0, pop: 0 }
   for (const [unit, men] of Object.entries(picks)) {
     if (unit === excludeUnit) continue
     const safe = Math.max(0, Math.floor(men))
     if (safe === 0) continue
-    const priced = priceForMen(unit, safe)
+    const priced = priceForMen(unit, safe, season)
     total.coin += priced.coin
     total.food += priced.food
     total.iron += priced.iron
@@ -164,8 +181,9 @@ export function heldOf(picks: Record<string, number>, excludeUnit?: string): Hel
 export function recruitPreview(
   unit: string,
   men: number,
+  season?: Season | null,
 ): { men: number; cost: { coin: number; food: number; pop: number; iron: number } } {
   const safe = Math.max(0, Math.floor(men))
-  const priced = priceForMen(unit, safe)
+  const priced = priceForMen(unit, safe, season)
   return { men: safe, cost: { coin: priced.coin, food: priced.food, pop: priced.pop, iron: priced.iron } }
 }

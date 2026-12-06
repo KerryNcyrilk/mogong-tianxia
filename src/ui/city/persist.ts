@@ -1,8 +1,11 @@
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
-import { save as saveInternal, tick } from "../../internal/engine.ts"
+import { NEUTRAL_TECH_YIELD, save as saveInternal, tick, type TechYieldMods } from "../../internal/engine.ts"
 import type { InternalState } from "../../internal/types.ts"
 import type { RosterState } from "../../general/types.ts"
 import { save as saveRoster } from "../../general/engine.ts"
+import type { ProgressionInput } from "../../config/progression.ts"
+import type { Season } from "../../config/seasons.ts"
+import { currentSeason } from "../../dev/devOverrides.ts"
 
 export const LAST_AT_KEY = "mogong.internal.lastAt"
 const OFFLINE_CAP_HOURS = 12
@@ -33,7 +36,12 @@ export interface OfflineReport {
 }
 
 /** 離線收益：以存檔時間戳結算，上限 12 小時，受倉庫上限約束（tick 內已夾）。 */
-export function settleOffline(state: InternalState): OfflineReport | null {
+export function settleOffline(
+  state: InternalState,
+  progression?: ProgressionInput,
+  season: Season | null = currentSeason(),
+  tech: TechYieldMods = NEUTRAL_TECH_YIELD,
+): OfflineReport | null {
   let last = 0
   try {
     last = Number(localStorage.getItem(LAST_AT_KEY) ?? 0)
@@ -43,7 +51,7 @@ export function settleOffline(state: InternalState): OfflineReport | null {
   if (!last) return null
   const seconds = Math.min(Math.floor((Date.now() - last) / 1000), OFFLINE_CAP_HOURS * 3600)
   if (seconds < 120) return null
-  const next = tick(state, INTERNAL_CONFIG, seconds)
+  const next = tick(state, INTERNAL_CONFIG, seconds, tech, progression, season)
   const rows = INTERNAL_CONFIG.resources
     .map((def) => ({
       key: def.key,

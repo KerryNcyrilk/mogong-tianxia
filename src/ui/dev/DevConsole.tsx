@@ -17,11 +17,13 @@ import {
   readCityRev,
   readOverrides,
   resetOverrides,
+  setSeasonOverride,
   subscribeCity,
   subscribeOverrides,
   updateOverrides,
   type TroopId,
 } from "../../dev/devOverrides.ts"
+import { SEASON_META, SEASONS, getSeasonAt } from "../../config/seasons.ts"
 import { STYLE } from "../city/tokens.ts"
 import { DevBadFilePanel, DevBoard3DPanel, DevSandboxPanel, DevSimPanel } from "./DevLab.tsx"
 import { FacilitiesView } from "./FacilitiesView.tsx"
@@ -458,6 +460,38 @@ function DevConsole({ onClose }: { onClose: () => void }) {
             <button type="button" style={chip(false)} disabled={!bridge} onClick={() => bridge?.simulateOffline(12 * 3600)}>
               +12 小時
             </button>
+          </div>
+
+          <p style={{ margin: "12px 0 4px", color: STYLE.textMuted }}>
+            天時四季覆寫：{SEASON_META[getSeasonAt(Date.now(), bag?.season ?? null)].title}
+            {bag?.season ? "（開發覆寫中）" : "（自動 6 小時輪換）"}
+          </p>
+          <div data-ui-id="dev_season_controls" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            <button
+              type="button"
+              data-ui-id="dev_season_auto"
+              style={chip(!bag?.season)}
+              onClick={() => {
+                setSeasonOverride(null)
+                setNote("天時已恢復自動輪換")
+              }}
+            >
+              恢復自動輪換
+            </button>
+            {SEASONS.map((season) => (
+              <button
+                key={season}
+                type="button"
+                data-ui-id={`dev_season_${season}`}
+                style={chip(bag?.season === season)}
+                onClick={() => {
+                  setSeasonOverride(season)
+                  setNote(`天時已切換至 ${SEASON_META[season].title}`)
+                }}
+              >
+                {SEASON_META[season].shortName}·{SEASON_META[season].subtitle}
+              </button>
+            ))}
           </div>
         </div>
       ) : tab === "balance" ? (

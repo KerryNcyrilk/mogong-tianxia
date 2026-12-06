@@ -6,9 +6,11 @@ import type { BuildingDef, InternalState, ResourceKey } from "../../internal/typ
 import { buildCostForLevel } from "../../balance/wp13.ts"
 import { FACILITIES, capFor, capTiersOf, facilityLevel, popCapacity, productionDelta, productionPerHour, upgradeBlock } from "../../config/facilities.ts"
 import { coinCapFor, taxPerBatch, wallDurability, wallReduction, type PeerageRow } from "../../config/economy.ts"
+import { SEASON_META, type Season } from "../../config/seasons.ts"
 import { troopCapFor } from "../../config/troopCaps.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { nextGeneralSlotText } from "../../config/generalSlots.ts"
+import { tutorialBuildSpec } from "../../config/tutorial.ts"
 import {
   PROGRESSION_STAGES,
   currentStageLabel,
@@ -50,6 +52,7 @@ export function UpgradeDialog({
   peerage,
   tech,
   prestige = 0,
+  season,
 }: {
   building: BuildingDef
   internal: InternalState
@@ -64,6 +67,7 @@ export function UpgradeDialog({
   peerage?: PeerageRow
   tech?: { farm: number; forest: number; mine: number; tax: number; command: number }
   prestige?: number
+  season?: Season | null
 }) {
   const facility = FACILITIES.find((item) => item.id === building.kind || (building.kind === "gate" && item.id === "gate_n"))
   const gov = facilityLevel(internal.levels, "gov")
@@ -73,8 +77,12 @@ export function UpgradeDialog({
   const locked = lockInfo !== null && !lockInfo.unlocked
   const level = internal.levels[building.kind] ?? 1
   const next = level + 1
-  const seconds = duration(building, next)
-  const cost = buildCostForLevel(building.cost as Record<string, number>, next) as Partial<Record<ResourceKey, number>>
+  // 新手引導：目標建築升 Lv.2 時採用特惠造價與快速工期（與 enqueue 同一真相）。
+  const tutorialSpec = progression
+    ? tutorialBuildSpec(facility?.id ?? building.kind, next, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
+    : null
+  const seconds = tutorialSpec?.seconds ?? duration(building, next)
+  const cost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next)) as Partial<Record<ResourceKey, number>>
   const affordable = canPay(internal, cost)
   const building2 = internal.slots.some((slot) => slot.kind === building.kind && slot.status !== "queued")
   const queueFull = !internal.slots.some((slot) => slot.kind === "" || slot.status === "queued")
@@ -143,8 +151,8 @@ export function UpgradeDialog({
         <div data-ui-id="upgrade_lock_bar" className="mg-upgrade-lock" title={`🔒 ${lockInfo?.reason ?? ""}`}>
           <img src={HUD.status.lock} alt="未解鎖" width={34} height={34} />
           <div>
-            <strong>未解鎖：{lockInfo?.reason}</strong>
-            <span>仍可預覽升級收益與成本，條件達成後方可操作。</span>
+            <strong>🔒 {facility?.label ?? building.label}未解鎖：{lockInfo?.reason}</strong>
+            <span>條件達成後方可興建與升級；未解鎖前不開放介面操作。</span>
           </div>
         </div>
       ) : null}
@@ -171,7 +179,7 @@ export function UpgradeDialog({
               <span className="mg-card-kicker">核心增益</span>
               <div data-ui-id="gov_pop_big" className="mg-gov-pop">
                 <span>人口上限</span>
-                <strong>+{150}／級</strong>
+                <strong>+{60}／級</strong>
                 <small data-ui-id="gov_pop_now">現 {popNow.toLocaleString()} → {popNext.toLocaleString()}</small>
               </div>
               <div className="mg-gov-cap-grid">
@@ -244,14 +252,16 @@ export function UpgradeDialog({
             ) : null}
             {facility?.id === "house" ? (
               <div data-ui-id="upgrade_house_tax" className="mg-house-tax">
-                <span>城稅 Lv.{level} × 350／4 時（可囤 12 時）　刀幣上限 {coinCapFor(level).toLocaleString()} → {coinCapFor(next).toLocaleString()}</span>
+                <span>
+                  城稅 Lv.{level} × 350／4 時（可囤 12 時）{season === "autumn" ? "（秋收 +15%）" : ""}　刀幣上限 {coinCapFor(level).toLocaleString()} → {coinCapFor(next).toLocaleString()}
+                </span>
                 <button
                   type="button"
                   data-ui-id="house_collect_tax"
                   disabled={taxReady <= 0}
                   onClick={taxReady > 0 ? (event) => onCollectTax?.(event.currentTarget) : undefined}
                 >
-                  {taxReady > 0 ? `立即收稅 ${(taxReady * taxPerBatch(level)).toLocaleString()}` : "城稅累積中"}
+                  {taxReady > 0 ? `立即收稅 ${(taxReady * taxPerBatch(level, season)).toLocaleString()}` : "城稅累積中"}
                 </button>
               </div>
             ) : null}
@@ -272,6 +282,29 @@ export function UpgradeDialog({
                         : facility.id === "drill" || facility.id === "barrack" || facility.id === "tavern"
                           ? `兵法統御 帶兵 +${Math.round((tech.command - 1) * 100)}%`
                           : "本建築無對應科技"}
+              </p>
+            ) : null}
+            {season && facility && (
+              (season === "spring" && (facility.id === "farm" || facility.id === "house")) ||
+              (season === "summer" && facility.id === "barrack") ||
+              (season === "autumn" && (facility.id === "market" || facility.id === "house")) ||
+              (season === "winter" && (facility.id === "gate_n" || facility.id === "barrack"))
+            ) ? (
+              <p data-ui-id="upgrade_season" className="mg-benefit-note">
+                天時（{SEASON_META[season].title}）：
+                {facility.id === "farm" && season === "spring"
+                  ? "糧食產出 +30%"
+                  : facility.id === "house" && season === "spring"
+                    ? "人口增速 +20%"
+                    : facility.id === "barrack" && season === "summer"
+                      ? "徵兵工期 -15%"
+                      : facility.id === "market" && season === "autumn"
+                        ? "市集兌換優惠 +20%"
+                        : facility.id === "house" && season === "autumn"
+                          ? "收稅刀幣 +15%"
+                          : facility.id === "gate_n" && season === "winter"
+                            ? "城牆耐久與守城減傷 +20%"
+                            : "徵兵耗糧 +15%"}
               </p>
             ) : null}
           </div>

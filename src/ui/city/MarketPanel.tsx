@@ -21,6 +21,7 @@ import {
   type MarketQuote,
 } from "../../config/market.ts"
 import { capFor, facilityLevel } from "../../config/facilities.ts"
+import type { Season } from "../../config/seasons.ts"
 import { LockBar } from "./LockBar.tsx"
 
 const frame: CSSProperties = {
@@ -80,6 +81,7 @@ export function MarketPanel({
   dev,
   locked,
   lockReason,
+  season,
   onTrade,
   onUpgrade,
   onRefreshQuotes,
@@ -98,6 +100,7 @@ export function MarketPanel({
   onUpgrade: () => void
   onRefreshQuotes: () => void
   onClose: () => void
+  season?: Season | null
 }) {
   const level = facilityLevel(levels, "market")
   const cap = capFor("market", facilityLevel(levels, "gov"))
@@ -106,14 +109,14 @@ export function MarketPanel({
   const [to, setTo] = useState<MarketKey>("food")
   const [amount, setAmount] = useState(500)
   const factor = discountFactor(level)
-  const rate = effectiveRate(to, quotes, level)
+  const rate = effectiveRate(to, quotes, level, season)
   const holding = Math.max(0, Math.floor(resources[from] ?? 0))
   // P0：兌換量以持倉夾住（舊版初始 500，持倉 163 時按鈕永遠 disabled，看似「確認兌換失效」）。
   const safeAmount = Math.min(Math.max(0, Math.floor(amount)), holding)
   const receive = tradeReceive(safeAmount, rate)
   const second = Math.max(0, Math.ceil((nextQuoteAt(now) - now) / 1000))
   const focus = quotes[0]
-  const focusRate = focus ? effectiveRate(focus.resource, quotes, level) : rate
+  const focusRate = focus ? effectiveRate(focus.resource, quotes, level, season) : rate
 
   function flip() {
     setFrom(to)
@@ -180,7 +183,7 @@ export function MarketPanel({
 
           <div data-ui-id="market_table">
             {MARKET_KEYS.map((key) => {
-              const current = effectiveRate(key, quotes, level)
+              const current = effectiveRate(key, quotes, level, season)
               const brief = marketBriefOf(current)
               const hot = quotes.some((quote) => quote.resource === key)
               return (
@@ -324,6 +327,7 @@ export function MarketPanel({
           </button>
           <p style={{ margin: "6px 0 0", color: STYLE.textMuted, fontSize: 11 }}>
             匯率 {rateText(rate)}
+            {season === "autumn" ? "　秋季天時：兌換優惠 +20%" : ""}
             {locked ? "　需官府 Lv.2 解鎖市集" : ""}
             {!locked && from === to ? "　同一資源不可互兌" : ""}
             {!locked && from !== to && holding < 1 ? `　${MARKET_FULL[from]}不足` : ""}

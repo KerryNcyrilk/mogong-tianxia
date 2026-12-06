@@ -32,6 +32,7 @@ import { addDrops, dropRateMultOf, lootOf, pityLabel, rollStageDrops, seedOf } f
 import { frameOf } from "../../art/items.ts"
 import { gearOf, SLOT_LABEL, TIER_LABEL } from "../../config/equipment30.ts"
 import type { RosterState } from "../../general/types.ts"
+import type { Season } from "../../config/seasons.ts"
 import type { InternalState } from "../../internal/types.ts"
 
 type Settled = {
@@ -87,6 +88,7 @@ export function ExpeditionView({
   onLog,
   siegePlan,
   wallReduce,
+  season,
 }: {
   stage: Stage
   file: StageFile
@@ -105,10 +107,11 @@ export function ExpeditionView({
   siegePlan?: NorthGateSiegeBattlePlan
   /** 北門烽火：城牆減傷（0–0.6），由城牆等級與書院科技合成。 */
   wallReduce?: number
+  season?: Season | null
 }) {
   // 出征一開始就把陣容與內政快照凍結：戰後回寫會清空點兵校場，
   // 若用即時 props 重算 buildSquads，結算畫面會誤判 empty-formation。
-  const [entry] = useState(() => ({ roster, internal }))
+  const [entry] = useState(() => ({ roster, internal, season }))
   // WP-21：寶塔（墨家鎮城塔）全軍光環——防禦按級加成、暴擊交棋盤擲骰。
   const aura = useMemo(() => {
     const tech = aggregateTech(entry.roster.tech)
@@ -122,7 +125,7 @@ export function ExpeditionView({
       tech: { bowAtk: tech.bowAtk, cavalryAtk: tech.cavalryAtk, beastAtk: tech.beastAtk, shieldDef: tech.shieldDef },
     }
   }, [entry])
-  const built = useMemo(() => buildSquads(entry.roster, GENERAL_CONFIG, stage, file, aura), [entry, stage, file, aura])
+  const built = useMemo(() => buildSquads(entry.roster, GENERAL_CONFIG, stage, file, aura, entry.season), [entry, stage, file, aura])
   /** 北門烽火：棋盤開局注入的守城參數（無 siegePlan 即標準戰役）。 */
   const siegeInit: SiegeBoardInit | undefined = siegePlan
     ? {
@@ -132,6 +135,7 @@ export function ExpeditionView({
         wallLevel: siegePlan.wallLevel,
         wallMaxHp: siegePlan.wallMaxHp,
         wallReduce: wallReduce ?? 0,
+        allyDamageReduce: siegePlan.allyDamageReduce,
         arrowZoneMaxX: siegePlan.arrowZoneMaxX,
         breachMaxX: siegePlan.breachMaxX,
         towerDamage: siegePlan.towerDamage,

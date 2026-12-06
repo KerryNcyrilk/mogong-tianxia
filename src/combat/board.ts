@@ -116,6 +116,7 @@ export interface SiegeBoardInit {
   wallLevel: number
   wallMaxHp: number
   wallReduce?: number
+  allyDamageReduce?: number
   arrowZoneMaxX?: number
   breachMaxX?: number
   towerDamage: number
@@ -131,6 +132,7 @@ export interface SiegeBoardState {
   wallMaxHp: number
   wallHp: number
   wallReduce: number
+  allyDamageReduce: number
   arrowZoneMaxX: number
   breachMaxX: number
   towerDamage: number
@@ -251,10 +253,14 @@ function attackerMul(state: BoardState, unit: BoardUnit): number {
   return mul
 }
 
-/** 守方受擊地形減傷：密林 ×0.8。 */
+/** 守方受擊地形減傷：密林 ×0.8；守城我方再吃天時冬季守城減傷（-20%）。 */
 function takenMul(state: BoardState, unit: BoardUnit): number {
   const ground = cellTerrain(state, unit.x, unit.y)
-  return ground?.kind === "forest" ? 0.8 : 1
+  let mul = ground?.kind === "forest" ? 0.8 : 1
+  if (state.siege && unit.side === "attacker" && state.siege.allyDamageReduce > 0) {
+    mul *= Math.max(0.25, 1 - state.siege.allyDamageReduce)
+  }
+  return mul
 }
 
 /** 王師護盾：左右親衛未清前，主將減傷 30%。 */
@@ -413,6 +419,7 @@ export function createBoard(squads: readonly Squad[], stageId?: string, siegeIni
     wallMaxHp: Math.max(1, Math.round(siegeInit.wallMaxHp)),
     wallHp: Math.max(1, Math.round(siegeInit.wallMaxHp)),
     wallReduce: siegeInit.wallReduce ?? 0,
+    allyDamageReduce: Math.max(0, Math.min(0.75, siegeInit.allyDamageReduce ?? 0)),
     arrowZoneMaxX: siegeInit.arrowZoneMaxX ?? ARROW_TOWER_MAX_X,
     breachMaxX: siegeInit.breachMaxX ?? WALL_BREACH_MAX_X,
     towerDamage: siegeInit.towerDamage,

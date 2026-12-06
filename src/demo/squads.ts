@@ -4,6 +4,7 @@ import { battleGeneral } from "../general/engine.ts"
 import { SANDBOX_UNITS } from "../sandbox/scenario.ts"
 import { TIERS } from "../config/generals2009.ts"
 import { generalOverride } from "../dev/devOverrides.ts"
+import type { Season } from "../config/seasons.ts"
 import type { DeployedSlot, ExpeditionReason, Stage, StageFile } from "./types.ts"
 
 /** 會實際上場的編隊：跳過空槽，依有效隊伍順序對上關卡攻擊方站位，多餘槽不上場。 */
@@ -38,6 +39,7 @@ export function buildSquads(
     crit?: number
     tech?: { bowAtk?: number; cavalryAtk?: number; beastAtk?: number; shieldDef?: number }
   },
+  season?: Season | null,
 ): { ok: boolean; reason?: ExpeditionReason; squads: Squad[]; deployed: DeployedSlot[] } {
   const squads: Squad[] = []
   const deployed: DeployedSlot[] = []
@@ -52,7 +54,7 @@ export function buildSquads(
     const unit = slot.unit as UnitType
     const row = SANDBOX_UNITS[unit]
     if (!row) return { ok: false, reason: "unknown-unit", squads: [], deployed: [] }
-    const record = withGeneralOverride(battleGeneral(roster, slot.generalId, config))
+    const record = withGeneralOverride(battleGeneral(roster, slot.generalId, config, undefined, season))
     const hp = slot.count * row.hpPer
     const tech = aura?.tech
     const atkMul = unit === "bow" ? (tech?.bowAtk ?? 1) : unit === "cavalry" ? (tech?.cavalryAtk ?? 1) : unit === "beast" ? (tech?.beastAtk ?? 1) : 1

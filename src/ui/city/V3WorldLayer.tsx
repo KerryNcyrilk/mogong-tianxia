@@ -7,7 +7,7 @@ import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibra
 import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
 import type { InternalState } from "../../internal/types.ts"
 import { facilityLevel } from "../../config/facilities.ts"
-import { facilityUnlockInfo, type ProgressionInput } from "../../config/progression.ts"
+import { facilityUnlockInfo, facilityLockNotice, type ProgressionInput } from "../../config/progression.ts"
 import { zoneDisplayName } from "./zoneName.ts"
 
 /** 階段中文序數（鎖定名牌用）。 */
@@ -25,6 +25,8 @@ interface Props {
   progression?: ProgressionInput
   /** 點未解鎖建築時的額外提示（由主城補 toast）。 */
   onLockedNotice?: (text: string) => void
+  /** 新手引導目前步驟的目標建築（金色外框＋「★ 指引」名牌）。 */
+  tutorialTargets?: readonly string[]
 }
 
 const CHIP = {
@@ -40,7 +42,7 @@ const CHIP = {
   pointerEvents: "none" as const,
 }
 
-export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = null, progression, onLockedNotice }: Props) {
+export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = null, progression, onLockedNotice, tutorialTargets = [] }: Props) {
   const [hoverId, setHoverId] = useState<string | null>(null)
   // 校準器（含 localStorage 覆寫）即時接管多邊形與名牌偏移，主城點擊／hover／提亮都跟住走。
   const cal = useSyncExternalStore(subscribeCalibrator, readCalibrator, readCalibrator)
@@ -50,12 +52,17 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
   const hovered: V3Zone | null = zones.find((zone) => zone.id === activeId) ?? null
   const chipFont = Math.round(11 * scale)
 
-  /** 四階段鎖定資訊；`gate_n` 作為出征入口永遠保持正常外觀（只鎖城牆強化升級）。 */
+  /** 四階段鎖定資訊；`gate_n` 在引導完成後作為出征入口保持可開（只有城牆強化／升級受守衛）。 */
   function lockOf(id: string) {
-    if (!progression || id === "gate_n") return null
+    if (!progression) return null
     const info = facilityUnlockInfo(id, progression)
-    return info.unlocked ? null : info
+    if (info.unlocked) return null
+    const tutorialDone = progression.tutorialCompleted !== false || progression.testUnlockAll === true
+    if (id === "gate_n" && tutorialDone) return null
+    return info
   }
+
+  const isTarget = (id: string) => tutorialTargets.includes(id)
 
   return (
     <div
@@ -91,7 +98,7 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
               top: `${(zone.sprite.y / art.h) * 100}%`,
               width: `${(zone.sprite.w / art.w) * 100}%`,
               pointerEvents: "none",
-              filter: locked ? "grayscale(0.85) brightness(0.65)" : `drop-shadow(0 3px 4px ${STYLE.border})`,
+              filter: locked && !isTarget(zone.id) ? "grayscale(0.85) brightness(0.65)" : `drop-shadow(0 3px 4px ${STYLE.border})`,
             }}
           />
         ) : null
@@ -130,12 +137,29 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
             onPointerLeave={() => setHoverId((current) => (current === zone.id ? null : current))}
             onClick={() => {
               const locked = lockOf(zone.id)
-              // 睇得到但鎖住：照開面板／升級彈窗預覽，同時 toast 提示解鎖條件。
-              if (locked) onLockedNotice?.(`🔒 未解鎖：${locked.reason}`)
+              // 硬性守衛：未解鎖建築一律只提示，絕不呼叫 onAction 開任何面板。
+              if (locked) {
+                onLockedNotice?.(progression ? facilityLockNotice(zone.id, progression) : `🔒 未解鎖：${locked.reason}`)
+                return
+              }
               onAction(zone.action)
             }}
           />
         ))}
+        {zones
+          .filter((zone) => isTarget(zone.id))
+          .map((zone) => (
+            <polygon
+              key={`tutorial_${zone.id}`}
+              data-ui-id={`tutorial_zone_${zone.id}`}
+              points={zone.polygon.map((point) => point.join(",")).join(" ")}
+              fill="none"
+              stroke={STYLE.gold}
+              strokeWidth={4}
+              strokeLinejoin="round"
+              style={{ pointerEvents: "none" }}
+            />
+          ))}
       </svg>
       {zones.map((zone) => {
         const [bx, by] = zone.badge
@@ -176,6 +200,24 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
                 ? <><img src={HUD.status.lock} alt="" style={{ width: 14, height: 14, flex: "0 0 auto" }} /><span>{zoneDisplayName(zone.label)} · 階段{STAGE_CN[locked.stage] ?? locked.stage}</span></>
                 : level !== undefined ? `${zoneDisplayName(zone.label)} Lv.${level}` : zoneDisplayName(zone.label)}
             </div>
+            {isTarget(zone.id) ? (
+              <div
+                data-ui-id={`tutorial_flag_${zone.id}`}
+                style={{
+                  ...CHIP,
+                  left,
+                  top: `calc(${top} - ${Math.round(22 * scale)}px)`,
+                  background: STYLE.gold,
+                  color: STYLE.border,
+                  border: `1px solid ${STYLE.border}`,
+                  fontFamily: STYLE.fontTitle,
+                  fontSize: chipFont,
+                  letterSpacing: 1,
+                }}
+              >
+                ★ 指引
+              </div>
+            ) : null}
             {slot && slot.status === "building" && slot.remaining > 0 ? (
               <div
                 data-ui-id={`build_hammer_${zone.id}`}

@@ -10,8 +10,10 @@ import type {
 import { buildCostForLevel } from "../balance/wp13.ts"
 import { FACILITIES, capForKind, facilityLevel, isUnlocked, popCapacity } from "../config/facilities.ts"
 import { facilityUnlockInfo, type ProgressionInput } from "../config/progression.ts"
+import { tutorialBuildSpec } from "../config/tutorial.ts"
 import { coinCapFor } from "../config/economy.ts"
 import { pondFarmBonus } from "../config/scenic.ts"
+import { getSeasonModifiers, isSeason, type Season } from "../config/seasons.ts"
 
 const SAVE_KEY = "mogong.internal.v1"
 const SAVE_VERSION = 1
@@ -105,11 +107,43 @@ export function techYieldOf(key: ResourceKey, tech: TechYieldMods = NEUTRAL_TECH
   return 1
 }
 
+/** 資源鍵 → 對應產出建築（未解鎖時產率歸 0）。 */
+const RESOURCE_FACILITY: Partial<Record<ResourceKey, string>> = {
+  food: "farm",
+  wood: "forest",
+  iron: "mine",
+  stone: "quarry",
+}
+
+/**
+ * 傳入 progression 時的產出閘門：對應建築未解鎖 → 0；玉石自然產率恆為 0。
+ * 未傳 progression（舊呼叫／舊測試）→ 全部回 1，行為 100% 不變。
+ */
+function resourceYieldGate(key: ResourceKey, progression: ProgressionInput | undefined): number {
+  if (!progression) return 1
+  if (key === "jade") return 0
+  const id = RESOURCE_FACILITY[key]
+  if (!id) return 1
+  return facilityUnlockInfo(id, progression).unlocked ? 1 : 0
+}
+
+/** WP-50：天時季節對資源產出的倍率（春農田糧 +30%、春民居人口 +20%、秋刀幣稅收 +15%）。 */
+export function seasonYieldOf(key: ResourceKey, season?: Season | null): number {
+  if (!isSeason(season)) return 1
+  const mods = getSeasonModifiers(season)
+  if (key === "food") return mods.foodProdMult
+  if (key === "pop") return mods.popGrowthMult
+  if (key === "coin") return mods.coinTaxMult
+  return 1
+}
+
 export function tick(
   state: InternalState,
   config: InternalConfig,
   seconds: number,
   tech: TechYieldMods = NEUTRAL_TECH_YIELD,
+  progression?: ProgressionInput,
+  season?: Season | null,
 ): InternalState {
   const next = clone(state)
   next.clock += seconds
@@ -119,7 +153,13 @@ export function tick(
   // WP-21 池塘（水韻聚福）：每級農田糧產 +2.5%（只作用於糧）。
   const pondBonus = 1 + pondFarmBonus(next.levels.pond ?? 1)
   for (const def of config.resources) {
-    const income = ((def.rate * seconds) / 3600) * (def.key === "food" ? pondBonus : 1) * techYieldOf(def.key, tech)
+    const gate = resourceYieldGate(def.key, progression)
+    const income =
+      ((def.rate * seconds) / 3600) *
+      (def.key === "food" ? pondBonus : 1) *
+      techYieldOf(def.key, tech) *
+      seasonYieldOf(def.key, season) *
+      gate
     const gross = income * multiplier * (def.taxable ? rate.tax * 5 : 1)
     const cap = def.key === "pop"
       ? popCapForState(next, config)
@@ -191,13 +231,17 @@ export function enqueue(
   }
   if (level >= capForKind(kind, gov)) return { state, ok: false, reason: "max-level" }
   // WP-13：第 2 次起加價並加生鐵出口（官方表 × 倍率，見 balance/wp13.ts）。
-  const cost = buildCostForLevel(building.cost as Record<string, number>, level + 1) as Partial<Record<ResourceKey, number>>
+  // 新手引導：目標建築升 Lv.2 時改用特惠造價與快速工期（引導結束／升 Lv.3+ 回復標準曲線）。
+  const tutorialSpec = progression
+    ? tutorialBuildSpec(kind, level + 1, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
+    : null
+  const cost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, level + 1)) as Partial<Record<ResourceKey, number>>
   if (!canPay(next, cost)) return { state, ok: false, reason: "not-enough-resource" }
 
   for (const [key, amount] of Object.entries(cost)) {
     next.resources[key as ResourceKey] -= amount ?? 0
   }
-  const seconds = duration(building, level + 1)
+  const seconds = tutorialSpec?.seconds ?? duration(building, level + 1)
   // WP-39C：已有工程數未達佇列上限即時動工，否則排隊。
   const buildCap = Math.max(1, Math.floor(next.buildQueueCap ?? 1))
   const builders = next.slots.filter((slot) => slot.status === "building").length

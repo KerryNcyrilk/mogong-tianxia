@@ -143,7 +143,20 @@ async function main() {
     await clearModals(page)
     await sleep(600)
 
-    // ── ① 主城全景：左欄資源列／兵力帶與底欄對位 ──
+    // ── ① 主城全景：天時節氣牌展開確認＋左欄資源列／兵力帶與底欄對位 ──
+    try {
+      const badge = page.locator('[data-ui-id="season_badge"]').first()
+      await badge.waitFor({ state: "visible", timeout: 5000 })
+      await badge.click({ timeout: 5000 })
+      await page.waitForSelector('[data-ui-id="season_badge_detail"]', { state: "visible", timeout: 5000 })
+      await page.waitForSelector('[data-ui-id="season_countdown"]', { state: "visible", timeout: 5000 })
+      await badge.click({ timeout: 5000 })
+      await page.mouse.move(720, 405)
+      await page.waitForSelector('[data-ui-id="season_badge_detail"]', { state: "hidden", timeout: 3000 })
+      record("① 天時節氣牌", true)
+    } catch (error) {
+      record("① 天時節氣牌", false, String(error).slice(0, 160))
+    }
     await shot(page, "01_city_main.png", "① 主城全景（左欄／兵力帶／底欄）")
 
     // ── ② 徵兵營彈窗 ──
@@ -170,8 +183,18 @@ async function main() {
         () => openMock(page, "MOCK_寶庫"),
       ])
       if (!ok) throw new Error("寶庫面板未開（寶庫鍵／MOCK 指令皆無效）")
+      const speedTab = page.locator('[data-ui-id="treasury_tab_speed"]')
+      await speedTab.first().waitFor({ state: "visible", timeout: 5000 })
+      await speedTab.first().click({ timeout: 5000 })
       const tab = page.locator('[data-ui-id="treasury_tab_treasure"]')
-      if (await tab.count()) await tab.first().click({ force: true, timeout: 4000 }).catch(() => {})
+      await tab.first().waitFor({ state: "visible", timeout: 5000 })
+      await tab.first().click({ timeout: 5000 })
+      await page.waitForFunction(
+        () =>
+          Boolean(document.querySelector('[data-ui-id="treasury_treasure"]')) ||
+          Boolean(document.querySelector('[data-ui-id="toast"]')?.textContent?.includes("高階寶庫未解鎖")),
+        { timeout: 5000 },
+      )
       await sleep(250)
       await shot(page, "03_treasury_panel.png", "③ 墨城寶庫（珍寶兌換）")
       await closePanel(page, '[data-ui-id="treasury_panel"]', '[data-ui-id="treasury_close"]')
