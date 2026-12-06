@@ -27,6 +27,8 @@ interface Props {
   onLockedNotice?: (text: string) => void
   /** 新手引導目前步驟的目標建築（金色外框＋「★ 指引」名牌）。 */
   tutorialTargets?: readonly string[]
+  /** WP-53C：引導期間只亮出已輪到的建築；null = 全部顯示（引導完成後走四階段解鎖）。 */
+  revealedIds?: readonly string[] | null
 }
 
 const CHIP = {
@@ -42,14 +44,24 @@ const CHIP = {
   pointerEvents: "none" as const,
 }
 
-export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = null, progression, onLockedNotice, tutorialTargets = [] }: Props) {
+export function V3WorldLayer({
+  frame,
+  internal,
+  onAction,
+  scale = 1,
+  focusId = null,
+  progression,
+  onLockedNotice,
+  tutorialTargets = [],
+  revealedIds = null,
+}: Props) {
   const [hoverId, setHoverId] = useState<string | null>(null)
   // 校準器（含 localStorage 覆寫）即時接管多邊形與名牌偏移，主城點擊／hover／提亮都跟住走。
   const cal = useSyncExternalStore(subscribeCalibrator, readCalibrator, readCalibrator)
   const zones = useMemo<readonly V3Zone[]>(() => zonesWithCalibration(V3_LAYOUT.zones, cal), [cal])
   const art = V3_LAYOUT.art
   const activeId = hoverId ?? focusId
-  const hovered: V3Zone | null = zones.find((zone) => zone.id === activeId) ?? null
+  const hovered: V3Zone | null = zones.find((zone) => zone.id === activeId && isShown(zone.id)) ?? null
   const chipFont = Math.round(11 * scale)
 
   /** 四階段鎖定資訊；`gate_n` 在引導完成後作為出征入口保持可開（只有城牆強化／升級受守衛）。 */
@@ -63,6 +75,15 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
   }
 
   const isTarget = (id: string) => tutorialTargets.includes(id)
+
+  /** 名牌／熱區是否顯示：未解鎖一律隱藏；引導期間只亮已輪到的建築。 */
+  function isShown(id: string) {
+    if (lockOf(id) !== null) return false
+    if (revealedIds) return revealedIds.includes(id)
+    return true
+  }
+
+  const shownZones = zones.filter((zone) => isShown(zone.id))
 
   return (
     <div
@@ -101,7 +122,7 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
       {/* WP-53A：礦山地標（金牌＋下引線指住礦區），一眼認得又唔會扮成美術。
           純 UI 疊層，零改 public/art。 */}
       {(() => {
-        const mine = zones.find((zone) => zone.id === "mine")
+        const mine = zones.find((zone) => zone.id === "mine" && isShown(zone.id))
         if (!mine) return null
         const xs = mine.polygon.map((point) => point[0])
         const ys = mine.polygon.map((point) => point[1])
@@ -174,7 +195,7 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
             style={{ filter: `brightness(1.28) drop-shadow(0 0 10px ${STYLE.gold})` }}
           />
         ) : null}
-        {zones.map((zone) => (
+        {shownZones.map((zone) => (
           <polygon
             key={zone.id}
             data-zone-id={zone.id}
@@ -210,7 +231,7 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
             />
           ))}
       </svg>
-      {zones.map((zone) => {
+      {shownZones.map((zone) => {
         const [bx, by] = zone.badge
         const level = zone.levelKind
           ? facilityLevel(internal.levels, zone.levelKind)

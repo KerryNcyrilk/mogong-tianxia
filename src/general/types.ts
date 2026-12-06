@@ -79,7 +79,7 @@ export interface FormationSlot {
 /** 五步墨翟新手引導狀態（存於名冊存檔，缺欄的舊存檔一律視為已完成）。 */
 export interface TutorialState {
   /** 目前步驟 1–5。 */
-  step: 1 | 2 | 3 | 4 | 5
+  step: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
   /** 五步全部完成（含賞賜發放）。 */
   completed: boolean
   /** 玩家主動跳過引導。 */

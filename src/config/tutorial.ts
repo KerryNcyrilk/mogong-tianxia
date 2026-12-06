@@ -1,6 +1,7 @@
 /**
- * 五步墨翟輕量新手引導（純邏輯，無 UI／無存檔副作用）。
+ * 八步墨翟輕量新手引導（純邏輯，無 UI／無存檔副作用）。
  *
+ * 次序（WP-53C 拍板）：① 官府 → ② 農田 → ③ 森林 → ④ 石窟 → ⑤ 礦山 → ⑥ 民居 → ⑦ 徵兵營 → ⑧ 點兵校場。
  * 由 `src/general/startProfile.ts` 初始化 `tutorial`，`CityScreen` 每步自動偵測條件、
  * 發放賞賜並推進；`src/ui/city/MoDiTutorialBar.tsx` 只負責顯示與「前往目標／跳過引導」。
  *
@@ -22,7 +23,7 @@ export interface TutorialReward {
 }
 
 export interface TutorialStepDef {
-  step: 1 | 2 | 3 | 4 | 5
+  step: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
   /** 步驟標題（例：安民收稅）。 */
   title: string
   /** 目標說明（正式書面繁體中文）。 */
@@ -37,42 +38,66 @@ export interface TutorialStepDef {
 export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
   {
     step: 1,
-    title: "安民收稅",
-    goal: "將民居升至 Lv.2，人口上限由 80 提升至 160",
-    targets: ["house"],
-    hint: "點民居熱區 → 開啟升級彈窗 → 確認營造（新手特惠：刀幣 150、木材 100）",
-    reward: { coin: 350, food: 150, wood: 250 },
+    title: "晉升官府",
+    goal: "先將官府升至 Lv.2，解鎖後續營造與礦山、石窟",
+    targets: ["gov"],
+    hint: "點官府熱區 → 開啟升級彈窗 → 確認營造（新手特惠：刀幣 250、木材 200，免石頭）",
+    reward: { coin: 600, wood: 300 },
   },
   {
     step: 2,
-    title: "開墾糧木",
-    goal: "將農田與森林各升至 Lv.2，糧食與木材開始自給",
-    targets: ["farm", "forest"],
-    hint: "兩棟各需刀幣 150、木材 100；營造隊列完成後自動入級",
-    reward: { coin: 600, food: 200, wood: 300 },
+    title: "開墾農田",
+    goal: "將農田升至 Lv.2，糧食開始自給",
+    targets: ["farm"],
+    hint: "農田升至 Lv.2 只需刀幣 150、木材 100；營造隊列完成後自動入級",
+    reward: { coin: 300, food: 200, wood: 150 },
   },
   {
     step: 3,
-    title: "晉升官府",
-    goal: "將官府升至 Lv.2，解鎖礦山與石窟",
-    targets: ["gov"],
-    hint: "官府升至 Lv.2 免石頭（新手特惠：刀幣 500、木材 300）",
-    reward: { coin: 500, food: 150, wood: 300 },
+    title: "闢建林場",
+    goal: "將森林升至 Lv.2，木材產出提速",
+    targets: ["forest"],
+    hint: "森林升至 Lv.2 只需刀幣 150、木材 100",
+    reward: { coin: 300, wood: 300 },
   },
   {
     step: 4,
-    title: "開採鐵石",
-    goal: "將礦山與石窟各升至 Lv.2，打通生鐵與石頭",
-    targets: ["mine", "quarry"],
-    hint: "兩棟各需刀幣 200、木材 150（免石頭）；礦山與石窟於官府 Lv.2 開放",
-    reward: { coin: 600, food: 300, wood: 200, iron: 150, stone: 150 },
+    title: "開鑿石窟",
+    goal: "將石窟升至 Lv.2，打通石頭來源",
+    targets: ["quarry"],
+    hint: "石窟升至 Lv.2 需刀幣 200、木材 150（免石頭）",
+    reward: { coin: 350, stone: 200 },
   },
   {
     step: 5,
-    title: "建營點兵",
-    goal: "於徵兵營徵召首批刀兵，再到點兵校場編入墨翟麾下",
-    targets: ["barrack", "drill"],
-    hint: "徵兵營徵召 50–100 刀兵（工期壓縮至 3 秒），點兵校場按「一鍵補滿」編入麾下",
+    title: "開採礦山",
+    goal: "將礦山升至 Lv.2，打通生鐵來源",
+    targets: ["mine"],
+    hint: "礦山升至 Lv.2 需刀幣 200、木材 150（免石頭）",
+    reward: { coin: 350, iron: 200 },
+  },
+  {
+    step: 6,
+    title: "安民收稅",
+    goal: "將民居升至 Lv.2，人口上限由 80 提升至 160",
+    targets: ["house"],
+    hint: "民居升至 Lv.2 需刀幣 150、木材 100；人口上限翻倍後再擴軍",
+    reward: { coin: 350, food: 150, wood: 250 },
+  },
+  {
+    step: 7,
+    title: "開營徵兵",
+    goal: "於徵兵營徵召首批刀兵（50–100）",
+    targets: ["barrack"],
+    hint: "點徵兵營 → 徵召刀兵，引導期間工期壓縮至 3 秒",
+    reward: { coin: 500, food: 250, wood: 200 },
+  },
+  {
+    step: 8,
+    title: "點兵入伍",
+    goal: "到點兵校場把首批刀兵編入墨翟麾下",
+    targets: ["drill"],
+    hint: "點兵校場按「一鍵補滿」編入麾下",
     reward: { coin: 800, food: 400, wood: 300, iron: 150, stone: 150, prestige: 30 },
   },
 ] as const
@@ -87,7 +112,8 @@ const TUTORIAL_BUILD: Readonly<Record<string, TutorialBuildSpec>> = {
   house: { cost: { coin: 150, wood: 100 }, seconds: 4 },
   farm: { cost: { coin: 150, wood: 100 }, seconds: 4 },
   forest: { cost: { coin: 150, wood: 100 }, seconds: 4 },
-  gov: { cost: { coin: 500, wood: 300 }, seconds: 6 },
+  // 起手只有刀幣 300，官府首步必須壓到 250 才「剛好夠造」。
+  gov: { cost: { coin: 250, wood: 200 }, seconds: 6 },
   mine: { cost: { coin: 200, wood: 150 }, seconds: 5 },
   quarry: { cost: { coin: 200, wood: 150 }, seconds: 5 },
 }
@@ -103,8 +129,10 @@ function active(snapshot: TutorialSnapshot | null | undefined): boolean {
   return snapshot.completed !== true && snapshot.skipped !== true
 }
 
+export const TUTORIAL_LAST_STEP = 8
+
 export function tutorialStepDef(step: number): TutorialStepDef | null {
-  return TUTORIAL_STEPS.find((def) => def.step === Math.min(5, Math.max(1, Math.round(step)))) ?? null
+  return TUTORIAL_STEPS.find((def) => def.step === Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(step)))) ?? null
 }
 
 /** 目標建築升 Lv.2 且引導進行中 → 回傳特惠造價與工期；否則 null（走標準曲線）。 */
@@ -122,8 +150,9 @@ export function tutorialBuildSpec(
 /** 引導第 5 步徵召刀兵工期上限（3 秒）；其餘情況回 null。 */
 export function tutorialRecruitCapSeconds(snapshot: TutorialSnapshot | null | undefined): number | null {
   if (!active(snapshot)) return null
-  const step = Math.min(5, Math.max(1, Math.round(snapshot?.step ?? 1)))
-  return step >= 5 ? 3 : null
+  const step = Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(snapshot?.step ?? 1)))
+  // 第 7 步起（徵兵營）壓縮至 3 秒，第 8 步點兵時仍保留。
+  return step >= 7 ? 3 : null
 }
 
 /** 每步完成條件（純看建築等級與名冊編隊）。 */
@@ -133,16 +162,22 @@ export function tutorialGoalMet(
   roster: RosterState,
 ): boolean {
   const lv = (id: string) => Math.max(1, Math.round(levels[id] ?? 1))
-  switch (Math.min(5, Math.max(1, Math.round(step))) as 1 | 2 | 3 | 4 | 5) {
+  switch (Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(step))) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8) {
     case 1:
-      return lv("house") >= 2
-    case 2:
-      return lv("farm") >= 2 && lv("forest") >= 2
-    case 3:
       return lv("gov") >= 2
+    case 2:
+      return lv("farm") >= 2
+    case 3:
+      return lv("forest") >= 2
     case 4:
-      return lv("mine") >= 2 && lv("quarry") >= 2
+      return lv("quarry") >= 2
     case 5:
+      return lv("mine") >= 2
+    case 6:
+      return lv("house") >= 2
+    case 7:
+      return Object.values(roster.troops ?? {}).some((count) => (count ?? 0) > 0)
+    case 8:
       return roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
   }
 }
