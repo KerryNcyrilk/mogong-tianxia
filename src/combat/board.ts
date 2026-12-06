@@ -22,9 +22,12 @@ export interface BoardUnit {
   maxHp: number
   range: number
   move: number
-  /** 帶兵人數（WP-13：普攻打擊力乘此數）。傷害仍用此初始人數，不隨損血改寫。 */
+  /**
+   * 存活帶兵人數（P0：由血池 `hp / hpPer` 向上取整，每次扣血即同步）。
+   * 傷害按此數縮放，故損兵後攻擊力自然下降。
+   */
   count: number
-  /** 每兵生命。存活兵數由 hp／hpPer 換算，不改傷害公式用的 count。 */
+  /** 每兵生命。`hp = 初始人數 × hpPer` 是總血池，`count` 只記當前存活兵數。 */
   hpPer: number
   x: number
   y: number
@@ -71,7 +74,16 @@ export interface BoardLog {
   to?: { x: number; y: number }
   targetId?: string
   skillId?: string
+  /**
+   * 本次**真實扣減的血量**：已經封頂於目標剩餘血池（`hp = count × hpPer`）。
+   * 戰報、飄字不得再現未夾減的原始傷害。
+   */
   damage?: number
+  /**
+   * P0：本次**真實損兵數**（血池換算，向上取整）。畫面飄字與戰報的「-N 兵」直接讀這個值，
+   * 與 `damage` 同一次結算產生，確保「打幾多、飄幾多、扣幾多」同源。
+   */
+  loss?: number
   /** WP-21：本次傷害是否暴擊。 */
   crit?: boolean
   /** WP-26B：本次治療量（回血技能預留；無此值即非治療）。 */
@@ -84,6 +96,8 @@ export interface SiegeTowerEvent {
   targetId: string
   targetType: UnitType
   damage: number
+  /** P0：齊射實際射殺的兵數（與戰報／飄字同源）。 */
+  loss: number
   killed: boolean
 }
 
@@ -280,7 +294,38 @@ export function aliveTroops(unit: Pick<BoardUnit, "hp" | "count" | "hpPer">): nu
   return Math.min(unit.count, Math.ceil(unit.hp / Math.max(1, unit.hpPer)))
 }
 
+/** 一次扣血的結算結果：實際扣血量、實際損兵、是否力竭。 */
+export interface HpDamageResult {
+  /** 實際扣減的血量（已封頂於剩餘血池）。 */
+  hp: number
+  /** 實際損兵數（結算前後存活兵數差）。 */
+  loss: number
+  killed: boolean
+}
+
+/**
+ * P0 戰鬥血池真源：**全場唯一**扣血入口。
+ *
+ * - 血池是連續總量 `hp = count × hpPer`，每次只做一次減法，殘餘傷害留在池內，
+ *   不存在「逐擊 floor(傷害 ÷ 每兵血) 吞掉尾數」。
+ * - 單擊傷害 ≥ 剩餘總血 → `hp` 直接歸 0、`count` 歸 0，整隊陣亡退場。
+ * - 回傳的 `hp` 與 `loss` 就是戰報／飄字要顯示的數，呼叫端不得再用未夾減的原值。
+ */
+export function applyHpDamage(unit: BoardUnit, rawDamage: number): HpDamageResult {
+  const before = aliveTroops(unit)
+  const hpLoss = Math.min(Math.max(0, unit.hp), Math.max(0, Math.round(rawDamage)))
+  unit.hp = Math.max(0, unit.hp - hpLoss)
+  // nextCount = ceil(nextHp / unitHp)：每次扣血即同步存活兵數，殘血兵不會被 floor 吞走。
+  unit.count = unit.hp <= 0 ? 0 : Math.min(unit.count, Math.max(1, Math.ceil(unit.hp / Math.max(1, unit.hpPer))))
+  const loss = Math.max(0, before - unit.count)
+  return { hp: hpLoss, loss, killed: unit.hp === 0 }
+}
+
 function unitFromSquad(squad: Squad, index: number): BoardUnit {
+  const count = Math.max(1, squad.count)
+  const hpPer = Math.max(1, squad.hpPer || 1)
+  // P0：血池一律以「人數 × 每兵生命」重建，入場資料的 maxHp 不得另開小帳。
+  const pool = count * hpPer
   return {
     id: squad.id,
     side: squad.side,
@@ -288,12 +333,12 @@ function unitFromSquad(squad: Squad, index: number): BoardUnit {
     atk: squad.atk,
     def: squad.def,
     spd: speedOf(squad.type),
-    hp: squad.hp,
-    maxHp: squad.maxHp,
+    hp: Math.max(0, Math.min(pool, Math.round(squad.hp))),
+    maxHp: pool,
     range: squad.range,
     move: MOVE_BY_TYPE[squad.type] ?? 2,
-    count: Math.max(1, squad.count),
-    hpPer: Math.max(1, squad.hpPer || 1),
+    count,
+    hpPer,
     x: squad.x,
     y: squad.y,
     index,
@@ -543,11 +588,11 @@ export function resolveArrowTowerVolley(state: BoardState): BoardState {
   if (!target) return state
 
   const dealt = Math.min(target.hp, Math.max(0, Math.round(siege.towerDamage)))
-  const killed = target.hp - dealt <= 0
-  const units = state.units.map((unit) =>
-    unit.id === target.id ? { ...unit, hp: Math.max(0, unit.hp - dealt), count: killed ? 0 : unit.count } : unit,
-  )
-  const event: SiegeTowerEvent = { turn: state.turn, targetId: target.id, targetType: target.type, damage: dealt, killed }
+  // P0：箭塔齊射走同一條血池入口，戰報與飄字讀實際扣血／損兵。
+  const shot: BoardUnit = { ...target }
+  const applied = applyHpDamage(shot, dealt)
+  const units = state.units.map((unit) => (unit.id === target.id ? shot : unit))
+  const event: SiegeTowerEvent = { turn: state.turn, targetId: target.id, targetType: target.type, damage: applied.hp, loss: applied.loss, killed: applied.killed }
   const entry: BoardLog = {
     turn: state.turn,
     side: "attacker",
@@ -555,7 +600,8 @@ export function resolveArrowTowerVolley(state: BoardState): BoardState {
     kind: "skill",
     skillId: "箭塔齊射",
     targetId: target.id,
-    damage: dealt,
+    damage: applied.hp,
+    loss: applied.loss,
   }
   return checkOver({ ...state, units, log: [...state.log, entry], siege: { ...siege, lastTowerEvent: event } })
 }
@@ -596,21 +642,27 @@ function burnOil(state: BoardState): BoardState {
   if (!state.stageId) return state
   const hits = state.units.filter((unit) => unit.hp > 0 && cellTerrain(state, unit.x, unit.y)?.kind === "oil")
   if (hits.length === 0) return state
-  const units = state.units.map((unit) => {
-    if (!hits.includes(unit)) return unit
-    const damage = Math.max(1, Math.round(unit.maxHp * 0.08))
-    const hp = Math.max(0, unit.hp - damage)
-    return { ...unit, hp, count: hp === 0 ? 0 : unit.count }
-  })
-  const log: BoardLog[] = hits.map((unit) => ({
-    turn: state.turn,
-    side: unit.side,
-    unitId: "-",
-    kind: "skill",
-    skillId: "火油陣",
-    targetId: unit.id,
-    damage: Math.max(1, Math.round(unit.maxHp * 0.08)),
-  }))
+  const units: BoardUnit[] = []
+  const log: BoardLog[] = []
+  for (const unit of state.units) {
+    if (!hits.includes(unit)) {
+      units.push(unit)
+      continue
+    }
+    const burn: BoardUnit = { ...unit }
+    const applied = applyHpDamage(burn, Math.max(1, Math.round(unit.maxHp * 0.08)))
+    units.push(burn)
+    log.push({
+      turn: state.turn,
+      side: unit.side,
+      unitId: "-",
+      kind: "skill",
+      skillId: "火油陣",
+      targetId: unit.id,
+      damage: applied.hp,
+      loss: applied.loss,
+    })
+  }
   return { ...state, units, log: [...state.log, ...log] }
 }
 
@@ -768,11 +820,11 @@ function hitDamage(state: BoardState, attacker: BoardUnit, defender: BoardUnit, 
   const guard = takenMul(state, defender) * shieldMul(state, defender)
   if (magic) {
     const int = attacker.general?.int ?? 10
-    const raw = Math.max(1, Math.round(int * coef * Math.max(1, attacker.count) * 0.35 * (attacker.skillBoost ?? 1)))
+    const raw = Math.max(1, Math.round(int * coef * Math.max(1, aliveTroops(attacker)) * 0.35 * (attacker.skillBoost ?? 1)))
     return Math.max(1, Math.round(raw * guard))
   }
   const raw = boardDamage(snapshotOf(state, attacker), snapshotOf(state, defender), {
-    count: attacker.count,
+    count: aliveTroops(attacker),
     morale: moraleFor(state, attacker.side),
     attackerAtk: attacker.generalAtk,
     defenderDef: 0,
@@ -782,18 +834,20 @@ function hitDamage(state: BoardState, attacker: BoardUnit, defender: BoardUnit, 
   return damage
 }
 
-function applyDamage(attacker: BoardUnit, unit: BoardUnit, damage: number): void {
-  if (damage > 0) {
+function applyDamage(attacker: BoardUnit, unit: BoardUnit, damage: number): HpDamageResult {
+  const applied = applyHpDamage(unit, damage)
+  if (applied.hp > 0) {
     bumpRage(attacker)
     bumpRage(unit)
   }
-  unit.hp = Math.max(0, unit.hp - damage)
-  if (unit.hp === 0) unit.count = 0
+  return applied
 }
 
 export interface StrikePreview {
-  /** 將從目標兵力扣除的數（已封頂於現有兵力）。 */
+  /** 將從目標**血池**扣除的血量（已封頂於現有血量），與 `BoardLog.damage` 同義。 */
   loss: number
+  /** P0：換算後**實際會損失的兵數**（與飄字「-N 兵」同源）；血池未跌夠一兵時為 0。 */
+  troops: number
   /** 兵種克制倍率。1 表示這對兵種沒有克制。 */
   counter: number
   crit: boolean
@@ -804,9 +858,9 @@ function formatMultiplier(value: number): string {
   return value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")
 }
 
-/** 玩家可見的預估句。沒有克制時不寫倍率。 */
+/** 玩家可見的預估句：主數字統一講「兵」，不足一兵時改講「血」，不再拿血量冒充兵數。 */
 export function formatStrikePreview(preview: StrikePreview): string {
-  const parts = [`預估損兵 -${preview.loss}`]
+  const parts = [preview.troops > 0 ? `預估損兵 -${preview.troops} 兵` : `預估損血 -${preview.loss}`]
   if (preview.counter > 1) parts.push(`克制 ×${formatMultiplier(preview.counter)}`)
   else if (preview.counter < 1) parts.push(`受制 ×${formatMultiplier(preview.counter)}`)
   if (preview.crit) parts.push("暴擊")
@@ -837,7 +891,7 @@ function computeStrike(state: BoardState, attacker: BoardUnit, target: BoardUnit
     { id: attacker.type, atk: attacker.atk, def: attacker.def, spd: attacker.spd, range: effectiveRange(state, attacker), hp: attacker.hp, side: attacker.side },
     { id: target.type, atk: target.atk, def: pierce ? 0 : target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
     {
-      count: attacker.count,
+      count: aliveTroops(attacker),
       morale: moraleFor(state, attacker.side),
       attackerAtk: attacker.generalAtk,
       defenderDef: target.generalDef,
@@ -852,7 +906,9 @@ function computeStrike(state: BoardState, attacker: BoardUnit, target: BoardUnit
   // 手動棋盤沒有「命中但 0 傷」：只要是合法攻擊且目標仍存活，至少扣 1。
   // 舊版資料表 minDamage=0 令高防單位偶發完全不扣血，預覽與實際扣血在這裡同源封底。
   const loss = target.hp > 0 ? Math.min(target.hp, Math.max(1, Math.round(damage))) : 0
-  return { loss, counter: counterMultiplier(attacker.type, target.type), crit, wipe }
+  const hpAfter = Math.max(0, target.hp - loss)
+  const troops = Math.max(0, aliveTroops(target) - aliveTroops({ hp: hpAfter, count: hpAfter === 0 ? 0 : target.count, hpPer: target.hpPer }))
+  return { loss, troops, counter: counterMultiplier(attacker.type, target.type), crit, wipe }
 }
 
 export function applyCommand(state: BoardState, command: Command): ApplyResult {
@@ -917,8 +973,8 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     switch (skill.effect) {
       case "fenxun": {
         const damage = hitDamage(next, moving, target, skill.power ?? 1.6, false)
-        applyDamage(moving, target, damage)
-        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage })
+        const applied = applyDamage(moving, target, damage)
+        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage: applied.hp, loss: applied.loss })
         break
       }
       case "jianai": {
@@ -941,8 +997,8 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
       case "shashen": {
         // WP-34 白起「殺神降臨」：單體重擊且必定暴擊。
         const damage = hitDamage(next, moving, target, skill.power ?? 2.8, true)
-        applyDamage(moving, target, damage)
-        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage, crit: true })
+        const applied = applyDamage(moving, target, damage)
+        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage: applied.hp, loss: applied.loss, crit: true })
         break
       }
       case "tiebi": {
@@ -968,7 +1024,7 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
           moving.y = pos.y
         }
         const damage = hitDamage(next, moving, target, 1.3, false)
-        applyDamage(moving, target, damage)
+        const applied = applyDamage(moving, target, damage)
         // 擊退 1 格（目標後方有空格才退）
         const dx = Math.sign(target.x - moving.x)
         const dy = dx !== 0 ? 0 : Math.sign(target.y - moving.y)
@@ -982,7 +1038,7 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
           target.x = back.x
           target.y = back.y
         }
-        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage })
+        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage: applied.hp, loss: applied.loss })
         break
       }
       case "huogong": {
@@ -992,8 +1048,8 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
         )
         for (const victim of burn) {
           const damage = hitDamage(next, moving, victim, 1.4, true)
-          applyDamage(moving, victim, damage)
-          logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: victim.id, skillId: skill.id, damage })
+          const applied = applyDamage(moving, victim, damage)
+          logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: victim.id, skillId: skill.id, damage: applied.hp, loss: applied.loss })
         }
         break
       }
@@ -1010,16 +1066,16 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
           .slice(0, 3)
         for (const victim of victims) {
           const damage = hitDamage(next, moving, victim, 0.7, true)
-          applyDamage(moving, victim, damage)
-          logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: victim.id, skillId: skill.id, damage })
+          const applied = applyDamage(moving, victim, damage)
+          logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: victim.id, skillId: skill.id, damage: applied.hp, loss: applied.loss })
         }
         target.defDebuff = 2
         break
       }
       default: {
         const damage = hitDamage(next, moving, target, skill.power, false)
-        applyDamage(moving, target, damage)
-        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage })
+        const applied = applyDamage(moving, target, damage)
+        logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage: applied.hp, loss: applied.loss })
       }
     }
 
@@ -1038,14 +1094,19 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     const striking = next.units.find((item) => item.id === target.id) ?? target
     // 與 previewStrike 同源：特性、地形、護盾、暴擊都在 computeStrike。
     const strike = computeStrike(next, moving, striking)
-    if (strike.loss > 0) {
-      bumpRage(moving)
-      bumpRage(striking)
-    }
-    striking.hp = Math.max(0, striking.hp - strike.loss)
-    if (striking.hp === 0) striking.count = 0
+    // P0：血池扣減、損兵、戰報、飄字全部由同一次 applyDamage 產生。
+    const applied = applyDamage(moving, striking, strike.loss)
     next.acted.push(unit.id)
-    next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "attack", targetId: target.id, damage: strike.loss, crit: strike.crit })
+    next.log.push({
+      turn: next.turn,
+      side: next.side,
+      unitId: unit.id,
+      kind: "attack",
+      targetId: target.id,
+      damage: applied.hp,
+      loss: applied.loss,
+      crit: strike.crit,
+    })
     return { state: checkOver(settleSides(next)), ok: true, reason: null }
   }
 

@@ -26,7 +26,7 @@ import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { troopRows } from "../../general/engine.ts"
 import { buildSquads } from "../../demo/squads.ts"
 import { aggregateTech } from "../../config/techTree.ts"
-import { settleBattle } from "../../demo/settle.ts"
+import { fieldTroopsOf, settleBattle } from "../../demo/settle.ts"
 import type { SettleReport, Stage, StageFile } from "../../demo/types.ts"
 import { addDrops, dropRateMultOf, lootOf, pityLabel, rollStageDrops, seedOf } from "../../engine/lootTable.ts"
 import { frameOf } from "../../art/items.ts"
@@ -98,8 +98,8 @@ export function ExpeditionView({
   /** HOTFIX：未編隊時回城開點兵校場（一鍵自動編隊）。 */
   onGoDrill?: () => void
   onClose: () => void
-  /** P0：結算畫面「再戰此關」——父層用 key 重開同一關。 */
-  onRetry?: () => void
+  /** P0：結算畫面「再戰此關」——父層收到戰後真實殘兵 roster，重開同一關。 */
+  onRetry?: (roster: RosterState) => void
   /** WP-37A：一鍵掃蕩——不進棋盤，headless 跑完整場後直接出戰報。 */
   autoResolve?: boolean
   onLog: (message: string) => void
@@ -694,12 +694,15 @@ function SettlementPanel({
   stage: Stage
   deployed: number
   onClose: () => void
-  onRetry?: () => void
+  onRetry?: (roster: RosterState) => void
 }) {
   const report = settled.report
   const win = report.outcome === "win"
   const retreat = report.outcome === "retreat"
   const title = win ? "大捷" : retreat ? "全軍撤退" : "惜敗"
+  // P0：再戰只可讀戰後真實殘兵。麾下（編隊格）為 0 即禁用，禁止 0 兵或免費滿兵再戰。
+  const remaining = fieldTroopsOf(settled.roster)
+  const canRetry = remaining > 0 && Boolean(onRetry)
   const seal = win ? "大勝" : retreat ? "撤退" : "惜敗"
   const resultText = win ? (report.enemyKilled >= report.enemyDeployed ? "全殲敵軍" : "達成勝利條件") : retreat ? "保存實力" : "整軍再戰"
   const coinAfter = Math.floor(settled.internal?.resources?.coin ?? 0)
@@ -899,23 +902,31 @@ function SettlementPanel({
             type="button"
             data-ui-id="settle-retry"
             aria-label="再 戰 此 關"
-            title="以相同編隊再戰此關"
-            onClick={onRetry}
+            title={canRetry ? `以戰後殘兵 ${remaining} 再戰此關` : "麾下已無餘兵，請回城點兵補兵"}
+            disabled={!canRetry}
+            onClick={() => {
+              if (!canRetry) return
+              // P0：只把戰後真實殘兵交回父層重開，絕不沿用開戰前滿編快照。
+              onRetry(settled.roster)
+            }}
             style={{
               flex: "0 1 210px",
               minWidth: 150,
               minHeight: 42,
-              background: "linear-gradient(180deg, #7B8061 0%, #4F5842 100%)",
-              color: "#F3E8CA",
+              background: canRetry
+                ? "linear-gradient(180deg, #7B8061 0%, #4F5842 100%)"
+                : "linear-gradient(180deg, #8A8578 0%, #5A564C 100%)",
+              color: canRetry ? "#F3E8CA" : "#C9C2B0",
               border: "1px solid #8F8057",
               boxShadow: "inset 0 0 0 2px rgba(36,39,28,0.72), 0 2px 4px rgba(42,31,18,0.35)",
               fontFamily: STYLE.fontTitle,
               fontSize: 16,
               letterSpacing: "0.12em",
-              cursor: "pointer",
+              cursor: canRetry ? "pointer" : "not-allowed",
+              opacity: canRetry ? 1 : 0.6,
             }}
           >
-            再 整 兵 馬
+            {canRetry ? "再 整 兵 馬" : "麾下已無餘兵"}
           </button>
         ) : null}
         <button

@@ -122,19 +122,20 @@ describe("v4.0 A formula", () => {
     expect(damage).toBe(500)
   })
 
-  test("A defense is subtracted inside the formula", () => {
+  test("A defense divides the damage inside the formula (P0 平滑曲線)", () => {
     const open = calcDamage(snap({ id: "xuezhe", atk: 500, side: "attacker" }), snap({ id: "dun", def: 0, side: "defender" }))
     const walled = calcDamage(snap({ id: "xuezhe", atk: 500, side: "attacker" }), snap({ id: "dun", def: 125, side: "defender" }))
     expect(open).toBe(500)
-    expect(walled).toBe(375)
-    expect(open - walled).toBe(125)
+    // 500 × 20/(20+125) = 68.97 → 69；護甲只壓細，不再線性扣減。
+    expect(walled).toBe(69)
+    expect(walled).toBeLessThan(open)
   })
 
-  test("A floor drops the fraction, including one half", () => {
+  test("A rounds the per-unit quotient", () => {
     const half = calcDamage(snap({ id: "xuezhe", atk: 2, side: "attacker" }), snap({ id: "gong", def: 0, side: "defender" }))
     const below = calcDamage(snap({ id: "gong", atk: 3, side: "attacker" }), snap({ id: "xuezhe", def: 0, side: "defender" }))
     expect(2 * 1.25).toBe(2.5)
-    expect(half).toBe(2)
+    expect(half).toBe(3)
     expect(below).toBe(2)
   })
 })
@@ -466,6 +467,7 @@ describe("v4.0 G bounds", () => {
     expect(raw).toBe(-95)
     expect(Math.floor(raw)).toBeLessThan(0)
     // 5 × 30% = 1.5 → floor 1；唔再係 0，避免高防兵種打唔死。
+    // 4 × 20/(20+100) = 0.667 → max(1, round) = 1；高防仍至少扣 1，唔會軟鎖。
     expect(calcDamage(snap({ id: "dao", atk, side: "attacker" }), snap({ id: "ji", def: defense, side: "defender" }))).toBe(1)
     expect(calcDamage(snap({ id: "a", atk: 0, side: "attacker" }), snap({ id: "d", def: 25, side: "defender" }))).toBe(0)
   })
@@ -489,9 +491,10 @@ describe("v4.0 G bounds", () => {
     expect(damage).toBe(atk)
   })
 
-  test("G 防禦略高於攻擊時仍打出 30% 破甲傷害", () => {
+  test("G 防禦略高於攻擊時仍按除法曲線出傷", () => {
     const damage = calcDamage(snap({ id: "a", atk: 80, side: "attacker" }), snap({ id: "d", def: 81, side: "defender" }))
-    expect(damage).toBe(24)
+    // 80 × 20/(20+81) = 15.84 → 16，永不 0。
+    expect(damage).toBe(16)
   })
 })
 
@@ -559,7 +562,7 @@ describe("grid slice kept from the first combat tests", () => {
     expect(lossesFromDamage(damage, 10)).toBe(437)
   })
 
-  test("grid slice 同樣走 30% 破甲底線，有無攻擊光環都唔會變 0", () => {
+  test("grid slice 同樣走平滑除法曲線，有無攻擊光環都唔會變 0", () => {
     const plain = hit({ atk: 1.4, def: 3, count: 20, attackerType: "shield", defenderType: "shield" })
     const aura = calculateDamage({
       atk: 1.4,
@@ -571,9 +574,9 @@ describe("grid slice kept from the first combat tests", () => {
       defenderGeneral: null,
       retaliation: false,
     })
-    // 1.4 × 20 × 30% = 8.4 → 8；光環 70 → 攻 1.89，×20×30% = 11.34 → 11。
-    expect(plain).toBe(8)
-    expect(aura).toBe(11)
+    // 1.4 × 20/(20+3) × 20 = 24.35 → 24；光環 70 → 攻 1.89，×20/23×20 = 32.87 → 33。
+    expect(plain).toBe(24)
+    expect(aura).toBe(33)
   })
 
   test("retaliation uses the same formula with advantage forced to 1, once per unit per turn", () => {
@@ -604,8 +607,9 @@ describe("grid slice kept from the first combat tests", () => {
       seq: 1,
     })
     const state = step(createBattle([bow, scholar]))
-    expect(state.log.find((event) => event.kind === "attack")).toMatchObject({ damage: 80 })
-    expect(state.log.find((event) => event.kind === "retaliation")).toMatchObject({ damage: 100 })
+    // 10 × 20/24 × 20 = 166.7 → 167；反擊 8 × 20/23 × 20 = 139.1 → 139。
+    expect(state.log.find((event) => event.kind === "attack")).toMatchObject({ damage: 133 })
+    expect(state.log.find((event) => event.kind === "retaliation")).toMatchObject({ damage: 139 })
 
     const bladeA = squad({ id: "a", side: "attacker", type: "blade", atk: 5, def: 5, count: 10, hp: 500, hpPer: 50, x: 0, y: 0, seq: 0 })
     const bladeB = squad({ id: "b", side: "attacker", type: "blade", atk: 5, def: 5, count: 10, hp: 500, hpPer: 50, x: 0, y: 2, seq: 1 })

@@ -122,7 +122,7 @@ describe("GB7-3 戰後結算", () => {
     expect(settled.internal.eventLog.at(-1)?.id).toBe("battle")
   })
 
-  it("打輸：傷兵 40% 回池、經驗只按殲敵、民心 −8", () => {
+  it("打輸：全滅即 0 回兵（不再托底 40%）、經驗只按殲敵、民心 −8", () => {
     const roster = rosterWithThree()
     const one = setFormation(roster, GENERAL_CONFIG, 0, roster.generals[0]!.id, "blade", 100)
     expect(one.ok).toBe(true)
@@ -135,8 +135,8 @@ describe("GB7-3 戰後結算", () => {
     expect(board.over).toBe("defender")
     const settled = settleBattle({ board, roster: one.state, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed })
     expect(settled.report.outcome).toBe("lose")
-    expect(settled.report.returned).toBe(40)
-    expect(settled.report.lost).toBe(60)
+    expect(settled.report.returned).toBe(0)
+    expect(settled.report.lost).toBe(100)
     expect(settled.report.lootCoin).toBe(0)
     expect(settled.internal.morale).toBe(internal.morale - 8)
     expect(settled.report.expPerGeneral).toBe(Math.floor(settled.report.enemyKilled * 0.4))

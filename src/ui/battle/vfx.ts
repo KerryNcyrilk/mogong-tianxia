@@ -23,9 +23,11 @@ export interface VfxEvent {
   /** 受擊／受治療的部隊 id。 */
   unitId: string
   cell: { x: number; y: number }
-  /** 正數，代表傷害或治療量。 */
+  /** 正數，代表傷害或治療量（血量）。 */
   amount: number
-  /** 已格式化的飄字，例如 `-1,234`、`暴擊 -456`、`+88`。 */
+  /** P0：本次真實損兵數；有值就以此為飄字主數字，與血池扣減同源。 */
+  loss?: number
+  /** 已格式化的飄字，例如 `-42 兵`、`暴擊 -4,567 血`、`+88`。 */
   text: string
   color: VfxColor
   /** 受擊方是否我方（決定紅字與震動基準）。 */
@@ -134,12 +136,29 @@ export function pruneVfx(events: readonly VfxEvent[], nowMs: number): VfxEvent[]
   return events.filter((event) => isVfxAlive(event, nowMs))
 }
 
+/**
+ * 飄字主數字：P0 起一律講「兵」。
+ * `troops > 0` → `42 兵`；若本次只磨損血池、尚未折損整隻兵，改用「護甲受損 -500」，
+ * 嚴禁把數萬點原始 HP 當成兵數飄出，亦不以「扣 0 兵」假裝命中。
+ */
+function damageBody(amount: number, troops?: number): string {
+  const hp = formatDamage(Math.max(0, Math.round(amount)))
+  if (troops == null) return hp
+  return troops > 0 ? `${formatDamage(troops)} 兵` : `護甲受損 -${hp}`
+}
+
+/** 是否屬「只磨血、未折兵」的護甲傷害（飄字整句自帶負號，不再加前綴）。 */
+function armorOnly(troops?: number): boolean {
+  return troops != null && troops <= 0
+}
+
 /** 飄字文字：普攻／技能扣血用負號，暴擊加「暴擊」前綴，回血用加號。 */
-export function vfxText(kind: VfxKind, amount: number): string {
-  const value = formatDamage(Math.max(0, Math.round(amount)))
-  if (kind === "heal") return `+${value}`
-  if (kind === "crit") return `暴擊 -${value}`
-  return `-${value}`
+export function vfxText(kind: VfxKind, amount: number, troops?: number): string {
+  if (kind === "heal") return `+${formatDamage(Math.max(0, Math.round(amount)))}`
+  const body = damageBody(amount, troops)
+  if (armorOnly(troops)) return body
+  if (kind === "crit") return `暴擊 -${body}`
+  return `-${body}`
 }
 
 export function vfxColor(kind: VfxKind, onAlly: boolean): VfxColor {
@@ -181,18 +200,28 @@ export function eventFromLog(entry: BoardLog, options: VfxQueueOptions): VfxEven
 
   const onAlly = options.isAlly(targetId)
   const crit = kind === "crit"
+  const troops = typeof entry.loss === "number" ? entry.loss : undefined
   // WP-41A：克制關係（攻方剋守方）→ 金色「克制」印章；會心一擊蓋過克制。
   const byType = options.typeOf?.(entry.unitId) ?? undefined
   const defType = options.typeOf?.(targetId) ?? undefined
   const counter = byType != null && defType != null && counterMultiplier(byType, defType) > 1
   const tier = damageTierOf({ heal: kind === "heal" ? amount : 0, crit, counter })
+  const body = damageBody(amount, troops)
+  const text = armorOnly(troops)
+    ? body
+    : tier === "normal"
+      ? vfxText(kind, amount, troops)
+      : tier === "heal"
+        ? vfxText(kind, amount)
+        : tierText(tier, body)
   return {
     id: options.id,
     kind,
     unitId: targetId,
     cell,
     amount,
-    text: tier === "normal" || tier === "heal" ? vfxText(kind, amount) : tierText(tier, formatDamage(Math.max(0, Math.round(amount)))),
+    loss: troops,
+    text,
     color: tier === "crit" || tier === "counter" ? "gold" : vfxColor(kind, onAlly),
     onAlly,
     byType,

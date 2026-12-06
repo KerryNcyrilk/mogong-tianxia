@@ -275,7 +275,7 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     expect(settleBattle(input).report.expPerGeneral).toBe(240)
   })
 
-  it("人數權重與士氣門檻：預設不改狀態，開啟後才加傷", () => {
+  it("人數權重已停用（固定 1）、士氣門檻仍可放寬", () => {
     const board = createBoard(createScenario())
     const plain = autoTurn(board).state
     const wrapped = stepAutoBoard(board)
@@ -311,11 +311,12 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     )
     expect(broken.units.find((unit) => unit.id === "d1")?.hp).toBe(491)
 
+    // P0：棋盤傷害已由 boardDamage 統一乘存活人數一次；人數權重固定 1，不得再加乘。
     updateOverrides({ troopDamageWeight: 1, moraleThreshold: 0.5 })
-    expect(troopDamageFactor(24)).toBe(24)
-    const weighted = hit(before, 5)
-    expect(weighted.log[0]?.damage).toBe(120)
-    expect(weighted.units.find((unit) => unit.id === "d1")?.hp).toBe(380)
+    expect(troopDamageFactor(24)).toBe(1)
+    const weighted = hit(before, 9)
+    expect(weighted.log[0]?.damage).toBe(9)
+    expect(weighted.units.find((unit) => unit.id === "d1")?.hp).toBe(491)
     expect(before.units.find((unit) => unit.id === "d1")?.hp).toBe(500)
 
     const heavy = stepAutoBoard(board)

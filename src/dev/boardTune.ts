@@ -1,30 +1,22 @@
 /**
  * 棋盤傷害的執行期係數。公式仍在 src/combat，這裡只在結果上回補。
- * 人數權重乘的是攻擊方人數：floor(原傷害 × (1 + (人數 − 1) × 權重))。
- * 士氣門檻最高 50%。調低時，把棋盤已套上的 0.9 懲罰還原（回合 ≤5 仍不懲罰）。
- * 兩個係數都在預設時，函式直接交回原狀態。
+ *
+ * P0 熱修：舊版「人數傷害權重」會在 `boardDamage` 已乘人數之後**再乘一次人數**
+ * （1000 兵＝×1000），造成千兵打出十萬級傷害、敵方一擊打穿我方整條血池。
+ * 該權重已停用：`troopDamageWeight` 只保留存檔相容，任何值都不再參與結算。
+ * 現時只剩士氣門檻（最高 0.5）：調低時把棋盤已套上的 0.9 懲罰還原（回合 ≤5 仍不懲罰）。
  */
-import { applyCommand, autoCommands, autoTurn } from "../combat/board.ts"
-import type { ApplyResult, BoardState, BoardUnit } from "../combat/board.ts"
-import type { Side, UnitType } from "../combat/types.ts"
-import { SANDBOX_UNITS } from "../sandbox/scenario.ts"
-import { moraleThresholdOf, troopDamageWeight } from "./devOverrides.ts"
+import { applyCommand, applyHpDamage, autoCommands, autoTurn } from "../combat/board.ts"
+import type { ApplyResult, BoardState } from "../combat/board.ts"
+import type { Side } from "../combat/types.ts"
+import { moraleThresholdOf } from "./devOverrides.ts"
 
-function countOf(unit: BoardUnit): number {
-  const row = SANDBOX_UNITS[unit.type as UnitType]
-  if (!row || row.hpPer <= 0) return 1
-  return Math.max(1, Math.round(unit.maxHp / row.hpPer))
-}
-
-function factorFor(count: number, weight: number): number {
-  const size = Math.max(1, count)
-  return 1 + (size - 1) * weight
-}
-
-export function troopDamageFactor(count: number): number {
-  const weight = troopDamageWeight()
-  if (weight === 0) return 1
-  return factorFor(count, weight)
+/**
+ * @deprecated P0 起固定回 1。人數縮放只由 `combat/damage.boardDamage` 負責一次，
+ * 這裡再乘會變成「人數 × 人數」。保留匯出只為舊測試／舊存檔相容。
+ */
+export function troopDamageFactor(_count: number): number {
+  return 1
 }
 
 function aliveRatio(state: BoardState, side: Side): number {
@@ -54,38 +46,30 @@ function withOver(state: BoardState): BoardState {
 
 export function adjustBoardHit(before: BoardState, result: ApplyResult): BoardState {
   if (!result.ok) return result.state
-  const weight = troopDamageWeight()
   const threshold = moraleThresholdOf()
-  if (weight === 0 && threshold >= 0.5) return result.state
+  if (threshold >= 0.5) return result.state
   const entry = result.state.log[result.state.log.length - 1]
   if (!entry || (entry.kind !== "attack" && entry.kind !== "skill") || entry.damage == null || !entry.targetId) {
     return result.state
   }
   const dealt = entry.damage
-  let nextDamage = dealt
-  if (threshold < 0.5 && before.turn > 5 && dealt > 0) {
-    const ratio = aliveRatio(before, entry.side)
-    if (ratio > threshold && ratio <= 0.5) nextDamage = Math.round(dealt / 0.9)
-  }
-  if (weight > 0) {
-    const attacker = before.units.find((unit) => unit.id === entry.unitId)
-    const factor = attacker ? factorFor(countOf(attacker), weight) : 1
-    if (factor !== 1) nextDamage = Math.floor(nextDamage * factor)
-  }
-  const extra = nextDamage - dealt
-  if (extra <= 0) return result.state
+  if (dealt <= 0 || before.turn <= 5) return result.state
+  const ratio = aliveRatio(before, entry.side)
+  if (!(ratio > threshold && ratio <= 0.5)) return result.state
   const target = result.state.units.find((unit) => unit.id === entry.targetId)
   if (!target) return result.state
-  const applied = Math.min(target.hp, extra)
-  if (applied <= 0) return result.state
-  target.hp = Math.max(0, target.hp - applied)
-  entry.damage = dealt + applied
+  // 士氣 0.9 已印在已扣的傷害上；把差額補回，仍走同一條血池入口，戰報與損兵同步。
+  const restored = Math.round(dealt / 0.9)
+  const applied = applyHpDamage(target, restored - dealt)
+  if (applied.hp <= 0) return result.state
+  entry.damage = dealt + applied.hp
+  if (entry.loss != null) entry.loss += applied.loss
   return target.hp === 0 ? withOver(result.state) : result.state
 }
 
-/** 係數在預設時走原本的 autoTurn；否則逐手重算，讓人數權重吃到實際扣血。 */
+/** 係數在預設時走原本的 autoTurn；否則逐手重算，讓士氣門檻吃到實際扣血。 */
 export function stepAutoBoard(current: BoardState): BoardState {
-  if (troopDamageWeight() === 0 && moraleThresholdOf() >= 0.5) {
+  if (moraleThresholdOf() >= 0.5) {
     return autoTurn({ ...current, auto: true }).state
   }
   let working: BoardState = { ...current, auto: true }

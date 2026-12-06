@@ -1,15 +1,14 @@
-import catalog from "../../data/units.json" with { type: "json" }
-import { balance } from "../combat/balance.ts"
 import { counterMultiplier } from "../combat/counter.ts"
-import { ARMOR_PIERCE_FLOOR } from "../combat/damage.ts"
+import { DAMAGE_K } from "../combat/damage.ts"
 import type { General, UnitType } from "../combat/types.ts"
 
 /**
  * 傷害公式透視環形日誌（DEV-CONSOLE-V2A 第 1 項）。
  *
- * 只讀 combat/damage.ts 同一條公式：`floor(atk' × 人數 × 克制 × 士氣 − def' × 人數)`，
- * 下界 clamp 到 `DMG_FLOOR × 人數`。這裡不參與戰鬥計算，只把每個乘子拆開記錄，
- * 方便開發者對數。純函式，不碰 DOM。
+ * 與 `combat/damage.ts` 完全同源（P0 平滑除法曲線）：
+ * 單兵有效傷害 = atk' × 克制 × 士氣 × K / (K + def')；
+ * 總傷害 = max(1, round(單兵有效傷害 × 人數))。這裡不參與戰鬥計算，只把乘子拆開記錄。
+ * 純函式，不碰 DOM。
  */
 
 /** 與 combat/damage.ts 一致的武將光環除數（規格 §2.1 寫死 /200）。 */
@@ -51,22 +50,21 @@ export interface DamageBreakdown {
   /** 兵種克制倍率（反擊固定 1）。 */
   counter: number
   morale: number
-  /** 攻方項：atkPrime × count × counter × morale。 */
+  /** 攻方項（每兵）：atkPrime × counter × morale。 */
   atkTerm: number
-  /** 守方項：defPrime × count。 */
+  /** 守方項（每兵）：defPrime，進 K/(K+def') 的分母。 */
   defTerm: number
-  /** 未 clamp 的差。 */
+  /** 未 clamp 的總傷害：atkTerm × K/(K+defTerm) × count。 */
   raw: number
-  /** 下界：DMG_FLOOR × count。 */
+  /** 下界：任何合法命中至少 1 點。 */
   floorMin: number
   final: number
-  /** 是否被下界托住（0 傷害軟鎖的成因）。 */
+  /** 是否被 1 點下界托住（僅在極端護甲下出現）。 */
   flooredByMin: boolean
 }
 
-/** 拆解一次傷害；`final` 與 combat/damage.ts calculateDamage 同值。 */
+/** 拆解一次傷害；`final` 與 combat/damage.ts calculateDamage / boardDamage 同值。 */
 export function explainDamage(input: DamageExplainInput): DamageBreakdown {
-  const mode: DamageEngine = input.mode ?? "squad"
   const auraAtk = input.attackerAtk ?? input.attackerGeneral?.atk
   const auraDef = input.defenderDef ?? input.defenderGeneral?.def
   const atkPrime = input.atk * auraFactor(auraAtk)
@@ -74,14 +72,11 @@ export function explainDamage(input: DamageExplainInput): DamageBreakdown {
   const counter = input.retaliation ? 1 : counterMultiplier(input.attackerType, input.defenderType, false)
   const morale = input.morale ?? 1
   const count = Math.max(1, input.count ?? 1)
-  const atkTerm = atkPrime * count * counter * morale
-  const defTerm = defPrime * count
-  // 與 combat/damage.ts 同一條破甲規則：護甲最多吃掉 70% 攻擊，逐兵封底。
-  const perUnit = Math.max(atkPrime * counter - defPrime, atkPrime * counter * ARMOR_PIERCE_FLOOR)
-  const raw = perUnit * count * morale
-  const floorMin = mode === "grid" ? catalog.formula.minDamage * count : balance.DMG_FLOOR * count
-  const final =
-    mode === "grid" ? Math.max(floorMin, Math.floor(raw)) : Math.max(Math.max(raw, floorMin), 0)
+  const atkTerm = atkPrime * counter * morale
+  const defTerm = defPrime
+  const perUnit = (atkTerm * DAMAGE_K) / (DAMAGE_K + Math.max(0, defTerm))
+  const raw = perUnit * count
+  const floorMin = 1
   return {
     atkPrime,
     defPrime,
@@ -92,8 +87,8 @@ export function explainDamage(input: DamageExplainInput): DamageBreakdown {
     defTerm,
     raw,
     floorMin,
-    final,
-    flooredByMin: raw < floorMin || perUnit < atkPrime * counter - defPrime,
+    final: Math.max(floorMin, Math.round(raw)),
+    flooredByMin: raw < floorMin,
   }
 }
 

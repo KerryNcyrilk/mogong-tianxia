@@ -106,7 +106,7 @@ describe("WP-13 平衡層", () => {
     expect(result.ok).toBe(true)
     const entry = result.state.log.find((row) => row.kind === "skill")
     expect(entry?.damage).toBeGreaterThan(0)
-    expect(result.state.units.find((row) => row.id === "a")?.cd.sk_huoji).toBe(2)
+    expect(result.state.units.find((row) => row.id === "a")?.cd.sk_huoji).toBe(1)
   })
 
   it("S1–S3 勝場經驗調到 4/敵，三關合計過 1 升 2（WP-25 開的五關另計）", () => {

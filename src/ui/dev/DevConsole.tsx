@@ -199,7 +199,6 @@ function DevConsole({ onClose }: { onClose: () => void }) {
   const timescale = bag?.timescale ?? 1
   const drillExp = bag?.drillExp ?? 12
   const winMult = bag?.winExpMultiplier ?? 1
-  const weight = bag?.troopDamageWeight ?? 0
   const morale = bag?.moraleThreshold ?? 0.5
   const ironOn = bag?.iron?.on ?? false
   const ironRatio = bag?.iron?.ratio ?? 1
@@ -595,17 +594,11 @@ function DevConsole({ onClose }: { onClose: () => void }) {
             </button>
           </Row>
 
-          <Row label="棋盤人數傷害權重" dirty={bag?.troopDamageWeight !== undefined}>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={weight}
-              onChange={(event) => updateOverrides({ troopDamageWeight: Number(event.target.value) })}
-              style={{ width: "100%" }}
-            />
-            <span>{trimNumber(weight)}　0 不乘人數，1 為傷害 ×攻擊方人數。下一手攻擊生效。</span>
+          <Row label="棋盤人數傷害權重（已停用）" dirty={false}>
+            <input type="range" min={0} max={0} step={1} value={0} disabled style={{ width: "100%" }} />
+            <span>
+              P0 起固定 1：傷害公式本身已按攻擊方人數縮放，再乘一次會變成「人數 × 人數」。舊存檔值一律忽略。
+            </span>
           </Row>
 
           <Row label="士氣懲罰門檻（≤50%）" dirty={bag?.moraleThreshold !== undefined}>
