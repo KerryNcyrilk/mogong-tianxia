@@ -82,8 +82,11 @@ describe("WP-39B-1 徵兵按時間比例取消", () => {
   it("主城取消流程用 planRecruitCancel，入列受兵種上限約束", () => {
     expect(screen).toContain("const plan = planRecruitCancel(job)")
     expect(screen).toContain("const add = Math.min(plan.completed")
-    expect(screen).toContain("job.cost?.coin ?? 0")
-    expect(screen).toContain("job.cost?.food ?? 0")
+    // WP-53E：退費收攏成 refund()，同時覆蓋刀幣／糧／鐵／木／石／玉，並先過二次確認。
+    expect(screen).toContain("const refund = (value?: number) => Math.round((value ?? 0) * plan.refundRatio)")
+    expect(screen).toContain("refund(job.cost?.coin)")
+    expect(screen).toContain("refund(job.cost?.food)")
+    expect(screen).toContain("RecruitCancelConfirm")
     expect(bottom).toContain("取消·按比例退")
     expect(bottom).toContain("recruit_cancel_")
   })

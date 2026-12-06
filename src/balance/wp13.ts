@@ -9,21 +9,30 @@
 /** 起始刀幣（審計建議 245608 → 12000）。真正入帳由 data/internal.json 讀，兩者要一致。 */
 export const START_COIN = 12000
 
-/** 七兵每 100 兵造價（刀幣／糧食／生鐵）。神獸最貴、學者最便宜，盾／騎食生鐵。 */
+/**
+ * 七兵每 100 兵造價（刀幣／糧食／生鐵／木材／石頭／玉石）。
+ *
+ * WP-53E：七兵種改「多元資源」消耗，唔再淨係刀幣＋糧食——
+ * 刀兵食木、戟兵食鐵、弓兵重木、盾兵食鐵＋石、騎兵高刀幣＋鐵、
+ * 學者食木＋石、神獸另要玉石；同時整體拉高，令 Lv.1 唔可以輕易囤千兵。
+ */
 export interface RecruitPrice {
   coin: number
   food: number
   iron: number
+  wood?: number
+  stone?: number
+  jade?: number
 }
 
 export const RECRUIT_PRICE: Readonly<Record<string, RecruitPrice>> = {
-  blade: { coin: 300, food: 120, iron: 0 },
-  halberd: { coin: 360, food: 144, iron: 0 },
-  bow: { coin: 240, food: 96, iron: 0 },
-  shield: { coin: 480, food: 192, iron: 50 },
-  cavalry: { coin: 560, food: 224, iron: 80 },
-  scholar: { coin: 210, food: 84, iron: 0 },
-  beast: { coin: 1400, food: 560, iron: 0 },
+  blade: { coin: 300, food: 120, iron: 0, wood: 30 },
+  halberd: { coin: 420, food: 150, iron: 25 },
+  bow: { coin: 330, food: 110, iron: 0, wood: 80 },
+  shield: { coin: 520, food: 190, iron: 45, stone: 50 },
+  cavalry: { coin: 900, food: 300, iron: 85 },
+  scholar: { coin: 700, food: 40, iron: 0, wood: 55, stone: 45 },
+  beast: { coin: 1600, food: 460, iron: 90, jade: 10 },
 }
 
 /** 神獸單獨設上限；其餘六種維持「人口上限 × 4」。 */

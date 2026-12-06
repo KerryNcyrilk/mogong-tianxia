@@ -41,13 +41,14 @@ describe("WP-13 平衡層", () => {
   })
 
   it("七兵造價差異化：神獸最貴、學者最平、盾騎食生鐵", () => {
-    expect(RECRUIT_PRICE.beast.coin).toBe(1400)
-    expect(RECRUIT_PRICE.scholar.coin).toBe(210)
-    expect(RECRUIT_PRICE.shield.iron).toBe(50)
-    expect(RECRUIT_PRICE.cavalry.iron).toBe(80)
-    expect(priceRecruit("beast", 1)).toEqual({ coin: 1400, food: 560, pop: 1, iron: 0 })
-    expect(priceRecruit("scholar", 1).coin).toBe(210)
-    expect(priceRecruit("cavalry", 1).iron).toBe(80)
+    // WP-53E：價目整體拉高並改多元資源，神獸最貴、學者價位中上（改食木石）。
+    expect(RECRUIT_PRICE.beast.coin).toBe(1600)
+    expect(RECRUIT_PRICE.scholar.coin).toBe(700)
+    expect(RECRUIT_PRICE.shield.iron).toBe(45)
+    expect(RECRUIT_PRICE.cavalry.iron).toBe(85)
+    expect(priceRecruit("beast", 1)).toEqual({ coin: 1600, food: 460, pop: 1, iron: 90, wood: 0, stone: 0, jade: 10 })
+    expect(priceRecruit("scholar", 1).coin).toBe(700)
+    expect(priceRecruit("cavalry", 1).iron).toBe(85)
   })
 
   it("神獸上限 20，其餘為七兵種獨立上限", () => {
@@ -116,7 +117,8 @@ describe("WP-13 平衡層", () => {
     const s1to3 = STAGE_FILE.stages.filter((stage) => ["s_yecun", "s_shankou", "s_qinying"].includes(stage.id))
     const total = s1to3.reduce((sum, stage) => sum + stage.enemy.reduce((n, draft) => n + draft.count, 0) * 4, 0)
     expect(total).toBeGreaterThan(100)
-    expect(total).toBe(616)
+    // WP-53E：S1–S3 敵軍上調（48／75／108）後合計 231 兵 → 924 經驗。
+    expect(total).toBe(924)
   })
 
   it("校場經驗改成每小時 +12", () => {

@@ -49,6 +49,12 @@ function withTwoGenerals(state = createRoster(GENERAL_CONFIG, T0)) {
   return state
 }
 
+function zeroTroops<T extends { troops: Record<string, number> }>(state: T): T {
+  const troops: Record<string, number> = {}
+  for (const key of Object.keys(state.troops)) troops[key] = 0
+  return { ...state, troops }
+}
+
 describe("P0-2 編隊格動態擴充", () => {
   it("slotIndex=-1 先填滿空槽 0..2，滿了才擴充第 4 格", () => {
     let state = createRoster(GENERAL_CONFIG, T0)
@@ -122,7 +128,8 @@ describe("P0-2 編隊格動態擴充", () => {
 
 describe("P0-3 徵兵不再被人口鎖死", () => {
   it("開局兵力已超人口，最大可徵數仍 > 0", () => {
-    const roster = createRoster(GENERAL_CONFIG, T0)
+    // WP-53E：新局七兵歸零；用零兵名冊驗「人口唔鎖徵兵」。
+    const roster = zeroTroops(createRoster(GENERAL_CONFIG, T0))
     const internal = createState(INTERNAL_CONFIG, T0)
     for (const unit of ["blade", "halberd", "bow", "shield", "cavalry"]) {
       const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, 1, unit, undefined, internal.resources.pop)
@@ -131,7 +138,7 @@ describe("P0-3 徵兵不再被人口鎖死", () => {
   })
 
   it("徵兵前後人口完全不變（純增量）", () => {
-    const roster = createRoster(GENERAL_CONFIG, T0)
+    const roster = zeroTroops(createRoster(GENERAL_CONFIG, T0))
     const internal = createState(INTERNAL_CONFIG, T0)
     const popBefore = internal.resources.pop
     const r = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100, 1, popBefore)
@@ -139,10 +146,12 @@ describe("P0-3 徵兵不再被人口鎖死", () => {
     expect(r.internal.resources.pop).toBe(popBefore)
     expect(r.internal.resources.coin).toBe(internal.resources.coin - 300)
     expect(r.internal.resources.food).toBe(internal.resources.food - 120)
+    // WP-53E：刀兵另扣木材 30／100 兵。
+    expect(r.internal.resources.wood).toBe(internal.resources.wood - 30)
   })
 
   it("人口 0 也能徵兵（不再有 pop-cap 拒絕）", () => {
-    const roster = createRoster(GENERAL_CONFIG, T0)
+    const roster = zeroTroops(createRoster(GENERAL_CONFIG, T0))
     const internal = { ...createState(INTERNAL_CONFIG, T0), resources: { ...createState(INTERNAL_CONFIG, T0).resources, pop: 0 } }
     const r = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100, 1, 0)
     expect(r.ok).toBe(true)

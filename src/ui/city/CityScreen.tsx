@@ -23,6 +23,7 @@ import { V3_ART_SIZE as V3_ART, WIDE_WORLD } from "./rects.ts"
 import { asset } from "../../lib/asset.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
+import { RecruitCancelConfirm } from "./RecruitCancelConfirm.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { RealtimeSiegeView } from "../battle/RealtimeSiegeView.tsx"
@@ -240,6 +241,8 @@ export function CityScreen() {
   })
   const [recruitUnit, setRecruitUnit] = useState<string | null>(null)
   const [recruitNotice, setRecruitNotice] = useState("")
+  // WP-53E：取消徵兵先彈二次確認，確認後才真正結算。
+  const [cancelRecruitId, setCancelRecruitId] = useState<string | null>(null)
   const [log, setLog] = useState("MOCK_待命")
   const [toast, setToast] = useState<{ text: string; at: number } | null>(null)
   const [upgradeKind, setUpgradeKind] = useState<string | null>(param("dialog"))
@@ -1327,6 +1330,50 @@ export function CityScreen() {
   useEffect(() => {
     if (__SYSLOG__) sysLog.info("city", "camera.move", { skin, vw, vh })
   }, [skin, vw, vh])
+
+  // WP-53E：確認後才真正取消——按時間比例入列，未徵部分連同木／石／玉一併退還。
+  function performCancelRecruit(id: string) {
+    setCancelRecruitId(null)
+    const job = cancelRecruitJob(id)
+    if (!job) return
+    const plan = planRecruitCancel(job)
+    const barrack = facilityLevel(internal.levels, "barrack")
+    const cap = troopCapOf(GENERAL_CONFIG, job.unit, barrack)
+    const have = Math.floor(roster.troops[job.unit] ?? 0)
+    const add = Math.min(plan.completed, Math.max(0, Number.isFinite(cap) ? Math.floor(cap) - have : plan.completed))
+    const refund = (value?: number) => Math.round((value ?? 0) * plan.refundRatio)
+    const coin = refund(job.cost?.coin)
+    const food = refund(job.cost?.food)
+    const iron = refund(job.cost?.iron)
+    const wood = refund(job.cost?.wood)
+    const stone = refund(job.cost?.stone)
+    const jade = refund(job.cost?.jade)
+    applySettlement({
+      roster: add > 0 ? { ...roster, troops: { ...roster.troops, [job.unit]: have + add } } : roster,
+      internal: {
+        ...internal,
+        resources: {
+          ...internal.resources,
+          coin: internal.resources.coin + coin,
+          food: internal.resources.food + food,
+          iron: internal.resources.iron + iron,
+          wood: internal.resources.wood + wood,
+          stone: internal.resources.stone + stone,
+          jade: internal.resources.jade + jade,
+        },
+      },
+    })
+    markSaved()
+    const extra = [
+      iron > 0 ? `鐵${iron}` : "",
+      wood > 0 ? `木${wood}` : "",
+      stone > 0 ? `石${stone}` : "",
+      jade > 0 ? `玉${jade}` : "",
+    ].filter(Boolean).join(" ")
+    notify(
+      `取消徵兵 ${job.unit}：入列 ${add}／${job.men}（${Math.round(plan.progress * 100)}%），退回 刀幣${coin} 糧${food}${extra ? ` ${extra}` : ""}`,
+    )
+  }
 
   const recruitJobView = recruitJobs.map((job) => {
     const remaining = remainingOf(job, now)
@@ -3050,35 +3097,7 @@ export function CityScreen() {
           queueSlots={queueView}
           jobs={queueView.filter((slot) => slot.kind !== "" && slot.status === "building")}
           recruits={recruitJobView}
-          onCancelRecruit={(id) => {
-            const job = cancelRecruitJob(id)
-            if (!job) return
-            // WP-39B：按時間比例取消——已徵得兵力即時入列（受兵種上限約束），未徵部分按比例退費。
-            const plan = planRecruitCancel(job)
-            const barrack = facilityLevel(internal.levels, "barrack")
-            const cap = troopCapOf(GENERAL_CONFIG, job.unit, barrack)
-            const have = Math.floor(roster.troops[job.unit] ?? 0)
-            const add = Math.min(plan.completed, Math.max(0, Number.isFinite(cap) ? Math.floor(cap) - have : plan.completed))
-            const coin = Math.round((job.cost?.coin ?? 0) * plan.refundRatio)
-            const food = Math.round((job.cost?.food ?? 0) * plan.refundRatio)
-            const iron = Math.round((job.cost?.iron ?? 0) * plan.refundRatio)
-            applySettlement({
-              roster: add > 0 ? { ...roster, troops: { ...roster.troops, [job.unit]: have + add } } : roster,
-              internal: {
-                ...internal,
-                resources: {
-                  ...internal.resources,
-                  coin: internal.resources.coin + coin,
-                  food: internal.resources.food + food,
-                  iron: internal.resources.iron + iron,
-                },
-              },
-            })
-            markSaved()
-            notify(
-              `取消徵兵 ${job.unit}：入列 ${add}／${job.men}（${Math.round(plan.progress * 100)}%），退回 刀幣${coin} 糧${food}${iron > 0 ? ` 鐵${iron}` : ""}`,
-            )
-          }}
+          onCancelRecruit={(id) => setCancelRecruitId(id)}
           onChatTab={(id) => {
             setChatTab(id as ChatId)
             const label = MOCK_CHAT_TABS.find((item) => item.id === id)?.label ?? ""
@@ -3683,6 +3702,22 @@ export function CityScreen() {
             />
           </CityModal>
           ) : null}
+          {cancelRecruitId !== null ? (() => {
+            const job = recruitJobs.find((item) => item.id === cancelRecruitId)
+            if (!job) return null
+            const plan = planRecruitCancel(job)
+            const unitName = GENERAL_CONFIG.troops.find((row) => row.id === job.unit)?.name ?? job.unit
+            return (
+              <RecruitCancelConfirm
+                unitName={unitName}
+                progress={plan.progress}
+                completed={plan.completed}
+                men={job.men}
+                onConfirm={() => performCancelRecruit(job.id)}
+                onClose={() => setCancelRecruitId(null)}
+              />
+            )
+          })() : null}
           {recruitUnit !== null ? (
           <CityModal label="recruit" onClose={() => setRecruitUnit(null)}>
             <RecruitPanel

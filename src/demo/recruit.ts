@@ -38,7 +38,7 @@ export function recruitTroops(
   ok: boolean
   reason?: "no-resource" | "pop-cap" | "unknown-unit" | "locked"
   lockText?: string
-  cost?: { coin: number; food: number; pop: number; iron?: number }
+  cost?: { coin: number; food: number; pop: number; iron?: number; wood?: number; stone?: number; jade?: number }
   added?: number
 } {
   void internalConfig
@@ -56,13 +56,28 @@ export function recruitTroops(
   if (room <= 0) return { roster, internal, ok: false, reason: "pop-cap" }
   const added = Math.min(requested, room)
   const priced = priceForMen(unit, added, season)
-  const cost = { coin: priced.coin, food: priced.food, pop: priced.pop, iron: priced.iron }
-  const iron = priced.iron
+  const cost = {
+    coin: priced.coin,
+    food: priced.food,
+    pop: priced.pop,
+    iron: priced.iron,
+    wood: priced.wood,
+    stone: priced.stone,
+    jade: priced.jade,
+  }
 
   // P0：人口改「純增量」，徵兵永不扣人口、亦不以人口鎖死；只受兵種上限與資源限制。
-  if (internal.resources.coin < cost.coin || internal.resources.food < cost.food || (iron > 0 && internal.resources.iron < iron)) {
-    return { roster, internal, ok: false, reason: "no-resource", cost }
-  }
+  // WP-53E：七兵種多元資源（刀幣／糧／鐵／木／石／玉）逐項核對，任何一項不足即整單拒絕。
+  const wallet = internal.resources
+  const short = (
+    wallet.coin < cost.coin ||
+    wallet.food < cost.food ||
+    (cost.iron > 0 && wallet.iron < cost.iron) ||
+    (cost.wood > 0 && wallet.wood < cost.wood) ||
+    (cost.stone > 0 && wallet.stone < cost.stone) ||
+    (cost.jade > 0 && wallet.jade < cost.jade)
+  )
+  if (short) return { roster, internal, ok: false, reason: "no-resource", cost }
 
   return {
     roster: { ...roster, troops: { ...roster.troops, [unit]: current + added } },
@@ -70,9 +85,12 @@ export function recruitTroops(
       ...internal,
       resources: {
         ...internal.resources,
-        coin: Math.max(0, internal.resources.coin - cost.coin),
-        food: Math.max(0, internal.resources.food - cost.food),
-        ...(iron > 0 ? { iron: Math.max(0, internal.resources.iron - iron) } : {}),
+        coin: Math.max(0, wallet.coin - cost.coin),
+        food: Math.max(0, wallet.food - cost.food),
+        ...(cost.iron > 0 ? { iron: Math.max(0, wallet.iron - cost.iron) } : {}),
+        ...(cost.wood > 0 ? { wood: Math.max(0, wallet.wood - cost.wood) } : {}),
+        ...(cost.stone > 0 ? { stone: Math.max(0, wallet.stone - cost.stone) } : {}),
+        ...(cost.jade > 0 ? { jade: Math.max(0, wallet.jade - cost.jade) } : {}),
       },
     },
     ok: true,
@@ -88,10 +106,14 @@ export interface HeldCost {
   coin: number
   food: number
   iron: number
+  /** WP-53E：多元資源預扣，同生鐵一樣逐項計。 */
+  wood: number
+  stone: number
+  jade: number
   pop: number
 }
 
-export const EMPTY_HELD: HeldCost = { coin: 0, food: 0, iron: 0, pop: 0 }
+export const EMPTY_HELD: HeldCost = { coin: 0, food: 0, iron: 0, wood: 0, stone: 0, jade: 0, pop: 0 }
 
 export interface RecruitLimits {
   /** 該兵種自身剩餘額度（獨立上限 − 現有）。 */
@@ -107,7 +129,7 @@ export interface RecruitLimits {
 /** 資源可負擔兵數：按每 100 兵價目反解，取最緊的一項，並以實付價校驗邊界防四捨五入超支。 */
 export function affordableMen(
   unit: string,
-  avail: { coin: number; food: number; iron: number },
+  avail: { coin: number; food: number; iron: number; wood?: number; stone?: number; jade?: number },
   season?: Season | null,
 ): number {
   const per = priceForMen(unit, RECRUIT_BATCH, season)
@@ -115,11 +137,21 @@ export function affordableMen(
   if (per.coin > 0) bounds.push((Math.max(0, avail.coin) / per.coin) * RECRUIT_BATCH)
   if (per.food > 0) bounds.push((Math.max(0, avail.food) / per.food) * RECRUIT_BATCH)
   if (per.iron > 0) bounds.push((Math.max(0, avail.iron) / per.iron) * RECRUIT_BATCH)
+  if (per.wood && per.wood > 0) bounds.push((Math.max(0, avail.wood ?? 0) / per.wood) * RECRUIT_BATCH)
+  if (per.stone && per.stone > 0) bounds.push((Math.max(0, avail.stone ?? 0) / per.stone) * RECRUIT_BATCH)
+  if (per.jade && per.jade > 0) bounds.push((Math.max(0, avail.jade ?? 0) / per.jade) * RECRUIT_BATCH)
   if (bounds.length === 0) return Number.MAX_SAFE_INTEGER
   let men = Math.max(0, Math.floor(Math.min(...bounds)))
   while (men > 0) {
     const priced = priceForMen(unit, men, season)
-    if (priced.coin <= avail.coin && priced.food <= avail.food && priced.iron <= avail.iron) break
+    const fits =
+      priced.coin <= avail.coin &&
+      priced.food <= avail.food &&
+      priced.iron <= avail.iron &&
+      priced.wood <= (avail.wood ?? Number.MAX_SAFE_INTEGER) &&
+      priced.stone <= (avail.stone ?? Number.MAX_SAFE_INTEGER) &&
+      priced.jade <= (avail.jade ?? Number.MAX_SAFE_INTEGER)
+    if (fits) break
     men -= 1
   }
   return men
@@ -154,6 +186,9 @@ export function recruitLimits(
       coin: internal.resources.coin - held.coin,
       food: internal.resources.food - held.food,
       iron: internal.resources.iron - held.iron,
+      wood: internal.resources.wood - held.wood,
+      stone: internal.resources.stone - held.stone,
+      jade: internal.resources.jade - held.jade,
     },
     season,
   )
@@ -163,7 +198,7 @@ export function recruitLimits(
 
 /** 多兵種合計預扣：把已選各兵種的 men 加總為一份成本。 */
 export function heldOf(picks: Record<string, number>, excludeUnit?: string, season?: Season | null): HeldCost {
-  const total: HeldCost = { coin: 0, food: 0, iron: 0, pop: 0 }
+  const total: HeldCost = { ...EMPTY_HELD }
   for (const [unit, men] of Object.entries(picks)) {
     if (unit === excludeUnit) continue
     const safe = Math.max(0, Math.floor(men))
@@ -172,6 +207,9 @@ export function heldOf(picks: Record<string, number>, excludeUnit?: string, seas
     total.coin += priced.coin
     total.food += priced.food
     total.iron += priced.iron
+    total.wood += priced.wood
+    total.stone += priced.stone
+    total.jade += priced.jade
     total.pop += priced.pop
   }
   return total
@@ -182,8 +220,22 @@ export function recruitPreview(
   unit: string,
   men: number,
   season?: Season | null,
-): { men: number; cost: { coin: number; food: number; pop: number; iron: number } } {
+): {
+  men: number
+  cost: { coin: number; food: number; pop: number; iron: number; wood: number; stone: number; jade: number }
+} {
   const safe = Math.max(0, Math.floor(men))
   const priced = priceForMen(unit, safe, season)
-  return { men: safe, cost: { coin: priced.coin, food: priced.food, pop: priced.pop, iron: priced.iron } }
+  return {
+    men: safe,
+    cost: {
+      coin: priced.coin,
+      food: priced.food,
+      pop: priced.pop,
+      iron: priced.iron,
+      wood: priced.wood,
+      stone: priced.stone,
+      jade: priced.jade,
+    },
+  }
 }

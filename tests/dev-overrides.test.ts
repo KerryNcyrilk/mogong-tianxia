@@ -177,7 +177,7 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     }
     expect(file.schema).toBe("balance-override.v1")
     expect(file.iron.per100.cavalry).toBe(IRON_PER_100.cavalry)
-    expect(file.iron.per100.shield).toBe(50)
+    expect(file.iron.per100.shield).toBe(45)
     expect(file.unitCost.blade).toBe(1)
     expect(file.unitCost.beast).toBe(4)
     expect(file.drillExpPerMinute).toBe(0.2)
@@ -216,7 +216,11 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
 
   it("徵兵倍率與生鐵開關不改基礎價常數", () => {
     expect(RECRUIT_BASE).toEqual(RECRUIT_COST)
-    const roster = createRoster(GENERAL_CONFIG, 1700000000000)
+    const base = createRoster(GENERAL_CONFIG, 1700000000000)
+    // WP-53E：新局七兵歸零；Lv.1 上限收緊，舊開局兵會令該兵種滿額。
+    const zeroed: Record<string, number> = {}
+    for (const key of Object.keys(base.troops)) zeroed[key] = 0
+    const roster = { ...base, troops: zeroed }
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
     const plain = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100)
     expect(plain.ok).toBe(true)
@@ -234,16 +238,17 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     expect(doubled.internal.resources.iron).toBe(internal.resources.iron)
 
     updateOverrides({ iron: { on: true, ratio: 0.5 }, unitCost: { blade: 1 } })
-    expect(priceRecruit("cavalry", 1).iron).toBe(40)
-    expect(priceRecruit("shield", 1).iron).toBe(25)
+    // WP-53E：價目改 騎 85／盾 45，半價即 42／22（四捨五入）。
+    expect(priceRecruit("cavalry", 1).iron).toBe(43)
+    expect(priceRecruit("shield", 1).iron).toBe(23)
     expect(priceRecruit("blade", 1).iron).toBe(0)
     const cavalry = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "cavalry", 100, 3)
     expect(cavalry.ok).toBe(true)
-    expect(cavalry.internal.resources.iron).toBe(internal.resources.iron - 40)
+    expect(cavalry.internal.resources.iron).toBe(internal.resources.iron - 43)
     const broke = { ...internal, resources: { ...internal.resources, iron: 10 } }
     const denied = recruitTroops(roster, broke, GENERAL_CONFIG, INTERNAL_CONFIG, "shield", 100)
     expect(denied.reason).toBe("no-resource")
-    expect(denied.cost?.iron).toBe(25)
+    expect(denied.cost?.iron).toBe(18)
     expect(broke.resources.iron).toBe(10)
 
     const job = pushRecruitJob("blade", 100)
@@ -273,9 +278,10 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
       file: STAGE_FILE,
       deployed: built.deployed,
     }
-    expect(settleBattle(input).report.expPerGeneral).toBe(120)
+    // WP-53E：S1 敵軍 48 → 192 總經驗，按 1 名出陣武將結算。
+    expect(settleBattle(input).report.expPerGeneral).toBe(192)
     updateOverrides({ winExpMultiplier: 2 })
-    expect(settleBattle(input).report.expPerGeneral).toBe(240)
+    expect(settleBattle(input).report.expPerGeneral).toBe(384)
   })
 
   it("人數權重已停用（固定 1）、士氣門檻仍可放寬", () => {

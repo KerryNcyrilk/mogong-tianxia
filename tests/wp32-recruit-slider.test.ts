@@ -10,6 +10,13 @@ import { createState } from "../src/internal/engine.ts"
 import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { INTERNAL_CONFIG } from "../src/internal/config.ts"
 
+/** WP-53E：新局（formal）七兵歸零；舊測試預設名冊自帶開局兵，故在此手動清零。 */
+function zeroTroops<T extends { troops: Record<string, number> }>(state: T): T {
+  const troops: Record<string, number> = {}
+  for (const key of Object.keys(state.troops)) troops[key] = 0
+  return { ...state, troops }
+}
+
 describe("WP-32C 徵兵營精修", () => {
   it("步長改 1，唔再按 100 倍數對齊", () => {
     expect(RECRUIT_STEP).toBe(1)
@@ -18,13 +25,15 @@ describe("WP-32C 徵兵營精修", () => {
     expect(panelSource).not.toMatch(/Math\.floor\([^)]*\/ step\) \* step/)
   })
 
-  it("七兵種各自獨立上限：基礎基礎值 400＋Lv×200、精銳 150＋Lv×80、神獸 20", () => {
-    // 刀兵開局 1,200 → Lv.1 上限 1,400（留 200 空間），之後每級 +200
-    expect(troopCapFor(GENERAL_CONFIG, "blade", 1)).toBe(1400)
-    expect(troopCapFor(GENERAL_CONFIG, "blade", 2)).toBe(1600)
+  it("七兵種各自獨立上限：WP-53E 收緊 Lv.1 120／100／120／80，之後每級 +200", () => {
+    // WP-53E：刀兵 Lv.1 收緊到 120，之後每級 +200
+    expect(troopCapFor(GENERAL_CONFIG, "blade", 1)).toBe(120)
+    expect(troopCapFor(GENERAL_CONFIG, "blade", 2)).toBe(320)
     expect(troopCapFor(GENERAL_CONFIG, "blade", 25) - troopCapFor(GENERAL_CONFIG, "blade", 1)).toBe(24 * 200)
-    // 學者開局 40（低於規格 150）→ 食規格值，Lv.1 = 150 + 80 = 230
-    expect(troopCapFor(GENERAL_CONFIG, "scholar", 1)).toBe(230)
+    expect(troopCapFor(GENERAL_CONFIG, "halberd", 1)).toBe(100)
+    expect(troopCapFor(GENERAL_CONFIG, "shield", 1)).toBe(80)
+    // 學者 Lv.1 收緊到 60
+    expect(troopCapFor(GENERAL_CONFIG, "scholar", 1)).toBe(60)
     expect(troopCapFor(GENERAL_CONFIG, "cavalry", 25) - troopCapFor(GENERAL_CONFIG, "cavalry", 1)).toBe(24 * 80)
     // 神獸固定 20，唔隨等級成長
     expect(troopCapFor(GENERAL_CONFIG, "beast", 1)).toBe(20)
@@ -34,7 +43,7 @@ describe("WP-32C 徵兵營精修", () => {
   })
 
   it("上限取「兵種額度 ∩ 預付後人口 ∩ 預付後資金」最小者", () => {
-    const roster = createRoster(GENERAL_CONFIG)
+    const roster = zeroTroops(createRoster(GENERAL_CONFIG))
     const internal = createState(INTERNAL_CONFIG)
     const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, 3, "blade")
     expect(limits.max).toBeGreaterThan(0)
@@ -44,11 +53,11 @@ describe("WP-32C 徵兵營精修", () => {
   })
 
   it("多兵種即時預扣：其他兵種揀得越多，本兵種可徵上限即刻收窄", () => {
-    const roster = createRoster(GENERAL_CONFIG)
+    const roster = zeroTroops(createRoster(GENERAL_CONFIG))
     const base = createState(INTERNAL_CONFIG)
     const internal = { ...base, resources: { ...base.resources, coin: 1000, food: 1e6, iron: 1e6 } }
     const free = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, 3, "blade")
-    const held = { coin: 900, food: 0, iron: 0, pop: 0 }
+    const held = { coin: 900, food: 0, iron: 0, wood: 0, stone: 0, jade: 0, pop: 0 }
     const narrowed = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, 3, "blade", held)
     expect(narrowed.max).toBeLessThan(free.max)
     expect(narrowed.resourceRoom).toBeLessThan(free.resourceRoom)
