@@ -11,6 +11,7 @@ import {
   getNextSeasonCountdown,
   getSeasonAt,
   getSeasonModifiers,
+  SEASON_MODIFIERS_ACTIVE,
   nextSeasonOf,
 } from "../src/config/seasons.ts"
 import { currentSeason, priceForMen, resetOverrides, seasonOverride, setSeasonOverride } from "../src/dev/devOverrides.ts"
@@ -122,21 +123,38 @@ describe("WP-50 城池四季循環與巡檢回歸", () => {
       autumn: getSeasonModifiers("autumn"),
       winter: getSeasonModifiers("winter"),
     }
-    expect(mods.spring.foodProdMult).toBeCloseTo(1.3, 6)
-    expect(mods.spring.popGrowthMult).toBeCloseTo(1.2, 6)
-    expect(mods.summer.recruitTimeMult).toBeCloseTo(0.85, 6)
-    expect(mods.summer.expeditionSpiritCostMult).toBeCloseTo(0.85, 6)
-    expect(mods.autumn.marketRateMult).toBeCloseTo(1.2, 6)
-    expect(mods.autumn.coinTaxMult).toBeCloseTo(1.15, 6)
-    expect(mods.winter.siegeDefenseBonus).toBeCloseTo(0.2, 6)
-    expect(mods.winter.recruitFoodCostMult).toBeCloseTo(1.15, 6)
+    if (SEASON_MODIFIERS_ACTIVE) {
+      expect(mods.spring.foodProdMult).toBeCloseTo(1.3, 6)
+      expect(mods.spring.popGrowthMult).toBeCloseTo(1.2, 6)
+      expect(mods.summer.recruitTimeMult).toBeCloseTo(0.85, 6)
+      expect(mods.summer.expeditionSpiritCostMult).toBeCloseTo(0.85, 6)
+      expect(mods.autumn.marketRateMult).toBeCloseTo(1.2, 6)
+      expect(mods.autumn.coinTaxMult).toBeCloseTo(1.15, 6)
+      expect(mods.winter.siegeDefenseBonus).toBeCloseTo(0.2, 6)
+      expect(mods.winter.recruitFoodCostMult).toBeCloseTo(1.15, 6)
+    } else {
+      // WP-53B：加成暫停，全部回中性；原倍率表仍完整保留。
+      for (const seasonMods of Object.values(mods)) {
+        expect(seasonMods).toEqual({
+          foodProdMult: 1,
+          popGrowthMult: 1,
+          recruitTimeMult: 1,
+          recruitFoodCostMult: 1,
+          expeditionSpiritCostMult: 1,
+          marketRateMult: 1,
+          coinTaxMult: 1,
+          siegeDefenseBonus: 0,
+        })
+      }
+    }
 
     // 確保回傳拷貝，外部誤改不污染定義
     mods.spring.foodProdMult = 99
-    expect(getSeasonModifiers("spring").foodProdMult).toBeCloseTo(1.3, 6)
+    expect(getSeasonModifiers("spring").foodProdMult).toBe(SEASON_MODIFIERS_ACTIVE ? 1.3 : 1)
   })
 
-  it("春季：農田產糧 +30% 與民居人口增速 +20%，並向下相容舊超上限存檔", () => {
+  // WP-53B：四季加成暫停（等起神壇）；恢復時把 SEASON_MODIFIERS_ACTIVE 扳 true 並移除 skip。
+  it.skip("春季：農田產糧 +30% 與民居人口增速 +20%，並向下相容舊超上限存檔", () => {
     expect(seasonYieldOf("food", "spring")).toBeCloseTo(1.3, 6)
     expect(seasonYieldOf("pop", "spring")).toBeCloseTo(1.2, 6)
     expect(seasonYieldOf("coin", "autumn")).toBeCloseTo(1.15, 6)
@@ -160,7 +178,8 @@ describe("WP-50 城池四季循環與巡檢回歸", () => {
     expect(kept.resources.wood).toBe(woodCap + 999)
   })
 
-  it("夏季：徵兵工期 -15% 與出征武將精神力消耗 -15%", () => {
+  // WP-53B：四季加成暫停（等起神壇）；恢復時把 SEASON_MODIFIERS_ACTIVE 扳 true 並移除 skip。
+  it.skip("夏季：徵兵工期 -15% 與出征武將精神力消耗 -15%", () => {
     const baseSec = recruitSeconds("blade", 200, 1, 1, "spring")
     const summerSec = recruitSeconds("blade", 200, 1, 1, "summer")
     expect(summerSec).toBe(Math.max(1, Math.round(baseSec * 0.85)))
@@ -188,7 +207,8 @@ describe("WP-50 城池四季循環與巡檢回歸", () => {
     expect(builtSummer.ok).toBe(true)
   })
 
-  it("秋季：市集兌換匯率優惠 +20%（100→60、1000→600）與收稅刀幣 +15%", () => {
+  // WP-53B：四季加成暫停（等起神壇）；恢復時把 SEASON_MODIFIERS_ACTIVE 扳 true 並移除 skip。
+  it.skip("秋季：市集兌換匯率優惠 +20%（100→60、1000→600）與收稅刀幣 +15%", () => {
     const quotes = rotateQuotes(0, 0).map((q) => ({ ...q, factor: 1 }))
     const normalRate = effectiveRate("wood", quotes, 1, "spring")
     const autumnRate = effectiveRate("wood", quotes, 1, "autumn")
@@ -207,7 +227,8 @@ describe("WP-50 城池四季循環與巡檢回歸", () => {
     expect(collected.coin).toBe(collected.batches * autumnTax)
   })
 
-  it("冬季：徵兵耗糧 +15%（不扣至負數）、北門城牆耐久與守城全軍減傷 +20%", () => {
+  // WP-53B：四季加成暫停（等起神壇）；恢復時把 SEASON_MODIFIERS_ACTIVE 扳 true 並移除 skip。
+  it.skip("冬季：徵兵耗糧 +15%（不扣至負數）、北門城牆耐久與守城全軍減傷 +20%", () => {
     const springPrice = priceForMen("blade", 100, "spring")
     const winterPrice = priceForMen("blade", 100, "winter")
     expect(winterPrice.food).toBe(Math.max(1, Math.round(springPrice.food * 1.15)))

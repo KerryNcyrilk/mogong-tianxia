@@ -142,7 +142,15 @@ export function getNextSeasonCountdown(
 }
 
 /** 取得指定季節之統一倍率表（永遠回傳完整物件拷貝）。 */
+/**
+ * WP-53B：四季數值加成暫時停用，等「起神壇」建成後才恢復。
+ * false 時 getSeasonModifiers 一律回中性值；季節名稱、倒數、天色照舊運作，
+ * 原倍率表完整保留，日後把此開關扳 true 即原樣復活（接口零刪除）。
+ */
+export const SEASON_MODIFIERS_ACTIVE = false
+
 export function getSeasonModifiers(season: Season): SeasonModifiers {
+  if (!SEASON_MODIFIERS_ACTIVE) return { ...NEUTRAL_MODIFIERS }
   return { ...SEASON_MODIFIERS[season] }
 }
 

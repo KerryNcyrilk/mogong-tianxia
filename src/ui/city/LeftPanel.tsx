@@ -246,6 +246,25 @@ export function LeftPanel({
         <span style={{ flex: 1, height: 1, background: STYLE.border }} />
         <span style={{ color: STYLE.text }}>{MOCK_LORD.peerage}</span>
       </div>
+      {/* WP-53B：民心由左下武將狀態欄移到爵位正下方，書面語說明影響範圍。 */}
+      {morale !== undefined ? (
+        <div
+          data-ui-id="monarch_morale_view"
+          title="民心影響人口增長速度、資源產出效率與出征／守城初始士氣。"
+          style={{
+            ...place({ ...peerage, y: peerage.y + 20, h: 16 }, panel),
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            fontFamily: STYLE.fontTitle,
+            fontSize: 12,
+          }}
+        >
+          <span style={{ color: STYLE.textMuted }}>民心</span>
+          <span style={{ flex: 1, height: 1, background: STYLE.border }} />
+          <span style={{ color: STYLE.text }}>{morale}</span>
+        </div>
+      ) : null}
       {/* WP-39A：暫時隱藏聯盟入口（資料欄位保留，僅 UI 不渲染）。 */}
       {SHOW_ALLIANCE ? (
         <div style={{ ...place(alliance, panel), display: "flex", alignItems: "center", gap: 6, fontFamily: STYLE.fontTitle, fontSize: 10 }}>
@@ -644,7 +663,6 @@ export function LeftPanel({
                 <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle, flex: "0 0 40px" }}>狀態</span>
                 <span style={{ flex: 1, fontFamily: STYLE.fontTitle, fontSize: 10, color: STYLE.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {status}
-                  {morale !== undefined ? ` · 民心${morale}` : ""}
                 </span>
               </div>
             </div>

@@ -60,6 +60,7 @@ import {
 import { aggregateTech } from "../../config/techTree.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
+import { weatherEffectsActive } from "../../config/godAltar.ts"
 import { STYLE } from "./tokens.ts"
 import { ACADEMY_NAME, isAcademyZone } from "./zoneName.ts"
 import { HUD } from "./hudAssets.ts"
@@ -2267,7 +2268,12 @@ export function CityScreen() {
               onLockedNotice={(text) => notify(text)}
               tutorialTargets={tutorialTargets}
             />
-            <CityAtmosphereCanvas frame={v3frame} bounds={{ w: mapW, h: mapH }} season={activeSeason} />
+            <CityAtmosphereCanvas
+              frame={v3frame}
+              bounds={{ w: mapW, h: mapH }}
+              season={activeSeason}
+              weather={weatherEffectsActive(internal)}
+            />
             {tutorialActive && tutorialDef && !inBattle && !anyModalOpen ? (
               <MoDiTutorialBar
                 step={tutorialStep}
@@ -2347,6 +2353,8 @@ export function CityScreen() {
                 const alertTier = getNorthGateAlertTier(defense.garrisonGeneralId, defense.garrisonTroops)
                 const pending = defense.pendingAlert
                 const gateOpen = facilityUnlockInfo("gate_n", progression).unlocked
+                // WP-53B：北門駐防入口要等北門塔升到 Lv.2 才出現（告急／巡城事件照樣彈）。
+                const gateLv = facilityLevel(internal.levels, "gate_n")
                 const alert = pending !== null
                 const entryLabel = pending?.kind === "siege"
                   ? "北門告急"
@@ -2358,6 +2366,7 @@ export function CityScreen() {
                   : !gateOpen
                     ? "未啟"
                     : alertTier.label
+                if (!pending && (!gateOpen || gateLv < 2)) return null
                 return (
                   <button
                     type="button"

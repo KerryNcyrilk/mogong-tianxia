@@ -26,12 +26,15 @@ export function CityAtmosphereCanvas({
   frame,
   bounds,
   season,
+  weather = false,
 }: {
   /** 城池核心框（粒子、煙囪、漣漪的座標基準）。 */
   frame: { x: number; y: number; w: number; h: number }
   /** 畫布覆蓋範圍（整個地圖區）；預設等於核心框。 */
   bounds?: { w: number; h: number }
   season?: Season
+  /** WP-53B：四季天氣粒子與冬霧只在「起神壇」建成後才播；預設關閉。 */
+  weather?: boolean
 }) {
   const bw = bounds?.w ?? frame.w
   const bh = bounds?.h ?? frame.h
@@ -79,8 +82,8 @@ export function CityAtmosphereCanvas({
         ctx.fillStyle = `rgba(26, 18, 12, ${cloud.alpha})`
         ctx.fill()
       }
-      // 冬季冷調薄霧
-      if (activeSeason === "winter") {
+      // 冬季冷調薄霧（起神壇未建時唔播）
+      if (weather && activeSeason === "winter") {
         for (let index = 0; index < 3; index += 1) {
           const mist = winterMistAt(index, nowMs, bw, bh)
           ctx.beginPath()
@@ -107,7 +110,7 @@ export function CityAtmosphereCanvas({
         ctx.stroke()
       }
       // 四季氛圍粒子（春桃花瓣／夏日微塵／秋金楓葉／冬細雪）
-      const count = CITY_SEASON_PARTICLE_COUNT[activeSeason]
+      const count = weather ? CITY_SEASON_PARTICLE_COUNT[activeSeason] : 0
       for (let index = 0; index < count; index += 1) {
         const particle = seasonParticleAt(activeSeason, index, nowMs, width, height)
         ctx.save()
@@ -127,7 +130,7 @@ export function CityAtmosphereCanvas({
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
-  }, [enabled, frame.x, frame.y, frame.w, frame.h, bw, bh, activeSeason])
+  }, [enabled, frame.x, frame.y, frame.w, frame.h, bw, bh, activeSeason, weather])
 
   if (!enabled) return null
   return (
