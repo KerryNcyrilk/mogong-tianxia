@@ -448,8 +448,9 @@ describe("WP-49B 即時馳援守城戰（城牆、波次、開閘抽兵、3 技�
   it("6) 城牆公式（1000 + Lv*350）疊加冬防／奇遇增益與 4 波節奏、3 機關技能冷卻", () => {
     expect(realtimeWallMaxHp(1, "spring", 0)).toBe(1350)
     expect(realtimeWallMaxHp(4, "spring", 0)).toBe(2400)
-    expect(realtimeWallMaxHp(4, "winter", 0)).toBe(Math.round(2400 * 1.2))
-    expect(realtimeWallMaxHp(4, "winter", 0.12)).toBe(Math.round(2400 * 1.32))
+    // WP-53B：四季加成暫停（等起神壇），冬防加乘暫時唔生效；奇遇增益照舊。
+    expect(realtimeWallMaxHp(4, "winter", 0)).toBe(2400)
+    expect(realtimeWallMaxHp(4, "winter", 0.12)).toBe(Math.round(2400 * 1.12))
 
     expect(SIEGE_MECHANISMS.map((m) => [m.id, m.name, m.cooldownSec])).toEqual([
       ["oil", "猛火油罐", 18],
