@@ -1,4 +1,9 @@
 import { Component, type ReactNode } from "react"
+import {
+  isPreloadChunkError,
+  markPreloadReloaded,
+  shouldAutoReloadForPreload,
+} from "../lib/preloadGuard.ts"
 
 /**
  * 全屏級錯誤護欄：子樹任何 render／unmount 期的拋錯都只會跌落呢個深色面板，
@@ -22,10 +27,17 @@ export class PaneBoundary extends Component<
     } catch {
       // 私隱模式寫唔入就放棄，不影響畫面。
     }
+    // WP-52：動態模組 chunk 404（新版部署）→ 提示並單次自動重整，30 秒內唔重複。
+    if (isPreloadChunkError(error) && shouldAutoReloadForPreload(window.localStorage, Date.now())) {
+      markPreloadReloaded(window.localStorage, Date.now())
+      window.setTimeout(() => window.location.reload(), 800)
+    }
   }
 
   render() {
     if (this.state.failed) {
+      const preload = isPreloadChunkError(this.state.detail)
+      const hint = preload ? "遊戲已更新至最新版本，正在重新載入…" : this.props.hint
       return (
         <div
           data-ui-id="pane_boundary"
@@ -47,7 +59,7 @@ export class PaneBoundary extends Component<
           }}
         >
           <p style={{ margin: 0, color: "#C9A227", fontSize: 20, letterSpacing: "0.12em" }}>{this.props.title}</p>
-          <p style={{ margin: 0, color: "#9C8F78", fontSize: 13, lineHeight: 1.8 }}>{this.props.hint}</p>
+          <p style={{ margin: 0, color: "#9C8F78", fontSize: 13, lineHeight: 1.8 }}>{hint}</p>
           {'detail' in this.state && this.state.detail ? (
             <p style={{ margin: 0, color: "#6B625A", fontSize: 11, wordBreak: "break-all", maxWidth: 640 }}>{this.state.detail}</p>
           ) : null}
