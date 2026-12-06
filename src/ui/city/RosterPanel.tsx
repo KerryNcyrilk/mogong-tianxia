@@ -59,7 +59,9 @@ export function RosterPanel({
   const pickedInfo = progression ? generalSlotUnlockInfo(pickedSlot + 1, progression) : null
   const pickedLocked = pickedSlot >= limit || (pickedInfo !== null && !pickedInfo.unlocked)
   const pickedReason = pickedInfo?.reason || `需聲望 200／800／2000（現有出戰位 ${limit} 格）`
-  const lineup = Array.from({ length: LINEUP_SLOTS }, (_, index) => roster.generals[index] ?? null)
+  const garrisonId = roster.northGateDefense?.garrisonGeneralId ?? null
+  const expeditionGenerals = roster.generals.filter((row) => row.id !== garrisonId)
+  const lineup = Array.from({ length: LINEUP_SLOTS }, (_, index) => expeditionGenerals[index] ?? null)
   const rows = roster.generals
     .map((row, index) => ({ row, index }))
     .filter(({ row }) => {
@@ -228,11 +230,13 @@ export function RosterPanel({
 
       <div data-ui-id="roster_list" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         {rows.length === 0 ? <p style={{ margin: 0, color: STYLE.textMuted }}>此品階暫無武將。</p> : null}
-        {rows.map(({ row, index }) => {
+        {rows.map(({ row }) => {
           const tier = (general75Of(row.id)?.tier ?? row.tier75 ?? "white") as Tier75
           const label = TIER75_META[tier].label
-          const onField = index < limit
-          const atPicked = index === pickedSlot
+          const isGarrisoned = row.id === garrisonId
+          const fieldIndex = expeditionGenerals.findIndex((g) => g.id === row.id)
+          const onField = !isGarrisoned && fieldIndex >= 0 && fieldIndex < limit
+          const atPicked = !isGarrisoned && fieldIndex === pickedSlot
           const protectedOne = isProtectedGeneral(row.id) || roster.generals.length <= 1
           return (
             <div
@@ -252,19 +256,19 @@ export function RosterPanel({
               <span style={{ fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.textMuted, minWidth: 56 }}>Lv.{row.level}</span>
               <span style={{ fontSize: 11, color: TIER_COLOR[tier], minWidth: 66 }}>{label}</span>
               <span style={{ fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.textMuted, minWidth: 64 }}>帶兵 {troopsTotalOf(roster, row.id)}</span>
-              <span style={{ fontSize: 11, color: onField ? STYLE.complete : STYLE.textMuted, minWidth: 52 }}>
-                {onField ? `在陣 ${index + 1}` : roster.training?.[row.id] ? "修煉中" : "後備"}
+              <span style={{ fontSize: 11, color: isGarrisoned ? STYLE.gold : onField ? STYLE.complete : STYLE.textMuted, minWidth: 56 }}>
+                {isGarrisoned ? "北門駐防" : onField ? `在陣 ${fieldIndex + 1}` : roster.training?.[row.id] ? "修煉中" : "後備"}
               </span>
               <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
                 <button
                   type="button"
                   data-ui-id={`roster_assign_${row.id}`}
-                  disabled={atPicked || pickedLocked}
-                  title={pickedLocked ? `🔒 ${pickedReason}` : undefined}
+                  disabled={atPicked || pickedLocked || isGarrisoned}
+                  title={isGarrisoned ? "北門駐防中不可兼任出戰位" : pickedLocked ? `🔒 ${pickedReason}` : undefined}
                   onClick={() => onAssign(row.id, pickedSlot)}
-                  style={{ ...panelBtn, padding: "5px 9px", fontSize: 11, color: atPicked || pickedLocked ? STYLE.textMuted : STYLE.text }}
+                  style={{ ...panelBtn, padding: "5px 9px", fontSize: 11, color: atPicked || pickedLocked || isGarrisoned ? STYLE.textMuted : STYLE.text }}
                 >
-                  {atPicked ? "已在此位" : pickedLocked ? `🔒 位 ${pickedSlot + 1} 未解鎖` : "上陣／替換"}
+                  {isGarrisoned ? "北門駐防" : atPicked ? "已在此位" : pickedLocked ? `🔒 位 ${pickedSlot + 1} 未解鎖` : "上陣／替換"}
                 </button>
                 <button
                   type="button"

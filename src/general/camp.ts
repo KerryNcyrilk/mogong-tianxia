@@ -78,6 +78,17 @@ export function dismiss(state: RosterState, id: string, config: GeneralConfig): 
   if (next.spirit) delete next.spirit[id]
   if (next.training) delete next.training[id]
   if (next.trainPlan) delete next.trainPlan[id]
+  if (next.northGateDefense?.garrisonGeneralId === id) {
+    for (const [unit, qty] of Object.entries(next.northGateDefense.garrisonTroops ?? {})) {
+      const safe = Math.max(0, Math.floor(qty))
+      if (safe > 0) next.troops[unit] = (next.troops[unit] ?? 0) + safe
+    }
+    next.northGateDefense = {
+      ...next.northGateDefense,
+      garrisonGeneralId: null,
+      garrisonTroops: {},
+    }
+  }
   void config
   return { state: next, ok: true }
 }
@@ -113,6 +124,7 @@ export function trainCost(hours: number): { food: number; coin: number } {
 export function trainStart(state: RosterState, id: string, hours = 4, now = Date.now()): { state: RosterState; ok: boolean; reason?: string } {
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
+  if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
   if (state.activeId === id) return { state, ok: false, reason: "is-active" }
   if (state.formation.some((slot) => slot?.generalId === id)) return { state, ok: false, reason: "in-formation" }
   if (state.training?.[id]) return { state, ok: false, reason: "already-training" }
@@ -177,6 +189,7 @@ export function assignTroops(
 ): { state: RosterState; ok: boolean; reason?: string; cap?: number } {
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
+  if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned", cap: 0 }
   // WP-20c：統帥 ×16 換算係唯一上限，唔再同舊 lead 上限取細。
   const cap = commandCapByUnit(stats2009(record, config).cmd)[unit] ?? 0
   const wanted = Math.max(0, Math.floor(count))
@@ -236,12 +249,15 @@ export function autoFormation(
   for (const cell of state.formation ?? []) {
     if (cell?.unit) next.troops[cell.unit] = (next.troops[cell.unit] ?? 0) + (cell.count ?? 0)
   }
-  const order = [...state.generals].sort((a, b) => {
-    const aActive = a.id === state.activeId ? 1 : 0
-    const bActive = b.id === state.activeId ? 1 : 0
-    if (aActive !== bActive) return bActive - aActive
-    return b.level - a.level
-  })
+  const garrisonId = state.northGateDefense?.garrisonGeneralId ?? null
+  const order = [...state.generals]
+    .filter((item) => item.id !== garrisonId)
+    .sort((a, b) => {
+      const aActive = a.id === state.activeId ? 1 : 0
+      const bActive = b.id === state.activeId ? 1 : 0
+      if (aActive !== bActive) return bActive - aActive
+      return b.level - a.level
+    })
   const UNIT_ORDER = config.troops.map((row) => row.id)
   let placed = 0
   for (let index = 0; index < formation.length; index += 1) {
@@ -334,6 +350,7 @@ export function fillGeneral(
 ): { state: RosterState; ok: boolean; reason?: string; added?: number } {
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
+  if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
   const caps = commandCapByUnit(stats2009(record, config).cmd)
   const next = clone(state)
   let added = 0

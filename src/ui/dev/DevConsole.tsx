@@ -535,6 +535,61 @@ function DevConsole({ onClose }: { onClose: () => void }) {
               </div>
             )
           })()}
+
+          {(() => {
+            const ngStatus = bridge?.northGateStatus?.()
+            const remainMin = ngStatus ? Math.ceil(ngStatus.cooldownRemainMs / 60000) : 0
+            return (
+              <div data-ui-id="dev_northgate_controls" style={{ marginTop: 12 }}>
+                <p style={{ margin: "0 0 4px", color: STYLE.textMuted }}>
+                  北門駐防警戒測試：
+                  {ngStatus
+                    ? `${ngStatus.tierLabel}（駐兵 ${ngStatus.garrisonTotal} · 勳章 ${ngStatus.medals}）· ${remainMin > 0 ? `冷卻餘 ${remainMin} 分` : "冷卻就緒"}`
+                    : "主城未掛載"}
+                </p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  <button
+                    type="button"
+                    data-ui-id="dev_northgate_trigger_siege"
+                    style={chip(true)}
+                    disabled={!bridge?.triggerNorthGateSiege}
+                    onClick={() => {
+                      const res = bridge?.triggerNorthGateSiege?.()
+                      if (!res) return
+                      setNote(res.ok ? "已強制觸發北門告急（即時守城戰）" : res.reason ?? "無法觸發北門告急")
+                    }}
+                  >
+                    強制觸發北門告急
+                  </button>
+                  <button
+                    type="button"
+                    data-ui-id="dev_northgate_trigger_patrol"
+                    style={chip(true)}
+                    disabled={!bridge?.triggerNorthGatePatrol}
+                    onClick={() => {
+                      const res = bridge?.triggerNorthGatePatrol?.()
+                      if (!res) return
+                      setNote(res.ok ? `已強制觸發巡城攔截：${res.title ?? ""}` : res.reason ?? "無法觸發巡城攔截")
+                    }}
+                  >
+                    強制觸發巡城攔截
+                  </button>
+                  <button
+                    type="button"
+                    data-ui-id="dev_northgate_reset_cd"
+                    style={chip(false)}
+                    disabled={!bridge?.resetNorthGateCooldown}
+                    onClick={() => {
+                      bridge?.resetNorthGateCooldown?.()
+                      setNote("北門警戒冷卻已重置（120 分鐘已就緒）")
+                    }}
+                  >
+                    重置北門冷卻
+                  </button>
+                </div>
+              </div>
+            )
+          })()}
         </div>
       ) : tab === "balance" ? (
         <div style={{ padding: 12 }}>

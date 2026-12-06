@@ -94,7 +94,8 @@ export function TavernPanel({
   // WP-39D：room 只用來顯示聲望上限，不再攔截招募。
   const room = hireRoom(roster, rank, prestige)
   const freeRemain = freeRemainMs(roster, now)
-  const locked = lockedProp || tavernLevel < TAVERN_LEVEL_REQUIRED
+  // 既有 Bug 修復：酒館已由四階段 progression 解鎖後即可尋訪／刷新，不再被舊版 Lv.15 門檻誤鎖。
+  const locked = lockedProp
   const owned = roster.generals
   const picked = owned.find((item) => item.id === selected) ?? owned[0] ?? null
 

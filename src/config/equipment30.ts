@@ -118,8 +118,24 @@ export const GEARS: readonly GearDef[] = [
 
 export const GEAR_BY_ID: Readonly<Record<string, GearDef>> = Object.fromEntries(GEARS.map((gear) => [gear.eid, gear]))
 
+/** WP-49A 工坊【墨守鍛造】專屬城防軍功裝備（不計入 30 件常規掉落池，與 `gearOf` 無縫互通）。 */
+export const MOSHOU_GEARS: readonly GearDef[] = [
+  g("M01", "墨守玄鐵甲", "armor", "gold", { def: 28, cmd: 4 }, [], 0, armorSprites.mojia,
+    { key: "reduce", label: "城防減傷", value: 8 }),
+  g("M02", "非攻重盾", "armor", "darkgold", { def: 38, cmd: 6 }, [], 0, armorSprites.black,
+    { key: "reduce", label: "守城減傷", value: 14 }),
+  g("M03", "城頭連弩圖譜", "book", "gold", { int: 22, atk: 10, cmd: 5 }, [], 0, bookSprites.moshou,
+    { key: "skill", label: "守弩破甲", value: 10 }),
+  g("M04", "墨門守城戰車", "mount", "darkgold", { spd: 14, def: 18, cmd: 8 }, [], 0, mountSprites.chariot,
+    { key: "reduce", label: "固守衝陣", value: 10 }),
+]
+
+export const MOSHOU_GEAR_BY_ID: Readonly<Record<string, GearDef>> = Object.fromEntries(
+  MOSHOU_GEARS.map((gear) => [gear.eid, gear]),
+)
+
 export function gearOf(eid: string | null | undefined): GearDef | null {
-  return eid ? GEAR_BY_ID[eid] ?? null : null
+  return eid ? GEAR_BY_ID[eid] ?? MOSHOU_GEAR_BY_ID[eid] ?? null : null
 }
 
 /** 分解回收（白 0 碎片起）。 */

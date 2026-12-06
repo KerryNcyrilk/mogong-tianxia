@@ -1,0 +1,558 @@
+/**
+ * WP-49A 北門駐防、動態四檔警戒機率與兵力守恆模組。
+ *
+ * 純邏輯層：不碰 React／Pixi／DOM，所有狀態更新皆不可變並通過全鏈路兵力守恆與防 NaN／非負保護。
+ */
+
+import type { GeneralConfig, RosterState } from "../general/types.ts"
+import type { InternalState } from "../internal/types.ts"
+import { lineupCapOf } from "./generalSlots.ts"
+import { facilityUnlockInfo, type ProgressionInput } from "./progression.ts"
+import { stats2009 } from "./generals2009.ts"
+import { getSeasonModifiers, isSeason, type Season } from "./seasons.ts"
+import { wallReduction } from "./economy.ts"
+import { SIEGE_WALL_REDUCE_CAP } from "./northGateSiege.ts"
+
+/** 北門動態警戒冷卻時間：120 分鐘（毫秒）。 */
+export const NORTH_GATE_ALERT_COOLDOWN_MS = 120 * 60 * 1000
+
+/** 七大正規兵種（與徵兵營／點兵校場同一順序）。 */
+export const NORTH_GATE_TROOP_UNITS = [
+  "blade",
+  "halberd",
+  "bow",
+  "shield",
+  "cavalry",
+  "scholar",
+  "beast",
+] as const
+
+export type NorthGateTroopUnit = (typeof NORTH_GATE_TROOP_UNITS)[number]
+
+/** 兵種正式書面語繁體中文名稱。 */
+export const NORTH_GATE_UNIT_LABELS: Readonly<Record<string, string>> = {
+  blade: "刀兵",
+  halberd: "戟兵",
+  bow: "弓兵",
+  shield: "盾兵",
+  cavalry: "騎兵",
+  scholar: "學者",
+  beast: "神獸",
+}
+
+export type NorthGateAlertTierId = "empty" | "weak" | "steady" | "fortified"
+export type NorthGateRollOutcome = "siege" | "patrol" | "peace"
+
+export interface NorthGateAlertTierInfo {
+  id: NorthGateAlertTierId
+  label: string
+  condition: string
+  garrisonTotal: number
+  hasGeneral: boolean
+  siegePct: number
+  patrolPct: number
+  peacePct: number
+}
+
+export type NorthGatePendingAlert =
+  | { kind: "patrol"; eventId: string; triggeredAt: number }
+  | { kind: "siege"; wave: number; triggeredAt: number }
+
+export interface NorthGateDefenseState {
+  garrisonGeneralId: string | null
+  garrisonTroops: Record<string, number>
+  defenseMedals: number
+  lastAlertAt: number
+  pendingAlert: NorthGatePendingAlert | null
+}
+
+/** 四檔警戒機率定義（單一真相）。 */
+export const NORTH_GATE_ALERT_TIERS: Readonly<
+  Record<NorthGateAlertTierId, Omit<NorthGateAlertTierInfo, "garrisonTotal" | "hasGeneral">>
+> = {
+  empty: {
+    id: "empty",
+    label: "空虛告警",
+    condition: "無將領或駐兵為零",
+    siegePct: 70,
+    patrolPct: 10,
+    peacePct: 20,
+  },
+  weak: {
+    id: "weak",
+    label: "防務薄弱",
+    condition: "有駐將且 1–49 兵",
+    siegePct: 45,
+    patrolPct: 40,
+    peacePct: 15,
+  },
+  steady: {
+    id: "steady",
+    label: "戒備森嚴",
+    condition: "有駐將且 50–149 兵",
+    siegePct: 25,
+    patrolPct: 60,
+    peacePct: 15,
+  },
+  fortified: {
+    id: "fortified",
+    label: "固若金湯",
+    condition: "有駐將且 ≥ 150 兵",
+    siegePct: 10,
+    patrolPct: 75,
+    peacePct: 15,
+  },
+} as const
+
+function safeNonNegInt(value: unknown, fallback = 0): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback
+  return Math.max(0, Math.floor(value))
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+/** 預設北門駐防存檔結構。 */
+export function emptyNorthGateDefense(lastAlertAt = 0): NorthGateDefenseState {
+  return {
+    garrisonGeneralId: null,
+    garrisonTroops: {},
+    defenseMedals: 0,
+    lastAlertAt: safeNonNegInt(lastAlertAt, 0),
+    pendingAlert: null,
+  }
+}
+
+/** 舊存檔／異常欄位安全正規化（零拋錯、非負防 NaN）。 */
+export function normalizeNorthGateDefense(
+  raw: unknown,
+  validGeneralIds?: ReadonlySet<string>,
+  fallbackMedal?: unknown,
+): NorthGateDefenseState {
+  const row = asRecord(raw)
+  const rawGen = typeof row?.garrisonGeneralId === "string" && row.garrisonGeneralId.trim().length > 0
+    ? row.garrisonGeneralId.trim()
+    : null
+  const garrisonGeneralId =
+    rawGen && (!validGeneralIds || validGeneralIds.has(rawGen)) ? rawGen : null
+
+  const rawTroops = asRecord(row?.garrisonTroops) ?? {}
+  const garrisonTroops: Record<string, number> = {}
+  for (const unit of NORTH_GATE_TROOP_UNITS) {
+    const count = safeNonNegInt(rawTroops[unit], 0)
+    if (count > 0) garrisonTroops[unit] = count
+  }
+
+  const medalCandidate = row?.defenseMedals !== undefined ? row.defenseMedals : fallbackMedal
+  const defenseMedals = safeNonNegInt(medalCandidate, 0)
+  const lastAlertAt = safeNonNegInt(row?.lastAlertAt, 0)
+
+  const rawPending = asRecord(row?.pendingAlert)
+  let pendingAlert: NorthGatePendingAlert | null = null
+  if (rawPending?.kind === "patrol" && typeof rawPending.eventId === "string" && rawPending.eventId.length > 0) {
+    pendingAlert = {
+      kind: "patrol",
+      eventId: rawPending.eventId,
+      triggeredAt: safeNonNegInt(rawPending.triggeredAt, 0),
+    }
+  } else if (rawPending?.kind === "siege") {
+    const wave = Math.max(1, safeNonNegInt(rawPending.wave, 1))
+    pendingAlert = {
+      kind: "siege",
+      wave,
+      triggeredAt: safeNonNegInt(rawPending.triggeredAt, 0),
+    }
+  }
+
+  return {
+    garrisonGeneralId,
+    garrisonTroops,
+    defenseMedals,
+    lastAlertAt,
+    pendingAlert,
+  }
+}
+
+/** 駐防兵力合計。 */
+export function garrisonTroopsTotal(garrisonTroops: Readonly<Record<string, number>> | null | undefined): number {
+  if (!garrisonTroops) return 0
+  let total = 0
+  for (const unit of NORTH_GATE_TROOP_UNITS) {
+    total += safeNonNegInt(garrisonTroops[unit], 0)
+  }
+  return total
+}
+
+/** 取得目前北門駐防狀態（保證回傳完整結構）。 */
+export function northGateDefenseOf(state: Pick<RosterState, "northGateDefense" | "defenseMedal">): NorthGateDefenseState {
+  return normalizeNorthGateDefense(state.northGateDefense, undefined, state.defenseMedal)
+}
+
+/** 依駐防將領與兵力計算 4 檔城防警戒狀態與機率。 */
+export function getNorthGateAlertTier(
+  garrisonGeneralId: string | null | undefined,
+  garrisonTroops: Readonly<Record<string, number>> | null | undefined,
+): NorthGateAlertTierInfo {
+  const total = garrisonTroopsTotal(garrisonTroops)
+  const hasGeneral = typeof garrisonGeneralId === "string" && garrisonGeneralId.length > 0
+  let tierKey: NorthGateAlertTierId
+  if (!hasGeneral || total <= 0) tierKey = "empty"
+  else if (total < 50) tierKey = "weak"
+  else if (total < 150) tierKey = "steady"
+  else tierKey = "fortified"
+
+  const spec = NORTH_GATE_ALERT_TIERS[tierKey]
+  return {
+    ...spec,
+    garrisonTotal: total,
+    hasGeneral,
+  }
+}
+
+/** 計算目前實際佔用左下出征格之武將清單（嚴格排除駐防武將）。 */
+function expeditionSlotGeneralIds(
+  state: RosterState,
+  prestige = 0,
+  progression?: ProgressionInput,
+): string[] {
+  const limit = Math.max(1, Math.min(4, lineupCapOf(prestige, progression)))
+  const garrisonId = state.northGateDefense?.garrisonGeneralId ?? null
+  return state.generals
+    .filter((row) => row.id !== garrisonId)
+    .slice(0, limit)
+    .map((row) => row.id)
+}
+
+/** 判斷該武將是否已佔用左下 4 出征格或點兵校場編隊。 */
+export function isGeneralInExpeditionSlots(
+  state: RosterState,
+  generalId: string,
+  prestige = 0,
+  progression?: ProgressionInput,
+): boolean {
+  const slots = expeditionSlotGeneralIds(state, prestige, progression)
+  if (slots.includes(generalId)) return true
+  return (state.formation ?? []).some((slot) => slot?.generalId === generalId && safeNonNegInt(slot.count, 0) > 0)
+}
+
+export interface GarrisonGeneralResult {
+  state: RosterState
+  ok: boolean
+  reason?: "unknown-general" | "in-expedition" | "in-training" | "not-garrisoned"
+}
+
+/** 指派閒置武將駐防北門（嚴禁與左下 4 出征格、編隊或修煉重疊）。 */
+export function assignGarrisonGeneral(
+  state: RosterState,
+  generalId: string,
+  prestige = 0,
+  progression?: ProgressionInput,
+): GarrisonGeneralResult {
+  if (!state.generals.some((row) => row.id === generalId)) {
+    return { state, ok: false, reason: "unknown-general" }
+  }
+  if (isGeneralInExpeditionSlots(state, generalId, prestige, progression)) {
+    return { state, ok: false, reason: "in-expedition" }
+  }
+  if (state.training?.[generalId]) {
+    return { state, ok: false, reason: "in-training" }
+  }
+  const current = northGateDefenseOf(state)
+  const nextDefense: NorthGateDefenseState = {
+    ...current,
+    garrisonGeneralId: generalId,
+  }
+  const nextActiveId =
+    state.activeId === generalId
+      ? (expeditionSlotGeneralIds(state, prestige, progression).find((id) => id !== generalId) ??
+          state.generals.find((g) => g.id !== generalId)?.id ??
+          null)
+      : state.activeId
+  return {
+    state: {
+      ...state,
+      activeId: nextActiveId,
+      northGateDefense: nextDefense,
+      defenseMedal: nextDefense.defenseMedals,
+    },
+    ok: true,
+  }
+}
+
+/** 撤回北門駐防武將（僅卸下駐防將領，駐防兵力可選擇一併退回或保留調整；UI 可搭配一鍵全撤）。 */
+export function withdrawGarrisonGeneral(
+  state: RosterState,
+  alsoRecallTroops = false,
+): GarrisonGeneralResult {
+  const current = northGateDefenseOf(state)
+  if (!current.garrisonGeneralId && (!alsoRecallTroops || garrisonTroopsTotal(current.garrisonTroops) === 0)) {
+    return { state, ok: false, reason: "not-garrisoned" }
+  }
+  let working = state
+  if (alsoRecallTroops) {
+    working = recallAllGarrisonTroops(state).state
+  }
+  const nextDef = northGateDefenseOf(working)
+  const updated: NorthGateDefenseState = {
+    ...nextDef,
+    garrisonGeneralId: null,
+  }
+  return {
+    state: {
+      ...working,
+      northGateDefense: updated,
+      defenseMedal: updated.defenseMedals,
+    },
+    ok: true,
+  }
+}
+
+export interface GarrisonTroopResult {
+  state: RosterState
+  ok: boolean
+  reason?: "unknown-unit" | "not-enough-troops" | "invalid-count"
+  delta: number
+}
+
+/**
+ * 設定北門某兵種駐軍數量：與徵兵營 `roster.troops` 雙向守恆（多退少補，絕無刷兵或負數）。
+ */
+export function setGarrisonTroopCount(
+  state: RosterState,
+  unit: string,
+  targetCount: number,
+): GarrisonTroopResult {
+  if (!(NORTH_GATE_TROOP_UNITS as readonly string[]).includes(unit)) {
+    return { state, ok: false, reason: "unknown-unit", delta: 0 }
+  }
+  if (typeof targetCount !== "number" || !Number.isFinite(targetCount)) {
+    return { state, ok: false, reason: "invalid-count", delta: 0 }
+  }
+  const wanted = Math.max(0, Math.floor(targetCount))
+  const defense = northGateDefenseOf(state)
+  const currentGarrison = safeNonNegInt(defense.garrisonTroops[unit], 0)
+  const barrackStock = safeNonNegInt(state.troops[unit], 0)
+  const totalAvailable = currentGarrison + barrackStock
+
+  if (wanted > totalAvailable) {
+    return { state, ok: false, reason: "not-enough-troops", delta: 0 }
+  }
+
+  const delta = wanted - currentGarrison
+  const nextBarrack = barrackStock - delta
+  const nextGarrisonTroops = { ...defense.garrisonTroops }
+  if (wanted > 0) nextGarrisonTroops[unit] = wanted
+  else delete nextGarrisonTroops[unit]
+
+  const nextDefense: NorthGateDefenseState = {
+    ...defense,
+    garrisonTroops: nextGarrisonTroops,
+  }
+
+  return {
+    state: {
+      ...state,
+      troops: { ...state.troops, [unit]: nextBarrack },
+      northGateDefense: nextDefense,
+      defenseMedal: nextDefense.defenseMedals,
+    },
+    ok: true,
+    delta,
+  }
+}
+
+/** 依增量調整北門單兵種駐軍（正數由徵兵營撥入、負數無損退回徵兵營）。 */
+export function adjustGarrisonTroop(
+  state: RosterState,
+  unit: string,
+  delta: number,
+): GarrisonTroopResult {
+  if (!Number.isFinite(delta)) return { state, ok: false, reason: "invalid-count", delta: 0 }
+  const defense = northGateDefenseOf(state)
+  const cur = safeNonNegInt(defense.garrisonTroops[unit], 0)
+  return setGarrisonTroopCount(state, unit, Math.max(0, cur + Math.trunc(delta)))
+}
+
+/** 一鍵無損撤回全部北門駐軍回徵兵營庫存（嚴格兵力守恆）。 */
+export function recallAllGarrisonTroops(state: RosterState): { state: RosterState; returned: number } {
+  const defense = northGateDefenseOf(state)
+  let returned = 0
+  const nextTroops = { ...state.troops }
+  for (const unit of NORTH_GATE_TROOP_UNITS) {
+    const qty = safeNonNegInt(defense.garrisonTroops[unit], 0)
+    if (qty > 0) {
+      nextTroops[unit] = safeNonNegInt(nextTroops[unit], 0) + qty
+      returned += qty
+    }
+  }
+  const nextDefense: NorthGateDefenseState = {
+    ...defense,
+    garrisonTroops: {},
+  }
+  return {
+    state: {
+      ...state,
+      troops: nextTroops,
+      northGateDefense: nextDefense,
+      defenseMedal: nextDefense.defenseMedals,
+    },
+    returned,
+  }
+}
+
+/** 扣除駐防與徵兵營總兵力（僅供結算扣減）。回傳實際保留數。 */
+export function grantDefenseMedals(state: RosterState, amount: number): RosterState {
+  const add = safeNonNegInt(amount, 0)
+  const defense = northGateDefenseOf(state)
+  const nextMedals = defense.defenseMedals + add
+  return {
+    ...state,
+    northGateDefense: { ...defense, defenseMedals: nextMedals },
+    defenseMedal: nextMedals,
+  }
+}
+
+export function spendDefenseMedals(state: RosterState, amount: number): { state: RosterState; ok: boolean } {
+  const cost = safeNonNegInt(amount, 0)
+  const defense = northGateDefenseOf(state)
+  if (defense.defenseMedals < cost) return { state, ok: false }
+  const nextMedals = defense.defenseMedals - cost
+  return {
+    state: {
+      ...state,
+      northGateDefense: { ...defense, defenseMedals: nextMedals },
+      defenseMedal: nextMedals,
+    },
+    ok: true,
+  }
+}
+
+/** 是否已滿足 120 分鐘冷卻（`lastAlertAt === 0` 視為已就緒）。 */
+export function isNorthGateCooldownReady(
+  defense: Pick<NorthGateDefenseState, "lastAlertAt"> | null | undefined,
+  nowMs = Date.now(),
+): boolean {
+  const last = safeNonNegInt(defense?.lastAlertAt, 0)
+  if (last === 0) return true
+  return nowMs - last >= NORTH_GATE_ALERT_COOLDOWN_MS
+}
+
+export function northGateCooldownRemainMs(
+  defense: Pick<NorthGateDefenseState, "lastAlertAt"> | null | undefined,
+  nowMs = Date.now(),
+): number {
+  const last = safeNonNegInt(defense?.lastAlertAt, 0)
+  if (last === 0) return 0
+  return Math.max(0, last + NORTH_GATE_ALERT_COOLDOWN_MS - nowMs)
+}
+
+export interface NorthGateTriggerGuardInput {
+  defense: NorthGateDefenseState | null | undefined
+  progression: ProgressionInput
+  nowMs: number
+  anyModalOpen: boolean
+  tutorialActive: boolean
+  inBattle: boolean
+  isFreshStart: boolean
+}
+
+/** 自動觸發守衛：未解鎖北門塔、新檔首屏、新手 5 步引導、任何彈窗或戰鬥中、冷卻未滿皆禁止觸發。 */
+export function canTriggerNorthGateAlert(input: NorthGateTriggerGuardInput): boolean {
+  if (input.isFreshStart || input.tutorialActive || input.inBattle || input.anyModalOpen) return false
+  if (!facilityUnlockInfo("gate_n", input.progression).unlocked) return false
+  if (input.defense?.pendingAlert) return false
+  return isNorthGateCooldownReady(input.defense, input.nowMs)
+}
+
+/** 依 4 檔機率擲骰決定「北門告急 / 巡城攔截 / 平安無事」。 */
+export function rollNorthGateAlert(
+  tier: Pick<NorthGateAlertTierInfo, "siegePct" | "patrolPct" | "peacePct">,
+  rng: () => number = Math.random,
+): NorthGateRollOutcome {
+  const raw = rng()
+  const r = Number.isFinite(raw) ? Math.max(0, Math.min(0.999999, raw)) * 100 : 0
+  if (r < tier.siegePct) return "siege"
+  if (r < tier.siegePct + tier.patrolPct) return "patrol"
+  return "peace"
+}
+
+/** 計算北門駐防綜合戰力（用於巡城事件結算與軍情展示）。 */
+export function calcGarrisonPower(
+  state: RosterState,
+  config: GeneralConfig,
+  wallLevel: number,
+  season?: Season | null,
+  eventDefenseBonus = 0,
+): number {
+  const defense = northGateDefenseOf(state)
+  const troopsTotal = garrisonTroopsTotal(defense.garrisonTroops)
+  const general = defense.garrisonGeneralId
+    ? state.generals.find((row) => row.id === defense.garrisonGeneralId) ?? null
+    : null
+  const six = general ? stats2009(general, config) : null
+  const generalPower = six ? Math.round(six.atk * 1.4 + six.def * 1.4 + six.cmd * 2.5) : 0
+  const troopPower = troopsTotal * 4
+  const lv = Math.max(1, Math.round(wallLevel))
+  const seasonBonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
+  const eventBonus = Number.isFinite(eventDefenseBonus) ? Math.max(0, eventDefenseBonus) : 0
+  const wallMult = 1 + Math.min(SIEGE_WALL_REDUCE_CAP, wallReduction(lv) + seasonBonus + eventBonus)
+  return Math.max(0, Math.round((generalPower + troopPower + lv * 35) * wallMult))
+}
+
+/** 北門即時守城城牆最大耐久：`1000 + 北門塔Lv × 350`，疊加 WP-50 冬季與 WP-48 奇遇加成。 */
+export function realtimeWallMaxHp(
+  gateLevel: number,
+  season?: Season | null,
+  eventDefenseBonus = 0,
+): number {
+  const lv = Math.max(1, Math.round(gateLevel))
+  const base = 1000 + lv * 350
+  const seasonBonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
+  const eventBonus = Number.isFinite(eventDefenseBonus) ? Math.max(0, eventDefenseBonus) : 0
+  return Math.round(base * (1 + seasonBonus + eventBonus))
+}
+
+/** 避戰結算（於戰前告急彈窗選擇避戰不迎擊）：不耗兵力，扣除有上限之輕量刀幣與糧草（非負防 NaN）。 */
+export function avoidNorthGateSiege(
+  roster: RosterState,
+  internal: InternalState,
+  nowMs = Date.now(),
+): { roster: RosterState; internal: InternalState; coinLost: number; foodLost: number; summaryText: string } {
+  const defense = northGateDefenseOf(roster)
+  const curCoin = typeof internal.resources.coin === "number" && Number.isFinite(internal.resources.coin)
+    ? Math.max(0, internal.resources.coin)
+    : 0
+  const curFood = typeof internal.resources.food === "number" && Number.isFinite(internal.resources.food)
+    ? Math.max(0, internal.resources.food)
+    : 0
+  const coinLost = Math.min(600, Math.floor(curCoin * 0.04))
+  const foodLost = Math.min(900, Math.floor(curFood * 0.05))
+
+  const nextRoster: RosterState = {
+    ...roster,
+    defenseMedal: defense.defenseMedals,
+    northGateDefense: {
+      ...defense,
+      lastAlertAt: Math.max(defense.lastAlertAt, Math.floor(nowMs)),
+      pendingAlert: null,
+    },
+  }
+  const nextInternal: InternalState = {
+    ...internal,
+    resources: {
+      ...internal.resources,
+      coin: Math.max(0, curCoin - coinLost),
+      food: Math.max(0, curFood - foodLost),
+    },
+  }
+  return {
+    roster: nextRoster,
+    internal: nextInternal,
+    coinLost,
+    foodLost,
+    summaryText: `閉門避戰：秦軍掠奪城郊後退兵，扣減刀幣 ${coinLost}、糧草 ${foodLost}。`,
+  }
+}

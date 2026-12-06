@@ -19,13 +19,17 @@ export function lineupLimit(prestige: number, progression?: ProgressionInput): n
   return Math.max(1, Math.min(LINEUP_SLOTS, lineupCapOf(prestige, progression)))
 }
 
-/** 四格出戰位（未解鎖或空位為 null）。 */
+/** 四格出戰位（未解鎖或空位為 null；嚴格排除駐防北門武將）。 */
 export function lineupIds(state: RosterState, prestige: number, progression?: ProgressionInput): (string | null)[] {
   const out: (string | null)[] = Array.from({ length: LINEUP_SLOTS }, () => null)
   const limit = lineupLimit(prestige, progression)
-  state.generals.slice(0, limit).forEach((row, index) => {
-    out[index] = row.id
-  })
+  const garrisonId = state.northGateDefense?.garrisonGeneralId ?? null
+  state.generals
+    .filter((row) => row.id !== garrisonId)
+    .slice(0, limit)
+    .forEach((row, index) => {
+      out[index] = row.id
+    })
   return out
 }
 
@@ -44,9 +48,10 @@ export function assignToSlot(
   slotIndex: number,
   prestige: number,
   progression?: ProgressionInput,
-): { state: RosterState; ok: boolean; reason?: "unknown-general" | "no-slot" | "locked-slot" | "same-slot" } {
+): { state: RosterState; ok: boolean; reason?: "unknown-general" | "no-slot" | "locked-slot" | "same-slot" | "garrisoned" } {
   const from = slotOfGeneral(state, id)
   if (from < 0) return { state, ok: false, reason: "unknown-general" }
+  if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
   if (slotIndex < 0 || slotIndex >= LINEUP_SLOTS) return { state, ok: false, reason: "no-slot" }
   if (slotIndex >= lineupLimit(prestige, progression)) return { state, ok: false, reason: "locked-slot" }
   if (from === slotIndex) return { state, ok: false, reason: "same-slot" }

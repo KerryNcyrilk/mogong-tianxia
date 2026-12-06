@@ -26,14 +26,38 @@ import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
+import { RealtimeSiegeView } from "../battle/RealtimeSiegeView.tsx"
 import { addDrops, lootOf, salvageItem, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
 import { TECH_TREE, applyTech, techCost, techLevelOf, techUnlockLevel } from "../../config/techTree.ts"
 import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type ForgeOutcome, type ForgeTier } from "../../config/forge.ts"
-import { GEARS } from "../../config/equipment30.ts"
+import { craftMoshouItem } from "../../config/moshouForge.ts"
+import { GEARS, gearOf } from "../../config/equipment30.ts"
 import { generateWorld, garrisonYield } from "../../config/worldMap.ts"
-import { QUESTS, defendPower, nextWave, resolveAutoDefend, siegeCountdown, siegePenalty, siegeUnlocked, type QuestReward, type SiegeWave } from "../../config/questsAndSiege.ts"
+import { QUESTS, SIEGE_WAVES, defendPower, nextWave, resolveAutoDefend, siegeCountdown, siegePenalty, siegeUnlocked, type QuestReward, type SiegeWave } from "../../config/questsAndSiege.ts"
 import { buildNorthGateSiegeStage, normalizeSiegeState, playerSiegeTroops, siegeDifficultyTier, siegeWallReductionWithSeason, type NorthGateSiegeBattlePlan } from "../../config/northGateSiege.ts"
 import { NorthGateSiegeModal } from "./NorthGateSiegeModal.tsx"
+import { NorthGateGarrisonPanel } from "./NorthGateGarrisonPanel.tsx"
+import { NorthGateEmergencyModal, NorthGatePatrolModal } from "./NorthGateAlertModal.tsx"
+import {
+  adjustGarrisonTroop,
+  assignGarrisonGeneral,
+  avoidNorthGateSiege,
+  calcGarrisonPower,
+  canTriggerNorthGateAlert,
+  getNorthGateAlertTier,
+  northGateCooldownRemainMs,
+  northGateDefenseOf,
+  recallAllGarrisonTroops,
+  rollNorthGateAlert,
+  withdrawGarrisonGeneral,
+} from "../../config/northGateDefense.ts"
+import {
+  applyPatrolSettlement,
+  patrolEventOf,
+  pickPatrolEvent,
+  resolvePatrolEvent,
+  type PatrolResolution,
+} from "../../config/northGatePatrol.ts"
 import { aggregateTech } from "../../config/techTree.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
@@ -191,18 +215,20 @@ export function CityScreen() {
   const [drafts, setDrafts] = useState<Record<ChatId, string>>({ chat_all: "", chat_world: "", chat_party: "", chat_alliance: "", chat_dm: "" })
   const [chats, setChats] = useState(emptyChats)
   const [mapOpen, setMapOpen] = useState(false)
-  const [gateTab, setGateTab] = useState<"expedition" | "wall" | "world">("expedition")
+  const [gateTab, setGateTab] = useState<"expedition" | "garrison" | "wall" | "world">("expedition")
   const [barrackOpen, setBarrackOpen] = useState(false)
   const [stageId, setStageId] = useState<string | null>(null)
   // P0：結算「再戰此關」用 key 重開同一關（重算陣容，唔會沿用舊快照）。
   const [stageNonce, setStageNonce] = useState(0)
   /** WP-37A：本輪是否一鍵掃蕩（不入棋盤，直出戰報）。 */
   const [stageSweep, setStageSweep] = useState(false)
-  /** 北門烽火：獨立軍情彈窗＋親自迎擊用的守城戰役計畫。 */
+  /** 北門烽火：獨立軍情彈窗＋守城戰役計畫（支援 WP-49B 即時馳援守城戰）。 */
   const [siegeOpen, setSiegeOpen] = useState(false)
-  const [siegeRun, setSiegeRun] = useState<{ plan: NorthGateSiegeBattlePlan; nonce: number } | null>(null)
-  /** 本波已看過軍情（避免倒數歸 0 後反覆自動彈窗）。 */
-  const [siegeSeen, setSiegeSeen] = useState<number>(() => {
+  const [siegeRun, setSiegeRun] = useState<{ plan: NorthGateSiegeBattlePlan; nonce: number; mode?: "turn" | "realtime"; waveNumber?: number } | null>(null)
+  const [northGateAlertOpen, setNorthGateAlertOpen] = useState(false)
+  const [patrolResolution, setPatrolResolution] = useState<PatrolResolution | null>(null)
+  /** 本波已看過軍情（保留跨次記憶紀錄）。 */
+  const [, setSiegeSeen] = useState<number>(() => {
     try {
       const raw = Number(window.localStorage.getItem("mogong.siege.seen.v1"))
       return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0
@@ -250,9 +276,10 @@ export function CityScreen() {
   /** WP-37B：馬廄彈窗與相馬結果。 */
   const [stableOpen, setStableOpen] = useState(false)
   const [stableDrawText, setStableDrawText] = useState("")
-  // WP-28A：書院科技（由寶塔面板進入）與工坊鍛造（由左欄「裝備」進入）。
+  // WP-28A：書院科技（由寶塔面板進入）與工坊鍛造（含 WP-49A 墨守鍛造分頁）。
   const [techOpen, setTechOpen] = useState(false)
   const [forgeOpen, setForgeOpen] = useState(false)
+  const [forgeTab, setForgeTab] = useState<"forge" | "moshou">("forge")
   // WP-39D：武將三頁分流——名冊／技能／裝備各自獨立面板。
   const [rosterOpen, setRosterOpen] = useState(false)
   const [skillOpen, setSkillOpen] = useState(false)
@@ -581,6 +608,104 @@ export function CityScreen() {
     notify(`親臨北門：第 ${plan.wave.wave} 波 ${plan.wave.name} 壓境，據城牆死守！`)
   }
 
+  /** WP-49A：墨守鍛造捷徑（嚴守工坊解鎖檢查）。 */
+  const openMoshouForge = () => {
+    if (facilityDenied("workshop")) return
+    closeModals()
+    setForgeTab("moshou")
+    setForgeOpen(true)
+    notify("工坊 · 墨守鍛造")
+  }
+
+  /** WP-49A：工坊【墨守鍛造】實際打造／兌換。 */
+  const doCraftMoshou = (recipeId: string) => {
+    if (facilityDenied("workshop")) return
+    const result = craftMoshouItem(rosterRef.current, internalRef.current, INTERNAL_CONFIG, recipeId)
+    if (!result.ok) {
+      playSfx("ui_denied")
+      notify(result.message)
+      return
+    }
+    applySettlement({ roster: result.roster, internal: result.internal })
+    markSaved()
+    playSfx("forge_hit")
+    notify(result.message)
+  }
+
+  /** WP-49A：觸發巡城攔截事件（?dev=1 強制測試或 120 分鐘警戒命中）。 */
+  const launchNorthGatePatrol = (force = false): { ok: boolean; title?: string; reason?: string } => {
+    const nowMs = Date.now()
+    const event = pickPatrolEvent()
+    const defense = northGateDefenseOf(rosterRef.current)
+    const nextDefense = {
+      ...defense,
+      lastAlertAt: nowMs,
+      pendingAlert: { kind: "patrol" as const, eventId: event.id, triggeredAt: nowMs },
+    }
+    const nextRoster: RosterState = {
+      ...rosterRef.current,
+      northGateDefense: nextDefense,
+      defenseMedal: nextDefense.defenseMedals,
+    }
+    const nextInternal: InternalState = {
+      ...internalRef.current,
+      northGateDefense: nextDefense,
+      defenseMedal: nextDefense.defenseMedals,
+    }
+    applySettlement({ roster: nextRoster, internal: nextInternal })
+    markSaved()
+    if (force) closeModals()
+    setPatrolResolution(null)
+    setNorthGateAlertOpen(true)
+    playSfx("ui_click")
+    return { ok: true, title: event.title }
+  }
+
+  /** WP-49B：觸發北門告急預警（?dev=1 強制測試或 120 分鐘警戒命中）。 */
+  const launchNorthGateEmergency = (force = false): { ok: boolean; reason?: string } => {
+    const nowMs = Date.now()
+    const waveNo = Math.max(1, (rosterRef.current.siege?.clearedWaves ?? 0) + 1)
+    const defense = northGateDefenseOf(rosterRef.current)
+    const nextDefense = {
+      ...defense,
+      lastAlertAt: nowMs,
+      pendingAlert: { kind: "siege" as const, wave: waveNo, triggeredAt: nowMs },
+    }
+    const nextRoster: RosterState = {
+      ...rosterRef.current,
+      northGateDefense: nextDefense,
+      defenseMedal: nextDefense.defenseMedals,
+    }
+    const nextInternal: InternalState = {
+      ...internalRef.current,
+      northGateDefense: nextDefense,
+      defenseMedal: nextDefense.defenseMedals,
+    }
+    applySettlement({ roster: nextRoster, internal: nextInternal })
+    markSaved()
+    if (force) closeModals()
+    setPatrolResolution(null)
+    setNorthGateAlertOpen(true)
+    playSfx("ui_click")
+    return { ok: true }
+  }
+
+  /** WP-49B：進入 60–90 秒獨立即時馳援守城戰。 */
+  const enterRealtimeSiege = (waveNo: number) => {
+    const gateLv = facilityLevel(internalRef.current.levels, "gate_n")
+    const wave = currentSiegeWave() ?? SIEGE_WAVES[0]!
+    const plan = buildNorthGateSiegeStage(
+      wave,
+      playerSiegeTroops(rosterRef.current),
+      gateLv,
+      currentSeason(),
+      liveEventBuffs().siegeDefenseBonus,
+    )
+    closeModals()
+    setSiegeRun({ plan, nonce: Date.now(), mode: "realtime", waveNumber: Math.max(1, waveNo) })
+    notify(`北門告急！親率援軍出城禦敵（第 ${Math.max(1, waveNo)} 輪）`)
+  }
+
   const [marketNonceState, setMarketNonceState] = useState<number>(() => marketNonce())
   const [lastFish, setLastFish] = useState("")
   const [lastPavilion, setLastPavilion] = useState("")
@@ -609,7 +734,7 @@ export function CityScreen() {
     persistPlayState(internalRef.current, rosterRef.current)
   }, [boot.fresh])
 
-  // 北門烽火：敵情倒數歸 0 且無其他彈窗／戰鬥時，自動彈一次軍情（本波看過即不再打擾）。
+  // WP-49A：北門駐防動態四檔警戒觸發（>=120 分鐘冷卻防洗版；新檔首屏、新手引導與任何彈窗阻塞期間禁止自動彈窗）。
   const siegeModalBlocked =
     mapOpen ||
     barrackOpen ||
@@ -629,16 +754,48 @@ export function CityScreen() {
     Boolean(scenicKind) ||
     recruitUnit !== null ||
     Boolean(offline) ||
-    cityEventFlow !== null
+    cityEventFlow !== null ||
+    northGateAlertOpen
   useEffect(() => {
-    if (siegeModalBlocked || siegeOpen || siegeRun || stageId) return
-    if (!roster.siege) return
-    const wave = currentSiegeWave()
-    if (!wave) return
-    if (siegeCountdown(siegeOf().lastAt, now) > 0) return
-    if (siegeSeen >= wave.wave) return
-    setSiegeOpen(true)
-  }, [now, roster.siege, roster.clearedStages, siegeModalBlocked, siegeOpen, siegeRun, stageId, siegeSeen])
+    if (!offlineSettled || siegeModalBlocked || siegeOpen || siegeRun || stageId) return
+    const tState = rosterRef.current.tutorial
+    const tutActive = Boolean(tState && !tState.completed && !tState.skipped && !isTestUnlockAll())
+    const defense = northGateDefenseOf(rosterRef.current)
+    const prog = liveProgression()
+    if (!canTriggerNorthGateAlert({
+      defense,
+      progression: prog,
+      nowMs: now,
+      anyModalOpen: siegeModalBlocked || siegeOpen || siegeRun !== null || stageId !== null,
+      tutorialActive: tutActive,
+      inBattle: stageId !== null || siegeRun !== null,
+      isFreshStart: boot.fresh,
+    })) return
+    const tier = getNorthGateAlertTier(defense.garrisonGeneralId, defense.garrisonTroops)
+    const outcome = rollNorthGateAlert(tier)
+    if (outcome === "siege") {
+      launchNorthGateEmergency(false)
+      return
+    }
+    if (outcome === "patrol") {
+      launchNorthGatePatrol(false)
+      return
+    }
+    const nextDefense = { ...defense, lastAlertAt: now }
+    const nextRoster: RosterState = {
+      ...rosterRef.current,
+      northGateDefense: nextDefense,
+      defenseMedal: nextDefense.defenseMedals,
+    }
+    const nextInternal: InternalState = {
+      ...internalRef.current,
+      northGateDefense: nextDefense,
+      defenseMedal: nextDefense.defenseMedals,
+    }
+    applySettlement({ roster: nextRoster, internal: nextInternal })
+    markSaved()
+    notify("北門巡哨回報：四境平安，冷卻重計")
+  }, [now, offlineSettled, boot.fresh, roster.northGateDefense, roster.clearedStages, siegeModalBlocked, siegeOpen, siegeRun, stageId])
 
   // 開發者工具列：?debug=1 或 Ctrl+Shift+D
   useEffect(() => {
@@ -880,6 +1037,37 @@ export function CityScreen() {
           recentIds: state.recentIds,
         }
       },
+      triggerNorthGateSiege: () => launchNorthGateEmergency(true),
+      triggerNorthGatePatrol: () => launchNorthGatePatrol(true),
+      resetNorthGateCooldown: () => {
+        const defense = northGateDefenseOf(rosterRef.current)
+        const nextDefense = { ...defense, lastAlertAt: 0, pendingAlert: null }
+        const nextRoster: RosterState = {
+          ...rosterRef.current,
+          northGateDefense: nextDefense,
+          defenseMedal: nextDefense.defenseMedals,
+        }
+        const nextInternal: InternalState = {
+          ...internalRef.current,
+          northGateDefense: nextDefense,
+          defenseMedal: nextDefense.defenseMedals,
+        }
+        applySettlement({ roster: nextRoster, internal: nextInternal })
+        markSaved()
+        notify("北門警戒冷卻已重置（120 分鐘已就緒）")
+      },
+      northGateStatus: () => {
+        const nowMs = Date.now()
+        const defense = northGateDefenseOf(rosterRef.current)
+        const tier = getNorthGateAlertTier(defense.garrisonGeneralId, defense.garrisonTroops)
+        return {
+          cooldownRemainMs: northGateCooldownRemainMs(defense, nowMs),
+          tierLabel: tier.label,
+          garrisonTotal: tier.garrisonTotal,
+          medals: defense.defenseMedals,
+          hasPending: Boolean(defense.pendingAlert),
+        }
+      },
     })
   }, [])
 
@@ -1114,13 +1302,15 @@ export function CityScreen() {
   const activeGeneral = roster.generals.find((item) => item.id === roster.activeId) ?? roster.generals[0]
   const activeSix = activeGeneral ? stats2009(activeGeneral, GENERAL_CONFIG) : null
   const commandCaps = activeSix ? commandCapByUnit(activeSix.cmd, aggregateTech(roster.tech).command) : null
-  // WP-29：左下角 4 格頭像槽資料（前 4 位武將）。
+  // WP-29：左下角 4 格頭像槽資料（前 4 位非北門駐防武將）。
   // WP-39D：出戰位 1–4 由聲望解鎖；四階段制下改由 progression 決定（1–4 格）。
   const lineupCap = lineupLimit(prestige, progression)
+  const garrisonGeneralId = roster.northGateDefense?.garrisonGeneralId ?? null
+  const expeditionGenerals = roster.generals.filter((item) => item.id !== garrisonGeneralId)
   const leftGenerals = Array.from({ length: 4 }, (_, index) => {
     const locked = index >= lineupCap
     const needPrestige = GENERAL_SLOT_PRESTIGE[index] ?? 0
-    const row = roster.generals[index]
+    const row = expeditionGenerals[index]
     if (!row && locked) {
       const slotInfo = generalSlotUnlockInfo(index + 1, progression)
       return {
@@ -1198,6 +1388,8 @@ export function CityScreen() {
     setUpgradePreview(null)
     setUpgradeForce(null)
     setCityEventFlow(null)
+    setNorthGateAlertOpen(false)
+    setPatrolResolution(null)
   }
 
   function openUpgrade(kind: string) {
@@ -1400,7 +1592,14 @@ export function CityScreen() {
       notify("馬廄 · 騎兵馴養")
       return
     }
-    // WP-15：其餘未開放入口（工坊／池塘／亭院／寶塔…）一律有回應。
+    if (message === "MOCK_工坊") {
+      closeModals()
+      setForgeTab("forge")
+      setForgeOpen(true)
+      notify("工坊 · 鍛造與墨守鍛造")
+      return
+    }
+    // WP-15：其餘未開放入口（池塘／亭院／寶塔…）一律有回應。
     notify(underDevOf(message))
   }
 
@@ -1854,7 +2053,7 @@ export function CityScreen() {
   const { compact, scale, leftW, barH, mapW, mapH, drawerScale } = cityFrame(vw, vh)
   // 任何彈窗開住時，入口掣一律讓位（唔好浮在彈窗上面擋住左上角）。
   const anyModalOpen =
-    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || startOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null
+    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || startOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen
   /**
    * HUD 內層永遠用 1280 座標再靠 transform:scale 放大。
    * 之前 vh>950 揀 1920 檔（本身已 ×1.5），落入 276×720 的縮放框就變 2.25 倍，
@@ -1923,7 +2122,7 @@ export function CityScreen() {
       )}
       {compact && !inBattle ? (
         <>
-          {leftOpen && !drillOpen && !tavernOpen && !mapOpen && !panel && !barrackOpen && !marketOpen && !treasuryOpen && !techOpen && !stableOpen && !forgeOpen && !rosterOpen && !skillOpen && !equipOpen && !startOpen && scenicKind === null && recruitUnit === null && upgradeKind === null && stageId === null && !siegeOpen && siegeRun === null && cityEventFlow === null ? (
+          {leftOpen && !drillOpen && !tavernOpen && !mapOpen && !panel && !barrackOpen && !marketOpen && !treasuryOpen && !techOpen && !stableOpen && !forgeOpen && !rosterOpen && !skillOpen && !equipOpen && !startOpen && scenicKind === null && recruitUnit === null && upgradeKind === null && stageId === null && !siegeOpen && siegeRun === null && cityEventFlow === null && !northGateAlertOpen ? (
             <button
               type="button"
               aria-label="收起內政"
@@ -2141,27 +2340,54 @@ export function CityScreen() {
               {!anyModalOpen ? (
                 <SeasonBadge season={activeSeason} nowMs={now} scale={scale} compact={compact} overridden={Boolean(overrideSeason)} />
               ) : null}
-              {/* 北門烽火：主城右上獨立入口（CornerButtons 與階段徽章左側），敵情壓境時亮火光紅點。 */}
+              {/* 北門城防：主城右上獨立入口（取消玩家隨時演練入口，改為城防駐守狀態／真實警戒）。 */}
               {(() => {
-                const wave = currentSiegeWave()
-                const unlocked = siegeUnlocked(roster.clearedStages ?? [])
-                const alert = Boolean(wave) && siegeCountdown(siegeOf().lastAt, now) <= 0
+                const defense = northGateDefenseOf(roster)
+                const alertTier = getNorthGateAlertTier(defense.garrisonGeneralId, defense.garrisonTroops)
+                const pending = defense.pendingAlert
+                const gateOpen = facilityUnlockInfo("gate_n", progression).unlocked
+                const alert = pending !== null
+                const entryLabel = pending?.kind === "siege"
+                  ? "北門告急"
+                  : pending?.kind === "patrol"
+                    ? "巡城攔截"
+                    : "北門駐防"
+                const subLabel = pending
+                  ? "待處置"
+                  : !gateOpen
+                    ? "未啟"
+                    : alertTier.label
                 return (
                   <button
                     type="button"
                     data-ui-id="northgate_siege_entry"
                     className={alert ? "mg-beacon-alert" : undefined}
-                    title={wave ? (alert ? `${wave.name} 已叩北門，速往迎擊` : `${wave.name} 進犯中，點擊查軍情`) : "北門烽火"}
+                    title={
+                      pending
+                        ? `${entryLabel}：點擊立即處置`
+                        : gateOpen
+                          ? `北門城防警戒「${alertTier.label}」· 點擊管理駐防`
+                          : "北門塔尚未解鎖"
+                    }
                     onClick={() => {
                       playSfx("ui_click")
-                      setSiegeOpen(true)
+                      if (pending) {
+                        closeModals()
+                        setPatrolResolution(null)
+                        setNorthGateAlertOpen(true)
+                        return
+                      }
+                      if (facilityDenied("gate_n")) return
+                      closeModals()
+                      setGateTab("garrison")
+                      setMapOpen(true)
                     }}
                     style={{
                       position: "absolute",
                       right: Math.round(188 * scale),
                       top: Math.round(8 * scale),
                       zIndex: 45,
-                      minWidth: Math.round(96 * scale),
+                      minWidth: Math.round(108 * scale),
                       minHeight: Math.round(30 * scale),
                       padding: "2px 8px",
                       display: "flex",
@@ -2178,8 +2404,8 @@ export function CityScreen() {
                       cursor: "pointer",
                     }}
                   >
-                    <span>北門烽火</span>
-                    <span style={{ color: STYLE.textMuted, fontSize: 10 }}>{wave ? `第${wave.wave}波` : unlocked ? "暫安" : "未啟"}</span>
+                    <span>{entryLabel}</span>
+                    <span style={{ color: alert ? STYLE.gold : STYLE.textMuted, fontSize: 10 }}>{subLabel}</span>
                     {alert ? (
                       <span data-ui-id="northgate_siege_dot" style={{ width: 8, height: 8, background: STYLE.cinnabar, boxShadow: `0 0 0 1px ${STYLE.border}` }} />
                     ) : null}
@@ -2324,6 +2550,7 @@ export function CityScreen() {
                 <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
                   {[
                     { id: "expedition" as const, label: "出征選關（S1–S3）" },
+                    { id: "garrison" as const, label: "城防駐守" },
                     { id: "wall" as const, label: "城牆防禦升級" },
                     { id: "world" as const, label: "天下圖（40×40）" },
                   ].map((tab) => (
@@ -2332,8 +2559,9 @@ export function CityScreen() {
                       type="button"
                       data-ui-id={`gate_tab_${tab.id}`}
                       onClick={() => {
-                        // 北門塔強化頁籤嚴格受守衛：未解鎖只提示，不切入。
+                        // 北門塔城防駐守／強化頁籤嚴格受守衛：未解鎖只提示，不切入。
                         if (tab.id === "wall" && facilityDenied("gate_n")) return
+                        if (tab.id === "garrison" && facilityDenied("gate_n")) return
                         setGateTab(tab.id)
                       }}
                       style={{
@@ -2382,6 +2610,77 @@ export function CityScreen() {
                       notify("前往點兵校場：揀武將 → 揀兵種 → 按「一鍵自動編隊」")
                     }}
                     onClose={() => setMapOpen(false)}
+                  />
+                ) : gateTab === "garrison" ? (
+                  <NorthGateGarrisonPanel
+                    roster={roster}
+                    config={GENERAL_CONFIG}
+                    prestige={prestige}
+                    progression={progression}
+                    wallLevel={facilityLevel(internal.levels, "gate_n")}
+                    season={activeSeason}
+                    eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
+                    nowMs={now}
+                    onAssignGeneral={(generalId) => {
+                      const res = assignGarrisonGeneral(rosterRef.current, generalId, prestige, liveProgression())
+                      if (!res.ok) {
+                        playSfx("ui_denied")
+                        notify(
+                          res.reason === "in-expedition"
+                            ? "該將已佔用左下出征格，嚴禁重疊兼駐"
+                            : res.reason === "in-training"
+                              ? "修煉中之武將不可派駐北門"
+                              : "指派駐防武將失敗",
+                        )
+                        return
+                      }
+                      setRoster(res.state)
+                      saveRoster(res.state)
+                      markSaved()
+                      playSfx("ui_click")
+                      const gName = res.state.generals.find((g) => g.id === generalId)?.name ?? "武將"
+                      notify(`已指派【${gName}】駐守北門`)
+                    }}
+                    onWithdrawGeneral={() => {
+                      const res = withdrawGarrisonGeneral(rosterRef.current, false)
+                      if (!res.ok) return
+                      setRoster(res.state)
+                      saveRoster(res.state)
+                      markSaved()
+                      playSfx("ui_click")
+                      notify("已撤回北門駐防武將")
+                    }}
+                    onAdjustTroop={(unit, delta) => {
+                      const res = adjustGarrisonTroop(rosterRef.current, unit, delta)
+                      if (!res.ok) {
+                        playSfx("ui_denied")
+                        notify(res.reason === "not-enough-troops" ? "徵兵營可用庫存不足" : "調整駐軍失敗")
+                        return
+                      }
+                      setRoster(res.state)
+                      saveRoster(res.state)
+                      markSaved()
+                      playSfx("city_recruit")
+                      notify(res.delta > 0 ? `已調撥 ${res.delta} 兵至北門駐防` : `已無損撤回 ${Math.abs(res.delta)} 兵回徵兵營`)
+                    }}
+                    onRecallAllTroops={() => {
+                      const res = recallAllGarrisonTroops(rosterRef.current)
+                      setRoster(res.state)
+                      saveRoster(res.state)
+                      markSaved()
+                      playSfx("city_recruit")
+                      notify(`已全數撤回 ${res.returned} 名駐軍回徵兵營`)
+                    }}
+                    onGoMoshouForge={openMoshouForge}
+                    onOpenRoster={() => {
+                      closeModals()
+                      setRosterOpen(true)
+                    }}
+                    onOpenTavern={() => {
+                      if (facilityDenied("tavern")) return
+                      closeModals()
+                      setTavernOpen(true)
+                    }}
                   />
                 ) : gateTab === "world" ? (
                   <WorldMapPanel
@@ -2742,6 +3041,34 @@ export function CityScreen() {
       )}
       {siegeRun ? (
         <div data-ui-id="battle_fullscreen_host" style={{ position: "absolute", inset: 0, zIndex: 100 }}>
+          {siegeRun.mode === "realtime" ? (
+            <RealtimeSiegeView
+              key={`rt-siege-${siegeRun.waveNumber ?? 1}-${siegeRun.nonce}`}
+              waveNumber={siegeRun.waveNumber ?? 1}
+              gateLevel={facilityLevel(internal.levels, "gate_n")}
+              season={activeSeason}
+              eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
+              roster={roster}
+              internal={internal}
+              generalConfig={GENERAL_CONFIG}
+              internalConfig={INTERNAL_CONFIG}
+              getLatestRoster={() => rosterRef.current}
+              getLatestInternal={() => internalRef.current}
+              onApply={(settled) => {
+                applySettlement(settled)
+                markSaved()
+              }}
+              onGoMoshouForge={() => {
+                setSiegeRun(null)
+                openMoshouForge()
+              }}
+              onClose={() => {
+                setSiegeRun(null)
+                notify("北門守城戰結束，已返回主城")
+              }}
+              onLog={setLog}
+            />
+          ) : (
           <ExpeditionView
             key={`siege-${siegeRun.plan.wave.wave}-${siegeRun.nonce}`}
             stage={siegeRun.plan.stage}
@@ -2772,6 +3099,7 @@ export function CityScreen() {
             }}
             onLog={setLog}
           />
+          )}
         </div>
       ) : null}
       {stageId ? (
@@ -2823,9 +3151,11 @@ export function CityScreen() {
                     notify(
                       result.reason === "locked-slot"
                         ? `🔒 出戰位 ${slotIndex + 1} 未解鎖：${slotInfo.reason}`
-                        : result.reason === "same-slot"
-                          ? "該將已在此出戰位"
-                          : "換將失敗",
+                        : result.reason === "garrisoned"
+                          ? "該將正駐防北門，請先撤回駐防再調入出戰格"
+                          : result.reason === "same-slot"
+                            ? "該將已在此出戰位"
+                            : "換將失敗",
                     )
                     return
                   }
@@ -2921,6 +3251,7 @@ export function CityScreen() {
                 onGoForge={() => {
                   if (facilityDenied("workshop")) return
                   setEquipOpen(false)
+                  setForgeTab("forge")
                   setForgeOpen(true)
                   notify("工坊 · 強化與定向鍛造")
                 }}
@@ -3150,6 +3481,8 @@ export function CityScreen() {
                   const reason =
                     result.reason === "locked"
                       ? `🔒 未解鎖：${unitUnlockInfo(unit, progression).reason}`
+                      : result.reason === "garrisoned"
+                        ? "該將正駐防北門，請至北門塔「城防駐守」調兵"
                       : result.reason === "over-cap"
                       ? `統率上限不足：${record?.name ?? "武將"} 上限 ${result.cap ?? 0}`
                       : result.reason === "not-enough-troops"
@@ -3207,7 +3540,7 @@ export function CityScreen() {
                 }
                 const result = trainStart(rosterRef.current, id, hours)
                 if (!result.ok) {
-                  const label = result.reason === "is-active" ? "主將不可修煉" : result.reason === "in-formation" ? "麾下有兵的武將不可修煉（先全部遣返）" : result.reason === "already-training" ? "已在修煉" : "派遣失敗"
+                  const label = result.reason === "garrisoned" ? "北門駐防武將不可派遣修煉" : result.reason === "is-active" ? "主將不可修煉" : result.reason === "in-formation" ? "麾下有兵的武將不可修煉（先全部遣返）" : result.reason === "already-training" ? "已在修煉" : "派遣失敗"
                   notify(label)
                   return
                 }
@@ -3363,6 +3696,7 @@ export function CityScreen() {
                 if (where === "forge" && facilityDenied("workshop")) return
                 closeModals()
                 if (where === "forge") {
+                  setForgeTab("forge")
                   setForgeOpen(true)
                   notify("工坊 · 強化與定向鍛造")
                   return
@@ -3480,18 +3814,91 @@ export function CityScreen() {
           {forgeOpen ? (
           <CityModal label="forge" onClose={() => setForgeOpen(false)}>
             <ForgePanel
-              items={(roster.loot?.items ?? []).filter((item) => GEARS.some((gear) => gear.eid === item.eid))}
+              items={(roster.loot?.items ?? []).filter((item) => Boolean(gearOf(item.eid)))}
               forge={roster.forge ?? {}}
               bless={roster.bless ?? {}}
               shards={roster.shards ?? 0}
               iron={internal.resources.iron}
               coin={internal.resources.coin}
+              defenseMedals={northGateDefenseOf(roster).defenseMedals}
+              initialTab={forgeTab}
               locked={!facilityUnlockInfo("workshop", progression).unlocked}
               lockReason={facilityUnlockInfo("workshop", progression).reason}
               onForge={doForge}
               onTarget={doTargetForge}
+              onCraftMoshou={doCraftMoshou}
               onClose={() => setForgeOpen(false)}
             />
+          </CityModal>
+          ) : null}
+          {northGateAlertOpen && (northGateDefenseOf(roster).pendingAlert || patrolResolution) ? (
+          <CityModal
+            label="northgate_alert"
+            onClose={() => {
+              setNorthGateAlertOpen(false)
+              setPatrolResolution(null)
+            }}
+          >
+            {(() => {
+              const defense = northGateDefenseOf(roster)
+              const pending = defense.pendingAlert
+              const gateLv = facilityLevel(internal.levels, "gate_n")
+              if (patrolResolution || pending?.kind === "patrol") {
+                const ev =
+                  patrolResolution?.event ??
+                  (pending?.kind === "patrol" ? patrolEventOf(pending.eventId) : null) ??
+                  pickPatrolEvent(() => 0)
+                const power = calcGarrisonPower(roster, GENERAL_CONFIG, gateLv, activeSeason, activeEventBuffs.siegeDefenseBonus)
+                return (
+                  <NorthGatePatrolModal
+                    event={ev}
+                    garrisonPower={power}
+                    resolution={patrolResolution}
+                    onEngage={() => {
+                      const raw = resolvePatrolEvent(power, ev)
+                      const settled = applyPatrolSettlement(rosterRef.current, internalRef.current, INTERNAL_CONFIG, raw, Date.now())
+                      applySettlement({ roster: settled.roster, internal: settled.internal })
+                      markSaved()
+                      setPatrolResolution(settled.resolution)
+                      playSfx(settled.resolution.success ? "quest_complete" : "ui_click")
+                      notify(`巡城捷報：墨守勳章 +${settled.resolution.medalsEarned}`)
+                    }}
+                    onGoMoshouForge={openMoshouForge}
+                    onClose={() => {
+                      setPatrolResolution(null)
+                      setNorthGateAlertOpen(false)
+                    }}
+                  />
+                )
+              }
+              if (!pending) return null
+              return (
+                <NorthGateEmergencyModal
+                  waveNumber={pending.wave}
+                  gateLevel={gateLv}
+                  season={activeSeason}
+                  eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
+                  roster={roster}
+                  onFightRealtime={() => enterRealtimeSiege(pending.wave)}
+                  onAvoid={() => {
+                    const res = avoidNorthGateSiege(rosterRef.current, internalRef.current, Date.now())
+                    applySettlement({ roster: res.roster, internal: res.internal })
+                    markSaved()
+                    setNorthGateAlertOpen(false)
+                    playSfx("ui_denied")
+                    notify(res.summaryText)
+                  }}
+                  onGoGarrison={() => {
+                    if (facilityDenied("gate_n")) return
+                    closeModals()
+                    setGateTab("garrison")
+                    setMapOpen(true)
+                  }}
+                  onGoMoshouForge={openMoshouForge}
+                  onPostpone={() => setNorthGateAlertOpen(false)}
+                />
+              )
+            })()}
           </CityModal>
           ) : null}
           {cityEventFlow && cityEventFlow.phase === "modal" ? (
