@@ -365,8 +365,10 @@ function ManualBoard({
   // 未選人時自動掛住「本回合應行動」的墨方部隊，一入場就見金框可行格，不用盲點。
   const mine = picked ?? board.units.find((unit) => unit.id === activeAllyId && unit.hp > 0)
   const actor = mine ?? board.units.find((unit) => unit.id === activeAllyId && unit.hp > 0)
+  // WP-53F：本回合已移動的部隊進入 ACT 相，不再亮可行格，改為亮可打敵軍。
+  const pendingOwn = board.pendingMove && board.pendingMove.unitId === mine?.id ? board.pendingMove : null
   const moveCells = useMemo(() => {
-    if (!mine || board.auto) return new Set<string>()
+    if (!mine || board.auto || board.pendingMove) return new Set<string>()
     const set = new Set<string>()
     for (const key of reachable(board, mine.id).keys()) {
       if (key === cellKey(mine.x, mine.y)) continue
@@ -418,6 +420,13 @@ function ManualBoard({
     if (command.type === "move") {
       const from = board.units.find((unit) => unit.id === command.unitId)
       if (from) boardTrail({ x: from.x, y: from.y }, command.to)
+      // 兩步制：移動後保持選中，直接進入 ACT 相，紅底即時亮起。
+      setSelected(command.unitId)
+      setSkillMode(null)
+      setUltimateMode(false)
+    }
+    if (command.type === "undoMove") {
+      setSelected(command.unitId)
     }
     setBoard(adjustBoardHit(board, result))
     if (command.type === "attack" || command.type === "skill") {
@@ -453,6 +462,11 @@ function ManualBoard({
       setSelected((prev) => (prev === ally.id ? null : ally.id))
       setSkillMode(null)
       setUltimateMode(false)
+      // WP-53F：已移動的部隊只剩出手，講清楚可以打邊個／點復原。
+      if (board.pendingMove?.unitId === ally.id) {
+        setNotice("已移動：紅底＝可打敵軍，點敵即攻擊；按「復原移動」可退回原位。")
+        return
+      }
       // HOTFIX-RANGE-CLEAR：一選兵就講清楚金框／紅底各代表乜，唔靠玩家自己猜。
       const steps = reachable(board, ally.id).size - 1
       setNotice(`金框＝可行 ${Math.max(0, steps)} 格；紅底＝可打敵軍。點格即動。`)
@@ -1077,6 +1091,45 @@ function ManualBoard({
           </span>
           <span data-ui-id="battle_spirit_label" style={{ fontSize: 11, color: "#9C8F78", whiteSpace: "nowrap" }}>精神</span>
           <span data-ui-id="battle_spirit_value" style={{ fontSize: 11, color: "#9C8F78", whiteSpace: "nowrap" }}>{spirit}／{spiritMax}</span>
+          {pendingOwn ? (
+            <>
+              <span
+                data-ui-id="battle_phase_chip"
+                style={{ fontSize: 11, color: "#F0D48A", whiteSpace: "nowrap", padding: "1px 6px", boxShadow: "inset 0 0 0 1px #C8A96B" }}
+                title="本回合已移動，仍可攻擊／施技／待機"
+              >
+                已移動 · 請出手
+              </span>
+              <button
+                type="button"
+                data-ui-id="battle_undo_move"
+                onClick={() => run({ type: "undoMove", unitId: pendingOwn.unitId })}
+                style={{
+                  minHeight: 26,
+                  padding: "0 8px",
+                  background: "#1A120C",
+                  color: "#E8DCC0",
+                  border: 0,
+                  boxShadow: "inset 0 0 0 1px #6E8B4F",
+                  fontFamily: "serif",
+                  fontSize: 12,
+                  whiteSpace: "nowrap",
+                  cursor: "pointer",
+                }}
+                title="退回移動前的位置，重新選格"
+              >
+                復原移動
+              </button>
+            </>
+          ) : (
+            <span
+              data-ui-id="battle_phase_chip"
+              style={{ fontSize: 11, color: "#9C8F78", whiteSpace: "nowrap", padding: "1px 6px", boxShadow: "inset 0 0 0 1px #55603F" }}
+              title="兩步制：先移動，再攻擊／施技／待機"
+            >
+              可移動
+            </span>
+          )}
           {shown && ultimateSkill(shown) ? (
             <button
               type="button"

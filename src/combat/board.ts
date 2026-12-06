@@ -63,6 +63,7 @@ export type Command =
   | { type: "move"; unitId: string; to: { x: number; y: number } }
   | { type: "attack"; unitId: string; targetId: string }
   | { type: "wait"; unitId: string }
+  | { type: "undoMove"; unitId: string }
   | { type: "skill"; unitId: string; skillId: string; targetId: string; asUltimate?: boolean; aim?: { x: number; y: number } }
   | { type: "toggleAuto"; enabled: boolean }
 
@@ -70,7 +71,7 @@ export interface BoardLog {
   turn: number
   side: Side
   unitId: string
-  kind: "move" | "attack" | "wait" | "auto" | "skill" | "retreat"
+  kind: "move" | "undo-move" | "attack" | "wait" | "auto" | "skill" | "retreat"
   to?: { x: number; y: number }
   targetId?: string
   skillId?: string
@@ -160,6 +161,11 @@ export interface BoardState {
   ambushSpawned?: boolean
   /** 北門烽火：守城戰役狀態（標準戰役為 undefined）。 */
   siege?: SiegeBoardState
+  /**
+   * WP-53F 兩步制：本回合已移動、尚未出手的部隊與其原格。
+   * 有值時同一支部隊仍可 attack／skill／wait，也可 undoMove 退回原位。
+   */
+  pendingMove?: { unitId: string; x: number; y: number } | null
 }
 
 export interface ApplyResult {
@@ -718,7 +724,7 @@ export function advance(state: BoardState): BoardState {
   // 混亂單位本輪唔出手，計入「已完成」，否則全員混亂時會卡死。
   const finished = initiative(state).every((unit) => state.acted.includes(unit.id) || (unit.confused ?? 0) > 0)
   if (!finished) return state
-  if (state.side === "attacker") return { ...state, side: "defender", acted: [] }
+  if (state.side === "attacker") return { ...state, side: "defender", acted: [], pendingMove: null }
 
   // 北門烽火：敵方行動完畢、轉入下一回合前，城牆箭塔齊射＋貼門破城結算。
   let resolved = state
@@ -911,6 +917,11 @@ function computeStrike(state: BoardState, attacker: BoardUnit, target: BoardUnit
   return { loss, troops, counter: counterMultiplier(attacker.type, target.type), crit, wipe }
 }
 
+/** WP-53F：出手／待機後清掉該部隊的移動待辦；別的部隊的記錄不動。 */
+function clearPending(state: BoardState, unitId: string): void {
+  if (state.pendingMove && state.pendingMove.unitId === unitId) state.pendingMove = null
+}
+
 export function applyCommand(state: BoardState, command: Command): ApplyResult {
   if (command.type === "toggleAuto") {
     return { state: { ...state, auto: command.enabled, log: [...state.log, { turn: state.turn, side: state.side, unitId: "-", kind: "auto" }] }, ok: true, reason: null }
@@ -926,14 +937,28 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
   const moving = next.units.find((item) => item.id === unit.id)
   if (!moving) return { state, ok: false, reason: "blocked" }
 
+  // WP-53F：復原本回合的移動，回到 MOVE 相。只限同一支尚未出手的部隊。
+  if (command.type === "undoMove") {
+    const pending = next.pendingMove
+    if (!pending || pending.unitId !== unit.id) return { state, ok: false, reason: "blocked" }
+    moving.x = pending.x
+    moving.y = pending.y
+    next.pendingMove = null
+    next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "undo-move", to: { x: pending.x, y: pending.y } })
+    return { state: checkOver(settleSides(next)), ok: true, reason: null }
+  }
+
   if (command.type === "move") {
+    // 兩步制：一支一回合只可移動一次；移動不結束行動，留待 attack／skill／wait 收尾。
+    if (next.pendingMove) return { state, ok: false, reason: "blocked" }
     const reach = reachable(next, unit.id)
     const key = cellKey(command.to.x, command.to.y)
     const steps = reach.get(key)
     if (steps == null) return { state, ok: false, reason: "blocked" }
+    const from = { x: moving.x, y: moving.y }
     moving.x = command.to.x
     moving.y = command.to.y
-    next.acted.push(unit.id)
+    next.pendingMove = { unitId: unit.id, x: from.x, y: from.y }
     next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "move", to: command.to })
     return { state: checkOver(settleSides(next)), ok: true, reason: null }
   }
@@ -1082,6 +1107,7 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     if (ultimate) moving.rage = 0
     else if (mp > 0 && moving.general) moving.general = { ...moving.general, spirit: Math.max(0, spirit - mp) }
     moving.cd[skill.id] = skill.cooldown
+    clearPending(next, unit.id)
     next.acted.push(unit.id)
     next.log.push(...logs)
     return { state: checkOver(settleSides(next)), ok: true, reason: null }
@@ -1096,6 +1122,7 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     const strike = computeStrike(next, moving, striking)
     // P0：血池扣減、損兵、戰報、飄字全部由同一次 applyDamage 產生。
     const applied = applyDamage(moving, striking, strike.loss)
+    clearPending(next, unit.id)
     next.acted.push(unit.id)
     next.log.push({
       turn: next.turn,
@@ -1110,6 +1137,7 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     return { state: checkOver(settleSides(next)), ok: true, reason: null }
   }
 
+  clearPending(next, unit.id)
   next.acted.push(unit.id)
   next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "wait" })
   return { state: checkOver(settleSides(next)), ok: true, reason: null }
@@ -1145,7 +1173,8 @@ function nearestEnemy(unit: BoardUnit, enemies: readonly BoardUnit[]): BoardUnit
 export function autoCommands(state: BoardState): Command[] {
   const commands: Command[] = []
   let working = settleSides(clone(state))
-  const rounds = alive(working.units, working.side).length + 1
+  // WP-53F 兩步制：同一支部隊會連續兩輪（移動→出手），預算放寬。
+  const rounds = alive(working.units, working.side).length * 3 + 2
   for (let step = 0; step < rounds; step += 1) {
     const id = activeUnitId(working)
     if (!id) break
@@ -1208,7 +1237,9 @@ export function autoCommands(state: BoardState): Command[] {
         bestCell = { x: cx, y: cy }
       }
     }
-    const c: Command = bestCell ? { type: "move", unitId: unit.id, to: bestCell } : { type: "wait", unitId: unit.id }
+    const moved = working.pendingMove?.unitId === unit.id
+    const c: Command =
+      bestCell && !moved ? { type: "move", unitId: unit.id, to: bestCell } : { type: "wait", unitId: unit.id }
     commands.push(c)
     working = applyCommand(working, c).state
   }
