@@ -1,0 +1,154 @@
+/**
+ * WP-50 城池四季循環（純函式天時模組，零外部依賴）。
+ *
+ * 固定節奏：春 → 夏 → 秋 → 冬，每 6 小時換一季，24 小時完整輪迴一次。
+ * 離線歸來按時間戳直接換算，無需額外計時器輪詢。
+ */
+
+export type Season = "spring" | "summer" | "autumn" | "winter"
+
+export const SEASONS: readonly Season[] = ["spring", "summer", "autumn", "winter"] as const
+
+/** 單季持續時間：6 小時（毫秒）。 */
+export const SEASON_DURATION_MS = 6 * 3600 * 1000
+
+/** 四季完整輪迴：24 小時（毫秒）。 */
+export const SEASON_CYCLE_MS = SEASON_DURATION_MS * SEASONS.length
+
+export interface SeasonMeta {
+  id: Season
+  shortName: string
+  glyph: string
+  subtitle: string
+  title: string
+  summary: string
+  effects: readonly string[]
+}
+
+export interface SeasonModifiers {
+  foodProdMult: number
+  popGrowthMult: number
+  recruitTimeMult: number
+  recruitFoodCostMult: number
+  expeditionSpiritCostMult: number
+  marketRateMult: number
+  coinTaxMult: number
+  siegeDefenseBonus: number
+}
+
+export const SEASON_META: Readonly<Record<Season, SeasonMeta>> = {
+  spring: {
+    id: "spring",
+    shortName: "春季",
+    glyph: "春",
+    subtitle: "萬物滋長",
+    title: "春季 · 萬物滋長",
+    summary: "農田糧食產出 +30%、民居人口增速 +20%",
+    effects: ["農田糧食產出 +30%", "民居人口增速 +20%"],
+  },
+  summer: {
+    id: "summer",
+    shortName: "夏季",
+    glyph: "夏",
+    subtitle: "烈日行軍",
+    title: "夏季 · 烈日行軍",
+    summary: "徵兵工期 -15%、出征武將精神力消耗 -15%",
+    effects: ["徵兵工期 -15%", "出征武將精神力消耗 -15%"],
+  },
+  autumn: {
+    id: "autumn",
+    shortName: "秋季",
+    glyph: "秋",
+    subtitle: "商旅雲集",
+    title: "秋季 · 商旅雲集",
+    summary: "市集兌換匯率優惠 +20%、收稅刀幣產出 +15%",
+    effects: ["市集兌換匯率優惠 +20%", "收稅刀幣產出 +15%"],
+  },
+  winter: {
+    id: "winter",
+    shortName: "冬季",
+    glyph: "冬",
+    subtitle: "寒冬固守",
+    title: "冬季 · 寒冬固守",
+    summary: "北門城牆耐久與守城全軍減傷 +20%、徵兵耗糧 +15%",
+    effects: ["北門城牆耐久與守城全軍減傷 +20%", "徵兵耗糧 +15%"],
+  },
+} as const
+
+const NEUTRAL_MODIFIERS: SeasonModifiers = {
+  foodProdMult: 1,
+  popGrowthMult: 1,
+  recruitTimeMult: 1,
+  recruitFoodCostMult: 1,
+  expeditionSpiritCostMult: 1,
+  marketRateMult: 1,
+  coinTaxMult: 1,
+  siegeDefenseBonus: 0,
+}
+
+const SEASON_MODIFIERS: Readonly<Record<Season, SeasonModifiers>> = {
+  spring: { ...NEUTRAL_MODIFIERS, foodProdMult: 1.3, popGrowthMult: 1.2 },
+  summer: { ...NEUTRAL_MODIFIERS, recruitTimeMult: 0.85, expeditionSpiritCostMult: 0.85 },
+  autumn: { ...NEUTRAL_MODIFIERS, marketRateMult: 1.2, coinTaxMult: 1.15 },
+  winter: { ...NEUTRAL_MODIFIERS, siegeDefenseBonus: 0.2, recruitFoodCostMult: 1.15 },
+}
+
+export function isSeason(value: unknown): value is Season {
+  return value === "spring" || value === "summer" || value === "autumn" || value === "winter"
+}
+
+export function nextSeasonOf(season: Season): Season {
+  const index = SEASONS.indexOf(season)
+  return SEASONS[(index + 1) % SEASONS.length] ?? "spring"
+}
+
+function cyclePosition(nowMs: number): number {
+  const safe = Number.isFinite(nowMs) ? nowMs : 0
+  return ((safe % SEASON_CYCLE_MS) + SEASON_CYCLE_MS) % SEASON_CYCLE_MS
+}
+
+/** 依時間戳取得當前天時；若傳入合法 `devOverrideSeason` 則優先回傳覆寫值。 */
+export function getSeasonAt(nowMs: number, devOverrideSeason?: Season | null): Season {
+  if (isSeason(devOverrideSeason)) return devOverrideSeason
+  const slot = Math.floor(cyclePosition(nowMs) / SEASON_DURATION_MS) % SEASONS.length
+  return SEASONS[slot] ?? "spring"
+}
+
+/** 格式化剩餘毫秒為 HH:MM:SS（未滿 1 秒進位至 1 秒，0 毫秒顯示 00:00:00）。 */
+export function formatCountdownHMS(ms: number): string {
+  const totalSec = ms <= 0 ? 0 : Math.ceil(ms / 1000)
+  const h = Math.floor(totalSec / 3600)
+  const m = Math.floor((totalSec % 3600) / 60)
+  const s = totalSec % 60
+  return [h, m, s].map((part) => String(part).padStart(2, "0")).join(":")
+}
+
+/** 計算距離下一季切換之倒數資訊。 */
+export function getNextSeasonCountdown(
+  nowMs: number,
+  devOverrideSeason?: Season | null,
+): { nextSeason: Season; remainingMs: number; label: string } {
+  const pos = cyclePosition(nowMs)
+  const slot = Math.floor(pos / SEASON_DURATION_MS) % SEASONS.length
+  const elapsedInSlot = pos - slot * SEASON_DURATION_MS
+  const remainingMs = Math.max(0, SEASON_DURATION_MS - elapsedInSlot)
+  const current = isSeason(devOverrideSeason) ? devOverrideSeason : (SEASONS[slot] ?? "spring")
+  const nextSeason = nextSeasonOf(current)
+  return {
+    nextSeason,
+    remainingMs,
+    label: `距${SEASON_META[nextSeason].shortName}還餘 ${formatCountdownHMS(remainingMs)}`,
+  }
+}
+
+/** 取得指定季節之統一倍率表（永遠回傳完整物件拷貝）。 */
+export function getSeasonModifiers(season: Season): SeasonModifiers {
+  return { ...SEASON_MODIFIERS[season] }
+}
+
+/** 計算套用天時後的出征技能精神力消耗（正數保底 1，零消耗技能仍為 0）。 */
+export function calcExpeditionSpiritCost(baseCost: number, season?: Season | null): number {
+  if (!Number.isFinite(baseCost) || baseCost <= 0) return 0
+  const mult = isSeason(season) ? SEASON_MODIFIERS[season].expeditionSpiritCostMult : 1
+  return Math.max(1, Math.round(baseCost * mult))
+}

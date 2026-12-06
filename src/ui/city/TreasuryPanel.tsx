@@ -101,7 +101,7 @@ export function TreasuryPanel({
         }
       />
 
-      <div style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
+      <div style={{ position: "relative", zIndex: 2, display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
         {TABS.map((row) => (
           <button
             key={row.id}
