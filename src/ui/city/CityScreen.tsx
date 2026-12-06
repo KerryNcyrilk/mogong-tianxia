@@ -2265,7 +2265,7 @@ export function CityScreen() {
               onLockedNotice={(text) => notify(text)}
               tutorialTargets={tutorialTargets}
             />
-            <CityAtmosphereCanvas frame={v3frame} season={activeSeason} />
+            <CityAtmosphereCanvas frame={v3frame} bounds={{ w: mapW, h: mapH }} season={activeSeason} />
             {tutorialActive && tutorialDef && !inBattle && !anyModalOpen ? (
               <MoDiTutorialBar
                 step={tutorialStep}

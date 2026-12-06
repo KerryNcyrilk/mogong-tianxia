@@ -22,34 +22,19 @@ import {
   winterMistAt,
 } from "./cityAtmosphere.ts"
 
-/** 把整框濾色層的四邊淡出，避免在核心框邊界留下硬色邊。 */
-function featherTintEdges(ctx: CanvasRenderingContext2D, width: number, height: number) {
-  const fade = 180
-  ctx.save()
-  ctx.globalCompositeOperation = "destination-out"
-  const edges: Array<[number, number, number, number, [number, number, number, number]]> = [
-    [0, 0, width, fade, [0, 0, 0, fade]],
-    [0, height - fade, width, fade, [0, height - fade, 0, height]],
-    [0, 0, fade, height, [0, 0, fade, 0]],
-    [width - fade, 0, fade, height, [width - fade, 0, width, 0]],
-  ]
-  for (const [x, y, w, h, [x0, y0, x1, y1]] of edges) {
-    const g = ctx.createLinearGradient(x0, y0, x1, y1)
-    g.addColorStop(0, "rgba(0,0,0,0.9)")
-    g.addColorStop(1, "rgba(0,0,0,0)")
-    ctx.fillStyle = g
-    ctx.fillRect(x, y, w, h)
-  }
-  ctx.restore()
-}
-
 export function CityAtmosphereCanvas({
   frame,
+  bounds,
   season,
 }: {
+  /** 城池核心框（粒子、煙囪、漣漪的座標基準）。 */
   frame: { x: number; y: number; w: number; h: number }
+  /** 畫布覆蓋範圍（整個地圖區）；預設等於核心框。 */
+  bounds?: { w: number; h: number }
   season?: Season
 }) {
+  const bw = bounds?.w ?? frame.w
+  const bh = bounds?.h ?? frame.h
   const [enabled, setEnabled] = useState(() => vfxOn("cityAtmosphereVfx"))
   const [overrideTick, setOverrideTick] = useState(0)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -62,31 +47,33 @@ export function CityAtmosphereCanvas({
   useEffect(() => {
     if (!enabled) return
     const canvas = canvasRef.current
-    if (!canvas || frame.w <= 0 || frame.h <= 0) return
+    if (!canvas || frame.w <= 0 || frame.h <= 0 || bw <= 0 || bh <= 0) return
     const ctx = canvas.getContext("2d")
     if (!ctx) return
-    const dpr = Math.min(2, typeof window === "undefined" ? 1 : window.devicePixelRatio || 1)
-    canvas.width = Math.round(frame.w * dpr)
-    canvas.height = Math.round(frame.h * dpr)
+    // 畫布拉到整個地圖區：像素量比核心框大 1.5～2.3 倍，dpr 封頂 1，
+    // 換取濾色鋪滿延伸段、接縫完全冇邊界。
+    const dpr = 1
+    canvas.width = Math.round(bw * dpr)
+    canvas.height = Math.round(bh * dpr)
     let raf = 0
     const draw = (nowMs: number) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.clearRect(0, 0, frame.w, frame.h)
+      ctx.clearRect(0, 0, bw, bh)
+      // 城池座標 → 畫布座標的位移（畫布由地圖區左上起算）
+      const ox = frame.x
+      const oy = frame.y
       const width = frame.w
       const height = frame.h
       // 色溫：早晚濾色＋天時四季微色溫（冬季冷調、夏秋暖金、春柔粉）。
       const temp = colorTempAt(new Date().getHours())
       ctx.fillStyle = `rgba(${temp.rgb}, ${temp.alpha * 0.55})`
-      ctx.fillRect(0, 0, width, height)
+      ctx.fillRect(0, 0, bw, bh)
       const sTint = seasonTintOf(activeSeason)
       ctx.fillStyle = `rgba(${sTint.rgb}, ${sTint.alpha})`
-      ctx.fillRect(0, 0, width, height)
-      // 濾色只覆蓋核心框，硬邊會在左右接縫變成一條色帶；四邊 180px 淡出，
-      // 讓色溫自然溶入外側超寬 pano 延伸段。
-      featherTintEdges(ctx, width, height)
+      ctx.fillRect(0, 0, bw, bh)
       // 雲影
       for (let index = 0; index < CITY_AMBIENT.clouds; index += 1) {
-        const cloud = cloudShadowAt(index, nowMs, width, height)
+        const cloud = cloudShadowAt(index, nowMs, bw, bh)
         ctx.beginPath()
         ctx.ellipse(cloud.x, cloud.y, cloud.rx, cloud.ry, 0, 0, Math.PI * 2)
         ctx.fillStyle = `rgba(26, 18, 12, ${cloud.alpha})`
@@ -95,7 +82,7 @@ export function CityAtmosphereCanvas({
       // 冬季冷調薄霧
       if (activeSeason === "winter") {
         for (let index = 0; index < 3; index += 1) {
-          const mist = winterMistAt(index, nowMs, width, height)
+          const mist = winterMistAt(index, nowMs, bw, bh)
           ctx.beginPath()
           ctx.ellipse(mist.x, mist.y, mist.rx, mist.ry, 0, 0, Math.PI * 2)
           ctx.fillStyle = `rgba(218, 234, 250, ${mist.alpha})`
@@ -124,7 +111,7 @@ export function CityAtmosphereCanvas({
       for (let index = 0; index < count; index += 1) {
         const particle = seasonParticleAt(activeSeason, index, nowMs, width, height)
         ctx.save()
-        ctx.translate(particle.x, particle.y)
+        ctx.translate(particle.x + ox, particle.y + oy)
         if (particle.rot !== 0) ctx.rotate(particle.rot)
         ctx.beginPath()
         if (particle.kind === "petal" || particle.kind === "maple") {
@@ -140,7 +127,7 @@ export function CityAtmosphereCanvas({
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
-  }, [enabled, frame.w, frame.h, activeSeason])
+  }, [enabled, frame.x, frame.y, frame.w, frame.h, bw, bh, activeSeason])
 
   if (!enabled) return null
   return (
@@ -151,10 +138,10 @@ export function CityAtmosphereCanvas({
       aria-hidden
       style={{
         position: "absolute",
-        left: frame.x,
-        top: frame.y,
-        width: frame.w,
-        height: frame.h,
+        left: 0,
+        top: 0,
+        width: bw,
+        height: bh,
         pointerEvents: "none",
         zIndex: 30,
       }}
