@@ -22,6 +22,27 @@ import {
   winterMistAt,
 } from "./cityAtmosphere.ts"
 
+/** 把整框濾色層的四邊淡出，避免在核心框邊界留下硬色邊。 */
+function featherTintEdges(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const fade = 180
+  ctx.save()
+  ctx.globalCompositeOperation = "destination-out"
+  const edges: Array<[number, number, number, number, [number, number, number, number]]> = [
+    [0, 0, width, fade, [0, 0, 0, fade]],
+    [0, height - fade, width, fade, [0, height - fade, 0, height]],
+    [0, 0, fade, height, [0, 0, fade, 0]],
+    [width - fade, 0, fade, height, [width - fade, 0, width, 0]],
+  ]
+  for (const [x, y, w, h, [x0, y0, x1, y1]] of edges) {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1)
+    g.addColorStop(0, "rgba(0,0,0,0.9)")
+    g.addColorStop(1, "rgba(0,0,0,0)")
+    ctx.fillStyle = g
+    ctx.fillRect(x, y, w, h)
+  }
+  ctx.restore()
+}
+
 export function CityAtmosphereCanvas({
   frame,
   season,
@@ -60,6 +81,9 @@ export function CityAtmosphereCanvas({
       const sTint = seasonTintOf(activeSeason)
       ctx.fillStyle = `rgba(${sTint.rgb}, ${sTint.alpha})`
       ctx.fillRect(0, 0, width, height)
+      // 濾色只覆蓋核心框，硬邊會在左右接縫變成一條色帶；四邊 180px 淡出，
+      // 讓色溫自然溶入外側超寬 pano 延伸段。
+      featherTintEdges(ctx, width, height)
       // 雲影
       for (let index = 0; index < CITY_AMBIENT.clouds; index += 1) {
         const cloud = cloudShadowAt(index, nowMs, width, height)

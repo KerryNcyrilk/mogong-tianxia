@@ -73,16 +73,11 @@ export function V3WorldLayer({ frame, internal, onAction, scale = 1, focusId = n
         width: frame.w,
         height: frame.h,
         overflow: "hidden",
-        background: STYLE.grass,
+        background: "transparent",
       }}
     >
-      <img
-        data-ui-id="v3_world_img"
-        src={asset(art.src)}
-        alt=""
-        draggable={false}
-        style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none" }}
-      />
+      {/* 底圖統一由 CityScreen 的 v3_world_wide（4096×2000 pano）提供：
+          pano 一定覆蓋核心框（同 k、左右各多 800），再鋪一層核心圖只會多一條色差接線。 */}
       {zones.map((zone) => {
         const locked = lockOf(zone.id)
         return zone.sprite ? (
