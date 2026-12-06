@@ -145,7 +145,7 @@ describe("3. 舊存檔向下相容（缺 tutorial 欄）", () => {
     const withoutTutorial = Object.fromEntries(Object.entries(legacy).filter(([key]) => key !== "tutorial"))
     const restored = deserializeRoster(JSON.stringify({ version: 1, state: withoutTutorial }), GENERAL_CONFIG)
     expect(restored).not.toBeNull()
-    expect(restored!.tutorial).toEqual({ step: 5, completed: true, skipped: false, claimedSteps: [] })
+    expect(restored!.tutorial).toEqual({ step: 8, completed: true, skipped: false, claimedSteps: [] })
     expect(restored!.troops.cavalry).toBe(240)
     expect(restored!.troops.blade).toBe(900)
     const input = buildProgressionInput(createState(INTERNAL_CONFIG, T0), restored!, 0, false)
@@ -304,7 +304,7 @@ describe("5. 未解鎖建築硬性互動守衛", () => {
   })
 })
 
-describe("6. 五步墨翟引導端對端模擬", () => {
+describe("6. 八步墨翟引導端對端模擬", () => {
   it("每步造價／工期／賞賜精確，總工期 < 180 秒，零卡死", () => {
     let { roster, internal } = freshBoot()
     const elapsed: string[] = []
@@ -332,9 +332,9 @@ describe("6. 五步墨翟引導端對端模擬", () => {
       claimed.push(t.step)
       roster = {
         ...roster,
-        tutorial: t.step >= 5
-          ? { step: 5, completed: true, skipped: false, claimedSteps: [...t.claimedSteps, 5] }
-          : { step: (t.step + 1) as 1 | 2 | 3 | 4, completed: false, skipped: false, claimedSteps: [...t.claimedSteps, t.step] },
+        tutorial: t.step >= 8
+          ? { step: 8, completed: true, skipped: false, claimedSteps: [...t.claimedSteps, 8] }
+          : { step: (t.step + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7, completed: false, skipped: false, claimedSteps: [...t.claimedSteps, t.step] },
       }
     }
 
@@ -360,45 +360,47 @@ describe("6. 五步墨翟引導端對端模擬", () => {
     // 起手資源檢查
     expect(internal.resources).toMatchObject({ coin: 300, wood: 250, food: 250 })
 
-    // 第 1 步：民居 Lv.2（150 刀／100 木，4 秒）
-    construct("house", { coin: 150, wood: 100 }, 4)
+    // 第 1 步：官府 Lv.2（250 刀／200 木、免石，6 秒）
+    construct("gov", { coin: 250, wood: 200 }, 6)
     expect(roster.tutorial?.step).toBe(2)
-    expect(internal.levels.house).toBe(2)
-    expect(popCapForState(internal, INTERNAL_CONFIG)).toBe(160)
-    expectNear(internal.resources.coin, 500)
-    expectNear(internal.resources.wood, 400)
-    expectNear(internal.resources.food, 400)
+    expect(internal.levels.gov).toBe(2)
+    expectNear(internal.resources.coin, 650)
+    expectNear(internal.resources.wood, 350)
 
-    // 第 2 步：農田＋森林各 Lv.2（各 150／100，4 秒）
+    // 第 2 步：農田 Lv.2（150／100，4 秒）
     construct("farm", { coin: 150, wood: 100 }, 4)
-    construct("forest", { coin: 150, wood: 100 }, 4)
     expect(roster.tutorial?.step).toBe(3)
     expectNear(internal.resources.coin, 800)
-    expectNear(internal.resources.wood, 500)
-    expectNear(internal.resources.food, 600)
+    expectNear(internal.resources.wood, 400)
 
-    // 第 3 步：官府 Lv.2（500 刀／300 木、免石，6 秒）
-    construct("gov", { coin: 500, wood: 300 }, 6)
+    // 第 3 步：森林 Lv.2（150／100，4 秒）
+    construct("forest", { coin: 150, wood: 100 }, 4)
     expect(roster.tutorial?.step).toBe(4)
-    expect(internal.levels.gov).toBe(2)
-    expectNear(internal.resources.coin, 800)
-    expectNear(internal.resources.wood, 500)
-    expectNear(internal.resources.food, 750)
-    expect(facilityUnlockInfo("mine", prog()).unlocked).toBe(true)
+    expectNear(internal.resources.coin, 950)
+    expectNear(internal.resources.wood, 600)
 
-    // 第 4 步：礦山＋石窟各 Lv.2（各 200／150 免石，5 秒）
-    construct("mine", { coin: 200, wood: 150 }, 5)
+    // 第 4 步：石窟 Lv.2（200／150，5 秒）
     construct("quarry", { coin: 200, wood: 150 }, 5)
     expect(roster.tutorial?.step).toBe(5)
-    expectNear(internal.resources.coin, 1000)
-    expectNear(internal.resources.wood, 400)
-    expectNear(internal.resources.food, 1050)
-    expectNear(internal.resources.iron, 150)
-    expectNear(internal.resources.stone, 150)
+    expectNear(internal.resources.coin, 1100)
+    expectNear(internal.resources.stone, 200)
+
+    // 第 5 步：礦山 Lv.2（200／150，5 秒）
+    construct("mine", { coin: 200, wood: 150 }, 5)
+    expect(roster.tutorial?.step).toBe(6)
+    expectNear(internal.resources.coin, 1250)
+    expectNear(internal.resources.iron, 200)
+
+    // 第 6 步：民居 Lv.2（150／100，4 秒）
+    construct("house", { coin: 150, wood: 100 }, 4)
+    expect(roster.tutorial?.step).toBe(7)
+    expect(internal.levels.house).toBe(2)
+    // 官府／資源設施升到 Lv.2 後人口上限基數會再抬升，這裡只鎖「民居 Lv.2 已生效」。
+    expect(popCapForState(internal, INTERNAL_CONFIG)).toBeGreaterThan(160)
     expect(facilityUnlockInfo("barrack", prog()).unlocked).toBe(true)
     expect(facilityUnlockInfo("drill", prog()).unlocked).toBe(true)
 
-    // 第 5 步：徵召 100 刀兵（300 刀／120 糧）＋工期壓縮至 3 秒，編入墨翟麾下
+    // 第 7 步：徵召 100 刀兵（工期壓縮至 3 秒）
     expect(tutorialRecruitCapSeconds(roster.tutorial)).toBe(3)
     const recruited = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100, 1, 150, prog())
     expect(recruited.ok).toBe(true)
@@ -406,18 +408,19 @@ describe("6. 五步墨翟引導端對端模擬", () => {
     roster = recruited.roster
     internal = recruited.internal
     totalSeconds += 3
-    expectNear(internal.resources.coin, 700)
-    expectNear(internal.resources.food, 930)
     expect(roster.troops.blade).toBe(100)
+    settle()
+    expect(roster.tutorial?.step).toBe(8)
 
+    // 第 8 步：編入墨翟麾下
     const generalId = roster.generals[0]!.id
     const formed = setFormation(roster, GENERAL_CONFIG, 0, generalId, "blade", 100)
     expect(formed.ok).toBe(true)
     roster = formed.state
     settle()
 
-    expect(roster.tutorial).toEqual({ step: 5, completed: true, skipped: false, claimedSteps: [1, 2, 3, 4, 5] })
-    expect(claimed).toEqual([1, 2, 3, 4, 5])
+    expect(roster.tutorial).toEqual({ step: 8, completed: true, skipped: false, claimedSteps: [1, 2, 3, 4, 5, 6, 7, 8] })
+    expect(claimed).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)).toBe(true)
     expect(totalSeconds).toBeLessThan(180)
     expect(elapsed.length).toBe(6)
@@ -429,7 +432,7 @@ describe("6. 五步墨翟引導端對端模擬", () => {
 
     // 持久化：序列化再反序列化仍為已完成，賞賜清單保留
     const restored = deserializeRoster(serializeRoster(roster), GENERAL_CONFIG)
-    expect(restored?.tutorial).toEqual({ step: 5, completed: true, skipped: false, claimedSteps: [1, 2, 3, 4, 5] })
+    expect(restored?.tutorial).toEqual({ step: 8, completed: true, skipped: false, claimedSteps: [1, 2, 3, 4, 5, 6, 7, 8] })
     expect(restored?.troops.blade).toBe(0)
     expect(restored?.formation[0]?.count).toBe(100)
   })
@@ -459,11 +462,11 @@ describe("6. 五步墨翟引導端對端模擬", () => {
 
   it("tutorialBuildSpec：只在引導中且升 Lv.2 套特惠，升 Lv.3 或完成後回復標準曲線", () => {
     expect(tutorialBuildSpec("house", 2, { step: 1, completed: false })).toEqual({ cost: { coin: 150, wood: 100 }, seconds: 4 })
-    expect(tutorialBuildSpec("gov", 2, { step: 3, completed: false })).toEqual({ cost: { coin: 500, wood: 300 }, seconds: 6 })
+    expect(tutorialBuildSpec("gov", 2, { step: 1, completed: false })).toEqual({ cost: { coin: 250, wood: 200 }, seconds: 6 })
     expect(tutorialBuildSpec("house", 3, { step: 1, completed: false })).toBeNull()
     expect(tutorialBuildSpec("house", 2, { step: 1, completed: true })).toBeNull()
     expect(tutorialBuildSpec("farm", 2, { step: 2, completed: true })).toBeNull()
-    expect(tutorialRewardText(TUTORIAL_STEPS[4]!.reward)).toContain("聲望 30")
+    expect(tutorialRewardText(TUTORIAL_STEPS[7]!.reward)).toContain("聲望 30")
   })
 })
 
@@ -484,7 +487,7 @@ describe("7. 測試全開切換與靜態檢核", () => {
     unsub()
     resetTestUnlockAllForTest()
 
-    expect(tutorialForProfile("dev")).toEqual({ step: 5, completed: true, skipped: false, claimedSteps: [] })
+    expect(tutorialForProfile("dev")).toEqual({ step: 8, completed: true, skipped: false, claimedSteps: [] })
     const seeded = seedStartProfile("dev", GENERAL_CONFIG, INTERNAL_CONFIG, memStore())
     expect(seeded.roster.tutorial?.completed).toBe(true)
     expect(seeded.roster.troops.blade).toBe(1200)

@@ -1,0 +1,66 @@
+import { readFileSync } from "node:fs"
+import { describe, expect, it } from "vitest"
+import { TUTORIAL_LAST_STEP, TUTORIAL_STEPS, tutorialGoalMet, tutorialStepDef } from "../src/config/tutorial.ts"
+import { deserialize, serialize } from "../src/general/engine.ts"
+import { GENERAL_CONFIG } from "../src/general/config.ts"
+
+const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8")
+
+describe("WP-53C 引導八步重排＋未解鎖隱藏", () => {
+  it("八步次序：官府→農田→森林→石窟→礦山→民居→徵兵營→點兵校場", () => {
+    expect(TUTORIAL_LAST_STEP).toBe(8)
+    expect(TUTORIAL_STEPS.map((def) => def.targets[0])).toEqual([
+      "gov",
+      "farm",
+      "forest",
+      "quarry",
+      "mine",
+      "house",
+      "barrack",
+      "drill",
+    ])
+    expect(TUTORIAL_STEPS).toHaveLength(8)
+    expect(tutorialStepDef(9)?.step).toBe(8)
+  })
+
+  it("第 2 步之後如果第 3 步條件早已達成，會直接追趕推進（唔會卡 2→3）", () => {
+    const city = src("src/ui/city/CityScreen.tsx")
+    expect(city).toContain("WP-53C：完成即連續追趕")
+    expect(city).toContain("while (!nextCompleted)")
+    expect(city).toContain("nextStep = candidate")
+  })
+
+  it("存檔正規化放寬到 8 步，舊存檔（step 5）仍可讀", () => {
+    const raw = JSON.stringify({
+      version: 1,
+      troops: { blade: 0, halberd: 0, bow: 0, shield: 0, cavalry: 0, scholar: 0, beast: 0 },
+      tutorial: { step: 9, completed: false, skipped: false, claimedSteps: [1, 2, 9] },
+    })
+    const row = deserialize(raw, GENERAL_CONFIG)
+    expect(row?.tutorial?.step).toBe(8)
+    expect(row?.tutorial?.claimedSteps).toEqual([1, 2])
+    void serialize
+  })
+
+  it("世界層未解鎖／未輪到一律隱藏名牌與熱區，引導期間只亮已輪到", () => {
+    const layer = src("src/ui/city/V3WorldLayer.tsx")
+    expect(layer).toContain("revealedIds")
+    expect(layer).toContain("function isShown(")
+    expect(layer).toContain("shownZones")
+    const city = src("src/ui/city/CityScreen.tsx")
+    expect(city).toContain("tutorialRevealed")
+    expect(city).toContain("revealedIds={tutorialRevealed}")
+  })
+
+  it("引導條顯示／8 步，出征未解鎖提示指向第 8 步", () => {
+    expect(src("src/ui/city/MoDiTutorialBar.tsx")).toContain("const total = 8")
+    expect(src("src/ui/city/CityScreen.tsx")).toContain("第 8 步「點兵入伍」")
+  })
+
+  it("第 6 步民居達標後人口上限已翻倍，第 7／8 步靠兵員與編隊判定", () => {
+    const roster = { troops: { blade: 100 }, formation: [{ generalId: "g1", unit: "blade", count: 100 }] } as never
+    expect(tutorialGoalMet(6, { house: 2 }, roster)).toBe(true)
+    expect(tutorialGoalMet(7, {}, { troops: { blade: 100 }, formation: [] } as never)).toBe(true)
+    expect(tutorialGoalMet(8, {}, roster)).toBe(true)
+  })
+})

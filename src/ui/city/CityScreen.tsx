@@ -87,7 +87,7 @@ import {
   unitUnlockInfo,
   type ProgressionInput,
 } from "../../config/progression.ts"
-import { TUTORIAL_NEXT_GOAL, TUTORIAL_STEPS, tutorialGoalMet, tutorialRecruitCapSeconds, tutorialRewardText } from "../../config/tutorial.ts"
+import { TUTORIAL_LAST_STEP, TUTORIAL_NEXT_GOAL, TUTORIAL_STEPS, tutorialGoalMet, tutorialRecruitCapSeconds, tutorialRewardText } from "../../config/tutorial.ts"
 import { MoDiTutorialBar } from "./MoDiTutorialBar.tsx"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
 import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits, withRecruitSeason } from "../../config/recruitQueue.ts"
@@ -829,7 +829,7 @@ export function CityScreen() {
   function expeditionDenied(): boolean {
     const live = liveProgression()
     if (live.tutorialCompleted !== false || live.testUnlockAll === true) return false
-    notify("🔒 出征選關未解鎖：請先完成新手引導第 5 步「建營點兵」")
+    notify("🔒 出征選關未解鎖：請先完成新手引導第 8 步「點兵入伍」")
     playSfx("ui_denied")
     return true
   }
@@ -1128,9 +1128,13 @@ export function CityScreen() {
   // ————— 五步墨翟新手引導：條狀提示、目標高亮、自動偵測發賞 —————
   const tutorial = roster.tutorial
   const tutorialActive = Boolean(tutorial && !tutorial.completed && !tutorial.skipped && !testUnlockAll)
-  const tutorialStep = tutorial?.step ?? 5
+  const tutorialStep = tutorial?.step ?? TUTORIAL_LAST_STEP
   const tutorialDef = tutorialActive ? TUTORIAL_STEPS[tutorialStep - 1] ?? null : null
   const tutorialTargets: readonly string[] = tutorialDef ? tutorialDef.targets : []
+  // WP-53C：引導期間，世界層只亮出已輪到的建築（完成過的步驟保持亮）。
+  const tutorialRevealed: readonly string[] | null = tutorialActive
+    ? TUTORIAL_STEPS.slice(0, tutorialStep).flatMap((def) => def.targets)
+    : null
 
   useEffect(() => {
     const row = rosterRef.current
@@ -1147,9 +1151,28 @@ export function CityScreen() {
       if (amount > 0) nextInternal = withResource(nextInternal, INTERNAL_CONFIG, key, nextInternal.resources[key] + amount)
     }
     const claimed = [...state.claimedSteps, state.step]
-    const nextTutorial = state.step >= 5
-      ? { step: 5 as const, completed: true, skipped: false, claimedSteps: claimed }
-      : { step: (state.step + 1) as 1 | 2 | 3 | 4, completed: false, skipped: false, claimedSteps: claimed }
+    // WP-53C：完成即連續追趕——若下一步條件早已達成（玩家提前建造），同一輪直接推進，
+    // 不再卡在第 2→3 步之間等待下一次狀態變化。
+    let nextStep: number = state.step
+    let nextClaimed = claimed
+    let nextCompleted = state.step >= TUTORIAL_LAST_STEP
+    while (!nextCompleted) {
+      const candidate = nextStep + 1
+      if (!tutorialGoalMet(candidate, internalRef.current.levels, { ...row, troops: row.troops })) {
+        nextStep = candidate
+        break
+      }
+      nextStep = candidate
+      nextClaimed = [...nextClaimed, candidate]
+    }
+    const nextTutorial = nextCompleted
+      ? { step: 8 as const, completed: true, skipped: false, claimedSteps: nextClaimed }
+      : {
+          step: nextStep as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8,
+          completed: false,
+          skipped: false,
+          claimedSteps: nextClaimed,
+        }
     const nextRoster: RosterState = { ...row, tutorial: nextTutorial }
     setInternal(nextInternal)
     save(nextInternal)
@@ -1159,8 +1182,8 @@ export function CityScreen() {
     if (def.reward.prestige) addPrestige(def.reward.prestige)
     playSfx("quest_complete")
     notify(
-      state.step >= 5
-        ? `第 5 步「${def.title}」完成：${tutorialRewardText(def.reward)}。${TUTORIAL_NEXT_GOAL}`
+      state.step >= TUTORIAL_LAST_STEP
+        ? `第 8 步「${def.title}」完成：${tutorialRewardText(def.reward)}。${TUTORIAL_NEXT_GOAL}`
         : `第 ${state.step} 步「${def.title}」完成：賞賜 ${tutorialRewardText(def.reward)}`,
     )
   }, [internal, roster])
@@ -1197,12 +1220,15 @@ export function CityScreen() {
 
   function tutorialProgressText(step: number): string {
     const lv = (id: string) => facilityLevel(internal.levels, id)
-    if (step === 1) return `進度：民居 Lv.${lv("house")} → Lv.2（人口上限 80 → 160）`
-    if (step === 2) return `進度：農田 Lv.${lv("farm")}、森林 Lv.${lv("forest")} → 各 Lv.2`
-    if (step === 3) return `進度：官府 Lv.${lv("gov")} → Lv.2（解鎖礦山與石窟）`
-    if (step === 4) return `進度：礦山 Lv.${lv("mine")}、石窟 Lv.${lv("quarry")} → 各 Lv.2`
+    if (step === 1) return `進度：官府 Lv.${lv("gov")} → Lv.2（解鎖後續營造）`
+    if (step === 2) return `進度：農田 Lv.${lv("farm")} → Lv.2`
+    if (step === 3) return `進度：森林 Lv.${lv("forest")} → Lv.2`
+    if (step === 4) return `進度：石窟 Lv.${lv("quarry")} → Lv.2`
+    if (step === 5) return `進度：礦山 Lv.${lv("mine")} → Lv.2`
+    if (step === 6) return `進度：民居 Lv.${lv("house")} → Lv.2（人口上限 80 → 160）`
     const bladeInArmy = Math.floor(roster.troops.blade ?? 0)
     const bladeInLine = roster.formation.reduce((sum, slot) => (slot.generalId && slot.unit === "blade" ? sum + slot.count : sum), 0)
+    if (step === 7) return `進度：已徵刀兵 ${bladeInArmy}／首批 50–100`
     return `進度：麾下刀兵 ${bladeInLine}／已徵刀兵 ${bladeInArmy}（於點兵校場編入墨翟麾下）`
   }
 
@@ -2267,6 +2293,7 @@ export function CityScreen() {
               progression={progression}
               onLockedNotice={(text) => notify(text)}
               tutorialTargets={tutorialTargets}
+              revealedIds={tutorialRevealed}
             />
             <CityAtmosphereCanvas
               frame={v3frame}

@@ -1,7 +1,7 @@
 import { STYLE } from "./tokens.ts"
 
 /**
- * 五步墨翟輕量新手引導條。
+ * 八步墨翟輕量新手引導條（WP-53C 次序：官府→農田→森林→石窟→礦山→民居→徵兵營→點兵校場）。
  *
  * 非侵入式：固定於地圖左下角、不遮擋主操作區，只顯示目前步驟、目標、下一步提示與賞賜；
  * 提供「前往目標」與「跳過引導」兩枚操作。配色一律取自 STYLE 色票，不使用半透明色、
@@ -29,7 +29,7 @@ export function MoDiTutorialBar({
   onGo: () => void
   onSkip: () => void
 }) {
-  const total = 5
+  const total = 8
   const current = Math.min(total, Math.max(1, Math.round(step)))
   const fontSize = Math.max(11, Math.round(12 * scale))
   const btn = {

@@ -400,13 +400,13 @@ function asRecord(value: unknown): Unknown | null {
  */
 function normalizeTutorial(raw: unknown): RosterState["tutorial"] {
   const row = asRecord(raw)
-  if (!row) return { step: 5, completed: true, skipped: false, claimedSteps: [] }
-  const stepRaw = Math.round(asNumber(row.step, 5))
-  const step = Math.min(5, Math.max(1, stepRaw)) as 1 | 2 | 3 | 4 | 5
+  if (!row) return { step: 8, completed: true, skipped: false, claimedSteps: [] }
+  const stepRaw = Math.round(asNumber(row.step, 8))
+  const step = Math.min(8, Math.max(1, stepRaw)) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
   const claimed = Array.isArray(row.claimedSteps)
     ? (row.claimedSteps as unknown[])
       .map((item) => Math.round(asNumber(item, 0)))
-      .filter((item) => item >= 1 && item <= 5)
+      .filter((item) => item >= 1 && item <= 8)
     : []
   return {
     step,
