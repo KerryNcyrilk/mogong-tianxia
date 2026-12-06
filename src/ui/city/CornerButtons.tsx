@@ -2,6 +2,7 @@ import { useState } from "react"
 import type { CSSProperties, ReactNode } from "react"
 import { BGM_CREDITS, BGM_SCENES } from "../../audio/audioManager.ts"
 import { ExitIcon, ExploreIcon, IntelIcon, SoundIcon } from "./cornerIcons.tsx"
+import { toggleParchmentUpgradeUi, useUiSkinFlags } from "../../config/uiSkinFlags.ts"
 import { STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 
@@ -46,6 +47,7 @@ export function CornerButtons({
   testUnlockAll?: boolean
   onToggleTestUnlock?: () => void
 }) {
+  const skin = useUiSkinFlags()
   const size = Math.round(40 * scale)
   const iconSize = Math.round(24 * scale)
   const [open, setOpen] = useState(false)
@@ -239,6 +241,26 @@ export function CornerButtons({
               }}
             >
               {muted ? "已靜音 · 點此恢復" : "一鍵靜音"}
+            </button>
+            <button
+              type="button"
+              data-ui-id="audio_parchment_toggle"
+              onClick={() => toggleParchmentUpgradeUi()}
+              title="切換建築升級面板外觀；關閉即 100% 回到經典原版"
+              style={{
+                width: "100%",
+                marginTop: Math.round(4 * scale),
+                marginBottom: Math.round(2 * scale),
+                background: STYLE.panelRaise,
+                color: skin.parchmentUpgradeUi ? STYLE.gold : STYLE.textMuted,
+                border: `1px solid ${skin.parchmentUpgradeUi ? STYLE.gold : STYLE.border}`,
+                padding: `${Math.round(3 * scale)}px 0`,
+                cursor: "pointer",
+                fontFamily: STYLE.fontValue,
+                fontSize: Math.round(11 * scale),
+              }}
+            >
+              建築升級介面：{skin.parchmentUpgradeUi ? "羊皮紙新版" : "經典原版"}
             </button>
             <div style={row}>
               <span style={{ width: Math.round(30 * scale), color: STYLE.textMuted }}>BGM</span>

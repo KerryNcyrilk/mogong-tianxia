@@ -1,0 +1,74 @@
+import { useSyncExternalStore } from "react"
+
+/**
+ * WP-54A：建築升級介面皮膚開關。
+ * 只影響「升級面板」的呈現，不動任何升級／資源／解鎖邏輯；
+ * 關閉即 100% 渲染原本的 `UpgradeDialog`，可直接 `git revert` 抽走整個羊皮紙目錄。
+ */
+export interface UiSkinFlags {
+  /** 羊皮紙新版升級介面；預設開啟，可於設定浮卡或 `?dev=1` 控制台切回經典原版。 */
+  parchmentUpgradeUi: boolean
+}
+
+export const UI_SKIN_KEY = "mogong.uiSkin.v1"
+
+const DEFAULTS: UiSkinFlags = { parchmentUpgradeUi: true }
+
+let cache: UiSkinFlags | null = null
+const listeners = new Set<() => void>()
+
+function storage(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage
+  } catch {
+    return null
+  }
+}
+
+function parse(raw: string | null): UiSkinFlags {
+  if (!raw) return { ...DEFAULTS }
+  try {
+    const data = JSON.parse(raw) as Partial<UiSkinFlags> | null
+    return {
+      parchmentUpgradeUi: typeof data?.parchmentUpgradeUi === "boolean" ? data.parchmentUpgradeUi : DEFAULTS.parchmentUpgradeUi,
+    }
+  } catch {
+    return { ...DEFAULTS }
+  }
+}
+
+export function readUiSkinFlags(): UiSkinFlags {
+  if (cache) return cache
+  cache = parse(storage()?.getItem(UI_SKIN_KEY) ?? null)
+  return cache
+}
+
+function emit(): void {
+  for (const listener of listeners) listener()
+}
+
+export function setUiSkinFlag<K extends keyof UiSkinFlags>(key: K, value: UiSkinFlags[K]): UiSkinFlags {
+  const next: UiSkinFlags = { ...readUiSkinFlags(), [key]: value }
+  cache = next
+  try {
+    storage()?.setItem(UI_SKIN_KEY, JSON.stringify(next))
+  } catch {
+    // 私隱模式或配額爆滿：只改記憶體值，本輪照樣生效。
+  }
+  emit()
+  return next
+}
+
+export function toggleParchmentUpgradeUi(): boolean {
+  return setUiSkinFlag("parchmentUpgradeUi", !readUiSkinFlags().parchmentUpgradeUi).parchmentUpgradeUi
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** 感知皮膚開關的 hook；切換即時重繪，不需重整。 */
+export function useUiSkinFlags(): UiSkinFlags {
+  return useSyncExternalStore(subscribe, readUiSkinFlags, readUiSkinFlags)
+}
