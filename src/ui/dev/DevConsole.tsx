@@ -39,6 +39,7 @@ import {
   subscribeVfxFlags,
 } from "../../config/vfxFlags.ts"
 import { isTestUnlockAll, subscribeTestUnlockAll, toggleTestUnlockAll } from "../../config/progression.ts"
+import { toggleParchmentUpgradeUi, useUiSkinFlags } from "../../config/uiSkinFlags.ts"
 
 const DevV2B = lazy(() => import("./DevV2B.tsx"))
 
@@ -126,6 +127,7 @@ export function DevConsoleGate() {
 }
 
 function DevConsole({ onClose }: { onClose: () => void }) {
+  const skin = useUiSkinFlags()
   const bag = useSyncExternalStore(subscribeOverrides, readOverrides, readOverrides)
   const cityRev = useSyncExternalStore(subscribeCity, readCityRev, readCityRev)
   const [tab, setTab] = useState<Tab>(initialTab)
@@ -272,6 +274,18 @@ function DevConsole({ onClose }: { onClose: () => void }) {
           }}
         >
           {unlockAll ? "解 · 測試全開：開" : "鎖 · 測試全開：關"}
+        </button>
+        <button
+          type="button"
+          data-ui-id="dev_parchment_skin_toggle"
+          style={chip(skin.parchmentUpgradeUi)}
+          title="WP-54A：建築升級面板羊皮紙新版／經典原版，一切即時生效"
+          onClick={() => {
+            const on = toggleParchmentUpgradeUi()
+            setNote(on ? "建築升級介面：羊皮紙新版" : "建築升級介面：經典原版")
+          }}
+        >
+          {skin.parchmentUpgradeUi ? "羊皮紙新版：開" : "羊皮紙新版：關"}
         </button>
         <button type="button" style={chip(false)} onClick={() => setCollapsed(true)}>
           收合

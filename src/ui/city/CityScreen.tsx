@@ -25,6 +25,8 @@ import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { RecruitCancelConfirm } from "./RecruitCancelConfirm.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
+import { ParchmentNorthGatePanel } from "./skins/parchment/ParchmentNorthGatePanel.tsx"
+import { useUiSkinFlags } from "../../config/uiSkinFlags.ts"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { RealtimeSiegeView } from "../battle/RealtimeSiegeView.tsx"
 import { addDrops, lootOf, salvageItem, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
@@ -246,6 +248,8 @@ export function CityScreen() {
   const [log, setLog] = useState("MOCK_待命")
   const [toast, setToast] = useState<{ text: string; at: number } | null>(null)
   const [upgradeKind, setUpgradeKind] = useState<string | null>(param("dialog"))
+  // WP-54A：升級面板皮膚開關；關閉時 100% 走原 UpgradeDialog。
+  const uiSkin = useUiSkinFlags()
   const [audio, setAudioState] = useState(() => getAudioSettings())
 
   const [offline, setOffline] = useState<OfflineReport | null>(null)
@@ -3772,6 +3776,22 @@ export function CityScreen() {
             setUpgradePreview(null)
             setUpgradeForce(null)
           }}>
+            {upgradeBuilding.kind === "gate_n" && uiSkin.parchmentUpgradeUi ? (
+              <ParchmentNorthGatePanel
+                building={upgradeBuilding}
+                internal={upgradePreview ?? internal}
+                scale={scale}
+                progression={progression}
+                forceReason={upgradeForce}
+                season={activeSeason}
+                onConfirm={confirmUpgrade}
+                onClose={() => {
+                  setUpgradeKind(null)
+                  setUpgradePreview(null)
+                  setUpgradeForce(null)
+                }}
+              />
+            ) : (
             <UpgradeDialog
               building={upgradeBuilding}
               internal={upgradePreview ?? internal}
@@ -3793,6 +3813,7 @@ export function CityScreen() {
                 setUpgradeForce(null)
               }}
             />
+            )}
           </CityModal>
           ) : null}
           {marketOpen ? (
