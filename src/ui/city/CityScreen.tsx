@@ -1207,7 +1207,7 @@ export function CityScreen() {
 
   // 未解鎖資源設施 → 產率歸 0（與 tick 同一真相）；玉石自然產率恆為 0。
   const resourceFacilityId: Record<string, string> = { food: "farm", wood: "forest", iron: "mine", stone: "quarry" }
-  const resourceView: Record<string, { value: string; yieldText: string }> = {}
+  const resourceView: Record<string, { value: string; yieldText: string; amount: number; cap: number | null }> = {}
   for (const def of INTERNAL_CONFIG.resources) {
     const cap = def.key === "pop"
       ? popCapForState(internal, INTERNAL_CONFIG)
@@ -1222,6 +1222,8 @@ export function CityScreen() {
     const gated = def.key === "jade" || (gateId !== undefined && !facilityUnlockInfo(gateId, progression).unlocked)
     resourceView[def.id] = {
       value: shown,
+      amount: raw,
+      cap,
       yieldText: gated
         ? "+0/時"
         : `${cap !== null && raw >= cap ? "滿" : `+${Math.round(def.rate * (def.key === "food" ? 1 + pondFarmBonus(facilityLevel(internal.levels, "pond")) : 1) * moraleMultiplier(internal, INTERNAL_CONFIG) * seasonYieldOf(def.key, activeSeason) * (def.taxable ? rate.tax * 5 : 1))}/時`}`,

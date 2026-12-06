@@ -84,6 +84,21 @@ function stockRatio(text: string | undefined): number | null {
   return Math.max(0, Math.min(1, cur / cap))
 }
 
+/**
+ * WP-52：存量條比例單一真相。優先採用數值庫存／上限（避免格式化字串解析失真），
+ * 退回字串解析；一律夾在 0–1 之間。滿倉（val >= cap）回 1，由畫面呈 100% 實金條。
+ */
+export function resourceBarRatio(
+  amount: number | undefined,
+  cap: number | null | undefined,
+  text: string | undefined,
+): number | null {
+  if (amount !== undefined && cap !== null && cap !== undefined && cap > 0 && Number.isFinite(amount)) {
+    return Math.max(0, Math.min(1, amount / cap))
+  }
+  return stockRatio(text)
+}
+
 const flatBtn: CSSProperties = {
   border: 0,
   padding: 0,
@@ -147,7 +162,7 @@ export function LeftPanel({
   profile: UiProfile
   log: string
   onAction: (message: string) => void
-  resources?: Record<string, { value: string; yieldText: string }>
+  resources?: Record<string, { value: string; yieldText: string; amount?: number; cap?: number | null }>
   /** WP-18：聲望底座實值；未接線時退回 MOCK 1280。 */
   prestige?: number
   morale?: number
@@ -285,7 +300,7 @@ export function LeftPanel({
         const value = uiNode(profile, `${resource.id}_value`)
         const bar = uiNode(profile, `${resource.id}_yield`)
         const text = resources?.[resource.id]?.value ?? resource.value
-        const ratio = stockRatio(text)
+        const ratio = resourceBarRatio(resources?.[resource.id]?.amount, resources?.[resource.id]?.cap, text)
         const isCoin = resource.id === "res_coin"
         const isPop = resource.id === "res_pop"
         // WP-39A：滿倉時保留「現值 / 上限」，後綴金色「滿」，進度條鎖 100% 實金。
