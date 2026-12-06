@@ -5,6 +5,7 @@ import { getSkillUnlockLevel } from "../config/skillUnlock.ts"
 import { makeGeneral75, tavern75PoolIds } from "./tavern75.ts"
 import { ensureInventory } from "./treasury.ts"
 import { calcExpeditionSpiritCost, type Season } from "../config/seasons.ts"
+import { emptyCityEventState, normalizeCityEventState } from "../config/cityEvents20.ts"
 
 
 const SAVE_KEY = "mogong.general.v1"
@@ -132,6 +133,8 @@ export function createRoster(config: GeneralConfig, now = Date.now()): RosterSta
     inventory: {},
     claims: {},
     claimedQuests: [],
+    // WP-48A：奇遇狀態預設值。
+    cityEventState: emptyCityEventState(),
   }
 }
 
@@ -542,6 +545,8 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     inventory: asRecord(body.inventory) ? { ...(body.inventory as Record<string, number>) } : { ...(merged.inventory ?? {}) },
     // 新手引導：舊存檔缺 `tutorial` 欄 → 一律視為已完成，絕不清空或截斷既有資源／兵力／建築。
     tutorial: normalizeTutorial(body.tutorial),
+    // WP-48A：舊存檔缺 `cityEventState` 欄 → 安全補齊預設值，零白屏不損既有進度。
+    cityEventState: normalizeCityEventState(body.cityEventState),
   }
   // WP-21B：舊存檔（無 loot／gear 欄）自動遷移補齊，schema 版本不變。
   return ensureInventory(ensureLoot(result))

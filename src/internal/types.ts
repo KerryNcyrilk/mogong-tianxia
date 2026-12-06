@@ -1,3 +1,5 @@
+import type { CityEventState } from "../config/cityEvents20.ts"
+
 export type ResourceKey = "pop" | "jade" | "coin" | "food" | "wood" | "iron" | "stone"
 
 export interface ResourceDef {
@@ -72,6 +74,8 @@ export interface InternalState {
   rng: number
   seed: number
   eventLog: { at: number; id: string; label: string }[]
+  /** WP-48A：主城隨機奇遇狀態（冷卻時間戳／近 3 次去重／限時增益）。 */
+  cityEventState?: CityEventState
 }
 
 export interface TickResult {

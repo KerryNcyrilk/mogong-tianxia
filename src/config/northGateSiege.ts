@@ -158,29 +158,32 @@ export function siegeGateBreachDamage(
   return Math.max(30, Math.round(raw * (1 - reduce)))
 }
 
-/** 北門城牆耐久（供 WP-50 冬季 +20% 與 WP-49 復用）。 */
-export function siegeWallDurability(wallLevel: number, season?: Season | null): number {
+/** 北門城牆耐久（供 WP-50 冬季 +20%、WP-48A 奇遇防禦增益與 WP-49 復用）。 */
+export function siegeWallDurability(wallLevel: number, season?: Season | null, eventDefenseBonus = 0): number {
   const base = wallDurability(wallLevel)
-  const bonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
-  return Math.round(base * (1 + bonus))
+  const seasonBonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
+  const eventBonus = Number.isFinite(eventDefenseBonus) ? Math.max(0, eventDefenseBonus) : 0
+  return Math.round(base * (1 + seasonBonus + eventBonus))
 }
 
-/** 守城減傷合併天時加成並夾於 SIEGE_WALL_REDUCE_CAP（75%）。 */
-export function siegeWallReductionWithSeason(baseReduce: number, season?: Season | null): number {
+/** 守城減傷合併天時與奇遇加成並夾於 SIEGE_WALL_REDUCE_CAP（75%）。 */
+export function siegeWallReductionWithSeason(baseReduce: number, season?: Season | null, eventDefenseBonus = 0): number {
   const safeBase = Number.isFinite(baseReduce) ? Math.max(0, baseReduce) : 0
-  const bonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
-  return Math.min(SIEGE_WALL_REDUCE_CAP, safeBase + bonus)
+  const seasonBonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
+  const eventBonus = Number.isFinite(eventDefenseBonus) ? Math.max(0, eventDefenseBonus) : 0
+  return Math.min(SIEGE_WALL_REDUCE_CAP, safeBase + seasonBonus + eventBonus)
 }
 
-/** 北門城牆總減傷（城牆等級＋科技＋天時冬季加成）。 */
-export function siegeWallReductionOf(wallLevel: number, techReduce = 0, season?: Season | null): number {
-  return siegeWallReductionWithSeason(wallReduction(wallLevel) + techReduce, season)
+/** 北門城牆總減傷（城牆等級＋科技＋天時冬季／奇遇加成）。 */
+export function siegeWallReductionOf(wallLevel: number, techReduce = 0, season?: Season | null, eventDefenseBonus = 0): number {
+  return siegeWallReductionWithSeason(wallReduction(wallLevel) + techReduce, season, eventDefenseBonus)
 }
 
-/** 守城全軍受擊傷害倍率（冬季 -20% → 0.80）。 */
-export function siegeDefenderDamageTakenMult(season?: Season | null): number {
-  const bonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
-  return Math.max(0.25, 1 - Math.min(SIEGE_WALL_REDUCE_CAP, bonus))
+/** 守城全軍受擊傷害倍率（冬季 -20% 疊加奇遇城防增益）。 */
+export function siegeDefenderDamageTakenMult(season?: Season | null, eventDefenseBonus = 0): number {
+  const seasonBonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
+  const eventBonus = Number.isFinite(eventDefenseBonus) ? Math.max(0, eventDefenseBonus) : 0
+  return Math.max(0.25, 1 - Math.min(SIEGE_WALL_REDUCE_CAP, seasonBonus + eventBonus))
 }
 
 /** 守敗輕量糧損：在倉糧草 6%，單場上限 1,200；永不為負。 */
@@ -291,6 +294,7 @@ export function buildNorthGateSiegeStage(
   playerTroops: number,
   wallLevel: number,
   season?: Season | null,
+  eventDefenseBonus = 0,
 ): NorthGateSiegeBattlePlan {
   const tier = siegeDifficultyTier(wave.wave)
   const playerBaseline = Math.max(60, Math.round(playerTroops))
@@ -329,7 +333,9 @@ export function buildNorthGateSiegeStage(
     ],
   }
 
-  const allyDamageReduce = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
+  const seasonBonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
+  const eventBonus = Number.isFinite(eventDefenseBonus) ? Math.max(0, eventDefenseBonus) : 0
+  const allyDamageReduce = Math.min(SIEGE_WALL_REDUCE_CAP, seasonBonus + eventBonus)
   return {
     stage,
     wave,
@@ -340,7 +346,7 @@ export function buildNorthGateSiegeStage(
     bossCell,
     bgm: tier.bgm,
     wallLevel: wallLv,
-    wallMaxHp: siegeWallDurability(wallLv, season),
+    wallMaxHp: siegeWallDurability(wallLv, season, eventBonus),
     allyDamageReduce,
     towerDamage: arrowTowerVolleyDamage(wallLv),
     arrowZoneMaxX: ARROW_TOWER_MAX_X,

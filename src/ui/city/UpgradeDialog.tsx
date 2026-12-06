@@ -53,6 +53,7 @@ export function UpgradeDialog({
   tech,
   prestige = 0,
   season,
+  eventCoinTaxMult = 1,
 }: {
   building: BuildingDef
   internal: InternalState
@@ -68,6 +69,7 @@ export function UpgradeDialog({
   tech?: { farm: number; forest: number; mine: number; tax: number; command: number }
   prestige?: number
   season?: Season | null
+  eventCoinTaxMult?: number
 }) {
   const facility = FACILITIES.find((item) => item.id === building.kind || (building.kind === "gate" && item.id === "gate_n"))
   const gov = facilityLevel(internal.levels, "gov")
@@ -261,7 +263,7 @@ export function UpgradeDialog({
                   disabled={taxReady <= 0}
                   onClick={taxReady > 0 ? (event) => onCollectTax?.(event.currentTarget) : undefined}
                 >
-                  {taxReady > 0 ? `立即收稅 ${(taxReady * taxPerBatch(level, season)).toLocaleString()}` : "城稅累積中"}
+                  {taxReady > 0 ? `立即收稅 ${(taxReady * taxPerBatch(level, season, eventCoinTaxMult)).toLocaleString()}` : "城稅累積中"}
                 </button>
               </div>
             ) : null}

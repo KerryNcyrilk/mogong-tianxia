@@ -82,6 +82,7 @@ export function MarketPanel({
   locked,
   lockReason,
   season,
+  eventMarketRateMult = 1,
   onTrade,
   onUpgrade,
   onRefreshQuotes,
@@ -101,6 +102,7 @@ export function MarketPanel({
   onRefreshQuotes: () => void
   onClose: () => void
   season?: Season | null
+  eventMarketRateMult?: number
 }) {
   const level = facilityLevel(levels, "market")
   const cap = capFor("market", facilityLevel(levels, "gov"))
@@ -109,14 +111,14 @@ export function MarketPanel({
   const [to, setTo] = useState<MarketKey>("food")
   const [amount, setAmount] = useState(500)
   const factor = discountFactor(level)
-  const rate = effectiveRate(to, quotes, level, season)
+  const rate = effectiveRate(to, quotes, level, season, eventMarketRateMult)
   const holding = Math.max(0, Math.floor(resources[from] ?? 0))
   // P0：兌換量以持倉夾住（舊版初始 500，持倉 163 時按鈕永遠 disabled，看似「確認兌換失效」）。
   const safeAmount = Math.min(Math.max(0, Math.floor(amount)), holding)
   const receive = tradeReceive(safeAmount, rate)
   const second = Math.max(0, Math.ceil((nextQuoteAt(now) - now) / 1000))
   const focus = quotes[0]
-  const focusRate = focus ? effectiveRate(focus.resource, quotes, level, season) : rate
+  const focusRate = focus ? effectiveRate(focus.resource, quotes, level, season, eventMarketRateMult) : rate
 
   function flip() {
     setFrom(to)
@@ -183,7 +185,7 @@ export function MarketPanel({
 
           <div data-ui-id="market_table">
             {MARKET_KEYS.map((key) => {
-              const current = effectiveRate(key, quotes, level, season)
+              const current = effectiveRate(key, quotes, level, season, eventMarketRateMult)
               const brief = marketBriefOf(current)
               const hot = quotes.some((quote) => quote.resource === key)
               return (

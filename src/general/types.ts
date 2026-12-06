@@ -1,3 +1,5 @@
+import type { CityEventState } from "../config/cityEvents20.ts"
+
 export type EquipSlot = "weapon" | "armor" | "horse"
 
 export type SkillKind = "active" | "passive"
@@ -132,6 +134,8 @@ export interface RosterState {
   inventory?: Record<string, number>
   /** 五步墨翟新手引導；缺欄（舊存檔）一律視為已完成。 */
   tutorial?: TutorialState
+  /** WP-48A：主城隨機奇遇狀態（冷卻時間戳／近 3 次去重／限時增益）。 */
+  cityEventState?: CityEventState
 }
 
 /** 行囊一件：uid 保證同款多件可分辨。 */

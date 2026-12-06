@@ -27,19 +27,28 @@ export interface RecruitJob {
 let seq = 0
 let jobs: RecruitJob[] = []
 let activeQueueSeason: Season | null = null
+let activeQueueEventRecruitTimeMult = 1
 const listeners = new Set<() => void>()
 
-export function withRecruitSeason<T>(season: Season | null | undefined, fn: () => T): T {
-  const prev = activeQueueSeason
+export function withRecruitSeason<T>(
+  season: Season | null | undefined,
+  fn: () => T,
+  eventRecruitTimeMult = 1,
+): T {
+  const prevSeason = activeQueueSeason
+  const prevMult = activeQueueEventRecruitTimeMult
   activeQueueSeason = season ?? null
+  activeQueueEventRecruitTimeMult =
+    Number.isFinite(eventRecruitTimeMult) && eventRecruitTimeMult > 0 ? eventRecruitTimeMult : 1
   try {
     return fn()
   } finally {
-    activeQueueSeason = prev
+    activeQueueSeason = prevSeason
+    activeQueueEventRecruitTimeMult = prevMult
   }
 }
 
-/** 計算徵兵批次實際秒數（點兵校場＋徵兵營＋人口加速＋天時四季）。 */
+/** 計算徵兵批次實際秒數（點兵校場＋徵兵營＋人口加速＋天時四季＋奇遇增益）。 */
 export function recruitJobSeconds(
   unit: string,
   men: number,
@@ -47,9 +56,10 @@ export function recruitJobSeconds(
   barrackLevel = 1,
   popReduction = 0,
   season?: Season | null,
+  eventRecruitTimeMult = 1,
 ): number {
   if (men <= 0) return 0
-  const base = recruitSeconds(unit, men, drillLevel, barrackLevel, season)
+  const base = recruitSeconds(unit, men, drillLevel, barrackLevel, season, eventRecruitTimeMult)
   const cut = Math.min(0.4, Math.max(0, popReduction))
   return Math.max(Math.ceil(base * 0.35), Math.round(base * (1 - cut)))
 }
@@ -78,10 +88,11 @@ export function pushRecruitQueue(
   /** 新手引導第 5 步：工期上限（秒），例如 3 秒；未傳維持原工期。 */
   maxSeconds?: number,
   season: Season | null = activeQueueSeason,
+  eventRecruitTimeMult = activeQueueEventRecruitTimeMult,
 ): RecruitJob {
   seq += 1
   // P0：人口純增量 → 每 500 人口縮短 5%，封頂 -40%，但總工期保底不低於原本 35%。
-  const base = recruitSeconds(unit, men, drillLevel, barrackLevel, season)
+  const base = recruitSeconds(unit, men, drillLevel, barrackLevel, season, eventRecruitTimeMult)
   const cut = Math.min(0.4, Math.max(0, popReduction))
   const scaled = Math.max(Math.ceil(base * 0.35), Math.round(base * (1 - cut)))
   const cap = maxSeconds !== undefined && Number.isFinite(maxSeconds) && maxSeconds > 0
