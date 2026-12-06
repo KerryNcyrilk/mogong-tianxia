@@ -115,9 +115,14 @@ export function facilityLevel(levels: Record<string, number>, id: string): numbe
   return Math.max(1, Math.round(value))
 }
 
-/** 人口上限：官府 +150/級、民居 +180/級，兩者疊加。 */
+/**
+ * 人口上限：官府 +60/級、民居 +80/級，Lv.1＋Lv.1 打底 80，兩者疊加。
+ * 白手興家版：官府 (1,1)=80、(2,1)=140、(1,2)=160、(2,2)=220、(1,3)=240。
+ */
 export function popCapacity(govLevel: number, houseLevel: number): number {
-  return govLevel * 150 + houseLevel * 180
+  const g = Math.max(1, Math.round(govLevel))
+  const h = Math.max(1, Math.round(houseLevel))
+  return 80 + (g - 1) * 60 + (h - 1) * 80
 }
 
 /** 升級聲望：每次升級 4 × 目標等級（Lv.2→8 … Lv.15→60）。 */
@@ -195,12 +200,12 @@ export function exportFacilitiesConfig(): Record<string, unknown> {
 
 /** 17 棟設施（次序即官府解鎖次序，方便 UI 表照排）。四階段門檻見 progression.ts。 */
 export const FACILITIES: readonly FacilityDef[] = [
-  { id: "gov", label: "官府", group: "gov", maxLevel: GOV_MAX_LEVEL, unlockGov: 1, popPerLevel: 150, cost: { coin: 8000, wood: 900, stone: 600 }, seconds: 300 },
-  { id: "house", label: "民居", group: "population", maxLevel: 25, unlockGov: 1, popPerLevel: 180, cost: { coin: 1200, wood: 300 }, seconds: 120 },
+  { id: "gov", label: "官府", group: "gov", maxLevel: GOV_MAX_LEVEL, unlockGov: 1, popPerLevel: 60, cost: { coin: 8000, wood: 900, stone: 600 }, seconds: 300 },
+  { id: "house", label: "民居", group: "population", maxLevel: 25, unlockGov: 1, popPerLevel: 80, cost: { coin: 1200, wood: 300 }, seconds: 120 },
   { id: "farm", label: "農田", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "food", base: 120 }, cost: { coin: 900, wood: 200 }, seconds: 90 },
   { id: "forest", label: "森林", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "wood", base: 120 }, cost: { coin: 900, wood: 200 }, seconds: 120 },
-  { id: "mine", label: "礦山", group: "resource", maxLevel: 30, unlockGov: 3, product: { key: "iron", base: 80 }, cost: { coin: 1100, stone: 200 }, seconds: 150 },
-  { id: "quarry", label: "石窟", group: "resource", maxLevel: 30, unlockGov: 3, product: { key: "stone", base: 80 }, cost: { coin: 1100, wood: 250 }, seconds: 180 },
+  { id: "mine", label: "礦山", group: "resource", maxLevel: 30, unlockGov: 2, product: { key: "iron", base: 80 }, cost: { coin: 1100, stone: 200 }, seconds: 150 },
+  { id: "quarry", label: "石窟", group: "resource", maxLevel: 30, unlockGov: 2, product: { key: "stone", base: 80 }, cost: { coin: 1100, wood: 250 }, seconds: 180 },
   { id: "barrack", label: "徵兵營", group: "population", maxLevel: 25, unlockGov: 1, cost: { coin: 3000, wood: 500, stone: 300 }, seconds: 240 },
   { id: "drill", label: "點兵校場", group: "military", maxLevel: 20, unlockGov: 1, cost: { coin: 3000, wood: 500, stone: 300 }, seconds: 240 },
   { id: "gate_n", label: "北門城牆", group: "military", maxLevel: 20, unlockGov: 3, cost: { coin: 5000, stone: 1200 }, seconds: 360 },
@@ -223,6 +228,23 @@ export const FACILITIES: readonly FacilityDef[] = [
   },
   { id: "shrine", label: "寶塔", group: "special", maxLevel: 15, unlockGov: 7, cost: { coin: 4000, stone: 800, iron: 150 }, seconds: 300 },
 ] as const
+
+/**
+ * 基礎建築 8 棟（階段一・立基）：新手引導內由少到多逐步點亮，官府 Lv.1／Lv.2 即開。
+ * 後期 9 棟見 `LATE_FACILITIES`，須完成新手引導並達階段二／三／四條件。
+ */
+export const BASIC_FACILITY_IDS = ["gov", "house", "farm", "forest", "mine", "quarry", "barrack", "drill"] as const
+
+/** 後期建築 9 棟（階段二～四）：市集、北門塔、墨家書院、池塘、工坊、馬廐、酒館、亭院、寶塔。 */
+export const LATE_FACILITY_IDS = ["market", "gate_n", "academy", "pond", "workshop", "stable", "tavern", "pavilion", "shrine"] as const
+
+export const BASIC_FACILITIES: readonly FacilityDef[] = BASIC_FACILITY_IDS
+  .map((id) => FACILITIES.find((item) => item.id === id))
+  .filter((item): item is FacilityDef => Boolean(item))
+
+export const LATE_FACILITIES: readonly FacilityDef[] = LATE_FACILITY_IDS
+  .map((id) => FACILITIES.find((item) => item.id === id))
+  .filter((item): item is FacilityDef => Boolean(item))
 
 /** 聲望底座：localStorage 持久化，任何來源都可以經 addPrestige 入帳。 */
 const PRESTIGE_KEY = "mogong.prestige.v1"

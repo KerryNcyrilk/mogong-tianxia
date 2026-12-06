@@ -48,12 +48,18 @@ export function pushRecruitQueue(
   now = Date.now(),
   popReduction = 0,
   cost?: RecruitCost,
+  /** 新手引導第 5 步：工期上限（秒），例如 3 秒；未傳維持原工期。 */
+  maxSeconds?: number,
 ): RecruitJob {
   seq += 1
   // P0：人口純增量 → 每 500 人口縮短 5%，封頂 -40%，但總工期保底不低於原本 35%。
   const base = recruitSeconds(unit, men, drillLevel, barrackLevel)
   const cut = Math.min(0.4, Math.max(0, popReduction))
-  const seconds = Math.max(Math.ceil(base * 0.35), Math.round(base * (1 - cut)))
+  const scaled = Math.max(Math.ceil(base * 0.35), Math.round(base * (1 - cut)))
+  const cap = maxSeconds !== undefined && Number.isFinite(maxSeconds) && maxSeconds > 0
+    ? Math.floor(maxSeconds)
+    : Number.POSITIVE_INFINITY
+  const seconds = Math.max(1, Math.min(scaled, cap))
   const job: RecruitJob = { id: `rq_${seq}`, unit, men, drillLevel, seconds, startedAt: now, status: "building", cost }
   jobs = [...jobs, job]
   bump()

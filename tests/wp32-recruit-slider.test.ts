@@ -97,7 +97,7 @@ describe("WP-32C 徵兵營精修", () => {
     expect(block).not.toContain("<BarrackPanel")
     expect(block).toContain("jobs={recruitJobView}")
     expect(block).toContain("onUpgradeBarrack")
-    expect(block).toContain("pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost)")
+    expect(block).toContain("pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined)")
   })
 
   it("純函數檔零 console、零 rgba", () => {

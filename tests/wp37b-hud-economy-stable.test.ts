@@ -117,25 +117,29 @@ describe("WP-37B-3 七兵種四階段解鎖", () => {
 })
 
 describe("WP-37B-4 雙開局預設", () => {
-  it("正式白手起家：精簡資源（糧木 1,200／石 900／鐵 600／刀幣 2,500／人口 150），只帶 120 刀兵", () => {
-    expect(FORMAL_START.resources.coin).toBe(2500)
-    expect(FORMAL_START.resources.food).toBe(1200)
-    expect(FORMAL_START.resources.wood).toBe(1200)
-    expect(FORMAL_START.resources.stone).toBe(900)
-    expect(FORMAL_START.resources.iron).toBe(600)
-    expect(FORMAL_START.resources.pop).toBe(150)
-    expect(FORMAL_START.troops).toEqual({ blade: 120 })
+  it("正式白手興家：極精簡資源（刀幣 300／糧木 250／鐵石玉 0／人口 20），七兵種全 0", () => {
+    expect(FORMAL_START.resources.coin).toBe(300)
+    expect(FORMAL_START.resources.food).toBe(250)
+    expect(FORMAL_START.resources.wood).toBe(250)
+    expect(FORMAL_START.resources.stone).toBe(0)
+    expect(FORMAL_START.resources.iron).toBe(0)
+    expect(FORMAL_START.resources.jade).toBe(0)
+    expect(FORMAL_START.resources.pop).toBe(20)
+    expect(FORMAL_START.troops).toEqual({})
   })
 
-  it("套用後七兵種只剩刀兵 120，資源照表", () => {
+  it("套用後七兵種全 0（由引導第 5 步親手徵兵），資源照表", () => {
     const roster = createRoster(GENERAL_CONFIG, T0)
     const internal = createState(INTERNAL_CONFIG, T0)
     const boot = applyStartProfile(roster, internal, "formal")
-    expect(boot.roster.troops.blade).toBe(120)
+    expect(boot.roster.troops.blade).toBe(0)
     expect(boot.roster.troops.cavalry).toBe(0)
     expect(boot.roster.troops.beast).toBe(0)
-    expect(boot.internal.resources.coin).toBe(2500)
-    expect(boot.internal.resources.stone).toBe(900)
+    expect(boot.internal.resources.coin).toBe(300)
+    expect(boot.internal.resources.stone).toBe(0)
+    // 新手引導由第 1 步開始
+    expect(boot.roster.tutorial?.step).toBe(1)
+    expect(boot.roster.tutorial?.completed).toBe(false)
     // 武將保留墨翟一人 Lv.1
     expect(boot.roster.generals).toHaveLength(1)
     expect(boot.roster.generals[0]!.level).toBe(1)

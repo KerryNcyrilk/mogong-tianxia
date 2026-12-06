@@ -1,17 +1,18 @@
 /**
  * 四階段成長：雙開局預設（單一真相）。
  *
- * - formal（預設新檔）：刀幣 2,500／糧 1,200／木 1,200／石 900／鐵 600，人口 150，
- *   只帶 120 刀兵＋墨翟 Lv.1，六棟第一階段建築 Lv.1——真正白手起家、唔會開局爆倉。
- *   人口 150 對應 Lv.1 上限 330（民居 +180/級、官府 +150/級）。
+ * - formal（預設新檔）：刀幣 300／糧 250／木 250／鐵 0／石 0，人口 20，
+ *   七兵種全為 0，八棟基礎建築 Lv.1——白手興家：由五步墨翟引導逐步點亮，
+ *   第 5 步親手徵召首批刀兵（不再白送 120 刀兵）。
+ *   人口 20 對應 Lv.1 上限 80（官府 +60/級、民居 +80/級）。
  * - dev（`?dev=1` 控制台一鍵）：資源各 60,000（刀幣 30,000）、七兵種齊 3,961、
- *   官府 Lv.7＋核心建築跳級，方便驗收中後期與全階段功能。
+ *   官府 Lv.7＋核心建築跳級，方便驗收中後期與全階段功能；引導一律視為已完成。
  *
  * 純函數＋一個「寫檔」包裝；紅線 `data/generals.json` 零改動（開局兵力在此覆寫）。
  */
 import { createRoster, save as saveRoster } from "../general/engine.ts"
 import { createState, save as saveInternal } from "../internal/engine.ts"
-import type { RosterState } from "../general/types.ts"
+import type { RosterState, TutorialState } from "../general/types.ts"
 import type { GeneralConfig } from "../general/types.ts"
 import type { InternalConfig, InternalState } from "../internal/types.ts"
 
@@ -26,9 +27,9 @@ export interface StartSpec {
 }
 
 export const FORMAL_START: StartSpec = {
-  resources: { pop: 150, jade: 50, coin: 2500, food: 1200, wood: 1200, iron: 600, stone: 900 },
-  troops: { blade: 120 },
-  buildings: { gov: 1, house: 1, farm: 1, forest: 1, barrack: 1, drill: 1 },
+  resources: { pop: 20, jade: 0, coin: 300, food: 250, wood: 250, iron: 0, stone: 0 },
+  troops: {},
+  buildings: { gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 },
 }
 
 export const DEV_START: StartSpec = {
@@ -60,6 +61,13 @@ export function applyStartInternal(internal: InternalState, spec: StartSpec): In
   return { ...internal, resources, levels }
 }
 
+/** 開局引導狀態：正式檔由第 1 步開始；測試高庫存檔視為已完成。 */
+export function tutorialForProfile(profile: StartProfile): TutorialState {
+  return profile === "dev"
+    ? { step: 5, completed: true, skipped: false, claimedSteps: [] }
+    : { step: 1, completed: false, skipped: false, claimedSteps: [] }
+}
+
 /** 純函數：新開局（roster 已存在，通常來自 createRoster）。 */
 export function applyStartProfile(
   roster: RosterState,
@@ -67,7 +75,10 @@ export function applyStartProfile(
   profile: StartProfile,
 ): { roster: RosterState; internal: InternalState } {
   const spec = specOf(profile)
-  return { roster: applyStartTroops(roster, spec.troops), internal: applyStartInternal(internal, spec) }
+  return {
+    roster: { ...applyStartTroops(roster, spec.troops), tutorial: tutorialForProfile(profile) },
+    internal: applyStartInternal(internal, spec),
+  }
 }
 
 /** 控制台一鍵：直接建新檔並寫入存檔（呼叫端通常跟住 reload）。 */
@@ -78,7 +89,7 @@ export function seedStartProfile(
   storage: Pick<Storage, "setItem"> = localStorage,
 ): { roster: RosterState; internal: InternalState } {
   const spec = specOf(profile)
-  const roster = applyStartTroops(createRoster(generalConfig), spec.troops)
+  const roster: RosterState = { ...applyStartTroops(createRoster(generalConfig), spec.troops), tutorial: tutorialForProfile(profile) }
   const internal = applyStartInternal(createState(internalConfig), spec)
   saveRoster(roster, storage)
   saveInternal(internal, storage)

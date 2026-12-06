@@ -31,12 +31,13 @@ describe("WP-18 設施登記表", () => {
     expect([...ids].sort()).toEqual([...zoneIds].sort())
   })
 
-  it("官府 15 級、民居 +180、官府 +150", () => {
+  it("官府 15 級、民居 +80、官府 +60（白手興家版人口曲線）", () => {
     const gov = FACILITIES.find((item) => item.id === "gov")!
     expect(gov.maxLevel).toBe(GOV_MAX_LEVEL)
-    expect(gov.popPerLevel).toBe(150)
-    expect(FACILITIES.find((item) => item.id === "house")?.popPerLevel).toBe(180)
-    expect(popCapacity(15, 25)).toBe(15 * 150 + 25 * 180)
+    expect(gov.popPerLevel).toBe(60)
+    expect(FACILITIES.find((item) => item.id === "house")?.popPerLevel).toBe(80)
+    // 80 + 14×60 + 24×80 = 2,840
+    expect(popCapacity(15, 25)).toBe(80 + 14 * 60 + 24 * 80)
   })
 
   it("上限公式：資源 min(30, 官府×3)、民居 min(25, 官府×2)、軍備 min(20, floor(×1.5))、特殊 = 官府", () => {
@@ -64,12 +65,16 @@ describe("WP-18 設施登記表", () => {
     expect(productionPerHour("gov", 10)).toBe(0)
   })
 
-  it("四階段官府門檻：階段一 6 棟、階段二 6 棟、階段三 4 棟、階段四 1 棟", () => {
+  it("四階段官府門檻：基礎 8 棟（階段一 6＋官府 2 的礦山石窟）、後期 9 棟分三層", () => {
     // 階段一（官府 1）：官府、民居、農田、森林、徵兵營、點兵校場。
     expect(FACILITIES.filter((item) => item.unlockGov <= 1).length).toBe(6)
     expect(isUnlocked("market", 1)).toBe(false)
     expect(isUnlocked("market", 3)).toBe(true)
-    // 階段二（官府 3）：礦山、石窟、北門、書院、市集、池塘。
+    // 基礎資源設施（官府 2）：礦山、石窟。
+    expect(isUnlocked("mine", 1)).toBe(false)
+    expect(isUnlocked("mine", 2)).toBe(true)
+    expect(isUnlocked("quarry", 2)).toBe(true)
+    // 階段二（官府 3）：北門、書院、市集、池塘。
     expect(isUnlocked("academy", 1)).toBe(false)
     expect(isUnlocked("academy", 3)).toBe(true)
     expect(isUnlocked("gate_n", 1)).toBe(false)
@@ -86,8 +91,10 @@ describe("WP-18 設施登記表", () => {
     const rows = govUnlockTable()
     expect(rows.length).toBe(15)
     expect(rows[0].newlyUnlocked.sort()).toEqual(["barrack", "drill", "farm", "forest", "gov", "house"].sort())
-    // 階段二：官府 3 一次開 6 棟
-    expect(rows[2].newlyUnlocked.sort()).toEqual(["academy", "gate_n", "market", "mine", "pond", "quarry"].sort())
+    // 官府 2：基礎資源設施礦山、石窟
+    expect(rows[1].newlyUnlocked.sort()).toEqual(["mine", "quarry"].sort())
+    // 階段二：官府 3 一次開 4 棟（後期建築）
+    expect(rows[2].newlyUnlocked.sort()).toEqual(["academy", "gate_n", "market", "pond"].sort())
     // 階段三：官府 5 開 4 棟
     expect(rows[4].newlyUnlocked.sort()).toEqual(["pavilion", "stable", "tavern", "workshop"].sort())
     // 階段四：官府 7 開寶塔
