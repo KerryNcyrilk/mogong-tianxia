@@ -3,6 +3,7 @@ import { STYLE } from "./tokens.ts"
 import { Portrait } from "./Portrait.tsx"
 import type { SiegeWave } from "../../config/questsAndSiege.ts"
 import type { NorthGateSiegeBattlePlan, SiegeDifficultyTier } from "../../config/northGateSiege.ts"
+import type { Season } from "../../config/seasons.ts"
 
 export interface SiegeLineupRow {
   slot: number
@@ -21,6 +22,7 @@ export interface NorthGateSiegeModalProps {
   countdownMs: number
   wallLevel: number
   wallReduce: number
+  season?: Season | null
   /** 我方城防代守戰力（可選；提供時在兵力對比卡多顯示一行）。 */
   power?: number
   /** 出戰位佈陣情況（四階段 1–4 位）。 */
@@ -58,6 +60,7 @@ export function NorthGateSiegeModal({
   countdownMs,
   wallLevel,
   wallReduce,
+  season,
   power,
   lineup = [],
   lineupTroops = 0,
@@ -160,6 +163,11 @@ export function NorthGateSiegeModal({
           <p style={{ ...value, margin: "2px 0 0" }}>
             北門城牆 Lv.{wallLevel}　耐久 {plan.wallMaxHp}　守城減傷 {wallPctText}
           </p>
+          {season === "winter" ? (
+            <p data-ui-id="siege_season_winter" style={{ ...value, margin: "2px 0 0", color: STYLE.complete }}>
+              冬季固守：北門城牆耐久與守城全軍減傷 +20%
+            </p>
+          ) : null}
           <p style={{ ...value, margin: "2px 0 0" }}>
             箭塔齊射 {plan.towerDamage} 傷（射界 0–{plan.arrowZoneMaxX} 列）；敵軍貼近 0–{plan.breachMaxX} 列即扣城防
           </p>

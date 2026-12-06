@@ -6,11 +6,15 @@
 import type { UnitType } from "../combat/types.ts"
 import type { EnemyDraft, Stage } from "../demo/types.ts"
 import type { RosterState } from "../general/types.ts"
-import { wallDurability } from "./economy.ts"
+import { wallDurability, wallReduction } from "./economy.ts"
+import { getSeasonModifiers, isSeason, type Season } from "./seasons.ts"
 import type { SiegeWave } from "./questsAndSiege.ts"
 
 /** 攻城關卡 id 前綴（`siege_wave_1` 起）。 */
 export const NORTHGATE_STAGE_PREFIX = "siege_wave_"
+
+/** 城門減傷含冬季天時加成之總上限（75%）。 */
+export const SIEGE_WALL_REDUCE_CAP = 0.75
 
 /** 城門前 4 列（`x = 0..3`）為箭塔射界。 */
 export const ARROW_TOWER_MAX_X = 3
@@ -150,8 +154,33 @@ export function siegeGateBreachDamage(
   const proximityMul = unit.x === 0 ? 1.0 : 0.65
   const siegeTypeMul = unit.type === "beast" ? 1.45 : unit.type === "cavalry" ? 1.15 : 1.0
   const raw = (85 + effectiveTroops * (unit.atk * 0.45)) * proximityMul * siegeTypeMul
-  const reduce = Math.max(0, Math.min(0.6, wallReduce))
+  const reduce = Math.max(0, Math.min(SIEGE_WALL_REDUCE_CAP, wallReduce))
   return Math.max(30, Math.round(raw * (1 - reduce)))
+}
+
+/** 北門城牆耐久（供 WP-50 冬季 +20% 與 WP-49 復用）。 */
+export function siegeWallDurability(wallLevel: number, season?: Season | null): number {
+  const base = wallDurability(wallLevel)
+  const bonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
+  return Math.round(base * (1 + bonus))
+}
+
+/** 守城減傷合併天時加成並夾於 SIEGE_WALL_REDUCE_CAP（75%）。 */
+export function siegeWallReductionWithSeason(baseReduce: number, season?: Season | null): number {
+  const safeBase = Number.isFinite(baseReduce) ? Math.max(0, baseReduce) : 0
+  const bonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
+  return Math.min(SIEGE_WALL_REDUCE_CAP, safeBase + bonus)
+}
+
+/** 北門城牆總減傷（城牆等級＋科技＋天時冬季加成）。 */
+export function siegeWallReductionOf(wallLevel: number, techReduce = 0, season?: Season | null): number {
+  return siegeWallReductionWithSeason(wallReduction(wallLevel) + techReduce, season)
+}
+
+/** 守城全軍受擊傷害倍率（冬季 -20% → 0.80）。 */
+export function siegeDefenderDamageTakenMult(season?: Season | null): number {
+  const bonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
+  return Math.max(0.25, 1 - Math.min(SIEGE_WALL_REDUCE_CAP, bonus))
 }
 
 /** 守敗輕量糧損：在倉糧草 6%，單場上限 1,200；永不為負。 */
@@ -188,6 +217,7 @@ export interface NorthGateSiegeBattlePlan {
   bgm: SiegeDifficultyTier["bgm"]
   wallLevel: number
   wallMaxHp: number
+  allyDamageReduce?: number
   towerDamage: number
   arrowZoneMaxX: number
   breachMaxX: number
@@ -260,6 +290,7 @@ export function buildNorthGateSiegeStage(
   wave: SiegeWave,
   playerTroops: number,
   wallLevel: number,
+  season?: Season | null,
 ): NorthGateSiegeBattlePlan {
   const tier = siegeDifficultyTier(wave.wave)
   const playerBaseline = Math.max(60, Math.round(playerTroops))
@@ -298,6 +329,7 @@ export function buildNorthGateSiegeStage(
     ],
   }
 
+  const allyDamageReduce = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
   return {
     stage,
     wave,
@@ -308,7 +340,8 @@ export function buildNorthGateSiegeStage(
     bossCell,
     bgm: tier.bgm,
     wallLevel: wallLv,
-    wallMaxHp: wallDurability(wallLv),
+    wallMaxHp: siegeWallDurability(wallLv, season),
+    allyDamageReduce,
     towerDamage: arrowTowerVolleyDamage(wallLv),
     arrowZoneMaxX: ARROW_TOWER_MAX_X,
     breachMaxX: WALL_BREACH_MAX_X,

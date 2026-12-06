@@ -4,6 +4,7 @@ import { commandCapByUnit, general2009Of, stats2009, totalCommandCap } from "../
 import { getSkillUnlockLevel } from "../config/skillUnlock.ts"
 import { makeGeneral75, tavern75PoolIds } from "./tavern75.ts"
 import { ensureInventory } from "./treasury.ts"
+import { calcExpeditionSpiritCost, type Season } from "../config/seasons.ts"
 
 
 const SAVE_KEY = "mogong.general.v1"
@@ -294,6 +295,7 @@ export function battleGeneral(
   id: string,
   config: GeneralConfig,
   skillIds?: string[],
+  season?: Season | null,
 ): BattleGeneral | null {
   const record = state.generals.find((item) => item.id === id)
   if (!record) return null
@@ -307,7 +309,7 @@ export function battleGeneral(
     id: skill.id,
     name: skill.name,
     kind: skill.kind,
-    mp: skill.mp,
+    mp: calcExpeditionSpiritCost(skill.mp, season),
     effect: skill.effect,
     range: skill.range ?? 1,
     cooldown: skill.cooldown ?? 1,

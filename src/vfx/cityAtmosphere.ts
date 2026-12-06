@@ -1,5 +1,7 @@
+import type { Season } from "../config/seasons.ts"
+
 /**
- * WP-42 ①：主城活城氛圍（雲影／工坊煙／池水波紋／桃花瓣／早晚色溫）純數學層。
+ * WP-42 ①：主城活城氛圍（雲影／工坊煙／池水波紋／四季粒子／早晚色溫）純數學層。
  *
  * 座標一律用 v3 藝術板（2496×1440）歸一化到 0–1，由 Canvas 疊層換算成屏幕 px；
  * 只用 `seed＋時間` 確定性計算，關閉 `cityAtmosphereVfx` 即整個 Canvas 卸載。
@@ -103,4 +105,99 @@ export function containFrame(safe: { x: number; y: number; w: number; h: number 
   const w = CITY_ART.w * k
   const h = CITY_ART.h * k
   return { x: safe.x + (safe.w - w) / 2, y: safe.y + (safe.h - h) / 2, w, h }
+}
+
+export const CITY_SEASON_PARTICLE_COUNT: Readonly<Record<Season, number>> = {
+  spring: 16,
+  summer: 18,
+  autumn: 16,
+  winter: 24,
+}
+
+export interface SeasonParticle {
+  kind: "petal" | "mote" | "maple" | "snow"
+  x: number
+  y: number
+  size: number
+  rot: number
+  alpha: number
+  rgb: string
+}
+
+/** WP-50：四季粒子（春桃花瓣／夏日微塵／秋金楓葉／冬細雪）確定性運算。 */
+export function seasonParticleAt(
+  season: Season,
+  seed: number,
+  nowMs: number,
+  width: number,
+  height: number,
+): SeasonParticle {
+  if (season === "spring") {
+    const petal = petalAt(seed, nowMs, width, height)
+    const tint = seed % 2 === 0 ? "238, 178, 194" : "250, 224, 232"
+    return { kind: "petal", ...petal, alpha: Math.max(0.18, petal.alpha + 0.12), rgb: tint }
+  }
+  if (season === "summer") {
+    const cycle = 5600 + hash(seed + 31) * 4400
+    const t = ((nowMs + hash(seed + 33) * cycle) % cycle) / cycle
+    const baseX = width * (0.1 + hash(seed + 35) * 0.8)
+    const baseY = height * (0.16 + hash(seed + 37) * 0.68)
+    return {
+      kind: "mote",
+      x: baseX + Math.sin(nowMs / 1300 + seed) * 14,
+      y: baseY - t * height * 0.08 + Math.cos(nowMs / 1600 + seed) * 6,
+      size: 1.8 + hash(seed + 39) * 2.2,
+      rot: 0,
+      alpha: Math.sin(t * Math.PI) * 0.45 + 0.1,
+      rgb: "255, 226, 148",
+    }
+  }
+  if (season === "autumn") {
+    const cycle = 7500 + hash(seed + 41) * 5200
+    const t = ((nowMs + hash(seed + 43) * cycle) % cycle) / cycle
+    const startX = width * (0.08 + hash(seed + 45) * 0.84)
+    const startY = height * (0.04 + hash(seed + 47) * 0.32)
+    return {
+      kind: "maple",
+      x: startX + Math.sin(nowMs / 1000 + seed * 1.3) * 26 - t * 34,
+      y: startY + t * height * 0.48,
+      size: 3.2 + hash(seed + 49) * 2.4,
+      rot: (nowMs / 850 + seed * 1.7) % (Math.PI * 2),
+      alpha: Math.sin(t * Math.PI) * 0.62 + 0.14,
+      rgb: seed % 2 === 0 ? "228, 152, 54" : "212, 114, 40",
+    }
+  }
+  const cycle = 6200 + hash(seed + 51) * 4800
+  const t = ((nowMs + hash(seed + 53) * cycle) % cycle) / cycle
+  return {
+    kind: "snow",
+    x: width * (0.04 + hash(seed + 55) * 0.92) + Math.sin(nowMs / 1200 + seed) * 16,
+    y: height * (-0.04 + t * 1.04),
+    size: 1.6 + hash(seed + 57) * 2.0,
+    rot: 0,
+    alpha: Math.sin(t * Math.PI) * 0.68 + 0.16,
+    rgb: "242, 248, 255",
+  }
+}
+
+/** WP-50：四季微色溫濾鏡（極淡不遮底圖細節）。 */
+export function seasonTintOf(season: Season): { rgb: string; alpha: number } {
+  if (season === "spring") return { rgb: "255, 228, 234", alpha: 0.04 }
+  if (season === "summer") return { rgb: "255, 220, 148", alpha: 0.06 }
+  if (season === "autumn") return { rgb: "238, 184, 114", alpha: 0.08 }
+  return { rgb: "162, 198, 236", alpha: 0.14 }
+}
+
+/** WP-50：冬季冷調薄霧（僅冬季渲染）。 */
+export function winterMistAt(seed: number, nowMs: number, width: number, height: number): CloudShadow {
+  const phase = hash(seed + 61) * 24000
+  const speed = 14000 + hash(seed + 63) * 8000
+  const t = ((nowMs + phase) % speed) / speed
+  return {
+    x: width * (0.1 + t * 0.8),
+    y: height * (0.24 + hash(seed + 65) * 0.48),
+    rx: width * (0.18 + hash(seed + 67) * 0.1),
+    ry: height * (0.045 + hash(seed + 69) * 0.03),
+    alpha: 0.07 + hash(seed + 71) * 0.04,
+  }
 }

@@ -19,7 +19,7 @@ const wrap: CSSProperties = {
   boxShadow: `inset 0 0 0 2px ${STYLE.border}, inset 0 0 0 3px ${STYLE.gold}`,
   color: STYLE.text,
   fontFamily: STYLE.fontTitle,
-  zIndex: 60,
+  zIndex: 45,
 }
 
 const btn: CSSProperties = {

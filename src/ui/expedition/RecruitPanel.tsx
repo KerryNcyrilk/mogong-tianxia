@@ -6,7 +6,8 @@ import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { heldOf, recruitLimits, recruitPreview, RECRUIT_BATCH } from "../../demo/recruit.ts"
 import { popCapBonus, popSpeedReduction } from "../../config/troopCaps.ts"
-import { recruitSeconds } from "../../config/economy.ts"
+import { recruitJobSeconds } from "../../config/recruitQueue.ts"
+import type { Season } from "../../config/seasons.ts"
 import { troopCapsOf } from "../../config/troopCaps.ts"
 import { unitUnlockState } from "../../config/unitUnlock.ts"
 import { currentStageLabel, currentStageOf, isTestUnlockAll, type ProgressionInput } from "../../config/progression.ts"
@@ -38,6 +39,7 @@ export function RecruitPanel({
   drillLevel,
   levels = {},
   progression,
+  season,
   notice,
   onRecruit,
   onClose,
@@ -55,6 +57,7 @@ export function RecruitPanel({
   levels?: Readonly<Record<string, number>>
   /** 四階段兵種解鎖；未傳時以 `levels.gov` 對照階段官府門檻（舊呼叫端相容）。 */
   progression?: ProgressionInput
+  season?: Season | null
   notice: string
   onRecruit: (unit: string, amount: number) => void
   onClose: () => void
@@ -82,7 +85,7 @@ export function RecruitPanel({
     for (const [unit, men] of Object.entries(picks)) {
       const safe = Math.max(0, Math.floor(men))
       if (safe === 0) continue
-      const priced = recruitPreview(unit, safe)
+      const priced = recruitPreview(unit, safe, season)
       bag.coin += priced.cost.coin
       bag.food += priced.cost.food
       bag.iron += priced.cost.iron
@@ -90,7 +93,7 @@ export function RecruitPanel({
       bag.men += safe
     }
     return bag
-  }, [picks])
+  }, [picks, season])
 
   return (
     <div
@@ -176,17 +179,31 @@ export function RecruitPanel({
         當前人口 {Math.floor(internal.resources.pop).toLocaleString()}（加成：徵兵加速 -{Math.round(popSpeedReduction(internal.resources.pop) * 100)}%・
         基礎兵上限 +{popCapBonus("blade", internal.resources.pop)}・精銳 +{popCapBonus("cavalry", internal.resources.pop)}）
       </p>
+      {season === "summer" || season === "winter" ? (
+        <p
+          data-ui-id="recruit_season_note"
+          style={{
+            margin: "-4px 0 8px",
+            color: season === "summer" ? STYLE.complete : STYLE.cinnabar,
+            fontFamily: STYLE.fontValue,
+            fontSize: 11,
+          }}
+        >
+          {season === "summer" ? "夏季天時 · 烈日行軍：徵兵工期 -15%" : "冬季天時 · 寒冬固守：徵兵耗糧 +15%"}
+        </p>
+      ) : null}
 
       {GENERAL_CONFIG.troops.map((troupe) => {
-        const held = heldOf(picks, troupe.id)
-        const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, barrackLevel, troupe.id, held, internal.resources.pop, progression)
+        const held = season ? heldOf(picks, troupe.id, season) : heldOf(picks, troupe.id)
+        const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, barrackLevel, troupe.id, held, internal.resources.pop, progression, season)
         const current = Math.floor(roster.troops[troupe.id] ?? 0)
         // 四階段：兵種未解鎖 → 整行暗化＋🔒，slider／快捷鍵／徵兵全部停用。
         const unlock = unitUnlockState(troupe.id, levels, progression)
         const raw = picks[troupe.id] ?? 0
         const picked = Math.min(raw, limits.max)
-        const preview = recruitPreview(troupe.id, picked)
-        const seconds = picked > 0 ? recruitSeconds(troupe.id, picked, drillLevel, barrackLevel) : 0
+        const preview = recruitPreview(troupe.id, picked, season)
+        const batchPreview = recruitPreview(troupe.id, RECRUIT_BATCH, season)
+        const seconds = picked > 0 ? recruitJobSeconds(troupe.id, picked, drillLevel, barrackLevel, popSpeedReduction(internal.resources.pop), season) : 0
         const unitCap = limits.unitRoom + current
         const shortCoin = preview.cost.coin > internal.resources.coin - held.coin
         const shortFood = preview.cost.food > internal.resources.food - held.food
@@ -224,10 +241,10 @@ export function RecruitPanel({
                 {unlock.unlocked ? `可徵 ${limits.max.toLocaleString()}` : `🔒 ${unlock.text}`}
               </span>
               <span style={{ marginLeft: "auto", fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.textMuted }}>
-                每 {RECRUIT_BATCH}：刀幣 {recruitPreview(troupe.id, RECRUIT_BATCH).cost.coin} 糧{" "}
-                {recruitPreview(troupe.id, RECRUIT_BATCH).cost.food}
-                {recruitPreview(troupe.id, RECRUIT_BATCH).cost.iron > 0
-                  ? ` 鐵 ${recruitPreview(troupe.id, RECRUIT_BATCH).cost.iron}`
+                每 {RECRUIT_BATCH}：刀幣 {batchPreview.cost.coin} 糧{" "}
+                {batchPreview.cost.food}
+                {batchPreview.cost.iron > 0
+                  ? ` 鐵 ${batchPreview.cost.iron}`
                   : ""}
               </span>
             </div>

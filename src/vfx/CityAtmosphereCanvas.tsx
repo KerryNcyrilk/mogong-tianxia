@@ -7,21 +7,36 @@
 
 import { useEffect, useRef, useState } from "react"
 import { subscribeVfxFlags, vfxOn } from "../config/vfxFlags.ts"
+import type { Season } from "../config/seasons.ts"
+import { currentSeason, subscribeOverrides } from "../dev/devOverrides.ts"
 import {
   AMBIENT_ANCHORS,
   CITY_AMBIENT,
+  CITY_SEASON_PARTICLE_COUNT,
   chimneySmokeAt,
   cloudShadowAt,
   colorTempAt,
-  petalAt,
   pondRippleAt,
+  seasonParticleAt,
+  seasonTintOf,
+  winterMistAt,
 } from "./cityAtmosphere.ts"
 
-export function CityAtmosphereCanvas({ frame }: { frame: { x: number; y: number; w: number; h: number } }) {
+export function CityAtmosphereCanvas({
+  frame,
+  season,
+}: {
+  frame: { x: number; y: number; w: number; h: number }
+  season?: Season
+}) {
   const [enabled, setEnabled] = useState(() => vfxOn("cityAtmosphereVfx"))
+  const [overrideTick, setOverrideTick] = useState(0)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => subscribeVfxFlags(() => setEnabled(vfxOn("cityAtmosphereVfx"))), [])
+  useEffect(() => subscribeOverrides(() => setOverrideTick((v) => v + 1)), [])
+  const activeSeason = season ?? currentSeason()
+  void overrideTick
 
   useEffect(() => {
     if (!enabled) return
@@ -38,9 +53,12 @@ export function CityAtmosphereCanvas({ frame }: { frame: { x: number; y: number;
       ctx.clearRect(0, 0, frame.w, frame.h)
       const width = frame.w
       const height = frame.h
-      // 色溫：早晚各一層極淡濾色，夜裡偏青藍。
+      // 色溫：早晚濾色＋天時四季微色溫（冬季冷調、夏秋暖金、春柔粉）。
       const temp = colorTempAt(new Date().getHours())
-      ctx.fillStyle = `rgba(${temp.rgb}, ${temp.alpha})`
+      ctx.fillStyle = `rgba(${temp.rgb}, ${temp.alpha * 0.55})`
+      ctx.fillRect(0, 0, width, height)
+      const sTint = seasonTintOf(activeSeason)
+      ctx.fillStyle = `rgba(${sTint.rgb}, ${sTint.alpha})`
       ctx.fillRect(0, 0, width, height)
       // 雲影
       for (let index = 0; index < CITY_AMBIENT.clouds; index += 1) {
@@ -49,6 +67,16 @@ export function CityAtmosphereCanvas({ frame }: { frame: { x: number; y: number;
         ctx.ellipse(cloud.x, cloud.y, cloud.rx, cloud.ry, 0, 0, Math.PI * 2)
         ctx.fillStyle = `rgba(26, 18, 12, ${cloud.alpha})`
         ctx.fill()
+      }
+      // 冬季冷調薄霧
+      if (activeSeason === "winter") {
+        for (let index = 0; index < 3; index += 1) {
+          const mist = winterMistAt(index, nowMs, width, height)
+          ctx.beginPath()
+          ctx.ellipse(mist.x, mist.y, mist.rx, mist.ry, 0, 0, Math.PI * 2)
+          ctx.fillStyle = `rgba(218, 234, 250, ${mist.alpha})`
+          ctx.fill()
+        }
       }
       // 工坊煙囪
       for (let index = 0; index < CITY_AMBIENT.smoke; index += 1) {
@@ -67,15 +95,20 @@ export function CityAtmosphereCanvas({ frame }: { frame: { x: number; y: number;
         ctx.lineWidth = 1
         ctx.stroke()
       }
-      // 桃花瓣
-      for (let index = 0; index < CITY_AMBIENT.petals; index += 1) {
-        const petal = petalAt(index, nowMs, width, height)
+      // 四季氛圍粒子（春桃花瓣／夏日微塵／秋金楓葉／冬細雪）
+      const count = CITY_SEASON_PARTICLE_COUNT[activeSeason]
+      for (let index = 0; index < count; index += 1) {
+        const particle = seasonParticleAt(activeSeason, index, nowMs, width, height)
         ctx.save()
-        ctx.translate(petal.x, petal.y)
-        ctx.rotate(petal.rot)
+        ctx.translate(particle.x, particle.y)
+        if (particle.rot !== 0) ctx.rotate(particle.rot)
         ctx.beginPath()
-        ctx.ellipse(0, 0, petal.size, petal.size * 0.6, 0, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(214, 150, 160, ${petal.alpha})`
+        if (particle.kind === "petal" || particle.kind === "maple") {
+          ctx.ellipse(0, 0, particle.size, particle.size * 0.58, 0, 0, Math.PI * 2)
+        } else {
+          ctx.arc(0, 0, particle.size, 0, Math.PI * 2)
+        }
+        ctx.fillStyle = `rgba(${particle.rgb}, ${particle.alpha})`
         ctx.fill()
         ctx.restore()
       }
@@ -83,13 +116,14 @@ export function CityAtmosphereCanvas({ frame }: { frame: { x: number; y: number;
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
-  }, [enabled, frame.w, frame.h])
+  }, [enabled, frame.w, frame.h, activeSeason])
 
   if (!enabled) return null
   return (
     <canvas
       ref={canvasRef}
       data-ui-id="city_atmosphere"
+      data-season={activeSeason}
       aria-hidden
       style={{
         position: "absolute",
@@ -99,7 +133,6 @@ export function CityAtmosphereCanvas({ frame }: { frame: { x: number; y: number;
         height: frame.h,
         pointerEvents: "none",
         zIndex: 30,
-        mixBlendMode: "multiply",
       }}
     />
   )

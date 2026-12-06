@@ -7,6 +7,7 @@
 import { INTERNAL_CONFIG } from "../internal/config.ts"
 import { claim } from "../internal/engine.ts"
 import type { InternalConfig, InternalState, ResourceKey } from "../internal/types.ts"
+import { getSeasonAt, getSeasonModifiers, isSeason, type Season } from "../config/seasons.ts"
 
 export const STORAGE_KEY = "mg_dev_overrides_v1"
 
@@ -70,6 +71,8 @@ export interface DevOverrideBag {
   troopDamageWeight?: number
   /** 存活比例低於此值才吃士氣懲罰。最高 0.5，與棋盤硬編碼一致。 */
   moraleThreshold?: number
+  /** WP-50：開發者覆寫天時季節（null/缺省為自動輪換）。 */
+  season?: Season
   /**
    * Phase 3 預留。官方內政、左欄、戰鬥都未讀。
    * 缺省時不進存檔；銅不是 ResourceKey。
@@ -206,6 +209,7 @@ function normalize(raw: Partial<DevOverrideBag> | null | undefined): DevOverride
   if (raw.moraleThreshold !== undefined) {
     bag.moraleThreshold = clampNum(raw.moraleThreshold, 0, DEFAULT_MORALE_THRESHOLD, DEFAULT_MORALE_THRESHOLD)
   }
+  if (isSeason(raw.season)) bag.season = raw.season
   if (raw.iron && typeof raw.iron === "object") {
     bag.iron = {
       on: Boolean(raw.iron.on),
@@ -256,6 +260,10 @@ function strip(bag: DevOverrideBag): DevOverrideBag | null {
   }
   if (bag.moraleThreshold !== undefined && bag.moraleThreshold !== DEFAULT_MORALE_THRESHOLD) {
     next.moraleThreshold = bag.moraleThreshold
+    any = true
+  }
+  if (isSeason(bag.season)) {
+    next.season = bag.season
     any = true
   }
   if (bag.iron && (bag.iron.on || bag.iron.ratio !== DEFAULT_IRON_RATIO)) {
@@ -431,6 +439,28 @@ export function generalOverride(): GeneralOverride | null {
   return value === undefined ? null : value
 }
 
+/** WP-50：讀取開發者天時覆寫（未覆寫回 null）。 */
+export function seasonOverride(): Season | null {
+  if (fast) return null
+  const value = touch()?.season
+  return isSeason(value) ? value : null
+}
+
+/** WP-50：切換或清除天時覆寫，持久化並通知主城即時刷新。 */
+export function setSeasonOverride(season: Season | null): void {
+  const base = touch() ?? { v: 1 as const }
+  const next: DevOverrideBag = { ...base, v: 1 }
+  if (isSeason(season)) next.season = season
+  else delete next.season
+  commit(next)
+  bumpCity()
+}
+
+/** WP-50：依目前時刻與覆寫取得即時天時。 */
+export function currentSeason(nowMs = Date.now()): Season {
+  return getSeasonAt(nowMs, seasonOverride())
+}
+
 export function resetOverrides(): void {
   jobs = []
   jobSeq = 0
@@ -539,14 +569,23 @@ export function priceRecruit(unit: string, batches: number): { coin: number; foo
   return priceForMen(unit, Math.max(0, Math.floor(batches)) * 100)
 }
 
-/** 按人頭報價：神獸上限 20，最後一批不足 100 都要按比例計。 */
-export function priceForMen(unit: string, men: number): { coin: number; food: number; pop: number; iron: number } {
+/** 按人頭報價：神獸上限 20，最後一批不足 100 都要按比例計；冬季徵兵耗糧 +15%。 */
+export function priceForMen(
+  unit: string,
+  men: number,
+  season?: Season | null,
+): { coin: number; food: number; pop: number; iron: number } {
   const count = Math.max(0, Math.floor(men))
   const price = RECRUIT_PRICE[unit] ?? RECRUIT_BASE
   const multiplier = unitMultiplier(unit)
+  const foodMult = isSeason(season) ? getSeasonModifiers(season).recruitFoodCostMult : 1
+  const food =
+    count > 0 && price.food > 0 && multiplier > 0
+      ? Math.max(1, Math.round((price.food * count * multiplier * foodMult) / 100))
+      : 0
   return {
     coin: Math.round((price.coin * count * multiplier) / 100),
-    food: Math.round((price.food * count * multiplier) / 100),
+    food,
     pop: count / 100,
     iron: Math.round((ironPerBatch(unit) * count) / 100),
   }

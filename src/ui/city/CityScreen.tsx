@@ -32,7 +32,7 @@ import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type F
 import { GEARS } from "../../config/equipment30.ts"
 import { generateWorld, garrisonYield } from "../../config/worldMap.ts"
 import { QUESTS, defendPower, nextWave, resolveAutoDefend, siegeCountdown, siegePenalty, siegeUnlocked, type QuestReward, type SiegeWave } from "../../config/questsAndSiege.ts"
-import { buildNorthGateSiegeStage, normalizeSiegeState, playerSiegeTroops, siegeDifficultyTier, type NorthGateSiegeBattlePlan } from "../../config/northGateSiege.ts"
+import { buildNorthGateSiegeStage, normalizeSiegeState, playerSiegeTroops, siegeDifficultyTier, siegeWallReductionWithSeason, type NorthGateSiegeBattlePlan } from "../../config/northGateSiege.ts"
 import { NorthGateSiegeModal } from "./NorthGateSiegeModal.tsx"
 import { aggregateTech } from "../../config/techTree.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
@@ -66,7 +66,7 @@ import {
 import { TUTORIAL_NEXT_GOAL, TUTORIAL_STEPS, tutorialGoalMet, tutorialRecruitCapSeconds, tutorialRewardText } from "../../config/tutorial.ts"
 import { MoDiTutorialBar } from "./MoDiTutorialBar.tsx"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
-import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits } from "../../config/recruitQueue.ts"
+import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits, withRecruitSeason } from "../../config/recruitQueue.ts"
 import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, type MarketKey } from "../../config/market.ts"
 import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
 import { loadMonarch, resolveMonarch, saveMonarch, type Monarch } from "../../config/monarch.ts"
@@ -90,8 +90,9 @@ import {
   rollPavilion,
   towerBest,
 } from "../../city/scenic.ts"
-import { consoleRequested } from "../../dev/devOverrides.ts"
-import { capOf, claim, createState, enqueue, load, moraleMultiplier, popCapForState, rollEvents, save, setTax, tick, taxRate } from "../../internal/engine.ts"
+import { consoleRequested, currentSeason, readOverrides, subscribeOverrides } from "../../dev/devOverrides.ts"
+import { capOf, claim, createState, enqueue, load, moraleMultiplier, popCapForState, rollEvents, save, seasonYieldOf, setTax, tick, taxRate } from "../../internal/engine.ts"
+import { getSeasonAt, type Season } from "../../config/seasons.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import {
@@ -119,6 +120,7 @@ import { consumableOf } from "../../config/itemsConsumable.ts"
 import { grantItems, itemCount, takeItems } from "../../general/treasury.ts"
 import { collectSummaryText, emptySummary, garrisonTotal, hasAnything } from "../../general/collectAll.ts"
 import { CityAtmosphereCanvas } from "../../vfx/CityAtmosphereCanvas.tsx"
+import { SeasonBadge } from "./SeasonBadge.tsx"
 import { centerOf, centerOfNode, emitJuice } from "../../vfx/JuiceLayer.tsx"
 import { recruitTroops, troopCapOf } from "../../demo/recruit.ts"
 import {
@@ -495,7 +497,7 @@ export function CityScreen() {
   const buildSiegePlan = (): NorthGateSiegeBattlePlan | null => {
     const wave = currentSiegeWave()
     if (!wave) return null
-    return buildNorthGateSiegeStage(wave, playerSiegeTroops(rosterRef.current), facilityLevel(internalRef.current.levels, "gate_n"))
+    return buildNorthGateSiegeStage(wave, playerSiegeTroops(rosterRef.current), facilityLevel(internalRef.current.levels, "gate_n"), currentSeason())
   }
 
   const rememberSiegeSeen = (wave: number) => {
@@ -522,7 +524,7 @@ export function CityScreen() {
     }
     const level = facilityLevel(internalRef.current.levels, "gate_n")
     const troopsTotal = Object.values(rosterRef.current.troops).reduce((sum, n) => sum + n, 0)
-    const power = defendPower(troopsTotal, level, wallReduction(level) + aggregateTech(rosterRef.current.tech).wallReduce)
+    const power = defendPower(troopsTotal, level, siegeWallReductionWithSeason(wallReduction(level) + aggregateTech(rosterRef.current.tech).wallReduce, currentSeason()))
     const win = resolveAutoDefend(power, wave)
     rememberSiegeSeen(wave.wave)
     setSiegeOpen(false)
@@ -564,6 +566,9 @@ export function CityScreen() {
   const [lastPavilion, setLastPavilion] = useState("")
   const [lastTower, setLastTower] = useState("")
   const [now, setNow] = useState(Date.now())
+  const devOverrides = useSyncExternalStore(subscribeOverrides, readOverrides, readOverrides)
+  const overrideSeason: Season | null = devOverrides?.season ?? null
+  const activeSeason: Season = getSeasonAt(now, overrideSeason)
   const deadlines = useRef<Map<string, { remaining: number; at: number }>>(new Map())
   const internalRef = useRef(internal)
   const rosterRef = useRef(roster)
@@ -586,6 +591,10 @@ export function CityScreen() {
     marketOpen ||
     treasuryOpen ||
     techOpen ||
+    forgeOpen ||
+    rosterOpen ||
+    skillOpen ||
+    equipOpen ||
     panel ||
     Boolean(upgradeKind) ||
     Boolean(stableOpen) ||
@@ -650,7 +659,7 @@ export function CityScreen() {
     // 證據／開發用：?offline=<分鐘> 模擬上一次存檔時間，方便截離線收益彈窗。
     const minutes = Number(param("offline") ?? 0)
     if (minutes > 0) markSaved(Date.now() - minutes * 60_000)
-    const report = settleOffline(internal, buildProgressionInput(internal, rosterRef.current, readPrestige(), isTestUnlockAll()))
+    const report = settleOffline(internal, buildProgressionInput(internal, rosterRef.current, readPrestige(), isTestUnlockAll()), currentSeason())
     if (!report) return
     setInternal(report.state)
     save(report.state)
@@ -674,7 +683,7 @@ export function CityScreen() {
         const seconds = scaledTickSeconds(INTERNAL_CONFIG.tickSeconds)
         // 未解鎖資源設施產率歸 0：每次 tick 以最新存檔重建 progression（閉包內不得用舊值）。
         const live = buildProgressionInput(current, rosterRef.current, readPrestige(), isTestUnlockAll())
-        let next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech), live)
+        let next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech), live, currentSeason())
         ticks += 1
         for (const slot of next.slots) {
           if (slot.status === "done") {
@@ -756,7 +765,7 @@ export function CityScreen() {
         let nextInternal = internalRef.current
         for (const job of pending) {
           const live = buildProgressionInput(nextInternal, roster, readPrestige())
-          const result = recruitTroops(roster, nextInternal, GENERAL_CONFIG, INTERNAL_CONFIG, job.unit, job.amount, undefined, undefined, live)
+          const result = recruitTroops(roster, nextInternal, GENERAL_CONFIG, INTERNAL_CONFIG, job.unit, job.amount, undefined, undefined, live, currentSeason())
           if (!result.ok) continue
           roster = result.roster
           nextInternal = result.internal
@@ -770,7 +779,7 @@ export function CityScreen() {
       simulateOffline: (seconds) => {
         const current = internalRef.current
         const live = buildProgressionInput(current, rosterRef.current, readPrestige(), isTestUnlockAll())
-        const next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech), live)
+        const next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech), live, currentSeason())
         const rows = INTERNAL_CONFIG.resources
           .map((def) => ({
             key: def.key,
@@ -962,7 +971,7 @@ export function CityScreen() {
       value: shown,
       yieldText: gated
         ? "+0/時"
-        : `${cap !== null && raw >= cap ? "滿" : `+${Math.round(def.rate * (def.key === "food" ? 1 + pondFarmBonus(facilityLevel(internal.levels, "pond")) : 1) * moraleMultiplier(internal, INTERNAL_CONFIG) * (def.taxable ? rate.tax * 5 : 1))}/時`}`,
+        : `${cap !== null && raw >= cap ? "滿" : `+${Math.round(def.rate * (def.key === "food" ? 1 + pondFarmBonus(facilityLevel(internal.levels, "pond")) : 1) * moraleMultiplier(internal, INTERNAL_CONFIG) * seasonYieldOf(def.key, activeSeason) * (def.taxable ? rate.tax * 5 : 1))}/時`}`,
     }
   }
   const queueView = internal.slots.map((slot, index) => {
@@ -1003,7 +1012,7 @@ export function CityScreen() {
 
   function collectHouseTax(origin?: HTMLElement | null) {
     const house = facilityLevel(internal.levels, "house")
-    const picked = collectTax(house)
+    const picked = collectTax(house, Date.now(), activeSeason)
     if (picked.coin <= 0) {
       notify("城稅未滿 4 小時，暫無可收")
       return
@@ -1096,7 +1105,7 @@ export function CityScreen() {
   const wallet = { coin: internal.resources.coin, jade: internal.resources.jade }
   const pavilionInfo = pavilionStatus(now)
   /** 北門城牆減傷（城牆等級＋書院科技），軍情彈窗與守城戰場共用同一口徑。 */
-  const siegeWallReduce = wallReduction(facilityLevel(internal.levels, "gate_n")) + aggregateTech(roster.tech).wallReduce
+  const siegeWallReduce = siegeWallReductionWithSeason(wallReduction(facilityLevel(internal.levels, "gate_n")) + aggregateTech(roster.tech).wallReduce, activeSeason)
 
   /** 主彈窗一次只開一個：開新的先收起舊的，唔會左上／中上／偏右疊三層。 */
   function closeModals() {
@@ -1110,7 +1119,13 @@ export function CityScreen() {
     setMarketOpen(false)
     setTreasuryOpen(false)
     setScenicKind(null)
+    setStableOpen(false)
     setTechOpen(false)
+    setForgeOpen(false)
+    setRosterOpen(false)
+    setSkillOpen(false)
+    setEquipOpen(false)
+    setStartOpen(false)
     setPanel(false)
     setRecruitUnit(null)
     setUpgradeKind(null)
@@ -1271,11 +1286,13 @@ export function CityScreen() {
       closeModals()
       setEquipOpen(true)
       notify("武將裝備 · 穿戴／替換／分解")
+      return
     }
     if (message === "MOCK_技能") {
       closeModals()
       setSkillOpen(true)
       notify("武將技能 · 該將主動／被動技")
+      return
     }
     if (message === "MOCK_麾下") {
       closeModals()
@@ -1332,7 +1349,7 @@ export function CityScreen() {
     const now = Date.now()
     const summary = emptySummary()
     const house = facilityLevel(internal.levels, "house")
-    const tax = collectTax(house)
+    const tax = collectTax(house, now, activeSeason)
     summary.taxCoin = tax.coin
     summary.taxBatches = tax.batches
     const rank = peerageOf(prestige)
@@ -1603,7 +1620,7 @@ export function CityScreen() {
     }
     const level = facilityLevel(internal.levels, "market")
     const quotes = rotateQuotes(marketTick(Date.now()), marketNonceState)
-    const rate = effectiveRate(to, quotes, level)
+    const rate = effectiveRate(to, quotes, level, activeSeason)
     const receive = tradeReceive(amount, rate)
     const stock = Math.floor(internal.resources[from] ?? 0)
     if (amount < 10 || receive <= 0) {
@@ -1704,7 +1721,7 @@ export function CityScreen() {
   const { compact, scale, leftW, barH, mapW, mapH, drawerScale } = cityFrame(vw, vh)
   // 任何彈窗開住時，入口掣一律讓位（唔好浮在彈窗上面擋住左上角）。
   const anyModalOpen =
-    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null
+    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || startOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null
   /**
    * HUD 內層永遠用 1280 座標再靠 transform:scale 放大。
    * 之前 vh>950 揀 1920 檔（本身已 ×1.5），落入 276×720 的縮放框就變 2.25 倍，
@@ -1748,7 +1765,7 @@ export function CityScreen() {
       )}
       {compact && !inBattle ? (
         <>
-          {leftOpen && !drillOpen && !tavernOpen && !mapOpen && !panel && !barrackOpen && !marketOpen && scenicKind === null && recruitUnit === null && upgradeKind === null && stageId === null && !siegeOpen && siegeRun === null ? (
+          {leftOpen && !drillOpen && !tavernOpen && !mapOpen && !panel && !barrackOpen && !marketOpen && !treasuryOpen && !techOpen && !stableOpen && !forgeOpen && !rosterOpen && !skillOpen && !equipOpen && !startOpen && scenicKind === null && recruitUnit === null && upgradeKind === null && stageId === null && !siegeOpen && siegeRun === null ? (
             <button
               type="button"
               aria-label="收起內政"
@@ -1892,7 +1909,7 @@ export function CityScreen() {
               onLockedNotice={(text) => notify(text)}
               tutorialTargets={tutorialTargets}
             />
-            <CityAtmosphereCanvas frame={v3frame} />
+            <CityAtmosphereCanvas frame={v3frame} season={activeSeason} />
             {tutorialActive && tutorialDef && !inBattle && !anyModalOpen ? (
               <MoDiTutorialBar
                 step={tutorialStep}
@@ -1919,7 +1936,7 @@ export function CityScreen() {
                 position: "absolute",
                 left: 10,
                 top: 96,
-                zIndex: 61,
+                zIndex: 46,
                 width: 118,
                 height: 34,
                 background: STYLE.panel,
@@ -1935,7 +1952,7 @@ export function CityScreen() {
               墨門卷宗
             </button>
           ) : null}
-          {!inBattle && sectOpen ? (
+          {!inBattle && sectOpen && !anyModalOpen ? (
             <SectPanel
               ctx={{
                 govLevel: facilityLevel(internal.levels, "gov"),
@@ -1963,6 +1980,9 @@ export function CityScreen() {
           )}
           {!inBattle ? (
             <>
+              {!anyModalOpen ? (
+                <SeasonBadge season={activeSeason} nowMs={now} scale={scale} compact={compact} overridden={Boolean(overrideSeason)} />
+              ) : null}
               {/* 北門烽火：主城右上獨立入口（CornerButtons 與階段徽章左側），敵情壓境時亮火光紅點。 */}
               {(() => {
                 const wave = currentSiegeWave()
@@ -2106,6 +2126,7 @@ export function CityScreen() {
                     countdownMs={siegeCountdown(siegeOf().lastAt, now)}
                     wallLevel={plan.wallLevel}
                     wallReduce={siegeWallReduce}
+                    season={activeSeason}
                     power={defendPower(
                       Object.values(roster.troops).reduce((sum, n) => sum + n, 0),
                       facilityLevel(internal.levels, "gate_n"),
@@ -2275,6 +2296,7 @@ export function CityScreen() {
                 internal={internal}
                 barrackLevel={facilityLevel(internal.levels, "barrack")}
                 drillLevel={facilityLevel(internal.levels, "drill")}
+                season={activeSeason}
                 notice={recruitNotice}
                 jobs={recruitJobView}
                 pending={recruitJobView.length}
@@ -2291,7 +2313,7 @@ export function CityScreen() {
                 onRecruit={(unit, amount) => {
                   const barrack = facilityLevel(internal.levels, "barrack")
                   const pop = internal.resources.pop
-                  const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop, progression)
+                  const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop, progression, activeSeason)
                   if (!result.ok) {
                     notify(
                       result.reason === "locked"
@@ -2301,7 +2323,7 @@ export function CityScreen() {
                     return
                   }
                   const drill = facilityLevel(internal.levels, "drill")
-                  const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined)
+                  const job = withRecruitSeason(activeSeason, () => pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined))
                   applySettlement({ roster, internal: result.internal })
                   playSfx("city_recruit")
                   markSaved()
@@ -2389,6 +2411,7 @@ export function CityScreen() {
                 fontSize: Math.round(13 * scale),
                 zIndex: 12,
                 whiteSpace: "nowrap",
+                pointerEvents: "none",
               }}
             >
               {toast.text}
@@ -2515,11 +2538,13 @@ export function CityScreen() {
               closeModals()
               setEquipOpen(true)
               notify("武將裝備 · 穿戴／替換／分解")
+              return
             }
             if (message === "MOCK_技能") {
               closeModals()
               setSkillOpen(true)
               notify("武將技能 · 該將主動／被動技")
+              return
             }
             if (message === "MOCK_麾下") {
               closeModals()
@@ -2548,6 +2573,7 @@ export function CityScreen() {
             onApply={applySettlement}
             siegePlan={siegeRun.plan}
             wallReduce={siegeWallReduce}
+            season={activeSeason}
             onRetry={() => {
               const fresh = buildSiegePlan() ?? siegeRun.plan
               setSiegeRun({ plan: fresh, nonce: Date.now() })
@@ -2577,6 +2603,7 @@ export function CityScreen() {
             roster={roster}
             internal={internal}
             onApply={applySettlement}
+            season={activeSeason}
             onRetry={() => {
               const id = stageId
               setStageId(null)
@@ -3047,6 +3074,7 @@ export function CityScreen() {
               internal={internal}
               barrackLevel={facilityLevel(internal.levels, "barrack")}
               drillLevel={facilityLevel(internal.levels, "drill")}
+              season={activeSeason}
               notice={recruitNotice}
               jobs={recruitJobView}
               pending={recruitJobView.length}
@@ -3059,7 +3087,7 @@ export function CityScreen() {
                 const barrack = facilityLevel(internal.levels, "barrack")
                 const pop = internal.resources.pop
                 // P0：人口只作正面加成（上限＋工期），不再扣除、不再鎖死徵兵。
-                const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop, progression)
+                const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop, progression, activeSeason)
                 if (!result.ok) {
                   if (result.reason === "locked") {
                     const lockedText = `🔒 未解鎖：${result.lockText ?? ""}`
@@ -3073,7 +3101,7 @@ export function CityScreen() {
                   return
                 }
                 const drill = facilityLevel(internal.levels, "drill")
-                const job = pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined)
+                const job = withRecruitSeason(activeSeason, () => pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined))
                 applySettlement({ roster, internal: result.internal })
                 playSfx("city_recruit")
                 markSaved()
@@ -3099,10 +3127,11 @@ export function CityScreen() {
               onConfirm={confirmUpgrade}
               onCollectTax={collectHouseTax}
               onClaimSalary={claimDailySalary}
-              taxReady={taxClaimable(facilityLevel(internal.levels, "house"), readTaxStamp()).batches}
+              taxReady={taxClaimable(facilityLevel(internal.levels, "house"), readTaxStamp(), now, activeSeason).batches}
               peerage={peerageOf(prestige)}
               tech={aggregateTech(roster.tech)}
               prestige={prestige}
+              season={activeSeason}
               onClose={() => {
                 setUpgradeKind(null)
                 setUpgradePreview(null)
@@ -3121,6 +3150,7 @@ export function CityScreen() {
               dev={devOn}
               locked={!facilityUnlockInfo("market", progression).unlocked}
               lockReason={facilityUnlockInfo("market", progression).reason}
+              season={activeSeason}
               onTrade={tradeMarket}
               onUpgrade={() => openUpgrade("market")}
               onRefreshQuotes={() => {

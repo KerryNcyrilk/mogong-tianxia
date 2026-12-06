@@ -13,6 +13,7 @@ import { facilityUnlockInfo, type ProgressionInput } from "../config/progression
 import { tutorialBuildSpec } from "../config/tutorial.ts"
 import { coinCapFor } from "../config/economy.ts"
 import { pondFarmBonus } from "../config/scenic.ts"
+import { getSeasonModifiers, isSeason, type Season } from "../config/seasons.ts"
 
 const SAVE_KEY = "mogong.internal.v1"
 const SAVE_VERSION = 1
@@ -126,12 +127,23 @@ function resourceYieldGate(key: ResourceKey, progression: ProgressionInput | und
   return facilityUnlockInfo(id, progression).unlocked ? 1 : 0
 }
 
+/** WP-50：天時季節對資源產出的倍率（春農田糧 +30%、春民居人口 +20%、秋刀幣稅收 +15%）。 */
+export function seasonYieldOf(key: ResourceKey, season?: Season | null): number {
+  if (!isSeason(season)) return 1
+  const mods = getSeasonModifiers(season)
+  if (key === "food") return mods.foodProdMult
+  if (key === "pop") return mods.popGrowthMult
+  if (key === "coin") return mods.coinTaxMult
+  return 1
+}
+
 export function tick(
   state: InternalState,
   config: InternalConfig,
   seconds: number,
   tech: TechYieldMods = NEUTRAL_TECH_YIELD,
   progression?: ProgressionInput,
+  season?: Season | null,
 ): InternalState {
   const next = clone(state)
   next.clock += seconds
@@ -142,7 +154,12 @@ export function tick(
   const pondBonus = 1 + pondFarmBonus(next.levels.pond ?? 1)
   for (const def of config.resources) {
     const gate = resourceYieldGate(def.key, progression)
-    const income = (((def.rate * seconds) / 3600) * (def.key === "food" ? pondBonus : 1) * techYieldOf(def.key, tech)) * gate
+    const income =
+      ((def.rate * seconds) / 3600) *
+      (def.key === "food" ? pondBonus : 1) *
+      techYieldOf(def.key, tech) *
+      seasonYieldOf(def.key, season) *
+      gate
     const gross = income * multiplier * (def.taxable ? rate.tax * 5 : 1)
     const cap = def.key === "pop"
       ? popCapForState(next, config)
