@@ -45,7 +45,12 @@ interface Snapshot {
   style: CalStyle
 }
 
-const STORE_KEY = "mogong.calibrator.v1"
+/**
+ * 手繪熱區的共用儲存鍵。正式版（無 ?dev=1）與開發版（?dev=1）同網域共用同一鍵，
+ * 手繪一存即雙邊生效；永久固化仍以「複製 JSON」貼回 repo 為準。
+ */
+export const CALIBRATOR_STORE_KEY = "mogong.calibrator.v1"
+const STORE_KEY = CALIBRATOR_STORE_KEY
 const DEFAULT_STYLE: CalStyle = { fillOpacity: 0.18, strokeOpacity: 1 }
 
 const listeners = new Set<() => void>()

@@ -99,6 +99,20 @@ export function v3CoverFrame(_zoom: number, profile: UiProfile): ScreenBox {
   }
 }
 
+/**
+ * WP-53A：世界層 pano 在畫面上的實際方框（與 CityScreen `v3_world_wide` 同一算式）。
+ * 熱區校準器與世界層共用，確保手繪座標同實機鋪圖一格不差。
+ */
+export function v3WideScreenFrame(core: ScreenBox): ScreenBox {
+  const k = core.w / V3_ART_SIZE.w
+  return {
+    x: core.x - WIDE_WORLD.margin * k,
+    y: core.y - WIDE_WORLD.padTop * k,
+    w: WIDE_WORLD.w * k,
+    h: WIDE_WORLD.h * k,
+  }
+}
+
 /** Artboard pixel box → screen pixel box. Same formula as artboardFrame. */
 export function worldBoxToScreen(box: ScreenBox, zoom: number, profile: UiProfile): ScreenBox {
   const resScale = resolutionScale(profile)

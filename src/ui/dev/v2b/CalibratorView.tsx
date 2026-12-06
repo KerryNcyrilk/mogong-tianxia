@@ -30,8 +30,12 @@ import {
   type LevelPreset,
 } from "../../../dev/v2b/layoutCalibrator.ts"
 import { mapFrames } from "../../../dev/v2b/mapFrame.ts"
+import { WIDE_WORLD, v3WideScreenFrame } from "../../city/rects.ts"
 import { STYLE } from "../../city/tokens.ts"
 import { chip, downloadJson, fieldStyle } from "./chrome.tsx"
+
+/** pano 世界座標（4096×2000）與核心美術（2496×1440）的位移。 */
+const WORLD = { w: WIDE_WORLD.w, h: WIDE_WORLD.h, ox: WIDE_WORLD.margin, oy: WIDE_WORLD.padTop }
 
 function useViewport(): { w: number; h: number } {
   const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
@@ -297,6 +301,18 @@ export function CalibratorView() {
         type="button"
         style={{ ...chip(false), marginTop: 6 }}
         onClick={() => {
+          const text = layoutV3DiffJson()
+          void navigator.clipboard?.writeText(text)
+          pushDevEvent("calibrator.export.clipboard", { zones: layoutV3Diff().zones.length })
+          setNote("已複製 layout-v3-diff JSON，可直接貼回 repo 永久固化")
+        }}
+      >
+        一鍵複製 JSON（貼回 repo）
+      </button>
+      <button
+        type="button"
+        style={{ ...chip(false), marginTop: 6 }}
+        onClick={() => {
           pushDevEvent("calibrator.export.full", { zones: snap.zones.length })
           downloadJson("cityLayoutV3.json", layoutV3Json())
         }}
@@ -397,12 +413,14 @@ function CalibratorOverlay({
   const svgRef = useRef<SVGSVGElement | null>(null)
   const artW = V3_LAYOUT.art.w
   const artH = V3_LAYOUT.art.h
+  // WP-53A：手繪畫布由核心 2496×1440 擴到 pano 4096×2000，邊緣延伸段都畫得、點得。
+  const wide = v3WideScreenFrame(frames.cover)
   const box = {
     position: "fixed" as const,
-    left: frames.leftW + frames.cover.x,
-    top: frames.cover.y,
-    width: frames.cover.w,
-    height: frames.cover.h,
+    left: frames.leftW + wide.x,
+    top: wide.y,
+    width: wide.w,
+    height: wide.h,
     zIndex: 70,
     pointerEvents: "none" as const,
   }
@@ -447,7 +465,8 @@ function CalibratorOverlay({
           zoom=0.4
         </span>
       </div>
-      <svg ref={svgRef} viewBox={`0 0 ${artW} ${artH}`} preserveAspectRatio="none" style={box}>
+      <svg ref={svgRef} viewBox={`0 0 ${WORLD.w} ${WORLD.h}`} preserveAspectRatio="none" style={box}>
+        <g transform={`translate(${WORLD.ox} ${WORLD.oy})`}>
         {snap.zones.map((zone) => (
           <polygon
             key={zone.id}
@@ -470,13 +489,14 @@ function CalibratorOverlay({
             strokeDasharray="18 10"
           />
         ) : null}
+        </g>
         {draw ? (
           <rect
             data-ui-id="dev_v2b_art_rect"
             x={0}
             y={0}
-            width={artW}
-            height={artH}
+            width={WORLD.w}
+            height={WORLD.h}
             fill={STYLE.border}
             fillOpacity={0}
             style={{ pointerEvents: "all", cursor: "crosshair" }}
@@ -486,9 +506,13 @@ function CalibratorOverlay({
               if (!svg) return
               const rect = svg.getBoundingClientRect()
               if (rect.width <= 0 || rect.height <= 0) return
-              const x = Math.round(((event.clientX - rect.left) / rect.width) * artW)
-              const y = Math.round(((event.clientY - rect.top) / rect.height) * artH)
-              onAdd([Math.min(artW, Math.max(0, x)), Math.min(artH, Math.max(0, y))])
+              const wx = Math.round(((event.clientX - rect.left) / rect.width) * WORLD.w)
+              const wy = Math.round(((event.clientY - rect.top) / rect.height) * WORLD.h)
+              // 轉回核心美術座標：延伸段會落到負數或 >2496，照樣保留（唔再被舊框截斷）。
+              onAdd([
+                Math.min(artW + WORLD.ox, Math.max(-WORLD.ox, wx - WORLD.ox)),
+                Math.min(artH + WORLD.oy, Math.max(-WORLD.oy, wy - WORLD.oy)),
+              ])
             }}
           />
         ) : null}
@@ -527,8 +551,8 @@ function CalibratorOverlay({
                 data-badge-id={zone.id}
                 style={{
                   position: "absolute",
-                  left: `${(x / artW) * 100}%`,
-                  top: `${(y / artH) * 100}%`,
+                  left: `${((x + WORLD.ox) / WORLD.w) * 100}%`,
+                  top: `${((y + WORLD.oy) / WORLD.h) * 100}%`,
                   transform: "translate(-50%, -50%)",
                   background: zone.id === selected ? STYLE.gold : STYLE.border,
                   color: zone.id === selected ? STYLE.border : STYLE.text,
@@ -555,8 +579,8 @@ function CalibratorOverlay({
                 <div
                   style={{
                     position: "absolute",
-                    left: `${(x / artW) * 100}%`,
-                    top: `calc(${(y / artH) * 100}% + 14px)`,
+                    left: `${((x + WORLD.ox) / WORLD.w) * 100}%`,
+                    top: `calc(${((y + WORLD.oy) / WORLD.h) * 100}% + 14px)`,
                     transform: "translate(-50%, 0)",
                     background: STYLE.building,
                     color: STYLE.text,
