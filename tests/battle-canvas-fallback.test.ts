@@ -2,49 +2,66 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, test } from "vitest"
+import { CURTAIN_MS, curtainPhaseAt, curtainTotal } from "../src/ui/battle/InvasionCurtain.tsx"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
-const CANVAS = readFileSync(join(ROOT, "src/ui/BattleCanvas.tsx"), "utf8")
+const read = (relative: string) => readFileSync(join(ROOT, relative), "utf8")
+
+const CANVAS = read("src/ui/BattleCanvas.tsx")
+const VIEW = read("src/ui/BattleView.tsx")
+const CURTAIN = read("src/ui/battle/InvasionCurtain.tsx")
+const EXPEDITION = read("src/ui/expedition/ExpeditionView.tsx")
 
 /**
- * P0-CANVAS-BLANK：Kerry 回報「戰鬥出了問題 載入唔到」。
- * 當時 WebGL 起不來，戰場只剩荒漠背景加一句紅字，無盤無兵。
- * 本組鎖死：前置探測、失敗原因、重試鈕、宣紙後備盤、context lost 轉場。
+ * P0-BATTLE-PRELOAD：Kerry 回報「戰鬥出了問題 載入唔到」，截圖只剩荒漠＋「畫布沒有鋪開」。
+ * 定案方向係「不走後備、等全部組件準備好才入戰鬥，用倒數／loading 黑幕掩蓋」。
+ * 本組鎖死閘門：黑幕等就緒、真實載入百分比、唔再有宣紙替身盤。
  */
-describe("P0-CANVAS-BLANK：畫布起唔到時要有後備棋盤", () => {
-  test("開 Pixi 之前先探測 WebGL，並釋放探測用的 context", () => {
-    expect(CANVAS).toContain("function webglAvailable()")
-    expect(CANVAS).toContain('getExtension("WEBGL_lose_context")?.loseContext()')
-    expect(CANVAS).toContain("if (!webglAvailable())")
+describe("P0-BATTLE-PRELOAD：就緒才揭幕", () => {
+  test("畫布要回報就緒、載入進度與失敗原因", () => {
+    expect(CANVAS).toContain("onReady?: () => void")
+    expect(CANVAS).toContain("onProgress?: (ratio: number) => void")
+    expect(CANVAS).toContain("onFail?: (reason: string) => void")
+    expect(CANVAS).toContain("onProgress?.(0)")
+    expect(CANVAS).toContain("onProgress?.(entries.length > 0 ? finished / entries.length : 1)")
   })
 
-  test("失敗要記低原因、可重試，並鋪宣紙簡易棋盤", () => {
-    expect(CANVAS).toContain("battle_dom_board")
-    expect(CANVAS).toContain("battle_canvas_fallback_note")
+  test("貼圖全部載完、畫布畫好第一帧才回呼 onReady", () => {
+    expect(CANVAS).toContain("requestAnimationFrame(() => {")
+    expect(CANVAS).toContain("if (!cancelled) onReady?.()")
+  })
+
+  test("不再鋪宣紙替身棋盤（Kerry：不走後備）", () => {
+    expect(CANVAS).not.toContain("battle_dom_board")
+    expect(CANVAS).not.toContain("DomBoard")
+    expect(CANVAS).not.toContain('get("board") === "dom"')
+    // 失敗仍要講清楚並可重試，只係唔再用假盤。
+    expect(CANVAS).toContain("battle_canvas_fail_note")
     expect(CANVAS).toContain("battle_canvas_retry")
-    expect(CANVAS).toContain("宣紙簡易棋盤")
-    expect(CANVAS).toContain("failReason")
-    expect(CANVAS).toContain("setAttempt((n) => n + 1)")
   })
 
-  test("後備盤仍保留點格層（ready 或 failed 都能點）", () => {
-    expect(CANVAS).toContain("const overlay = (ready || failed) && onCellClick ? (")
-    expect(CANVAS).toContain("battle_cell_${x}_${y}")
+  test("黑幕未就緒不揭，並顯示真實進度", () => {
+    expect(CURTAIN).toContain("ready = true")
+    expect(CURTAIN).toContain("兵馬整備")
+    expect(CURTAIN).toContain("battle_curtain_status")
+    expect(CURTAIN).toContain("if (revealAt !== null || !ready || elapsed < minHold) return")
   })
 
-  test("GPU 重設（context lost）要即時轉後備盤，而非整塊白", () => {
-    expect(CANVAS).toContain('addEventListener("webglcontextlost", onContextLost)')
-    expect(CANVAS).toContain('removeEventListener("webglcontextlost", onContextLost)')
-    expect(CANVAS).toContain("WebGL 繪圖內容遺失")
+  test("出征頁把畫布就緒／進度／失敗接到黑幕", () => {
+    expect(EXPEDITION).toContain("ready={boardReady}")
+    expect(EXPEDITION).toContain("progress={boardProgress}")
+    expect(EXPEDITION).toContain("onBoardReady={() => {")
+    expect(EXPEDITION).toContain("onBoardFail={(reason) => {")
+    expect(VIEW).toContain("onBoardReady={onBoardReady}")
+    expect(VIEW).toContain("onReady={onBoardReady}")
   })
 
-  test("失敗亦要 destroy，避免逐場食掉 WebGL context 名額", () => {
-    expect(CANVAS).toContain(".catch((error: unknown) => {")
-    expect(CANVAS).toContain("app.destroy(true)")
-  })
-
-  test("?board=dom 可手動強制後備盤", () => {
-    expect(CANVAS).toContain('get("board") === "dom"')
-    expect(CANVAS).toContain("if (!host || forceDom) return")
+  test("舊時間軸純函數仍保留（最短駐留 1 秒）", () => {
+    expect(CURTAIN_MS).toBe(1000)
+    expect(curtainPhaseAt(0)).toBe("fade-in")
+    expect(curtainPhaseAt(500)).toBe("hold")
+    expect(curtainPhaseAt(900)).toBe("fade-out")
+    expect(curtainPhaseAt(1200)).toBe("done")
+    expect(curtainTotal("?dev=1")).toBe(160)
   })
 })
