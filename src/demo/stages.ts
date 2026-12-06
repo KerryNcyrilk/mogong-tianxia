@@ -3,6 +3,7 @@ import stagesS45Json from "../../data/stagesS45.json"
 import stagesS610Json from "../../data/stagesS610.json"
 import { inBounds } from "../combat/grid.ts"
 import { isUnitType } from "../combat/catalog.ts"
+import { scaleEnemyCount } from "../config/stageScale.ts"
 import type { Stage, StageFile } from "./types.ts"
 
 /**
@@ -14,9 +15,16 @@ const base = stagesJson as unknown as StageFile
 const extra = stagesS45Json as unknown as StageFile
 const extraLate = stagesS610Json as unknown as StageFile
 
+/**
+ * WP-53E：載入時按 `config/stageScale.ts` 放大敵軍數量（S1 約 48 起 → S10 約 484）。
+ * 只在記憶體層改 count，JSON 真源與 12×8 站位一個不動。
+ */
 export const STAGE_FILE: StageFile = {
   ...base,
-  stages: [...base.stages, ...extra.stages, ...extraLate.stages],
+  stages: [...base.stages, ...extra.stages, ...extraLate.stages].map((stage) => ({
+    ...stage,
+    enemy: stage.enemy.map((draft) => ({ ...draft, count: scaleEnemyCount(stage.id, draft.count) })),
+  })),
 }
 
 // 兩檔共用同一組出陣位置；一旦分岔，S4／S5 的列陣會與 S1–S3 不一致，直接擋在建置期。

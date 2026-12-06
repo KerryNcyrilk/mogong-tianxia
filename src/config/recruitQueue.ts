@@ -10,6 +10,10 @@ export interface RecruitCost {
   coin: number
   food: number
   iron?: number
+  /** WP-53E：多元資源下單實付，取消時同樣按剩餘比例退還。 */
+  wood?: number
+  stone?: number
+  jade?: number
 }
 
 export interface RecruitJob {

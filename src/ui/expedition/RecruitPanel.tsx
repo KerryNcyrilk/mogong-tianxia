@@ -83,7 +83,7 @@ export function RecruitPanel({
       ? "🔓 測試全開模式 · 七兵種全開"
       : `四階段兵種解鎖 · 當前${stageLabel}`
   const totals = useMemo(() => {
-    const bag = { coin: 0, food: 0, iron: 0, pop: 0, men: 0 }
+    const bag = { coin: 0, food: 0, iron: 0, wood: 0, stone: 0, jade: 0, pop: 0, men: 0 }
     for (const [unit, men] of Object.entries(picks)) {
       const safe = Math.max(0, Math.floor(men))
       if (safe === 0) continue
@@ -91,6 +91,9 @@ export function RecruitPanel({
       bag.coin += priced.cost.coin
       bag.food += priced.cost.food
       bag.iron += priced.cost.iron
+      bag.wood += priced.cost.wood
+      bag.stone += priced.cost.stone
+      bag.jade += priced.cost.jade
       bag.pop += priced.cost.pop
       bag.men += safe
     }
@@ -210,10 +213,14 @@ export function RecruitPanel({
         const shortCoin = preview.cost.coin > internal.resources.coin - held.coin
         const shortFood = preview.cost.food > internal.resources.food - held.food
         const shortIron = preview.cost.iron > internal.resources.iron - held.iron
+        const shortWood = preview.cost.wood > internal.resources.wood - held.wood
+        const shortStone = preview.cost.stone > internal.resources.stone - held.stone
+        const shortJade = preview.cost.jade > internal.resources.jade - held.jade
         // P0：人口純增量，不再有「人口不足」；只有兵種上限／資源會鎖。
         const job = runningByUnit.get(troupe.id) ?? null
         const rowLocked = Boolean(job)
-        const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortCoin || shortFood || shortIron || limits.max <= 0
+        const shortAny = shortCoin || shortFood || shortIron || shortWood || shortStone || shortJade
+        const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortAny || limits.max <= 0
         const setPick = (value: number) => {
           if (rowLocked || !unlock.unlocked) return
           const clamped = Math.max(0, Math.min(limits.max, Math.floor(value)))
@@ -245,9 +252,10 @@ export function RecruitPanel({
               <span style={{ marginLeft: "auto", fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.textMuted }}>
                 每 {RECRUIT_BATCH}：刀幣 {batchPreview.cost.coin} 糧{" "}
                 {batchPreview.cost.food}
-                {batchPreview.cost.iron > 0
-                  ? ` 鐵 ${batchPreview.cost.iron}`
-                  : ""}
+                {batchPreview.cost.iron > 0 ? ` 鐵 ${batchPreview.cost.iron}` : ""}
+                {batchPreview.cost.wood > 0 ? ` 木 ${batchPreview.cost.wood}` : ""}
+                {batchPreview.cost.stone > 0 ? ` 石 ${batchPreview.cost.stone}` : ""}
+                {batchPreview.cost.jade > 0 ? ` 玉 ${batchPreview.cost.jade}` : ""}
               </span>
             </div>
 
@@ -378,7 +386,7 @@ export function RecruitPanel({
               >
                 <span>{limits.max <= 0 ? "無額度" : shortCoin || shortFood || shortIron ? "資源不足" : "徵　兵"}</span>
                 <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, letterSpacing: 0 }}>
-                  {limits.max <= 0 ? "—" : shortCoin || shortFood || shortIron ? "欠資源" : `×${picked.toLocaleString()}`}
+                  {limits.max <= 0 ? "—" : shortAny ? "欠資源" : `×${picked.toLocaleString()}`}
                 </span>
               </button>
             </div>
@@ -394,6 +402,15 @@ export function RecruitPanel({
               {preview.cost.iron > 0 ? (
                 <span style={{ color: costColor(shortIron) }}>生鐵 {preview.cost.iron.toLocaleString()}</span>
               ) : null}
+              {preview.cost.wood > 0 ? (
+                <span style={{ color: costColor(shortWood) }}>木材 {preview.cost.wood.toLocaleString()}</span>
+              ) : null}
+              {preview.cost.stone > 0 ? (
+                <span style={{ color: costColor(shortStone) }}>石頭 {preview.cost.stone.toLocaleString()}</span>
+              ) : null}
+              {preview.cost.jade > 0 ? (
+                <span style={{ color: costColor(shortJade) }}>玉石 {preview.cost.jade.toLocaleString()}</span>
+              ) : null}
               <span style={{ color: STYLE.textMuted }}>工期 {formatSeconds(seconds)}</span>
               {limits.max <= 0 ? (
                 <span style={{ color: STYLE.cinnabar }}>
@@ -405,7 +422,13 @@ export function RecruitPanel({
                         ? "糧食不足"
                         : shortIron
                           ? "生鐵不足"
-                          : "無可徵額度"}
+                          : shortWood
+                            ? "木材不足"
+                            : shortStone
+                              ? "石頭不足"
+                              : shortJade
+                                ? "玉石不足"
+                                : "無可徵額度"}
                 </span>
               ) : null}
             </div>
@@ -419,6 +442,9 @@ export function RecruitPanel({
       >
         本次合計 {totals.men.toLocaleString()} 兵：刀幣 {totals.coin.toLocaleString()}、糧食 {totals.food.toLocaleString()}
         {totals.iron > 0 ? `、生鐵 ${totals.iron.toLocaleString()}` : ""}
+        {totals.wood > 0 ? `、木材 ${totals.wood.toLocaleString()}` : ""}
+        {totals.stone > 0 ? `、石頭 ${totals.stone.toLocaleString()}` : ""}
+        {totals.jade > 0 ? `、玉石 ${totals.jade.toLocaleString()}` : ""}
       </p>
       <p style={{ margin: "4px 0 0", color: notice ? STYLE.cinnabar : STYLE.textMuted, lineHeight: 1.6 }}>
         {notice || `確認後即扣資源並入徵兵隊列（點兵場 Lv.${drillLevel}、徵兵營 Lv.${barrackLevel} 共同決定工期）。`}

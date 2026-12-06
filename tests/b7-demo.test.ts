@@ -109,11 +109,12 @@ describe("GB7-3 戰後結算", () => {
     const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed })
     const report = settled.report
     expect(report.outcome).toBe("win")
-    expect(report.enemyDeployed).toBe(30)
-    expect(report.expPerGeneral).toBe(40)
+    // WP-53E：S1 敵軍 30 → 48（×1.6），經驗與戰利品同步放大。
+    expect(report.enemyDeployed).toBe(48)
+    expect(report.expPerGeneral).toBe(64)
     expect(report.expTotal).toBe(report.enemyDeployed * 4)
-    expect(report.lootCoin).toBe(60)
-    expect(settled.internal.resources.coin).toBe(internal.resources.coin + 60)
+    expect(report.lootCoin).toBe(96)
+    expect(settled.internal.resources.coin).toBe(internal.resources.coin + 96)
     expect(settled.internal.morale).toBe(internal.morale + 5)
     // WP-32 方案 A：戰後唔再清空編隊——殘兵留在該將原格，只扣戰損。
     expect(settled.roster.formation.some((slot) => slot.generalId !== null && slot.count > 0)).toBe(true)
@@ -176,20 +177,23 @@ describe("GB7-3 戰後結算", () => {
 })
 
 describe("GB7-4 徵兵", () => {
-  it("每 100 兵扣刀幣 300／糧 120；人口純增量不扣（P0）", () => {
-    const roster = createRoster(GENERAL_CONFIG, 1700000000000)
+  it("每 100 兵扣刀幣 300／糧 120／木材 30；人口純增量不扣（P0＋WP-53E）", () => {
+    const base = createRoster(GENERAL_CONFIG, 1700000000000)
+    const roster = { ...base, troops: { ...base.troops, blade: 0 } }
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
     const before = roster.troops.blade ?? 0
-    const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 200)
+    const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100)
     expect(result.ok).toBe(true)
-    expect(result.roster.troops.blade).toBe(before + 200)
-    expect(result.internal.resources.coin).toBe(internal.resources.coin - 600)
-    expect(result.internal.resources.food).toBe(internal.resources.food - 240)
+    expect(result.roster.troops.blade).toBe(before + 100)
+    expect(result.internal.resources.coin).toBe(internal.resources.coin - 300)
+    expect(result.internal.resources.food).toBe(internal.resources.food - 120)
+    expect(result.internal.resources.wood).toBe(internal.resources.wood - 30)
     expect(result.internal.resources.pop).toBe(internal.resources.pop)
   })
 
   it("三個拒絕理由都固定", () => {
-    const roster = createRoster(GENERAL_CONFIG, 1700000000000)
+    const base = createRoster(GENERAL_CONFIG, 1700000000000)
+    const roster = { ...base, troops: { ...base.troops, blade: 0, bow: 0 } }
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
     expect(recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "dragon", 100).reason).toBe("unknown-unit")
     const poor: InternalState = { ...internal, resources: { ...internal.resources, coin: 10 } }

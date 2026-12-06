@@ -21,10 +21,15 @@ import { RECRUIT_PRICE } from "../balance/wp13.ts"
 /** 刀兵基準價；其餘兵種見 src/balance/wp13.ts 的 RECRUIT_PRICE（WP-13 差異化造價）。 */
 export const RECRUIT_BASE = { coin: 300, food: 120, pop: 1 } as const
 
-/** 每 100 騎扣 80、每 100 盾扣 50；其餘兵種 0。WP-13 起係基線（唔再要開覆寫先扣）。 */
+/**
+ * 每百人生鐵消耗：WP-53E 起戟兵、盾兵、騎兵、神獸全部食鐵（其餘兵種 0）。
+ * 數值一律由 `RECRUIT_PRICE` 單一真相導出，唔另外重複寫一次。
+ */
 export const IRON_PER_100: Readonly<Record<string, number>> = {
-  cavalry: RECRUIT_PRICE.cavalry.iron,
+  halberd: RECRUIT_PRICE.halberd.iron,
   shield: RECRUIT_PRICE.shield.iron,
+  cavalry: RECRUIT_PRICE.cavalry.iron,
+  beast: RECRUIT_PRICE.beast.iron,
 }
 
 const PHASE3_TECH_MAX = 999
@@ -582,7 +587,7 @@ export function priceForMen(
   unit: string,
   men: number,
   season?: Season | null,
-): { coin: number; food: number; pop: number; iron: number } {
+): { coin: number; food: number; pop: number; iron: number; wood: number; stone: number; jade: number } {
   const count = Math.max(0, Math.floor(men))
   const price = RECRUIT_PRICE[unit] ?? RECRUIT_BASE
   const multiplier = unitMultiplier(unit)
@@ -591,11 +596,16 @@ export function priceForMen(
     count > 0 && price.food > 0 && multiplier > 0
       ? Math.max(1, Math.round((price.food * count * multiplier * foodMult) / 100))
       : 0
+  // WP-53E：木材／石頭／玉石按「每百人」定價，同生鐵一樣按人頭比例計。
+  const per100 = (value?: number) => (value && value > 0 ? Math.round((value * count) / 100) : 0)
   return {
     coin: Math.round((price.coin * count * multiplier) / 100),
     food,
     pop: count / 100,
     iron: Math.round((ironPerBatch(unit) * count) / 100),
+    wood: per100(price.wood),
+    stone: per100(price.stone),
+    jade: per100(price.jade),
   }
 }
 

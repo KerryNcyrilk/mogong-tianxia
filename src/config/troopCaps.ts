@@ -1,14 +1,13 @@
 /**
  * WP-32C：徵兵營七兵種各自獨立上限（取代舊「人口×4 全軍共用」）。
  *
- * 基礎兵（刀／戟／弓／盾）：每種上限 = base + Lv × 200（規格 Lv.1 各 600 → Lv.25 各 5,400）
- * 精銳兵（騎／學者）：每種上限 = base + Lv × 80（規格 Lv.1 各 230 → Lv.25 各 2,150）
+ * 基礎兵（刀／戟／弓／盾）：每種上限 = base + (Lv−1) × 200（WP-53E：Lv.1 80–120 → Lv.25 約 4,900）
+ * 精銳兵（騎／學者）：每種上限 = base + (Lv−1) × 80
  * 神獸：固定 20（不隨等級成長）
  *
- * base 取「規格值」與「開局兵力」之較大者：開局七行已預置 3,961 兵
- * （刀 1,200／戟 800／弓 960／盾 640／騎 320／學者 40／獸 1），若硬用 400 會令
- * Lv.1 一開局就有五個兵種超編、完全無法徵兵，故以開局兵力作 base，
- * 之後每升一級照 per 成長（刀 Lv.1 1,400 → Lv.25 6,200）。
+ * WP-53E：Lv.1 收緊——刀／弓 120、戟 100、盾 80、騎／學者 80／60、神獸 20，
+ * 之後每升一級照 per 成長（刀 Lv.25 = 6,120）。舊存檔既有超編兵照樣保留，
+ * 只係該兵種要升徵兵營先可以再徵。
  */
 import type { GeneralConfig } from "../general/types.ts"
 import { BEAST_CAP } from "../balance/wp13.ts"
@@ -20,12 +19,13 @@ export interface TroopCapRule {
 
 /** 七兵種上限係數（base 為規格 Lv.0 截距）。 */
 export const TROOP_CAP_RULES: Readonly<Record<string, TroopCapRule>> = {
-  blade: { base: 400, per: 200 },
-  halberd: { base: 400, per: 200 },
-  bow: { base: 400, per: 200 },
-  shield: { base: 400, per: 200 },
-  cavalry: { base: 150, per: 80 },
-  scholar: { base: 150, per: 80 },
+  // WP-53E：Lv.1 基礎兵收緊到 80–120，唔再一開局就囤千兵；隨徵兵營等級（每級 +200）與人口加成成長。
+  blade: { base: 120, per: 200 },
+  halberd: { base: 100, per: 200 },
+  bow: { base: 120, per: 200 },
+  shield: { base: 80, per: 200 },
+  cavalry: { base: 80, per: 80 },
+  scholar: { base: 60, per: 80 },
   beast: { base: BEAST_CAP, per: 0 },
 }
 
@@ -63,9 +63,10 @@ export function popSpeedReduction(pop: number): number {
 /** 該兵種在指定徵兵營等級＋人口下的獨立上限。 */
 export function troopCapFor(config: GeneralConfig, unit: string, barrackLevel: number, pop = 0): number {
   const rule = TROOP_CAP_RULES[unit] ?? { base: 400, per: 200 }
+  void config
   const lv = Math.max(1, Math.round(barrackLevel))
-  const base = Math.max(rule.base, startTroopsOf(config, unit))
-  return base + lv * rule.per + popCapBonus(unit, pop)
+  // WP-53E：取消「以開局兵力作下限」，舊存檔超編兵照留、只係暫時唔可以再徵同一兵種。
+  return rule.base + (lv - 1) * rule.per + popCapBonus(unit, pop)
 }
 
 /** 七兵種上限清單（UI 概覽用）。 */
