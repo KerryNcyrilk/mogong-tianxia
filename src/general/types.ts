@@ -86,6 +86,8 @@ export interface TutorialState {
   skipped: boolean
   /** 已發賞賜的步驟（防重複發放）。 */
   claimedSteps: number[]
+  /** WP-53D：已教過單步引導的後期建築 id（每座只教一次）。 */
+  guidedBuildings?: string[]
 }
 
 export interface RosterState {

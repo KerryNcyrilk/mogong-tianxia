@@ -408,11 +408,15 @@ function normalizeTutorial(raw: unknown): RosterState["tutorial"] {
       .map((item) => Math.round(asNumber(item, 0)))
       .filter((item) => item >= 1 && item <= 8)
     : []
+  const guided = Array.isArray(row.guidedBuildings)
+    ? (row.guidedBuildings as unknown[]).filter((item): item is string => typeof item === "string" && item.length > 0)
+    : []
   return {
     step,
     completed: row.completed === true,
     skipped: row.skipped === true,
     claimedSteps: Array.from(new Set(claimed)).sort((a, b) => a - b),
+    guidedBuildings: Array.from(new Set(guided)),
   }
 }
 

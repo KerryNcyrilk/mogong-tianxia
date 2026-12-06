@@ -61,6 +61,8 @@ import { aggregateTech } from "../../config/techTree.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
 import { weatherEffectsActive } from "../../config/godAltar.ts"
+import { cardForStep, nextBuildingGuide, type BuildingGuide } from "../../config/tutorialGuides.ts"
+import { TutorialCompleteSeal, TutorialGuideCard, TutorialSpotlight, TutorialUnlockBurst } from "../../vfx/TutorialFocus.tsx"
 import { STYLE } from "./tokens.ts"
 import { ACADEMY_NAME, isAcademyZone } from "./zoneName.ts"
 import { HUD } from "./hudAssets.ts"
@@ -1132,6 +1134,12 @@ export function CityScreen() {
   const tutorialDef = tutorialActive ? TUTORIAL_STEPS[tutorialStep - 1] ?? null : null
   const tutorialTargets: readonly string[] = tutorialDef ? tutorialDef.targets : []
   // WP-53C：引導期間，世界層只亮出已輪到的建築（完成過的步驟保持亮）。
+  const [guideCardDismissed, setGuideCardDismissed] = useState<readonly string[]>([])
+  const [burstKey, setBurstKey] = useState(0)
+  const [sealKey, setSealKey] = useState(0)
+  const [buildingGuide, setBuildingGuide] = useState<BuildingGuide | null>(null)
+  const prevTutorialRef = useRef<{ step: number; completed: boolean } | null>(null)
+  const prevUnlockedRef = useRef<ReadonlySet<string> | null>(null)
   const tutorialRevealed: readonly string[] | null = tutorialActive
     ? TUTORIAL_STEPS.slice(0, tutorialStep).flatMap((def) => def.targets)
     : null
@@ -1230,6 +1238,47 @@ export function CityScreen() {
     const bladeInLine = roster.formation.reduce((sum, slot) => (slot.generalId && slot.unit === "blade" ? sum + slot.count : sum), 0)
     if (step === 7) return `進度：已徵刀兵 ${bladeInArmy}／首批 50–100`
     return `進度：麾下刀兵 ${bladeInLine}／已徵刀兵 ${bladeInArmy}（於點兵校場編入墨翟麾下）`
+  }
+
+  // WP-53D：步進播金光破霧、完成播印章；後期建築解鎖自動單步引導（每座只教一次）。
+  useEffect(() => {
+    if (!tutorial) return
+    const prev = prevTutorialRef.current
+    prevTutorialRef.current = { step: tutorial.step, completed: Boolean(tutorial.completed) }
+    if (!prev) return
+    if (tutorial.step > prev.step) setBurstKey((key) => key + 1)
+    if (tutorial.completed && !prev.completed) setSealKey((key) => key + 1)
+  }, [tutorial?.step, tutorial?.completed])
+
+  const guideCard = tutorialActive && !startOpen ? cardForStep(tutorialStep) : null
+  const showGuideCard = Boolean(guideCard && !guideCardDismissed.includes(guideCard.id))
+
+  useEffect(() => {
+    const unlocked = progression
+      ? FACILITIES.filter((item) => facilityUnlockInfo(item.id, progression).unlocked).map((item) => item.id)
+      : []
+    // 只教「今次新解鎖」的建築，避免引導一完成就連環彈九張卡。
+    const prev = prevUnlockedRef.current
+    prevUnlockedRef.current = new Set(unlocked)
+    if (tutorialActive || !progression || !prev) return
+    const fresh = unlocked.filter((id) => !prev.has(id))
+    const next = nextBuildingGuide(fresh, roster.tutorial?.guidedBuildings ?? [])
+    if (next) setBuildingGuide(next)
+  }, [tutorialActive, progression, roster.tutorial?.guidedBuildings])
+
+  function dismissBuildingGuide() {
+    const guide = buildingGuide
+    if (!guide) return
+    setBuildingGuide(null)
+    const row = rosterRef.current
+    if (!row.tutorial) return
+    const next: RosterState = {
+      ...row,
+      tutorial: { ...row.tutorial, guidedBuildings: [...(row.tutorial.guidedBuildings ?? []), guide.id] },
+    }
+    setRoster(next)
+    saveRoster(next)
+    markSaved()
   }
 
   // 未解鎖資源設施 → 產率歸 0（與 tick 同一真相）；玉石自然產率恆為 0。
@@ -2301,6 +2350,21 @@ export function CityScreen() {
               season={activeSeason}
               weather={weatherEffectsActive(internal)}
             />
+            {tutorialActive && tutorialDef && !startOpen && !inBattle && !anyModalOpen && !showGuideCard ? (
+              <TutorialSpotlight targetId={tutorialDef.targets[0] ?? null} hint="點擊此處" />
+            ) : null}
+            {showGuideCard && guideCard ? (
+              <TutorialGuideCard
+                title={guideCard.title}
+                lines={guideCard.lines}
+                onClose={() => setGuideCardDismissed((ids) => [...ids, guideCard.id])}
+              />
+            ) : null}
+            {buildingGuide && !startOpen && !inBattle && !anyModalOpen ? (
+              <TutorialGuideCard title={buildingGuide.title} lines={[buildingGuide.body]} onClose={dismissBuildingGuide} />
+            ) : null}
+            <TutorialUnlockBurst trigger={burstKey} />
+            <TutorialCompleteSeal trigger={sealKey} />
             {tutorialActive && tutorialDef && !inBattle && !anyModalOpen ? (
               <MoDiTutorialBar
                 step={tutorialStep}

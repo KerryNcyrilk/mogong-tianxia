@@ -432,7 +432,14 @@ describe("6. 八步墨翟引導端對端模擬", () => {
 
     // 持久化：序列化再反序列化仍為已完成，賞賜清單保留
     const restored = deserializeRoster(serializeRoster(roster), GENERAL_CONFIG)
-    expect(restored?.tutorial).toEqual({ step: 8, completed: true, skipped: false, claimedSteps: [1, 2, 3, 4, 5, 6, 7, 8] })
+    expect(restored?.tutorial).toEqual({
+      step: 8,
+      completed: true,
+      skipped: false,
+      claimedSteps: [1, 2, 3, 4, 5, 6, 7, 8],
+      // WP-53D：名冊正規化後一律帶空引導清單。
+      guidedBuildings: [],
+    })
     expect(restored?.troops.blade).toBe(0)
     expect(restored?.formation[0]?.count).toBe(100)
   })
