@@ -863,8 +863,9 @@ function ManualBoard({
         >
           {freshTowerEvent ? (
             <span style={{ color: "#E8C868" }}>
-              城牆箭塔齊射：命中 {UNIT_LABEL[freshTowerEvent.targetType]} 造成{" "}
-              {formatDamage(freshTowerEvent.damage)} 傷害{freshTowerEvent.killed ? "（擊破）" : ""}
+              城牆箭塔齊射：命中 {UNIT_LABEL[freshTowerEvent.targetType]} 損兵{" "}
+              {formatDamage(freshTowerEvent.loss)}（扣血 {formatDamage(freshTowerEvent.damage)}）
+              {freshTowerEvent.killed ? "（擊破）" : ""}
             </span>
           ) : null}
           {freshBreachEvent ? (
@@ -1003,16 +1004,22 @@ function ManualBoard({
               <li style={{ listStyle: "none", marginLeft: -16, color: "#9C8F78" }}>尚未交手。</li>
             ) : (
               board.log.slice(-14).map((entry, index) => {
+                const struck =
+                  typeof entry.loss === "number"
+                    ? entry.loss > 0
+                      ? `-${formatDamage(entry.loss)} 兵`
+                      : `-${formatDamage(entry.damage ?? 0)} 血`
+                    : `-${formatDamage(entry.damage ?? 0)}`
                 const text =
                   entry.kind === "skill" && entry.skillId === "箭塔齊射"
-                    ? `${entry.turn}回 城牆箭塔 齊射 ${entry.targetId}（-${formatDamage(entry.damage ?? 0)}）`
+                    ? `${entry.turn}回 城牆箭塔 齊射 ${entry.targetId}（${struck}）`
                     : entry.kind === "skill" && entry.skillId === "城門受創"
                       ? `${entry.turn}回 敵軍攻城 北門城防受創（-${formatDamage(entry.damage ?? 0)}）`
                       : `${entry.turn}回 ${entry.unitId}${
                           entry.kind === "skill"
-                            ? ` 施 ${entry.skillId ?? "技"} 於 ${entry.targetId}（${formatDamage(entry.damage ?? 0)}）`
+                            ? ` 施 ${entry.skillId ?? "技"} 於 ${entry.targetId}（${struck}）`
                             : entry.kind === "attack"
-                              ? ` 攻 ${entry.targetId}（${formatDamage(entry.damage ?? 0)}${entry.crit ? " · 暴擊" : ""}）`
+                              ? ` 攻 ${entry.targetId}（${struck}${entry.crit ? " · 暴擊" : ""}）`
                               : entry.kind === "move"
                                 ? ` 移至 ${entry.to ? `${entry.to.x},${entry.to.y}` : "?"}`
                                 : entry.kind === "wait"

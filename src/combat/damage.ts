@@ -1,26 +1,28 @@
 import catalog from "../../data/units.json" with { type: "json" }
-import { balance } from "./balance.ts"
 import { counterMultiplier } from "./counter.ts"
 import type { DamageInput, General, UnitSnapshot } from "./types.ts"
 
 /**
- * 破甲底線：護甲最多吃掉 70% 攻擊力，永遠留 30%。
- * 舊式 `(ATK - DEF)` 在 DEF ≥ ATK 時會歸零，高防兵種就變成「打不死、每下扣 1」。
+ * P0 平滑減傷常數：單兵有效傷害 = atk × K / (K + def)。
+ *
+ * 舊版線性 `(atk − def)` 在 def ≥ atk 時硬歸 0，形成 0 傷斷層（打不死的高防軟鎖）；
+ * 除法曲線單調、無斷點、永遠大於 0，護甲只能把傷害壓細，不能歸零。
  */
-export const ARMOR_PIERCE_FLOOR = 0.3
+export const DAMAGE_K = 20
 
-/** 每個士兵的實際傷害：先扣防，但不低於攻擊力的 30%。 */
+/** 每個士兵的實際傷害：平滑除法減傷，永不回 0；先算比例再乘 atk，保大數精度。 */
 function perUnitDamage(atk: number, def: number): number {
-  const blocked = atk - def
-  return Math.max(blocked, atk * ARMOR_PIERCE_FLOOR)
+  const safeDef = Math.max(0, def)
+  return atk * (DAMAGE_K / (DAMAGE_K + safeDef))
 }
 
-/** v4.0: floor((ATK * C - DEF) * M), then clamp at minDamage. */
+/** v4.0 單兵傷害（不含人數）：同一條除法曲線，供舊沙盤／對數沿用。 */
 export function calcDamage(a: UnitSnapshot, d: UnitSnapshot, opts?: { morale?: number }): number {
   const morale = opts?.morale ?? catalog.formula.defaultMorale
   const advantage = counterMultiplier(a.id, d.id)
+  if (a.atk <= 0) return 0
   const raw = perUnitDamage(a.atk * advantage, d.def) * morale
-  return Math.max(catalog.formula.minDamage, Math.floor(raw))
+  return Math.max(1, Math.round(raw))
 }
 
 /** Spec §2.1 writes the aura divisor as /200. It is not a balance.json key. */
@@ -32,8 +34,12 @@ function auraFactor(stat: number | undefined): number {
 }
 
 /**
- * WP-13 手動棋盤普攻：同 v4.0 同源，但乘攻擊方人數（count）同武將光環。
- * 舊版只計單兵，令盾防 14 對所有非神獸兵種恆 0，秦營軟鎖。
+ * WP-13 手動棋盤普攻：平滑除法曲線，乘**攻方存活人數**同武將光環。
+ *
+ * 單兵有效傷害 = atk × 光環 × 克制 × 士氣 × K / (K + def × 守方光環)
+ * 總血池傷害 = max(1, round(單兵有效傷害 × 存活人數))
+ *
+ * 人數只在這裡乘一次；外層不得再按人數加乘（見 dev/boardTune 的停用說明）。
  */
 export function boardDamage(
   a: UnitSnapshot,
@@ -43,10 +49,11 @@ export function boardDamage(
   const count = Math.max(1, Math.floor(opts.count ?? 1))
   const morale = opts.morale ?? catalog.formula.defaultMorale
   const atk = a.atk * auraFactor(opts.attackerAtk)
+  if (atk <= 0) return 0
   const def = d.def * auraFactor(opts.defenderDef)
   const advantage = counterMultiplier(a.id, d.id)
-  const raw = perUnitDamage(atk * advantage, def) * count * morale
-  return Math.max(catalog.formula.minDamage, Math.floor(raw))
+  const perUnit = perUnitDamage(atk * advantage, def) * morale
+  return Math.max(1, Math.round(perUnit * count))
 }
 
 export function attackPrime(unitAtk: number, general: General | null): number {
@@ -59,15 +66,12 @@ export function defensePrime(unitDef: number, general: General | null): number {
 
 export function calculateDamage(input: DamageInput): number {
   const atkPrime = attackPrime(input.atk, input.attackerGeneral)
+  if (atkPrime <= 0) return 0
   const defPrime = defensePrime(input.def, input.defenderGeneral)
-  const advantage = input.retaliation
-    ? 1
-    : counterMultiplier(input.attackerType, input.defenderType, false)
-  // 逐兵計：護甲最多吃掉 70% 攻擊，避免高防兵種免疫。
-  const perUnit = Math.max(atkPrime * advantage - defPrime, atkPrime * advantage * ARMOR_PIERCE_FLOOR)
-  const finalDamage = Math.max(perUnit * input.count, balance.DMG_FLOOR * input.count)
-  // 與棋盤同一口徑：整數傷害，避免出現 8.4 這種顯示。
-  return Math.max(Math.floor(finalDamage), 0)
+  const advantage = input.retaliation ? 1 : counterMultiplier(input.attackerType, input.defenderType, false)
+  const perUnit = perUnitDamage(atkPrime * advantage, defPrime)
+  const finalDamage = Math.max(1, Math.round(perUnit * Math.max(1, input.count)))
+  return Math.floor(finalDamage)
 }
 
 export function lossesFromDamage(finalDamage: number, defenderHpPerUnit: number): number {

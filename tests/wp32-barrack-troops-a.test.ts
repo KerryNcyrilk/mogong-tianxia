@@ -73,7 +73,7 @@ describe("WP-32 方案 A：武將獨立帶兵", () => {
     expect(settled.roster.troops.blade).toBe(roster.troops.blade)
   })
 
-  it("敗退按 woundPctOnLose 保留傷兵，仍留在麾下（唔會清格）", () => {
+  it("全軍覆沒：只按真實存活寫回，0 兵清格（不再按 woundPctOnLose 托底）", () => {
     const roster = setFormation(withTroops(), GENERAL_CONFIG, 0, createRoster(GENERAL_CONFIG).activeId!, "blade", 480).state
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
     const stage = stageById("s_yecun")!
@@ -85,10 +85,11 @@ describe("WP-32 方案 A：武將獨立帶兵", () => {
       board: wiped, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed,
     })
     expect(settled.report.outcome).toBe("lose")
-    // 敗退唔係全滅：按 rules.woundPctOnLose 保留傷兵，格位與武將都留住。
-    expect(settled.roster.formation[0].generalId).toBe(roster.activeId)
-    expect(settled.roster.formation[0].count).toBe(settled.report.returned)
-    expect(settled.report.returned).toBeGreaterThan(0)
+    // 舊版按 woundPctOnLose 40% 托底＝死兵復活；新版只認真實存活。
+    expect(settled.report.returned).toBe(0)
+    expect(settled.report.lost).toBe(480)
+    expect(settled.roster.formation[0].generalId).toBeNull()
+    expect(settled.roster.formation[0].count).toBe(0)
   })
 
   it("一鍵補滿按統帥上限撥兵、全部遣返可回池", () => {

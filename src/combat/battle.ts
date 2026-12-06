@@ -6,8 +6,8 @@ import type { Side, Squad } from "./types.ts"
 
 export type BattleEvent =
   | { kind: "move"; turn: number; actorId: string; targetId: string; from: Cell; to: Cell }
-  | { kind: "attack"; turn: number; actorId: string; targetId: string; damage: number }
-  | { kind: "retaliation"; turn: number; actorId: string; targetId: string; damage: number }
+  | { kind: "attack"; turn: number; actorId: string; targetId: string; damage: number; loss?: number }
+  | { kind: "retaliation"; turn: number; actorId: string; targetId: string; damage: number; loss?: number }
   | { kind: "idle"; turn: number; actorId: string; targetId: string }
   | { kind: "turn-limit"; turn: number }
 
@@ -155,14 +155,19 @@ function strike(
     defenderGeneral: defender.general,
     retaliation,
   })
+  // P0：只記真實生效的扣血與損兵，超出剩餘血池的溢出值不入帳。
+  const beforeCount = defender.count
+  const hitSquad = applyHit(defender, damage)
+  const applied = Math.min(Math.max(0, damage), Math.max(0, defender.hp))
   return {
-    squads: replaceSquad(squads, defender.id, applyHit(defender, damage)),
+    squads: replaceSquad(squads, defender.id, hitSquad),
     event: {
       kind: retaliation ? "retaliation" : "attack",
       turn,
       actorId: attacker.id,
       targetId: defender.id,
-      damage,
+      damage: applied,
+      loss: Math.max(0, beforeCount - hitSquad.count),
     },
   }
 }

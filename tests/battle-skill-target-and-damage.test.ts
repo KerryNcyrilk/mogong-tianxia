@@ -47,19 +47,19 @@ describe("戰鬥輸入與整數修正", () => {
     const initial = highDefenceMirror(
       createBoard([squad("mo", "attacker", "shield", 0), squad("qin", "defender", "shield", 1)]),
     )
-    // 盾兵 atk 240，同兵種無克制：240 × 30% = 72。
-    expect(previewStrike(initial, "mo", "qin")?.loss).toBe(72)
+    // 盾兵 atk 240，同兵種無克制；def 999,999 時 240 × 20/(20+999999) ≈ 0.005 → 保底 1。
+    expect(previewStrike(initial, "mo", "qin")?.loss).toBe(1)
 
     const forward = applyCommand(initial, { type: "attack", unitId: "mo", targetId: "qin" })
     expect(forward.ok).toBe(true)
-    expect(forward.state.log.at(-1)?.damage).toBe(72)
-    expect(forward.state.units.find((unit) => unit.id === "qin")?.hp).toBe(1328)
+    expect(forward.state.log.at(-1)?.damage).toBe(1)
+    expect(forward.state.units.find((unit) => unit.id === "qin")?.hp).toBe(1399)
 
     const enemyTurn = { ...initial, side: "defender" as const }
     const back = applyCommand(enemyTurn, { type: "attack", unitId: "qin", targetId: "mo" })
     expect(back.ok).toBe(true)
-    expect(back.state.log.at(-1)?.damage).toBe(72)
-    expect(back.state.units.find((unit) => unit.id === "mo")?.hp).toBe(1328)
+    expect(back.state.log.at(-1)?.damage).toBe(1)
+    expect(back.state.units.find((unit) => unit.id === "mo")?.hp).toBe(1399)
   })
 
   it("血量、傷害與兵力的顯示一律取整，不再出現小數點", () => {

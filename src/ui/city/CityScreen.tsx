@@ -2370,7 +2370,10 @@ export function CityScreen() {
             onApply={applySettlement}
             siegePlan={siegeRun.plan}
             wallReduce={siegeWallReduce}
-            onRetry={() => {
+            onRetry={(freshRoster) => {
+              // P0：先落實上一場戰後殘兵，再用同一份 roster 重開，嚴禁沿用開戰前快照。
+              setRoster(freshRoster)
+              saveRoster(freshRoster)
               const fresh = buildSiegePlan() ?? siegeRun.plan
               setSiegeRun({ plan: fresh, nonce: Date.now() })
               notify(`再戰北門：第 ${fresh.wave.wave} 波 ${fresh.wave.name}`)
@@ -2398,7 +2401,10 @@ export function CityScreen() {
             roster={roster}
             internal={internal}
             onApply={applySettlement}
-            onRetry={() => {
+            onRetry={(freshRoster) => {
+              // P0：再戰只可用戰後真實殘兵；先寫回 roster，再用新 key 重開。
+              setRoster(freshRoster)
+              saveRoster(freshRoster)
               const id = stageId
               setStageId(null)
               setStageSweep(false)

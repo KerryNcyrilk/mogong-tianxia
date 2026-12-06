@@ -24,10 +24,12 @@ export function formatEvent(event: BattleEvent, squads: readonly Squad[]): strin
     return `第${event.turn}回合　${actorName} 進至 (${event.to.x},${event.to.y})`
   }
   if (event.kind === "attack") {
-    return `第${event.turn}回合　${actorName} 攻擊 ${targetName}，造成 ${formatDamage(event.damage)} 傷害`
+    const loss = event.loss ?? 0
+    return `第${event.turn}回合　${actorName} 攻擊 ${targetName}，損兵 ${formatDamage(loss)}（扣血 ${formatDamage(event.damage)}）`
   }
   if (event.kind === "retaliation") {
-    return `第${event.turn}回合　${actorName} 反擊 ${targetName}，造成 ${formatDamage(event.damage)} 傷害`
+    const loss = event.loss ?? 0
+    return `第${event.turn}回合　${actorName} 反擊 ${targetName}，損兵 ${formatDamage(loss)}（扣血 ${formatDamage(event.damage)}）`
   }
   return `第${event.turn}回合　${actorName} 未能進入攻擊距離`
 }

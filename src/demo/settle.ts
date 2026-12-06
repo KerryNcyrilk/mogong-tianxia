@@ -9,17 +9,28 @@ import { WIN_EXP_PER_ENEMY_BY_STAGE } from "../balance/wp13.ts"
 import type { DeployedSlot, SettleOutcome, SettleReport, StageFile } from "./types.ts"
 import type { Stage } from "./types.ts"
 
-/** 存活數＝hp／每兵 hp，四捨五入後夾在 0..出戰數。 */
+/**
+ * 存活數＝hp／每兵 hp，向上取整後夾在 0..出戰數。
+ * 與戰鬥中的 `aliveTroops` 同一口徑：血池仍有殘血就至少有 1 兵，不能四捨五入吞掉。
+ */
 export function survivorsOf(unit: BoardUnit, deployed: readonly DeployedSlot[], hpPer: number): number {
   const slot = deployed.find((entry) => entry.squadId === unit.id)
   const cap = slot ? slot.count : Math.max(1, Math.round(unit.maxHp / Math.max(1, hpPer)))
   if (unit.hp <= 0) return 0
-  return Math.max(0, Math.min(cap, Math.round(unit.hp / Math.max(1, hpPer))))
+  return Math.max(0, Math.min(cap, Math.ceil(unit.hp / Math.max(1, hpPer))))
 }
 
 export function outcomeOf(board: BoardState): SettleOutcome {
   if (board.retreated) return "retreat"
   return board.over === "attacker" ? "win" : "lose"
+}
+
+/**
+ * 麾下現時真實可出戰兵力＝編隊格內的兵數總和（兵營池未入陣者不計）。
+ * 結算後用它判斷「再戰」是否仍有兵；為 0 即必須禁用再戰。
+ */
+export function fieldTroopsOf(roster: RosterState): number {
+  return (roster.formation ?? []).reduce((sum, cell) => sum + (cell?.generalId ? Math.max(0, Math.floor(cell.count)) : 0), 0)
 }
 
 export function settleBattle(input: {
@@ -42,7 +53,7 @@ export function settleBattle(input: {
   for (const unit of enemyUnits) {
     const hpPer = Math.max(1, SANDBOX_UNITS[unit.type].hpPer)
     const count = Math.max(1, Math.round(unit.maxHp / hpPer))
-    const alive = unit.hp <= 0 ? 0 : Math.min(count, Math.round(unit.hp / hpPer))
+    const alive = unit.hp <= 0 ? 0 : Math.min(count, Math.ceil(unit.hp / hpPer))
     enemyKilled += count - alive
   }
 
@@ -72,8 +83,9 @@ export function settleBattle(input: {
     })
   })
 
-  const keepPct = outcome === "win" ? 1 : outcome === "retreat" ? rules.retreatKeepPct : rules.woundPctOnLose
-  // WP-32 方案 A：殘兵只扣戰損、留在該將原格（不回兵營池、不清空編隊）。
+  // P0 兵力守恆：戰損永久扣除，只保留場上真實存活兵數寫回麾下。
+  // 舊版按 `keepPct`（勝利 100%／撤退 70%／敗退 40%）托底，等於把死兵復活；
+  // 再戰時讀到滿編快照，就是「再戰復活兵」的根因。
   const troops: Record<string, number> = { ...nextRoster.troops }
   const formation = (nextRoster.formation ?? []).map((cell) => ({ ...cell }))
   let returned = 0
@@ -81,8 +93,7 @@ export function settleBattle(input: {
   for (const slot of deployed) {
     const unit = board.units.find((item) => item.id === slot.squadId)
     const survivors = unit ? survivorsOf(unit, deployed, slot.hpPer) : 0
-    const kept = Math.max(survivors, Math.floor(slot.count * keepPct))
-    const back = Math.min(slot.count, kept)
+    const back = Math.min(slot.count, Math.max(0, survivors))
     const cell = formation[slot.slotIndex]
     if (cell && cell.generalId === slot.generalId) {
       // 麾下編隊格：存活者續留（全滅才空格），未出征的格與其他武將的格原樣不動。
