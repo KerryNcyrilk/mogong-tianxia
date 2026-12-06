@@ -127,20 +127,23 @@ export function discountFactor(marketLevel: number): number {
 }
 
 /**
- * 有效匯率：行情倍率（無行情則基準 2）× 折耗係數 ÷ 天時匯率優惠（秋季 1.20）。
- * 非季節修正時取兩位小數；季節優惠時保留精準比率以配合 tradeReceive 精算 +20%。
+ * 有效匯率：行情倍率（無行情則基準 2）× 折耗係數 ÷（天時匯率優惠 × 奇遇商路增益）。
+ * 非季節／增益修正時取兩位小數；有優惠時保留精準比率以配合 tradeReceive 精算。
  */
 export function effectiveRate(
   resource: MarketKey,
   quotes: readonly MarketQuote[],
   marketLevel: number,
   season?: Season | null,
+  eventMarketRateMult = 1,
 ): number {
   const hit = quotes.find((quote) => quote.resource === resource)
   const base = hit ? hit.rate : MARKET_BASE_RATE
   const seasonMult = isSeason(season) ? getSeasonModifiers(season).marketRateMult : 1
-  if (seasonMult === 1) return Math.round(base * discountFactor(marketLevel) * 100) / 100
-  return (base * discountFactor(marketLevel)) / seasonMult
+  const buffMult = Number.isFinite(eventMarketRateMult) && eventMarketRateMult > 0 ? eventMarketRateMult : 1
+  const totalMult = seasonMult * buffMult
+  if (totalMult === 1) return Math.round(base * discountFactor(marketLevel) * 100) / 100
+  return (base * discountFactor(marketLevel)) / totalMult
 }
 
 /** 付出 amount 可換得幾多目標（向下取整，最少 0；加 1e-9 消浮點誤差）。 */

@@ -14,6 +14,13 @@ import { tutorialBuildSpec } from "../config/tutorial.ts"
 import { coinCapFor } from "../config/economy.ts"
 import { pondFarmBonus } from "../config/scenic.ts"
 import { getSeasonModifiers, isSeason, type Season } from "../config/seasons.ts"
+import {
+  NEUTRAL_CITY_EVENT_BUFF_MODS,
+  aggregateCityEventBuffs,
+  emptyCityEventState,
+  normalizeCityEventState,
+  type CityEventBuffModifiers,
+} from "../config/cityEvents20.ts"
 
 const SAVE_KEY = "mogong.internal.v1"
 const SAVE_VERSION = 1
@@ -85,6 +92,8 @@ export function createState(config: InternalConfig, now = Date.now(), seed = 202
     eventLog: [],
     // WP-39C：建造佇列上限，預設 1 條；寶庫以 100 玉永久增開至 2 條。
     buildQueueCap: 1,
+    // WP-48A：主城隨機奇遇預設狀態。
+    cityEventState: emptyCityEventState(),
   }
 }
 
@@ -137,6 +146,18 @@ export function seasonYieldOf(key: ResourceKey, season?: Season | null): number 
   return 1
 }
 
+/** WP-48A：奇遇限時增益對資源產出的倍率。 */
+export function eventYieldOf(key: ResourceKey, buffs?: CityEventBuffModifiers | null): number {
+  if (!buffs) return 1
+  const safe = (v: number) => (Number.isFinite(v) && v > 0 ? v : 1)
+  if (key === "food") return safe(buffs.foodProdMult)
+  if (key === "wood") return safe(buffs.woodProdMult)
+  if (key === "iron" || key === "stone") return safe(buffs.ironStoneProdMult)
+  if (key === "pop") return safe(buffs.popGrowthMult)
+  if (key === "coin") return safe(buffs.coinTaxMult)
+  return 1
+}
+
 export function tick(
   state: InternalState,
   config: InternalConfig,
@@ -144,11 +165,17 @@ export function tick(
   tech: TechYieldMods = NEUTRAL_TECH_YIELD,
   progression?: ProgressionInput,
   season?: Season | null,
+  eventBuffs?: CityEventBuffModifiers,
 ): InternalState {
   const next = clone(state)
   next.clock += seconds
   const multiplier = moraleMultiplier(next, config)
   const rate = taxRate(next, config)
+  const resolvedEventBuffs =
+    eventBuffs ??
+    (next.cityEventState?.activeBuffs?.length
+      ? aggregateCityEventBuffs(next.cityEventState.activeBuffs)
+      : NEUTRAL_CITY_EVENT_BUFF_MODS)
 
   // WP-21 池塘（水韻聚福）：每級農田糧產 +2.5%（只作用於糧）。
   const pondBonus = 1 + pondFarmBonus(next.levels.pond ?? 1)
@@ -159,6 +186,7 @@ export function tick(
       (def.key === "food" ? pondBonus : 1) *
       techYieldOf(def.key, tech) *
       seasonYieldOf(def.key, season) *
+      eventYieldOf(def.key, resolvedEventBuffs) *
       gate
     const gross = income * multiplier * (def.taxable ? rate.tax * 5 : 1)
     const cap = def.key === "pop"
@@ -368,7 +396,12 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
     const levels: Record<string, number> = { ...merged.levels, ...(state.levels ?? {}) }
     if (levels.academy === undefined) levels.academy = 1
     const resources = { ...merged.resources, ...(state.resources ?? {}) }
-    return { ...state, levels, resources }
+    return {
+      ...state,
+      levels,
+      resources,
+      cityEventState: normalizeCityEventState(state.cityEventState),
+    }
   } catch {
     return null
   }

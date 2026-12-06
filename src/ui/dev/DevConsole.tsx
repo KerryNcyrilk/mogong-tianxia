@@ -493,6 +493,48 @@ function DevConsole({ onClose }: { onClose: () => void }) {
               </button>
             ))}
           </div>
+
+          {(() => {
+            const evStatus = bridge?.cityEventStatus?.()
+            const remainMin = evStatus ? Math.ceil(evStatus.cooldownRemainMs / 60000) : 0
+            return (
+              <div data-ui-id="dev_city_event_controls" style={{ marginTop: 12 }}>
+                <p style={{ margin: "0 0 4px", color: STYLE.textMuted }}>
+                  主城奇遇測試：
+                  {evStatus
+                    ? `${remainMin > 0 ? `冷卻餘 ${remainMin} 分` : "冷卻就緒"} · 生效增益 ${evStatus.activeBuffCount}`
+                    : "主城未掛載"}
+                </p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  <button
+                    type="button"
+                    data-ui-id="dev_event_trigger"
+                    style={chip(true)}
+                    disabled={!bridge?.triggerCityEvent}
+                    onClick={() => {
+                      const res = bridge?.triggerCityEvent?.()
+                      if (!res) return
+                      setNote(res.ok ? `已觸發奇遇：${res.title ?? ""}` : res.reason ?? "無法觸發奇遇")
+                    }}
+                  >
+                    強制觸發符合條件奇遇
+                  </button>
+                  <button
+                    type="button"
+                    data-ui-id="dev_event_reset_cd"
+                    style={chip(false)}
+                    disabled={!bridge?.resetCityEventCooldown}
+                    onClick={() => {
+                      bridge?.resetCityEventCooldown?.()
+                      setNote("奇遇冷卻已重置（可立即觸發）")
+                    }}
+                  >
+                    重置奇遇冷卻
+                  </button>
+                </div>
+              </div>
+            )
+          })()}
         </div>
       ) : tab === "balance" ? (
         <div style={{ padding: 12 }}>

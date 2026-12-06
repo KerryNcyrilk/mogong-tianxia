@@ -5,6 +5,7 @@ import type { RosterState } from "../../general/types.ts"
 import { save as saveRoster } from "../../general/engine.ts"
 import type { ProgressionInput } from "../../config/progression.ts"
 import type { Season } from "../../config/seasons.ts"
+import { NEUTRAL_CITY_EVENT_BUFF_MODS, type CityEventBuffModifiers } from "../../config/cityEvents20.ts"
 import { currentSeason } from "../../dev/devOverrides.ts"
 
 export const LAST_AT_KEY = "mogong.internal.lastAt"
@@ -41,6 +42,7 @@ export function settleOffline(
   progression?: ProgressionInput,
   season: Season | null = currentSeason(),
   tech: TechYieldMods = NEUTRAL_TECH_YIELD,
+  eventBuffs: CityEventBuffModifiers = NEUTRAL_CITY_EVENT_BUFF_MODS,
 ): OfflineReport | null {
   let last = 0
   try {
@@ -51,7 +53,7 @@ export function settleOffline(
   if (!last) return null
   const seconds = Math.min(Math.floor((Date.now() - last) / 1000), OFFLINE_CAP_HOURS * 3600)
   if (seconds < 120) return null
-  const next = tick(state, INTERNAL_CONFIG, seconds, tech, progression, season)
+  const next = tick(state, INTERNAL_CONFIG, seconds, tech, progression, season, eventBuffs)
   const rows = INTERNAL_CONFIG.resources
     .map((def) => ({
       key: def.key,

@@ -116,6 +116,9 @@ export interface CityBridge {
   newGame: () => void
   notify: (text: string) => void
   previewUpgrade: (mode: "resource" | "pop" | "queue") => void
+  triggerCityEvent?: () => { ok: boolean; title?: string; reason?: string }
+  resetCityEventCooldown?: () => void
+  cityEventStatus?: () => { cooldownRemainMs: number; activeBuffCount: number; recentIds: readonly string[] }
 }
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">

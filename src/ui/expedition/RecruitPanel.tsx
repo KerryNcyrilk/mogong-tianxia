@@ -40,6 +40,7 @@ export function RecruitPanel({
   levels = {},
   progression,
   season,
+  eventRecruitTimeMult = 1,
   notice,
   onRecruit,
   onClose,
@@ -58,6 +59,7 @@ export function RecruitPanel({
   /** 四階段兵種解鎖；未傳時以 `levels.gov` 對照階段官府門檻（舊呼叫端相容）。 */
   progression?: ProgressionInput
   season?: Season | null
+  eventRecruitTimeMult?: number
   notice: string
   onRecruit: (unit: string, amount: number) => void
   onClose: () => void
@@ -203,7 +205,7 @@ export function RecruitPanel({
         const picked = Math.min(raw, limits.max)
         const preview = recruitPreview(troupe.id, picked, season)
         const batchPreview = recruitPreview(troupe.id, RECRUIT_BATCH, season)
-        const seconds = picked > 0 ? recruitJobSeconds(troupe.id, picked, drillLevel, barrackLevel, popSpeedReduction(internal.resources.pop), season) : 0
+        const seconds = picked > 0 ? recruitJobSeconds(troupe.id, picked, drillLevel, barrackLevel, popSpeedReduction(internal.resources.pop), season, eventRecruitTimeMult) : 0
         const unitCap = limits.unitRoom + current
         const shortCoin = preview.cost.coin > internal.resources.coin - held.coin
         const shortFood = preview.cost.food > internal.resources.food - held.food

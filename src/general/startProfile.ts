@@ -75,9 +75,18 @@ export function applyStartProfile(
   profile: StartProfile,
 ): { roster: RosterState; internal: InternalState } {
   const spec = specOf(profile)
+  const startedAt = Number.isFinite(roster.clock) && roster.clock > 0 ? Math.floor(roster.clock) : Date.now()
+  const initEvents = { lastTriggeredAt: startedAt, recentIds: [], activeBuffs: [] }
   return {
-    roster: { ...applyStartTroops(roster, spec.troops), tutorial: tutorialForProfile(profile) },
-    internal: applyStartInternal(internal, spec),
+    roster: {
+      ...applyStartTroops(roster, spec.troops),
+      tutorial: tutorialForProfile(profile),
+      cityEventState: initEvents,
+    },
+    internal: {
+      ...applyStartInternal(internal, spec),
+      cityEventState: initEvents,
+    },
   }
 }
 
@@ -89,8 +98,18 @@ export function seedStartProfile(
   storage: Pick<Storage, "setItem"> = localStorage,
 ): { roster: RosterState; internal: InternalState } {
   const spec = specOf(profile)
-  const roster: RosterState = { ...applyStartTroops(createRoster(generalConfig), spec.troops), tutorial: tutorialForProfile(profile) }
-  const internal = applyStartInternal(createState(internalConfig), spec)
+  const baseRoster = createRoster(generalConfig)
+  const startedAt = Number.isFinite(baseRoster.clock) && baseRoster.clock > 0 ? Math.floor(baseRoster.clock) : Date.now()
+  const initEvents = { lastTriggeredAt: startedAt, recentIds: [], activeBuffs: [] }
+  const roster: RosterState = {
+    ...applyStartTroops(baseRoster, spec.troops),
+    tutorial: tutorialForProfile(profile),
+    cityEventState: initEvents,
+  }
+  const internal: InternalState = {
+    ...applyStartInternal(createState(internalConfig), spec),
+    cityEventState: initEvents,
+  }
   saveRoster(roster, storage)
   saveInternal(internal, storage)
   return { roster, internal }
