@@ -214,6 +214,9 @@ function ManualBoard({
   field = "yecun",
   stageId,
   siege,
+  onBoardReady,
+  onBoardProgress,
+  onBoardFail,
 }: {
   squads?: readonly Squad[]
   onFinish?: (board: BoardState) => void
@@ -221,6 +224,10 @@ function ManualBoard({
   stageId?: string
   /** 北門烽火：守城參數（城防耐久／箭塔射界），缺省即標準戰役。 */
   siege?: SiegeBoardInit
+  /** 載入閘門：畫布與全部貼圖就緒才回呼，外層黑幕據此揭幕。 */
+  onBoardReady?: () => void
+  onBoardProgress?: (ratio: number) => void
+  onBoardFail?: (reason: string) => void
 } = {}) {
   const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads, stageId, siege) : boardWithGeneral()))
   const [selected, setSelected] = useState<string | null>(null)
@@ -743,6 +750,9 @@ function ManualBoard({
                 turn={board.turn}
                 arrowZoneMaxX={board.siege?.arrowZoneMaxX}
                 wallBreachMaxX={board.siege?.breachMaxX}
+                onReady={onBoardReady}
+                onProgress={onBoardProgress}
+                onFail={onBoardFail}
               />
             </CanvasBoundary>
           </Board3D>
@@ -1284,6 +1294,9 @@ export function ExpeditionBoard({
   field,
   stageId,
   siege,
+  onBoardReady,
+  onBoardProgress,
+  onBoardFail,
 }: {
   squads: readonly Squad[]
   onFinish: (board: BoardState) => void
@@ -1292,8 +1305,22 @@ export function ExpeditionBoard({
   stageId?: string
   /** 北門烽火：守城參數（城防耐久／箭塔射界），缺省即標準戰役。 */
   siege?: SiegeBoardInit
+  onBoardReady?: () => void
+  onBoardProgress?: (ratio: number) => void
+  onBoardFail?: (reason: string) => void
 }) {
-  return <ManualBoard squads={squads} onFinish={onFinish} field={field} stageId={stageId} siege={siege} />
+  return (
+    <ManualBoard
+      squads={squads}
+      onFinish={onFinish}
+      field={field}
+      stageId={stageId}
+      siege={siege}
+      onBoardReady={onBoardReady}
+      onBoardProgress={onBoardProgress}
+      onBoardFail={onBoardFail}
+    />
+  )
 }
 
 export function BattleView() {

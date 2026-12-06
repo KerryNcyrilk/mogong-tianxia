@@ -174,9 +174,13 @@ export function ExpeditionView({
   }, [settled])
   // P0 白屏防護：結算計算本身若拋錯（空欄位／存檔壞），不可成頁死白，改為顯示可返回主城的告示。
   const [settleError, setSettleError] = useState<string | null>(null)
-  // WP-26 第 0 項：入場 1 秒黑幕（?dev=1 快轉）。只擋視覺，棋盤照樣預載。
+  // WP-26 第 0 項：入場黑幕（?dev=1 快轉）。只擋視覺，棋盤照樣預載。
   // WP-37A：掃蕩無須黑幕，入了即算。
+  // P0-BATTLE-PRELOAD：黑幕改為「閘門」——畫布與全部貼圖就緒才揭，期間顯示真實載入比例。
   const [curtain, setCurtain] = useState(() => !autoResolve)
+  const [boardReady, setBoardReady] = useState(() => autoResolve)
+  const [boardProgress, setBoardProgress] = useState(0)
+  const [boardFail, setBoardFail] = useState<string | null>(null)
 
   function finish(board: BoardState) {
     try {
@@ -378,7 +382,14 @@ export function ExpeditionView({
       }}
     >
       {curtain ? (
-        <InvasionCurtain stageName={stage.name} totalMs={curtainTotal(window.location.search)} onDone={() => setCurtain(false)} />
+        <InvasionCurtain
+          stageName={stage.name}
+          totalMs={curtainTotal(window.location.search)}
+          ready={boardReady}
+          progress={boardProgress}
+          note={boardFail ? `畫布未能啟動：${boardFail}；可按「重試整備」或回城。` : undefined}
+          onDone={() => setCurtain(false)}
+        />
       ) : null}
       <div
         data-ui-id="expedition_header"
@@ -575,6 +586,16 @@ export function ExpeditionView({
             field={FIELD_OF_STAGE[stage.id] ?? "yecun"}
             stageId={stage.id}
             siege={siegeInit}
+            onBoardReady={() => {
+              setBoardFail(null)
+              setBoardReady(true)
+            }}
+            onBoardProgress={(ratio) => setBoardProgress((current) => (ratio > current ? ratio : current))}
+            onBoardFail={(reason) => {
+              // 畫布起唔到：收起黑幕，讓玩家見到原因與「重試整備」，唔會被困在黑幕。
+              setBoardFail(reason)
+              setBoardReady(true)
+            }}
           />
         </div>
         </>

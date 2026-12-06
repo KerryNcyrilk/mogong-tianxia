@@ -3,7 +3,6 @@ import { addTickerSafe, removeTickerSafe } from "./battle/tickerGuard.ts"
 import { useEffect, useRef, useState } from "react"
 import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprites, combatSpriteSlots, fieldSprites, foeSprites, FORMATION_SLOT, overlaySprites, terrainSprites, type FieldId } from "../art/manifest.ts"
 import { isAlive } from "../combat/battle.ts"
-import { UNIT_LABEL } from "../combat/initiative.ts"
 import { GRID_COLS, GRID_ROWS, cellKey } from "../combat/grid.ts"
 import { TERRAIN, type TerrainCell } from "../config/stageModifiers.ts"
 import type { BossTelegraph } from "../combat/telegraph.ts"
@@ -91,6 +90,15 @@ interface BattleCanvasProps {
   arrowZoneMaxX?: number
   /** 北門烽火：城門警戒列右界（`1` 即 `x = 0..1`）。 */
   wallBreachMaxX?: number
+  /**
+   * 載入閘門：所有貼圖載完、畫布真正畫得出來之後才回呼。
+   * 出征頁用黑幕／倒數掩住這段，入場即見盤與兵，不會再見到半成品。
+   */
+  onReady?: () => void
+  /** 載圖進度（0–1），供黑幕顯示「兵馬整備 xx%」。 */
+  onProgress?: (ratio: number) => void
+  /** 畫布起唔到（無 WebGL／GPU 重設）時回報，讓外層收起黑幕並提供重試。 */
+  onFail?: (reason: string) => void
 }
 
 export function BattleCanvas({
@@ -112,6 +120,9 @@ export function BattleCanvas({
   turn = 1,
   arrowZoneMaxX,
   wallBreachMaxX,
+  onReady,
+  onProgress,
+  onFail,
 }: BattleCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const appRef = useRef<Application | null>(null)
@@ -141,32 +152,33 @@ export function BattleCanvas({
   terrainCellsRef.current = terrain ?? []
   vfxRef.current = vfx ?? EMPTY_VFX
   const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState(false)
   /**
-   * `?board=dom` 可強制宣紙簡易棋盤：弱機／驅動有問題時的手動逃生門，亦是後備盤的驗收入口。
-   */
-  const forceDom = useState(() => (typeof window === "undefined" ? false : new URLSearchParams(window.location.search).get("board") === "dom"))[0]
-  const [failed, setFailed] = useState(forceDom)
-  /**
-   * P0-CANVAS-BLANK（Kerry 回報「戰鬥載入唔到」）：WebGL 起不來時原本只剩一句紅字，
-   * 整個戰場無盤無兵。現改為記低原因、提供重試，並鋪一張宣紙簡易棋盤頂住，戰鬥照樣可打。
+   * P0-CANVAS-BLANK（Kerry 回報「戰鬥載入唔到」）：WebGL 起不來時原本只剩一句紅字。
+   * 依 Kerry 指示「不走後備、等全部組件準備好才入戰鬥」，改為由外層黑幕／倒數
+   * 掩住整段整備期，`onReady` 才揭幕；失敗則回報原因並可重試。
    */
   const [failReason, setFailReason] = useState<string>("")
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const host = hostRef.current
-    if (!host || forceDom) return
+    if (!host) return
     let cancelled = false
     let initialized = false
-    // 前置探測：無 WebGL 就別開 Pixi，直接鋪後備盤（免得每次入場都先爛一下再彈紅字）。
+    // 前置探測：無 WebGL 就別開 Pixi，免得先白等一輪再彈紅字。
     if (!webglAvailable()) {
-      setFailReason("瀏覽器未提供 WebGL（可能關閉了硬體加速）")
+      const reason = "瀏覽器未提供 WebGL（可能關閉了硬體加速）"
+      setFailReason(reason)
       setFailed(true)
+      onFail?.(reason)
       return
     }
     const onContextLost = () => {
-      setFailReason("WebGL 繪圖內容遺失（GPU 重設或驅動被重置）")
+      const reason = "WebGL 繪圖內容遺失（GPU 重設或驅動被重置）"
+      setFailReason(reason)
       setFailed(true)
+      onFail?.(reason)
     }
     destroyedRef.current = false
     const app = new Application()
@@ -192,13 +204,18 @@ export function BattleCanvas({
       })
       .then(async () => {
         const loaded = new Map<string, Texture>()
+        const entries = [...allArtSlots(), ...combatSpriteSlots(field), ...Object.values(terrainSprites), boardTile, ...Object.values(overlaySprites), ...Object.values(chromeSprites)]
+        let finished = 0
+        onProgress?.(0)
         await Promise.all(
-          [...allArtSlots(), ...combatSpriteSlots(field), ...Object.values(terrainSprites), boardTile, ...Object.values(overlaySprites), ...Object.values(chromeSprites)]
-            .map(async (entry) => {
+          entries.map(async (entry) => {
             try {
               loaded.set(entry.key, await Assets.load<Texture>(entry.src))
             } catch {
               // Paint falls back to the slot key, so a missing file stays obvious.
+            } finally {
+              finished += 1
+              onProgress?.(entries.length > 0 ? finished / entries.length : 1)
             }
           }),
         )
@@ -217,6 +234,12 @@ export function BattleCanvas({
         app.canvas.addEventListener("webglcontextlost", onContextLost)
         appRef.current = app
         setReady(true)
+        // 等 Pixi 真正畫好第一帧（兩帧）才揭幕，避免黑幕一收仍見空白盤。
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (!cancelled) onReady?.()
+          })
+        })
       })
       .catch((error: unknown) => {
         // 失敗亦要釋放，否則每入一次戰鬥就浪費一個 WebGL context，越玩越易起唔到。
@@ -227,8 +250,10 @@ export function BattleCanvas({
         }
         if (cancelled) return
         const message = error instanceof Error ? error.message : String(error ?? "")
-        setFailReason(message.slice(0, 120))
+        const reason = message.slice(0, 120)
+        setFailReason(reason)
         setFailed(true)
+        onFail?.(reason)
       })
     return () => {
       cancelled = true
@@ -241,7 +266,7 @@ export function BattleCanvas({
       release()
       host.replaceChildren()
     }
-  }, [field, attempt, forceDom])
+  }, [field, attempt])
 
   useEffect(() => {
     if (!ready) return
@@ -674,7 +699,7 @@ export function BattleCanvas({
   const actingRef = useRef(acting)
   actingRef.current = acting
 
-  const overlay = (ready || failed) && onCellClick ? (
+  const overlay = ready && onCellClick ? (
     <div
       data-ui-id="battle_cell_layer"
       style={{
@@ -792,43 +817,29 @@ export function BattleCanvas({
     <div
       className="relative w-full overflow-hidden border border-[#3A2A1C] bg-transparent"
       data-art-slot={artManifest.board.ground.key}
-      data-ui-id={failed ? "battle_dom_fallback" : undefined}
+      data-ui-id={failed ? "battle_canvas_failed" : undefined}
     >
       {failed ? (
-        <DomBoard
-          squads={squads}
-          highlightId={highlightId}
-          moveCells={moveCells}
-          attackCells={attackCells}
-          terrain={terrain}
-          telegraph={telegraph}
-          arrowZoneMaxX={arrowZoneMaxX}
-          wallBreachMaxX={wallBreachMaxX}
-        />
-      ) : null}
-      {failed ? (
         <div
-          data-ui-id="battle_canvas_fallback_note"
+          data-ui-id="battle_canvas_fail_note"
           style={{
-            position: "absolute",
-            left: 8,
-            top: 8,
-            right: 8,
             display: "flex",
             alignItems: "center",
-            gap: 10,
-            padding: "6px 10px",
+            gap: 12,
+            flexWrap: "wrap",
+            padding: "14px 16px",
             background: "#1A120C",
             boxShadow: "inset 0 0 0 1px #A5342A",
             color: "#F2E3B4",
             fontFamily: "serif",
-            fontSize: 12,
-            lineHeight: 1.4,
+            fontSize: 13,
+            lineHeight: 1.6,
           }}
         >
-          <span style={{ flex: "1 1 auto", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            畫布未能啟動，已轉用宣紙簡易棋盤，可照常點格出兵（戰報仍可單步）。
-            {failReason ? `　原因：${failReason}` : ""}
+          <span style={{ flex: "1 1 320px" }}>
+            戰場畫布未能啟動，兵馬未入陣。
+            {failReason ? `原因：${failReason}。` : ""}
+            若是瀏覽器關了硬體加速，開啟後重新入場即可；亦可先按下方重試。
           </span>
           <button
             type="button"
@@ -840,176 +851,24 @@ export function BattleCanvas({
             }}
             style={{
               flex: "0 0 auto",
-              minHeight: 26,
-              padding: "2px 12px",
+              minHeight: 30,
+              padding: "2px 14px",
               background: "#3A2A1C",
               color: "#C8A96B",
               border: 0,
               boxShadow: "inset 0 0 0 1px #C8A96B",
               fontFamily: "serif",
-              fontSize: 12,
+              fontSize: 13,
               letterSpacing: 2,
               cursor: "pointer",
             }}
           >
-            重 試 畫 布
+            重 試 整 備
           </button>
         </div>
       ) : null}
       <div ref={hostRef} className={failed ? "hidden" : "w-full"} aria-label="戰場棋盤" />
       {overlay}
-    </div>
-  )
-}
-
-/**
- * P0-CANVAS-BLANK：WebGL 缺席時的宣紙簡易棋盤。
- * 幾何與 Pixi 版同源（同一 PAD／CELL／GRID），點格層照舊覆在上面，故玩法一致。
- */
-function DomBoard({
-  squads,
-  highlightId,
-  moveCells,
-  attackCells,
-  terrain,
-  telegraph,
-  arrowZoneMaxX,
-  wallBreachMaxX,
-}: {
-  squads: readonly Squad[]
-  highlightId: string | null
-  moveCells?: ReadonlySet<string>
-  attackCells?: ReadonlySet<string>
-  terrain?: readonly TerrainCell[]
-  telegraph?: BossTelegraph | null
-  arrowZoneMaxX?: number
-  wallBreachMaxX?: number
-}) {
-  const pctX = (value: number) => `${(value / WIDTH) * 100}%`
-  const pctY = (value: number) => `${(value / HEIGHT) * 100}%`
-  const alive = squads.filter((squad) => isAlive(squad))
-  return (
-    <div
-      data-ui-id="battle_dom_board"
-      style={{
-        position: "relative",
-        width: "100%",
-        aspectRatio: `${WIDTH} / ${HEIGHT}`,
-        background: `radial-gradient(120% 90% at 18% 12%, #F4EAD4 0%, ${artTheme.paper} 58%, #E3D3B6 100%)`,
-        boxShadow: "inset 0 0 0 2px #B99A5E, inset 0 0 42px rgba(120, 96, 60, 0.28)",
-        overflow: "hidden",
-      }}
-    >
-      {/* 棋格：與 Pixi 棋盤同 insets，逐格畫淡墨線 */}
-      <div
-        style={{
-          position: "absolute",
-          left: pctX(PAD),
-          right: pctX(PAD),
-          top: pctY(PAD),
-          bottom: pctY(PAD),
-          display: "grid",
-          gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`,
-          gridTemplateRows: `repeat(${GRID_ROWS}, 1fr)`,
-        }}
-      >
-        {Array.from({ length: GRID_ROWS }, (_, y) =>
-          Array.from({ length: GRID_COLS }, (_, x) => {
-            const here = (terrain ?? []).find((cell) => cell.x === x && cell.y === y)
-            const terrainInfo = here ? TERRAIN[here.kind] : null
-            const warned = telegraph?.cells.some((cell) => cell.x === x && cell.y === y) ?? false
-            const inArrow = typeof arrowZoneMaxX === "number" && x <= arrowZoneMaxX
-            const inBreach = typeof wallBreachMaxX === "number" && x <= wallBreachMaxX
-            const movable = moveCells?.has(cellKey(x, y)) ?? false
-            const attackable = attackCells?.has(cellKey(x, y)) ?? false
-            const tint = terrainInfo ? `#${terrainInfo.tint.toString(16).padStart(6, "0")}` : null
-            return (
-              <div
-                key={`${x},${y}`}
-                style={{
-                  borderRight: x === GRID_COLS - 1 ? "none" : "1px solid rgba(90, 72, 44, 0.35)",
-                  borderBottom: y === GRID_ROWS - 1 ? "none" : "1px solid rgba(90, 72, 44, 0.35)",
-                  background: attackable
-                    ? "rgba(165, 52, 42, 0.30)"
-                    : warned
-                      ? "rgba(90, 16, 12, 0.22)"
-                      : movable
-                        ? "rgba(200, 169, 107, 0.26)"
-                        : inBreach
-                          ? "rgba(120, 30, 24, 0.12)"
-                          : inArrow
-                            ? "rgba(200, 169, 107, 0.10)"
-                            : tint
-                              ? `${tint}33`
-                              : "transparent",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 11,
-                  color: "#6B5A3E",
-                  fontFamily: "serif",
-                }}
-              >
-                {terrainInfo ? terrainInfo.short : ""}
-              </div>
-            )
-          }),
-        )}
-      </div>
-      {/* 部隊：同格位百分比定位，左金右朱兩色兵牌 */}
-      {alive.map((squad) => {
-        const mine = squad.side === "attacker"
-        const selected = squad.id === highlightId
-        const hpRatio = squad.maxHp > 0 ? Math.max(0, Math.min(1, squad.hp / squad.maxHp)) : 0
-        return (
-          <div
-            key={squad.id}
-            data-ui-id={`battle_dom_unit_${squad.id}`}
-            style={{
-              position: "absolute",
-              left: pctX(PAD + squad.x * CELL + CELL / 2),
-              top: pctY(PAD + squad.y * CELL + CELL / 2),
-              transform: "translate(-50%, -50%)",
-              width: `${(CELL / WIDTH) * 100 * 0.92}%`,
-              minWidth: 34,
-              pointerEvents: "none",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 2,
-            }}
-          >
-            <div
-              style={{
-                width: "100%",
-                padding: "2px 0",
-                textAlign: "center",
-                background: mine ? "#2B1F17" : "#3A1410",
-                color: mine ? "#E8DCC0" : "#F0C9B4",
-                boxShadow: selected
-                  ? "inset 0 0 0 2px #C8A96B, 0 0 0 2px #C8A96B"
-                  : `inset 0 0 0 1px ${mine ? "#C8A96B" : "#7A1E18"}`,
-                fontFamily: "serif",
-                fontSize: 11,
-                lineHeight: 1.2,
-                letterSpacing: 1,
-              }}
-            >
-              {UNIT_LABEL[squad.type]}
-              <div style={{ fontSize: 12, fontWeight: 700, color: mine ? "#C9A227" : "#E8A08A" }}>{squad.count}</div>
-            </div>
-            <div style={{ width: "100%", height: 3, background: "#1A120C" }}>
-              <div
-                style={{
-                  width: `${hpRatio * 100}%`,
-                  height: "100%",
-                  background: mine ? "#C9A227" : "#A5342A",
-                }}
-              />
-            </div>
-          </div>
-        )
-      })}
     </div>
   )
 }

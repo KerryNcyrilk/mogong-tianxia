@@ -23,16 +23,20 @@ const LEFT = read("src/ui/city/LeftPanel.tsx")
 const RECRUIT = read("src/ui/expedition/RecruitPanel.tsx")
 
 describe("① 出征黑幕：父層心跳唔再重開計時器", () => {
-  test("onDone 以 ref 承載，effect 只依賴 totalMs", () => {
+  test("onDone 以 ref 承載，計時 effect 唔依賴 onDone（P0-BATTLE-PRELOAD 後改為純時鐘）", () => {
     expect(CURTAIN).toContain("const doneRef = useRef(onDone)")
     expect(CURTAIN).toContain("doneRef.current = onDone")
-    expect(CURTAIN).toContain("}, [totalMs])")
+    // 計時器只負責走錶，揭幕由 ready 閘門決定，故依賴陣列保持空。
+    expect(CURTAIN).toContain("return () => window.clearInterval(timer)")
     expect(CURTAIN).not.toContain("[totalMs, onDone]")
+    expect(CURTAIN).not.toContain("[onDone]")
   })
 
-  test("黑幕可點擊跳過，任何時鐘異常都入得到戰場", () => {
-    expect(CURTAIN).toContain("onClick={() => doneRef.current()}")
-    expect(CURTAIN).toContain('pointerEvents: "auto"')
+  test("黑幕可點擊跳過，但未就緒時要等（不再半成品入場）", () => {
+    expect(CURTAIN).toContain("if (!ready || firedRef.current) return")
+    expect(CURTAIN).toContain("doneRef.current()")
+    expect(CURTAIN).toContain("firedRef.current = true")
+    expect(CURTAIN).toContain("cursor: ready ? \"pointer\" : \"progress\"")
   })
 
   test("主城 250ms 心跳仍然存在（黑幕必須容忍父層重繪）", () => {
