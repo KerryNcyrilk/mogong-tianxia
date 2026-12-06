@@ -21,7 +21,6 @@ import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
 import { V3_ART_SIZE as V3_ART, WIDE_WORLD } from "./rects.ts"
 import { asset } from "../../lib/asset.ts"
-import { V3_LAYOUT } from "../../demo/cityV3.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
@@ -1727,7 +1726,6 @@ export function CityScreen() {
    * 之前 vh>950 揀 1920 檔（本身已 ×1.5），落入 276×720 的縮放框就變 2.25 倍，
    * 左欄武將卡被截、底欄待建格擠疊——這就係 Kerry 見到嘅「底圖拉大後 HUD 偏差」。
    */
-  const bleedArt = asset(V3_LAYOUT.art.src)
   // WP-47：v3 底圖左右各留 800px 的「同場景延伸段」（4096×1440），核心 2496×1440 置中。
   // 世界層仍然用原本的 contain 框（17 個熱區座標不動），只係把延伸段鋪在下面，
   // 令超寬屏的左右帶係真風景，而唔係模糊色塊。
@@ -1867,18 +1865,24 @@ export function CityScreen() {
       >
           {skin === "v3" ? (
             <>
-            {/* 2026-12-02 實機：contain 留出的左右帶用同一張底圖放大模糊補滿，唔再露黑邊／漸變條。 */}
+            {/* 超寬屏左右帶：bleed 改用同一張延伸底圖（pano），並與 wide 完全貼合同一個矩形，
+                只做輕微放大＋柔化。舊版用 v11 核心圖＋brightness 0.78，
+                與 pano 延伸段的色調對不上，接縫會突一條硬邊（Kerry 指的左右紅框割裂感）。 */}
             <div
               aria-hidden
               data-ui-id="v3_world_bleed"
               style={{
                 position: "absolute",
-                inset: 0,
-                backgroundImage: `url(${bleedArt})`,
-                backgroundSize: "cover",
+                left: v3frame.x - WIDE_WORLD.margin * worldK,
+                top: v3frame.y - WIDE_WORLD.padTop * worldK,
+                width: WIDE_WORLD.w * worldK,
+                height: WIDE_WORLD.h * worldK,
+                backgroundImage: `url(${wideArt})`,
+                backgroundSize: "100% 100%",
                 backgroundPosition: "center",
-                transform: "scale(1.12)",
-                filter: "blur(22px) brightness(0.78) saturate(0.92)",
+                transform: "scale(1.03)",
+                transformOrigin: "center",
+                filter: "blur(18px) brightness(0.99) saturate(1)",
                 pointerEvents: "none",
               }}
             />
