@@ -39,10 +39,10 @@ describe("WP-53A 擴圖熱區覆蓋 4096×2000 全景", () => {
     expect(src("src/ui/dev/v2b/CalibratorView.tsx")).toContain("一鍵複製 JSON")
   })
 
-  it("礦山在世界層有高對比標示，且唔改 public/art", () => {
+  it("WP-55C：礦山浮標已移除（改由底圖重繪辨識），世界層不再有額外標示", () => {
     const layer = src("src/ui/city/V3WorldLayer.tsx")
-    expect(layer).toContain('data-ui-id="v3_mine_marker"')
-    expect(layer).toContain('data-ui-id="v3_mine_glow"')
-    expect(layer).toContain("礦山 · 可採")
+    expect(layer).not.toContain("v3_mine_marker")
+    expect(layer).not.toContain("v3_mine_glow")
+    expect(layer).not.toContain("礦山 · 可採")
   })
 })

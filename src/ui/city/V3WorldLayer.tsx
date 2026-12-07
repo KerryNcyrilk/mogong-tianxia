@@ -190,60 +190,6 @@ export function V3WorldLayer({
             </span>
           </div>
         ) : null}
-      {/* WP-53A：礦山地標（金牌＋下引線指住礦區），一眼認得又唔會扮成美術。
-          純 UI 疊層，零改 public/art。 */}
-      {(() => {
-        const mine = zones.find((zone) => zone.id === "mine" && isShown(zone.id))
-        if (!mine) return null
-        const xs = mine.polygon.map((point) => point[0])
-        const ys = mine.polygon.map((point) => point[1])
-        // 錨在礦區底邊中點；牌面向上，避開頂部「已立號」名牌。
-        const mx = (Math.min(...xs) + Math.max(...xs)) / 2 - 40
-        const my = Math.max(...ys) + 55
-        return (
-          <div
-            data-ui-id="v3_mine_marker"
-            style={{
-              position: "absolute",
-              left: pctL(mx),
-              top: pctT(my),
-              transform: "translate(-50%, 0)",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              pointerEvents: "none",
-            }}
-          >
-            <span
-              data-ui-id="v3_mine_glow"
-              style={{
-                width: Math.round(7 * scale),
-                height: Math.round(7 * scale),
-                background: "#F2D98A",
-                border: `1px solid ${STYLE.gold}`,
-                transform: "rotate(45deg)",
-                boxShadow: `0 0 ${Math.round(10 * scale)}px #D8C27A`,
-              }}
-            />
-            <span style={{ width: 1, height: Math.round(10 * scale), background: STYLE.gold }} />
-            <span
-              style={{
-                background: "#241A12",
-                color: "#F2D98A",
-                border: `1px solid ${STYLE.gold}`,
-                boxShadow: `0 0 ${Math.round(8 * scale)}px #8A6A2E`,
-                fontFamily: STYLE.fontTitle,
-                fontSize: Math.round(11 * scale),
-                lineHeight: 1.3,
-                padding: "1px 7px",
-                whiteSpace: "nowrap",
-              }}
-            >
-              礦山 · 可採
-            </span>
-          </div>
-        )
-      })()}
       <svg
         viewBox={`${-ox} ${-oy} ${W} ${H}`}
         preserveAspectRatio="none"
