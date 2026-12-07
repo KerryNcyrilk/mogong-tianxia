@@ -58,6 +58,7 @@ export function ParchmentUpgradeFrame({
   onClose,
   scale = 1,
   footerNote,
+  aside,
 }: {
   uiId: string
   category: string
@@ -77,6 +78,8 @@ export function ParchmentUpgradeFrame({
   onClose: () => void
   scale?: number
   footerNote?: string
+  /** 附加內容（如寶塔 1–15 層塔階）；放在右欄「升級後」列表之下。 */
+  aside?: ReactNode
 }) {
   const width = Math.round(900 * scale)
   const pad = Math.round(26 * scale)
@@ -309,6 +312,7 @@ export function ParchmentUpgradeFrame({
                   <span style={{ minWidth: 0 }}>{row}</span>
                 </div>
               ))}
+              {aside}
             </div>
           </div>
         </div>

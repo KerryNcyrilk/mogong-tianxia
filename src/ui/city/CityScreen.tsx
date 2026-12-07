@@ -26,6 +26,7 @@ import { CityModal } from "./CityModal.tsx"
 import { RecruitCancelConfirm } from "./RecruitCancelConfirm.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ParchmentNorthGatePanel } from "./skins/parchment/ParchmentNorthGatePanel.tsx"
+import { ParchmentPagodaPanel } from "./skins/parchment/ParchmentPagodaPanel.tsx"
 import { useUiSkinFlags } from "../../config/uiSkinFlags.ts"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { RealtimeSiegeView } from "../battle/RealtimeSiegeView.tsx"
@@ -1531,16 +1532,18 @@ export function CityScreen() {
     setUpgradeKind(kind)
   }
 
-  function confirmUpgrade() {
-    if (!upgradeKind) return
+  /** WP-54B：羊皮紙寶塔面板可直接傳入設施 id，不必先開舊升級彈窗。 */
+  function confirmUpgrade(kindArg?: string): boolean {
+    const kind = kindArg ?? upgradeKind
+    if (!kind) return false
     // 邏輯層雙重守衛：未解鎖設施一律拒絕（唔扣資源、唔入隊列）。
-    const info = facilityUnlockInfo(upgradeKind, progression)
+    const info = facilityUnlockInfo(kind, progression)
     if (!info.unlocked) {
-      notify(facilityLockNotice(upgradeKind, progression))
+      notify(facilityLockNotice(kind, progression))
       playSfx("ui_denied")
-      return
+      return false
     }
-    const result = enqueue(internal, INTERNAL_CONFIG, upgradeKind, progression)
+    const result = enqueue(internal, INTERNAL_CONFIG, kind, progression)
     if (!result.ok) {
       notify(
         result.reason === "not-enough-resource"
@@ -1553,14 +1556,15 @@ export function CityScreen() {
                 ? result.lockText ?? "官府等級未解鎖此設施"
                 : "無法升級",
       )
-      return
+      return false
     }
     setInternal(result.state)
     save(result.state)
     markSaved()
     playSfx("city_build")
-    notify(`${INTERNAL_CONFIG.buildings.find((item) => item.kind === upgradeKind)?.label ?? ""} 開始升級`)
+    notify(`${INTERNAL_CONFIG.buildings.find((item) => item.kind === kind)?.label ?? ""} 開始升級`)
     setUpgradeKind(null)
+    return true
   }
 
   function leftAction(message: string) {
@@ -3917,6 +3921,24 @@ export function CityScreen() {
           ) : null}
           {scenicKind ? (
           <CityModal label="scenic" onClose={() => setScenicKind(null)}>
+            {scenicKind === "shrine" && uiSkin.parchmentUpgradeUi ? (
+              <ParchmentPagodaPanel
+                building={INTERNAL_CONFIG.buildings.find((item) => item.kind === "shrine") ?? INTERNAL_CONFIG.buildings[0]!}
+                internal={internal}
+                scale={scale}
+                progression={progression}
+                towerBest={towerBest()}
+                lastTower={lastTower}
+                locked={!facilityUnlockInfo("shrine", progression).unlocked}
+                lockReason={facilityUnlockInfo("shrine", progression).reason}
+                dev={devOn}
+                onFightTower={doFightTower}
+                onUpgrade={() => {
+                  confirmUpgrade("shrine")
+                }}
+                onClose={() => setScenicKind(null)}
+              />
+            ) : (
             <ScenicPanel
               kind={scenicKind}
               level={facilityLevel(internal.levels, scenicKind)}
@@ -3945,6 +3967,7 @@ export function CityScreen() {
               }}
               onClose={() => setScenicKind(null)}
             />
+            )}
           </CityModal>
           ) : null}
           {techOpen ? (
