@@ -46,6 +46,7 @@ export function ParchmentUpgradeFrame({
   level,
   nextLevel,
   artSrc,
+  artFallback,
   secondsText,
   gainLabel,
   gainValue,
@@ -65,7 +66,9 @@ export function ParchmentUpgradeFrame({
   title: string
   level: number
   nextLevel: number
-  artSrc: string
+  artSrc?: string
+  /** 無插畫時的自繪徽章（如書院水墨書卷）；與 artSrc 二選一。 */
+  artFallback?: ReactNode
   secondsText: string
   gainLabel: string
   gainValue: string
@@ -159,18 +162,22 @@ export function ParchmentUpgradeFrame({
 
         {/* 頂部資訊列 */}
         <div style={{ display: "flex", alignItems: "center", gap: Math.round(10 * scale) }}>
-          <img
-            src={artSrc}
-            alt=""
-            style={{
-              width: Math.round(56 * scale),
-              height: Math.round(56 * scale),
-              objectFit: "cover",
-              boxShadow: `0 0 0 ${Math.round(2 * scale)}px ${PARCHMENT.wood}, 0 0 0 ${Math.round(3 * scale)}px ${PARCHMENT.bronzeEdge}`,
-              background: PARCHMENT.paperShade,
-              flex: "0 0 auto",
-            }}
-          />
+          {artSrc ? (
+            <img
+              src={artSrc}
+              alt=""
+              style={{
+                width: Math.round(56 * scale),
+                height: Math.round(56 * scale),
+                objectFit: "cover",
+                boxShadow: `0 0 0 ${Math.round(2 * scale)}px ${PARCHMENT.wood}, 0 0 0 ${Math.round(3 * scale)}px ${PARCHMENT.bronzeEdge}`,
+                background: PARCHMENT.paperShade,
+                flex: "0 0 auto",
+              }}
+            />
+          ) : (
+            artFallback ?? null
+          )}
           <div style={{ display: "flex", flexDirection: "column", gap: Math.round(4 * scale), minWidth: 0 }}>
             <span style={{ fontSize: Math.round(11 * scale), letterSpacing: Math.round(1 * scale), color: PARCHMENT.value }}>
               {category}
