@@ -429,11 +429,17 @@ const FACILITY_NAMES: Readonly<Record<string, string>> = {
   tavern: "酒館",
   pavilion: "亭院",
   shrine: "寶塔",
+  altar: "起神壇",
   treasury_premium: "高階寶庫",
 }
 
-/** 建築 id → 玩家可見正式名稱。 */
+/** 建築 id → 玩家可見正式名稱。WP-55A：容錯物件輸入，杜絕 `[object Object]` 外洩。 */
 export function facilityDisplayName(id: string): string {
+  if (typeof id !== "string") {
+    const raw = id as unknown as { id?: unknown; kind?: unknown; label?: unknown; name?: unknown } | null
+    const fallback = raw?.label ?? raw?.name ?? raw?.id ?? raw?.kind
+    return typeof fallback === "string" && fallback ? (FACILITY_NAMES[fallback] ?? fallback) : "此設施"
+  }
   return FACILITY_NAMES[id] ?? id
 }
 

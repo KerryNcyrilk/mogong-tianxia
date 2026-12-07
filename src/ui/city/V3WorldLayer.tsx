@@ -29,6 +29,11 @@ interface Props {
   tutorialTargets?: readonly string[]
   /** WP-53C：引導期間只亮出已輪到的建築；null = 全部顯示（引導完成後走四階段解鎖）。 */
   revealedIds?: readonly string[] | null
+  /** WP-55B：起神壇熱區／名牌（官府中期解鎖後才亮出）。 */
+  altar?: { visible: boolean; built: boolean }
+  onAltarClick?: () => void
+  /** WP-55B：改用 pano 4096×2000 寬世界框，令核心區外嘅手繪熱區都渲染得到。 */
+  wide?: { frame: { x: number; y: number; w: number; h: number }; margin: number; padTop: number; w: number; h: number }
 }
 
 const CHIP = {
@@ -54,12 +59,23 @@ export function V3WorldLayer({
   onLockedNotice,
   tutorialTargets = [],
   revealedIds = null,
+  altar,
+  onAltarClick,
+  wide,
 }: Props) {
   const [hoverId, setHoverId] = useState<string | null>(null)
   // 校準器（含 localStorage 覆寫）即時接管多邊形與名牌偏移，主城點擊／hover／提亮都跟住走。
   const cal = useSyncExternalStore(subscribeCalibrator, readCalibrator, readCalibrator)
   const zones = useMemo<readonly V3Zone[]>(() => zonesWithCalibration(V3_LAYOUT.zones, cal), [cal])
   const art = V3_LAYOUT.art
+  // WP-55B：寬世界座標（pano 4096×2000）；非 wide 模式保持核心 2496×1440。
+  const box = wide ? wide.frame : frame
+  const ox = wide ? wide.margin : 0
+  const oy = wide ? wide.padTop : 0
+  const W = wide ? wide.w : art.w
+  const H = wide ? wide.h : art.h
+  const pctL = (x: number) => `${((x + ox) / W) * 100}%`
+  const pctT = (y: number) => `${((y + oy) / H) * 100}%`
   const activeId = hoverId ?? focusId
   const hovered: V3Zone | null = zones.find((zone) => zone.id === activeId && isShown(zone.id)) ?? null
   const chipFont = Math.round(11 * scale)
@@ -89,10 +105,10 @@ export function V3WorldLayer({
     <div
       style={{
         position: "absolute",
-        left: frame.x,
-        top: frame.y,
-        width: frame.w,
-        height: frame.h,
+        left: box.x,
+        top: box.y,
+        width: box.w,
+        height: box.h,
         overflow: "hidden",
         background: "transparent",
       }}
@@ -110,15 +126,70 @@ export function V3WorldLayer({
             draggable={false}
             style={{
               position: "absolute",
-              left: `${(zone.sprite.x / art.w) * 100}%`,
-              top: `${(zone.sprite.y / art.h) * 100}%`,
-              width: `${(zone.sprite.w / art.w) * 100}%`,
+              left: pctL(zone.sprite.x),
+              top: pctT(zone.sprite.y),
+              width: `${(zone.sprite.w / W) * 100}%`,
               pointerEvents: "none",
               filter: locked && !isTarget(zone.id) ? "grayscale(0.85) brightness(0.65)" : `drop-shadow(0 3px 4px ${STYLE.border})`,
             }}
           />
         ) : null
       })}
+
+        {altar?.visible ? (
+          <div
+            data-ui-id="v3_altar_hotspot"
+            data-zone-id="altar"
+            role="button"
+            tabIndex={0}
+            aria-label={altar.built ? "起神壇 Lv.1" : "起神壇 · 可建造"}
+            onClick={() => onAltarClick?.()}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") onAltarClick?.()
+            }}
+            style={{
+              position: "absolute",
+              left: pctL(870),
+              top: pctT(1250),
+              transform: "translate(-50%, -50%)",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: Math.round(3 * scale),
+              cursor: "pointer",
+              zIndex: 6,
+            }}
+          >
+            <svg
+              width={Math.round(58 * scale)}
+              height={Math.round(40 * scale)}
+              viewBox="0 0 58 40"
+              aria-hidden="true"
+              style={{ filter: altar.built ? "drop-shadow(0 0 8px #D8C27A)" : "grayscale(0.6) brightness(0.85)" }}
+            >
+              <path d="M4 36 L54 36 L50 31 L8 31 Z" fill="#6E6558" stroke="#2A241D" strokeWidth="1" />
+              <path d="M11 31 L47 31 L43 26 L15 26 Z" fill="#8A8172" stroke="#2A241D" strokeWidth="1" />
+              <path d="M18 26 L40 26 L37 17 L21 17 Z" fill={altar.built ? "#C9A85C" : "#7C7568"} stroke="#2A241D" strokeWidth="1" />
+              <path d="M22 17 L36 17 L34 9 L24 9 Z" fill={altar.built ? "#E3C87E" : "#8C8578"} stroke="#2A241D" strokeWidth="1" />
+              <circle cx="29" cy="6" r="3" fill={altar.built ? "#F2D98A" : "#9B9488"} stroke="#2A241D" strokeWidth="1" />
+            </svg>
+            <span
+              style={{
+                background: "#241A12",
+                color: altar.built ? "#F2D98A" : "#D9C9A6",
+                border: `1px solid ${STYLE.gold}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: Math.round(11 * scale),
+                lineHeight: 1.3,
+                padding: "1px 7px",
+                whiteSpace: "nowrap",
+                pointerEvents: "none",
+              }}
+            >
+              {altar.built ? "起神壇 Lv.1" : "起神壇 · 未建"}
+            </span>
+          </div>
+        ) : null}
       {/* WP-53A：礦山地標（金牌＋下引線指住礦區），一眼認得又唔會扮成美術。
           純 UI 疊層，零改 public/art。 */}
       {(() => {
@@ -134,8 +205,8 @@ export function V3WorldLayer({
             data-ui-id="v3_mine_marker"
             style={{
               position: "absolute",
-              left: `${(mx / art.w) * 100}%`,
-              top: `${(my / art.h) * 100}%`,
+              left: pctL(mx),
+              top: pctT(my),
               transform: "translate(-50%, 0)",
               display: "flex",
               flexDirection: "column",
@@ -174,7 +245,7 @@ export function V3WorldLayer({
         )
       })()}
       <svg
-        viewBox={`0 0 ${art.w} ${art.h}`}
+        viewBox={`${-ox} ${-oy} ${W} ${H}`}
         preserveAspectRatio="none"
         style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%" }}
       >
@@ -241,8 +312,8 @@ export function V3WorldLayer({
           : undefined
         const on = zone.id === activeId
         const locked = lockOf(zone.id)
-        const left = `${(bx / art.w) * 100}%`
-        const top = `${(by / art.h) * 100}%`
+        const left = pctL(bx)
+        const top = pctT(by)
         const pct = slot && slot.seconds > 0 ? Math.max(0, Math.min(1, 1 - slot.remaining / slot.seconds)) : 0
         return (
           <div key={`chip_${zone.id}`}>

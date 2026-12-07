@@ -433,9 +433,10 @@ function CalibratorOverlay({
     const move = (ev: PointerEvent) => {
       const rect = svg.getBoundingClientRect()
       if (rect.width <= 0 || rect.height <= 0) return
-      const x = ((ev.clientX - rect.left) / rect.width) * artW
-      const y = ((ev.clientY - rect.top) / rect.height) * artH
-      apply(x, y)
+      // WP-55B：拖點同加點用同一套寬世界換算，否則延伸段會偏移兼拉唔出核心區。
+      const wx = ((ev.clientX - rect.left) / rect.width) * WORLD.w
+      const wy = ((ev.clientY - rect.top) / rect.height) * WORLD.h
+      apply(wx - WORLD.ox, wy - WORLD.oy)
     }
     const up = () => {
       window.removeEventListener("pointermove", move)

@@ -149,7 +149,14 @@ async function main() {
       await badge.waitFor({ state: "visible", timeout: 5000 })
       await badge.click({ timeout: 5000 })
       await page.waitForSelector('[data-ui-id="season_badge_detail"]', { state: "visible", timeout: 5000 })
-      await page.waitForSelector('[data-ui-id="season_countdown"]', { state: "visible", timeout: 5000 })
+      // WP-55B：起神壇未建時季節加成與倒數一律收起，只顯示鎖定提示；已建才驗倒數。
+      const countdown = page.locator('[data-ui-id="season_countdown"]').first()
+      const hasCountdown = await countdown.isVisible().catch(() => false)
+      if (hasCountdown) {
+        await countdown.waitFor({ state: "visible", timeout: 5000 })
+      } else {
+        await page.waitForSelector('[data-ui-id="season_altar_locked"]', { state: "visible", timeout: 5000 })
+      }
       await badge.click({ timeout: 5000 })
       await page.mouse.move(720, 405)
       await page.waitForSelector('[data-ui-id="season_badge_detail"]', { state: "hidden", timeout: 3000 })
@@ -331,6 +338,45 @@ async function main() {
       record("⑧ 技能無目標不誤移動、再按可取消", true)
     } catch (error) {
       record("⑦ 戰場棋盤", false, String(error).slice(0, 160))
+    }
+
+    // ── ⑨ WP-55A：page.reload() 後營造佇列與倒數仍在（不得清空歸零） ──
+    try {
+      await page.evaluate(() => {
+        const key = "mogong.internal.v1"
+        const raw = localStorage.getItem(key)
+        if (!raw) throw new Error("找不到內政存檔")
+        const data = JSON.parse(raw)
+        const slots = data.state.slots || []
+        if (!slots.length) throw new Error("存檔沒有營造槽")
+        slots[0] = {
+          ...slots[0],
+          kind: "farm",
+          label: "農田",
+          levelAtStart: 1,
+          seconds: 600,
+          remaining: 600,
+          elapsed: 0,
+          status: "building",
+          paid: {},
+          endsAt: Date.now() + 600_000,
+        }
+        data.state.slots = slots
+        localStorage.setItem(key, JSON.stringify(data))
+      })
+      await page.reload({ waitUntil: "domcontentloaded" })
+      await page.waitForSelector('[data-zone-id="gov"]', { timeout: 15000 })
+      await sleep(1200)
+      const kept = await page.evaluate(() => {
+        const data = JSON.parse(localStorage.getItem("mogong.internal.v1") || "{}")
+        const slot = (data.state?.slots || [])[0]
+        return slot ? { kind: slot.kind, status: slot.status, remaining: slot.remaining } : null
+      })
+      if (!kept || kept.kind !== "farm") throw new Error("重新載入後營造佇列被清空")
+      if (!(kept.remaining > 0)) throw new Error(`重新載入後剩餘倒數歸零：${kept.remaining}`)
+      record("⑨ 刷新後營造佇列與倒數保留", true, `farm · ${kept.status} · 剩 ${kept.remaining}s`)
+    } catch (error) {
+      record("⑨ 刷新後營造佇列與倒數保留", false, String(error).slice(0, 160))
     }
 
     // 白屏守衛：城市根節點仍在。

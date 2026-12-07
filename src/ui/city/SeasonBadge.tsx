@@ -19,12 +19,15 @@ export function SeasonBadge({
   scale,
   compact = false,
   overridden = false,
+  altarBuilt = false,
 }: {
   season: Season
   nowMs: number
   scale: number
   compact?: boolean
   overridden?: boolean
+  /** WP-55B：起神壇未建成時，任何季節加成數值一律不顯示。 */
+  altarBuilt?: boolean
 }) {
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
@@ -125,11 +128,23 @@ export function SeasonBadge({
               </span>
             ) : null}
           </div>
-          {meta.effects.map((effect) => (
-            <div key={effect} style={{ fontFamily: STYLE.fontValue, color: STYLE.text }}>
-              · {effect}
+          {altarBuilt ? (
+            <>
+              {meta.effects.map((effect) => (
+                <div key={effect} style={{ fontFamily: STYLE.fontValue, color: STYLE.text }}>
+                  · {effect}
+                </div>
+              ))}
+            </>
+          ) : (
+            <div
+              data-ui-id="season_altar_locked"
+              style={{ fontFamily: STYLE.fontValue, color: STYLE.textMuted, lineHeight: 1.6 }}
+            >
+              未建成【起神壇】，天時庇佑尚未開啟。
             </div>
-          ))}
+          )}
+          {altarBuilt ? (
           <div
             data-ui-id="season_countdown"
             style={{
@@ -143,6 +158,7 @@ export function SeasonBadge({
           >
             {countdown.label}
           </div>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -227,6 +227,7 @@ export const FACILITIES: readonly FacilityDef[] = [
     note: "研習內政、軍事、城防 12 項墨經科技，書院等級決定高階科技解鎖門檻",
   },
   { id: "shrine", label: "寶塔", group: "special", maxLevel: 15, unlockGov: 7, cost: { coin: 4000, stone: 800, iron: 150 }, seconds: 300 },
+  // WP-55B：起神壇——官府中期（階段三）解鎖，建成後才啟用四季天氣粒子與季節加成。
 ] as const
 
 /**

@@ -59,6 +59,8 @@ export interface QueueSlot {
   elapsed: number
   status: SlotStatus
   paid: Partial<Record<ResourceKey, number>>
+  /** WP-55A：絕對完工時間戳（牆鐘毫秒）；重載後以它重算剩餘秒，刷新不會清空。 */
+  endsAt?: number
 }
 
 export interface InternalState {
@@ -81,6 +83,8 @@ export interface InternalState {
   northGateDefense?: NorthGateDefenseState
   /** WP-49A：墨守勳章鏡像欄位。 */
   defenseMedal?: number
+  /** WP-55B：起神壇是否已建成（建成後季節數值與天氣粒子才生效）。 */
+  altarBuilt?: boolean
 }
 
 export interface TickResult {

@@ -9,11 +9,12 @@ import type {
 } from "./types.ts"
 import { buildCostForLevel } from "../balance/wp13.ts"
 import { FACILITIES, capForKind, facilityLevel, isUnlocked, popCapacity } from "../config/facilities.ts"
+import { ALTAR, altarLockNotice, altarUnlocked } from "../config/altar.ts"
 import { facilityUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 import { tutorialBuildSpec } from "../config/tutorial.ts"
 import { coinCapFor } from "../config/economy.ts"
 import { pondFarmBonus } from "../config/scenic.ts"
-import { getSeasonModifiers, isSeason, type Season } from "../config/seasons.ts"
+import { getSeasonModifiers, isSeason, syncSeasonBoost, type Season } from "../config/seasons.ts"
 import {
   NEUTRAL_CITY_EVENT_BUFF_MODS,
   aggregateCityEventBuffs,
@@ -22,6 +23,7 @@ import {
   type CityEventBuffModifiers,
 } from "../config/cityEvents20.ts"
 import { emptyNorthGateDefense, normalizeNorthGateDefense } from "../config/northGateDefense.ts"
+import { weatherEffectsActive } from "../config/godAltar.ts"
 
 const SAVE_KEY = "mogong.internal.v1"
 const SAVE_VERSION = 1
@@ -111,6 +113,7 @@ export function createState(config: InternalConfig, now = Date.now(), seed = 202
     // WP-49A：北門駐防狀態預設值。
     northGateDefense: emptyNorthGateDefense(0),
     defenseMedal: 0,
+    altarBuilt: false,
   }
 }
 
@@ -154,8 +157,9 @@ function resourceYieldGate(key: ResourceKey, progression: ProgressionInput | und
 }
 
 /** WP-50：天時季節對資源產出的倍率（春農田糧 +30%、春民居人口 +20%、秋刀幣稅收 +15%）。 */
-export function seasonYieldOf(key: ResourceKey, season?: Season | null): number {
-  if (!isSeason(season)) return 1
+export function seasonYieldOf(key: ResourceKey, season?: Season | null, active = true): number {
+  // WP-55B：起神壇未建時季節數值一律中性（與 UI 隱藏加成同步）。
+  if (!active || !isSeason(season)) return 1
   const mods = getSeasonModifiers(season)
   if (key === "food") return mods.foodProdMult
   if (key === "pop") return mods.popGrowthMult
@@ -185,6 +189,8 @@ export function tick(
   eventBuffs?: CityEventBuffModifiers,
 ): InternalState {
   const next = clone(state)
+  // WP-55B：每次結算先按神壇狀態同步季節加成開關（未建＝全中性）。
+  syncSeasonBoost(weatherEffectsActive(next))
   next.clock += seconds
   const multiplier = moraleMultiplier(next, config)
   const rate = taxRate(next, config)
@@ -202,7 +208,7 @@ export function tick(
       ((def.rate * seconds) / 3600) *
       (def.key === "food" ? pondBonus : 1) *
       techYieldOf(def.key, tech) *
-      seasonYieldOf(def.key, season) *
+      seasonYieldOf(def.key, season, weatherEffectsActive(next)) *
       eventYieldOf(def.key, resolvedEventBuffs) *
       gate
     const gross = income * multiplier * (def.taxable ? rate.tax * 5 : 1)
@@ -263,20 +269,30 @@ export function enqueue(
   progression?: ProgressionInput,
 ): { state: InternalState; ok: boolean; reason?: string; lockText?: string } {
   const next = clone(state)
-  const building = config.buildings.find((item) => item.kind === kind)
+  // WP-55B：起神壇唔入設施登記表（17 棟同 17 熱區一對一），用獨立配置。
+  const isAltar = kind === ALTAR.id
+  const building = isAltar
+    ? ({ kind: ALTAR.id, label: ALTAR.label, cost: ALTAR.cost, seconds: ALTAR.seconds } as BuildingDef)
+    : config.buildings.find((item) => item.kind === kind)
   if (!building) return { state, ok: false, reason: "unknown-building" }
   const free = next.slots.find((slot) => slot.kind === "" || slot.status === "queued")
   if (!free) return { state, ok: false, reason: "queue-full" }
-  const level = next.levels[kind] ?? 1
+  // WP-55B：起神壇未建時由 0 級起建（唔可以當已建 Lv.1）。
+  const level = kind === "altar" ? (next.altarBuilt ? 1 : 0) : (next.levels[kind] ?? 1)
   // WP-18／四階段：官府未解鎖（或未達里程碑）一律唔准入隊，零扣資源、零入隊。
   const gov = next.levels.gov ?? 1
-  if (!isUnlocked(kind, gov, progression)) {
+  if (isAltar) {
+    if (!altarUnlocked(progression, gov)) {
+      return { state, ok: false, reason: "locked", lockText: altarLockNotice(progression, gov) }
+    }
+    if (next.altarBuilt) return { state, ok: false, reason: "max-level" }
+  } else if (!isUnlocked(kind, gov, progression)) {
     const lockText = progression
       ? `🔒 ${facilityUnlockInfo(kind, progression).reason}`
       : `🔒 需官府 Lv.${FACILITIES.find((item) => item.id === kind)?.unlockGov ?? 1}`
     return { state, ok: false, reason: "locked", lockText }
   }
-  if (level >= capForKind(kind, gov)) return { state, ok: false, reason: "max-level" }
+  if (!isAltar && level >= capForKind(kind, gov)) return { state, ok: false, reason: "max-level" }
   // WP-13：第 2 次起加價並加生鐵出口（官方表 × 倍率，見 balance/wp13.ts）。
   // 新手引導：目標建築升 Lv.2 時改用特惠造價與快速工期（引導結束／升 Lv.3+ 回復標準曲線）。
   const tutorialSpec = progression
@@ -300,6 +316,8 @@ export function enqueue(
   free.elapsed = 0
   free.status = builders < buildCap ? "building" : "queued"
   free.paid = clone(cost)
+  // WP-55A：記下牆鐘完工時間，重載後以 endsAt 精準接續倒數（刷新不清空）。
+  free.endsAt = Date.now() + seconds * 1000
   return { state: next, ok: true }
 }
 
@@ -308,6 +326,8 @@ export function claim(state: InternalState, slotId: string): { state: InternalSt
   const slot = next.slots.find((item) => item.id === slotId)
   if (!slot || slot.status !== "done") return { state, ok: false }
   next.levels[slot.kind] = slot.levelAtStart + 1
+  // WP-55B：起神壇落成即開啟天時庇佑。
+  if (slot.kind === "altar") next.altarBuilt = true
   slot.kind = ""
   slot.label = "待建"
   slot.status = "queued"
@@ -315,6 +335,7 @@ export function claim(state: InternalState, slotId: string): { state: InternalSt
   slot.seconds = 0
   slot.remaining = 0
   slot.elapsed = 0
+  slot.endsAt = undefined
   return { state: next, ok: true }
 }
 
@@ -344,6 +365,7 @@ export function cancel(state: InternalState, config: InternalConfig, slotId: str
   slot.remaining = 0
   slot.elapsed = 0
   slot.status = "queued"
+  slot.endsAt = undefined
   return { state: next, ok: true, refunded }
 }
 
@@ -441,7 +463,23 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
     for (const def of config.resources) {
       if (def.cap && (levels[def.key] ?? 0) > def.cap.levels) levels[def.key] = def.cap.levels
     }
-    const repaired: InternalState = { ...state, levels, resources }
+    // WP-55A：以存檔內的牆鐘完工時間重算營造倒數；離線期間已到期者即時完工待領。
+    const nowMs = Date.now()
+    const slots = (state.slots ?? merged.slots).map((slot) => {
+      if (!slot || (slot.status !== "building" && slot.status !== "queued")) return slot
+      if (!Number.isFinite(slot.endsAt)) {
+        // 舊存檔無 endsAt：以下次讀檔時間為起點接續剩餘秒，避免突然完成或歸零。
+        return { ...slot, endsAt: nowMs + Math.max(0, slot.remaining ?? 0) * 1000 }
+      }
+      const remaining = Math.max(0, Math.ceil(((slot.endsAt as number) - nowMs) / 1000))
+      return {
+        ...slot,
+        remaining,
+        elapsed: Math.max(0, (slot.seconds ?? 0) - remaining),
+        status: remaining === 0 ? ("done" as const) : slot.status,
+      }
+    })
+    const repaired: InternalState = { ...state, levels, resources, slots }
     const foodCap = resourceCapFor(repaired, config, "food")
     if (Number.isFinite(foodCap) && resources.food > foodCap * 2) resources.food = foodCap
     const normalizedNorthGate = normalizeNorthGateDefense(state.northGateDefense, undefined, state.defenseMedal)
@@ -449,6 +487,7 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
       ...state,
       levels,
       resources,
+      slots,
       cityEventState: normalizeCityEventState(state.cityEventState),
       northGateDefense: normalizedNorthGate,
       defenseMedal: normalizedNorthGate.defenseMedals,

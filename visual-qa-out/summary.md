@@ -1,7 +1,7 @@
 ## Visual QA（Playwright · 1440×810 · Chromium headless）
 
 - 截圖：**7／7**（artifact `visual-qa-screenshots`）
-- 檢查項：**12／12 通過**
+- 檢查項：**13／13 通過**
 - pageerror：**0**；console.error：**0**
 
 | 檢查 | 結果 | 備註 |
@@ -15,6 +15,7 @@
 | ⑥ 大勝同頁宣紙戰績冊＋朱砂蓋印 | ✅ | 06_settlement_seal.png |
 | ⑦ 第 1 關戰場棋盤 | ✅ | 07_battle_board.png |
 | ⑧ 技能無目標不誤移動、再按可取消 | ✅ |  |
+| ⑨ 刷新後營造佇列與倒數保留 | ✅ | farm · building · 剩 600s |
 | 零白屏（城市根節點存活） | ✅ | 1 個 gov 熱區 |
 | 零未捕獲 JS 錯誤（pageerror） | ✅ |  |
 | 零 console.error | ✅ |  |

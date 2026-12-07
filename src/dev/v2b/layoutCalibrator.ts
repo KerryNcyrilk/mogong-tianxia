@@ -1,4 +1,5 @@
 import { V3_LAYOUT } from "../../demo/cityV3.ts"
+import { WIDE_WORLD } from "../../ui/city/rects.ts"
 
 /** 信裡寫出的最高級。官方表沒有滿級欄，這只是校準器暫定。 */
 export const PROVISIONAL_MAX_LEVEL = 10 as const
@@ -186,9 +187,15 @@ export function setStyle(kind: "fillOpacity" | "strokeOpacity", value: number): 
   return true
 }
 
+/**
+ * WP-55B：容許手繪落喺核心區外嘅延伸段。
+ * 核心 2496×1440 之外，左右各留 800、上下各留 280（對應 WIDE_WORLD pano 4096×2000）。
+ */
 export function artPoint(x: number, y: number): [number, number] {
   const { w, h } = artSize()
-  return [clampInt(x, 0, w), clampInt(y, 0, h)]
+  const margin = Math.round((WIDE_WORLD.w - w) / 2)
+  const padY = Math.round((WIDE_WORLD.h - h) / 2)
+  return [clampInt(x, -margin, w + margin), clampInt(y, -padY, h + padY)]
 }
 
 export function moveVertex(zoneId: string, index: number, x: number, y: number): boolean {

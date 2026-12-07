@@ -28,8 +28,55 @@ export interface RecruitJob {
   cost?: RecruitCost
 }
 
+/** WP-55A：徵兵隊列落地鍵；重載後以 startedAt＋seconds（牆鐘）接續倒數。 */
+export const RECRUIT_STORAGE_KEY = "mogong.recruit.v1"
+const SAVE_VERSION = 1
+
+function store(): Pick<Storage, "getItem" | "setItem" | "removeItem"> | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage
+  } catch {
+    return null
+  }
+}
+
+function restoreJobs(): RecruitJob[] {
+  const s = store()
+  if (!s) return []
+  try {
+    const raw = s.getItem(RECRUIT_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as { version?: number; seq?: number; jobs?: RecruitJob[] }
+    if (parsed.version !== SAVE_VERSION || !Array.isArray(parsed.jobs)) return []
+    const restored = parsed.jobs
+      .filter((job): job is RecruitJob => Boolean(job && typeof job.unit === "string" && Number.isFinite(job.seconds) && Number.isFinite(job.startedAt)))
+      .filter((job) => job.status === "building")
+      .map((job) => ({
+        ...job,
+        men: Math.max(0, Math.floor(job.men ?? 0)),
+        seconds: Math.max(1, Math.floor(job.seconds)),
+        drillLevel: Math.max(1, Math.floor(job.drillLevel ?? 1)),
+      }))
+    const maxSeq = restored.reduce((sum, job) => Math.max(sum, Number(String(job.id).replace(/^rq_/, "")) || 0), 0)
+    seq = Math.max(Number(parsed.seq) || 0, maxSeq)
+    return restored
+  } catch {
+    return []
+  }
+}
+
+function persistJobs(): void {
+  const s = store()
+  if (!s) return
+  try {
+    s.setItem(RECRUIT_STORAGE_KEY, JSON.stringify({ version: SAVE_VERSION, seq, jobs }))
+  } catch {
+    // 私隱模式／quota 失敗：只保留記憶體值，唔阻撓徵兵。
+  }
+}
+
 let seq = 0
-let jobs: RecruitJob[] = []
+let jobs: RecruitJob[] = restoreJobs()
 let activeQueueSeason: Season | null = null
 let activeQueueEventRecruitTimeMult = 1
 const listeners = new Set<() => void>()
@@ -105,6 +152,7 @@ export function pushRecruitQueue(
   const seconds = Math.max(1, Math.min(scaled, cap))
   const job: RecruitJob = { id: `rq_${seq}`, unit, men, drillLevel, seconds, startedAt: now, status: "building", cost }
   jobs = [...jobs, job]
+  persistJobs()
   bump()
   return job
 }
@@ -118,6 +166,7 @@ export function takeReadyRecruits(now = Date.now()): RecruitJob[] {
   const ready = jobs.filter((job) => job.status === "building" && remainingOf(job, now) === 0)
   if (ready.length === 0) return []
   jobs = jobs.filter((job) => !ready.includes(job))
+  persistJobs()
   bump()
   return ready.map((job) => ({ ...job, status: "done" }))
 }
@@ -126,6 +175,7 @@ export function cancelRecruitJob(id: string): RecruitJob | null {
   const job = jobs.find((item) => item.id === id)
   if (!job) return null
   jobs = jobs.filter((item) => item.id !== id)
+  persistJobs()
   bump()
   return job
 }
@@ -146,9 +196,20 @@ export function planRecruitCancel(
   return { progress, completed, remaining, refundRatio: men > 0 ? remaining / men : 0 }
 }
 
-/** 測試／新局用。 */
+/** 測試用；新局亦呼叫（連 localStorage 一併清）。 */
 export function resetRecruitQueueForTest(): void {
   seq = 0
   jobs = []
+  const s = store()
+  try {
+    s?.removeItem(RECRUIT_STORAGE_KEY)
+  } catch {
+    // 忽略
+  }
   bump()
+}
+
+/** WP-55A：重開新局時清空徵兵隊列（不影響其他存檔）。 */
+export function resetRecruitQueue(): void {
+  resetRecruitQueueForTest()
 }

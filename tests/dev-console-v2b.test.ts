@@ -140,6 +140,7 @@ describe("主城 v3 校準器", () => {
     const gov = readCalibrator().zones.find((zone) => zone.id === "gov")
     expect(gov).toBeTruthy()
     expect(V3_LAYOUT.zones).toHaveLength(17)
+    // WP-55B：核心區外（負座標）都要保留，唔再夾返 0。
     expect(moveVertex("gov", 0, -20, 10)).toBe(true)
     expect(moveBadge("gov", (gov?.badge[0] ?? 0) + 4, (gov?.badge[1] ?? 0) - 6)).toBe(true)
     const ids = batchBuildingLevel(PROVISIONAL_MAX_LEVEL)
@@ -154,7 +155,12 @@ describe("主城 v3 校準器", () => {
     expect(diff.art).toEqual({ w: V3_LAYOUT.art.w, h: V3_LAYOUT.art.h })
     expect(diff.provisionalMaxLevel).toBe(10)
     const row = diff.zones.find((zone) => zone.id === "gov")
-    expect(row?.polygon[0]).toEqual([0, 10])
+    expect(row?.polygon[0]).toEqual([-20, 10])
+    // 超出 pano 邊界（左 -800／上 -280）才夾回最大延伸。
+    expect(moveVertex("gov", 1, -9999, -9999)).toBe(true)
+    expect(readCalibrator().zones.find((zone) => zone.id === "gov")?.polygon[1]).toEqual([-800, -280])
+    expect(moveVertex("gov", 1, 9999, 9999)).toBe(true)
+    expect(readCalibrator().zones.find((zone) => zone.id === "gov")?.polygon[1]).toEqual([2496 + 800, 1440 + 280])
     expect(row?.badgeOffset).toEqual([4, -6])
     expect(row?.level).toBe(10)
     expect(row?.building).toBe(true)
