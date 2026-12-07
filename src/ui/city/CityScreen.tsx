@@ -25,6 +25,7 @@ import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { RecruitCancelConfirm } from "./RecruitCancelConfirm.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
+import { ParchmentAcademyPanel } from "./skins/parchment/ParchmentAcademyPanel.tsx"
 import { ParchmentNorthGatePanel } from "./skins/parchment/ParchmentNorthGatePanel.tsx"
 import { ParchmentPagodaPanel } from "./skins/parchment/ParchmentPagodaPanel.tsx"
 import { useUiSkinFlags } from "../../config/uiSkinFlags.ts"
@@ -3972,6 +3973,22 @@ export function CityScreen() {
           ) : null}
           {techOpen ? (
           <CityModal label="tech" onClose={() => setTechOpen(false)}>
+            {uiSkin.parchmentUpgradeUi ? (
+              <ParchmentAcademyPanel
+                building={INTERNAL_CONFIG.buildings.find((item) => item.kind === "academy") ?? INTERNAL_CONFIG.buildings[0]!}
+                internal={internal}
+                scale={scale}
+                progression={progression}
+                tech={roster.tech ?? {}}
+                locked={!facilityUnlockInfo("academy", progression).unlocked}
+                lockReason={facilityUnlockInfo("academy", progression).reason}
+                onStudy={studyTech}
+                onUpgrade={() => {
+                  confirmUpgrade("academy")
+                }}
+                onClose={() => setTechOpen(false)}
+              />
+            ) : (
             <TechPanel
               tech={roster.tech ?? {}}
               coin={internal.resources.coin}
@@ -3989,6 +4006,7 @@ export function CityScreen() {
               }}
               onClose={() => setTechOpen(false)}
             />
+            )}
           </CityModal>
           ) : null}
           {forgeOpen ? (
