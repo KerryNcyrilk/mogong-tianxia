@@ -173,7 +173,6 @@ import { SeasonBadge } from "./SeasonBadge.tsx"
 import { centerOf, centerOfNode, emitJuice } from "../../vfx/JuiceLayer.tsx"
 import { recruitTroops, troopCapOf } from "../../demo/recruit.ts"
 import {
-  applyStartResources,
   bindCity,
   cityHasListeners,
   drillExpOf,
@@ -1010,9 +1009,10 @@ export function CityScreen() {
         // WP-55A：先徹底清上一局進度（聲望、三景、時鐘、徵兵隊列、北門／關卡紀錄等），
         // 只保留音量／皮膚／特效／手繪熱區等純設定。
         resetNewGameProgress()
-        // 四階段：重開新局同樣套「正式白手起家」，再疊正式起始資源，唔再落回舊 51,298／6 萬爆倉值。
+        // WP-56A：正式開新局只套 FORMAL_START（刀 300／糧 250／木 250），
+        // 絕不疊 DevConsole 的「開局資源」覆寫，避免一開局就 60,000 爆倉。
         const base = applyStartProfile(createRoster(GENERAL_CONFIG), createState(INTERNAL_CONFIG), "formal")
-        const fresh = applyStartResources(base.internal)
+        const fresh = base.internal
         const nextRoster = refreshTavern(base.roster, GENERAL_CONFIG, Date.now(), facilityLevel(fresh.levels, "tavern"))
         setInternal(fresh)
         setRoster(nextRoster)
@@ -1227,11 +1227,19 @@ export function CityScreen() {
     const def = TUTORIAL_STEPS[state.step - 1]
     if (!def) return
     const target = def.targets[0] ?? "house"
-    if (target === "barrack" || target === "drill") {
+    // WP-56A：⑦ 引導徵兵 → ⑧ 才到點兵校場；兩步各開各自面板，不再一律跳徵兵營。
+    if (target === "barrack") {
       if (facilityDenied("barrack")) return
       closeModals()
       setBarrackOpen(true)
       notify("徵兵營 · 徵召首批刀兵（引導期間工期壓縮至 3 秒）")
+      return
+    }
+    if (target === "drill") {
+      if (facilityDenied("drill")) return
+      closeModals()
+      setDrillOpen(true)
+      notify("點兵校場 · 將首批刀兵編入墨翟麾下")
       return
     }
     openUpgrade(target)
@@ -2968,6 +2976,7 @@ export function CityScreen() {
                   setBarrackOpen(false)
                   setUpgradeKind("barrack")
                 }}
+                onCancelJob={(id) => setCancelRecruitId(id)}
                 onCollect={() => {
                   const added = collectReadyIntoRoster(false)
                   notify(added > 0 ? `一鍵收兵完成 +${added}` : "暫無到期批次")
@@ -3632,6 +3641,7 @@ export function CityScreen() {
               drillLevel={facilityLevel(internal.levels, "drill")}
               pavilionLevel={facilityLevel(internal.levels, "pavilion")}
               note={drillAutoNote}
+              onUpgrade={() => openUpgrade("drill")}
               progression={progression}
               wallet={{ food: internal.resources.food, coin: internal.resources.coin }}
               now={now}
@@ -3794,6 +3804,7 @@ export function CityScreen() {
                 setRecruitUnit(null)
                 setUpgradeKind("barrack")
               }}
+              onCancelJob={(id) => setCancelRecruitId(id)}
               onRecruit={(unit, amount) => {
                 const barrack = facilityLevel(internal.levels, "barrack")
                 const pop = internal.resources.pop

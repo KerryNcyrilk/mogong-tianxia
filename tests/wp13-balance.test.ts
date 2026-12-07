@@ -70,20 +70,27 @@ describe("WP-13 平衡層", () => {
   })
 
   it("建築第 3 級起加價並加生鐵出口", () => {
-    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 2)).toEqual({ coin: 8000, wood: 900, stone: 600 })
+    // WP-56A：其他建築 Lv.2–5 刀幣折扣，Lv.3 起仍按舊平滑倍率加價。
+    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 2)).toEqual({ coin: 5600, wood: 900, stone: 600, iron: 280 })
     const lv3 = buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 3)
-    expect(lv3.coin).toBe(12000)
+    expect(lv3.coin).toBe(9600)
     expect(lv3.wood).toBe(1350)
-    expect(lv3.iron).toBe(600)
+    expect(lv3.iron).toBe(480)
+    // 官府走專屬前期曲線（WP-56A：1→2 1,500、2→3 3,000、3→4 5,500、4→5 9,000）。
+    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 2, "gov").coin).toBe(1500)
+    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 3, "gov").coin).toBe(3000)
+    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 4, "gov").coin).toBe(5500)
+    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 5, "gov").coin).toBe(9000)
+    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 6, "gov").coin).toBe(13000)
 
     const rich = { ...createState(INTERNAL_CONFIG, 1) }
     rich.resources = { ...rich.resources, coin: 1e6, wood: 1e6, stone: 1e6, iron: 1e6 }
     const atLevel2 = { ...rich, levels: { ...rich.levels, gov: 2 } }
     const up3 = enqueue(atLevel2, INTERNAL_CONFIG, "gov")
     expect(up3.ok).toBe(true)
-    expect(up3.state.resources.coin).toBe(1e6 - 12000)
+    expect(up3.state.resources.coin).toBe(1e6 - 3000)
     expect(up3.state.resources.wood).toBe(1e6 - 1350)
-    expect(up3.state.resources.iron).toBe(1e6 - 600)
+    expect(up3.state.resources.iron).toBe(1e6 - 150)
   })
 
   it("棋盤普攻乘人數同武將光環：弓剋盾，刀被盾壓但不再免疫", () => {

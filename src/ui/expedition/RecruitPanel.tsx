@@ -49,6 +49,7 @@ export function RecruitPanel({
   pendingReady = 0,
   onCollect,
   onUpgradeBarrack,
+  onCancelJob,
 }: {
   roster: RosterState
   internal: InternalState
@@ -69,6 +70,8 @@ export function RecruitPanel({
   pendingReady?: number
   onCollect?: () => void
   onUpgradeBarrack?: () => void
+  /** WP-56A：進度條右側「取消」——交回兩步確認與按時比例退款流程。 */
+  onCancelJob?: (id: string) => void
 }) {
   const [picks, setPicks] = useState<Record<string, number>>({})
   const building = jobs.filter((job) => job.seconds > 0)
@@ -281,7 +284,8 @@ export function RecruitPanel({
                     inset: 0,
                     display: "flex",
                     alignItems: "center",
-                    justifyContent: "center",
+                    justifyContent: "flex-start",
+                    paddingLeft: 10,
                     fontFamily: STYLE.fontValue,
                     fontSize: 11,
                     color: STYLE.border,
@@ -289,6 +293,29 @@ export function RecruitPanel({
                 >
                   徵兵中 {job.men.toLocaleString()} 兵　餘 {formatSeconds(job.seconds)}
                 </span>
+                <button
+                  type="button"
+                  data-ui-id={`recruit-cancel-${troupe.id}`}
+                  disabled={!onCancelJob}
+                  onClick={() => onCancelJob?.(job.id)}
+                  style={{
+                    position: "absolute",
+                    right: 6,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    minWidth: 56,
+                    minHeight: 22,
+                    background: STYLE.cinnabar,
+                    color: STYLE.border,
+                    border: `1px solid ${STYLE.gold}`,
+                    fontFamily: STYLE.fontTitle,
+                    fontSize: 11,
+                    letterSpacing: 1,
+                    cursor: onCancelJob ? "pointer" : "not-allowed",
+                  }}
+                >
+                  取消
+                </button>
               </div>
             ) : (
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>

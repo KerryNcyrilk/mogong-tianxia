@@ -55,6 +55,7 @@ export function DrillPanel({
   wallet,
   now = Date.now(),
   onGoRecruit,
+  onUpgrade,
   progression,
 }: {
   roster: RosterState
@@ -77,6 +78,8 @@ export function DrillPanel({
   now?: number
   /** WP-36B：無兵時一鍵前往徵兵營。 */
   onGoRecruit?: () => void
+  /** WP-56A：點兵校場升級入口（沿用 confirmUpgrade，不再只有徵兵營可升）。 */
+  onUpgrade?: () => void
   /** 四階段兵種解鎖；未傳則不鎖（舊呼叫相容）。 */
   progression?: ProgressionInput
 }) {
@@ -109,7 +112,20 @@ export function DrillPanel({
         title="點兵校場"
         level={drillLevel}
         note={drillLevel < DRILL_LEVEL_REQUIRED ? `需 Lv.${DRILL_LEVEL_REQUIRED} 全功能` : undefined}
-        actions={<button type="button" onClick={onClose} style={panelBtn}>關閉</button>}
+        actions={
+          <>
+            <button
+              type="button"
+              data-ui-id="drill_upgrade"
+              disabled={!onUpgrade}
+              onClick={() => onUpgrade?.()}
+              style={{ ...panelBtn, minWidth: 88, color: onUpgrade ? STYLE.text : STYLE.textMuted, cursor: onUpgrade ? "pointer" : "not-allowed" }}
+            >
+              點兵校場升級
+            </button>
+            <button type="button" onClick={onClose} style={panelBtn}>關閉</button>
+          </>
+        }
       />
 
       {(() => {

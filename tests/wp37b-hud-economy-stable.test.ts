@@ -117,12 +117,12 @@ describe("WP-37B-3 七兵種四階段解鎖", () => {
 })
 
 describe("WP-37B-4 雙開局預設", () => {
-  it("正式白手興家：極精簡資源（刀幣 300／糧木 250／鐵石玉 0／人口 20），七兵種全 0", () => {
-    expect(FORMAL_START.resources.coin).toBe(300)
-    expect(FORMAL_START.resources.food).toBe(250)
-    expect(FORMAL_START.resources.wood).toBe(250)
-    expect(FORMAL_START.resources.stone).toBe(0)
-    expect(FORMAL_START.resources.iron).toBe(0)
+  it("正式開局 Lv.1 起步量（刀幣 3,000／糧 2,000／木 1,500／石 1,200／鐵 800／人口 20），七兵種全 0", () => {
+    expect(FORMAL_START.resources.coin).toBe(3000)
+    expect(FORMAL_START.resources.food).toBe(2000)
+    expect(FORMAL_START.resources.wood).toBe(1500)
+    expect(FORMAL_START.resources.stone).toBe(1200)
+    expect(FORMAL_START.resources.iron).toBe(800)
     expect(FORMAL_START.resources.jade).toBe(0)
     expect(FORMAL_START.resources.pop).toBe(20)
     expect(FORMAL_START.troops).toEqual({})
@@ -135,8 +135,8 @@ describe("WP-37B-4 雙開局預設", () => {
     expect(boot.roster.troops.blade).toBe(0)
     expect(boot.roster.troops.cavalry).toBe(0)
     expect(boot.roster.troops.beast).toBe(0)
-    expect(boot.internal.resources.coin).toBe(300)
-    expect(boot.internal.resources.stone).toBe(0)
+    expect(boot.internal.resources.coin).toBe(3000)
+    expect(boot.internal.resources.stone).toBe(1200)
     // 新手引導由第 1 步開始
     expect(boot.roster.tutorial?.step).toBe(1)
     expect(boot.roster.tutorial?.completed).toBe(false)

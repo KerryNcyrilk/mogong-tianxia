@@ -65,13 +65,29 @@ export type CostBag = Record<string, number>
  * 建築費用：第 1 次（升 2 級）用官方表；第 n 次（n≥2，即升 3 級起）
  * ＝官方表 × (1 + 0.5 × (n−1))，另加生鐵＝該次刀幣 × 5%。
  */
-export function buildCostForLevel(base: CostBag, nextLevel: number): CostBag {
+/**
+ * WP-56A：官府前期刀幣曲線（Lv.1→5），之後每級 +4,000 平滑遞增。
+ * 只影響建築升級成本，不動任何熱區座標或底圖。
+ */
+const GOV_EARLY_COIN: Readonly<Record<number, number>> = { 2: 1500, 3: 3000, 4: 5500, 5: 9000 }
+/** 其他主城建築 Lv.1–5 的刀幣折扣（相對舊公式），令前期靠任務與收稅即可連升。 */
+const EARLY_COIN_DISCOUNT: Readonly<Record<number, number>> = { 2: 0.7, 3: 0.8, 4: 0.9, 5: 1 }
+
+export function buildCostForLevel(base: CostBag, nextLevel: number, id?: string): CostBag {
   const times = Math.max(1, nextLevel - 1)
-  if (times <= 1) return { ...base }
-  const factor = 1 + 0.5 * (times - 1)
+  const factor = times <= 1 ? 1 : 1 + 0.5 * (times - 1)
   const scaled: CostBag = {}
   for (const [key, amount] of Object.entries(base)) {
     scaled[key] = Math.round(amount * factor)
+  }
+  if (id === "gov") {
+    scaled.coin = GOV_EARLY_COIN[nextLevel] ?? (nextLevel > 5 ? 9000 + (nextLevel - 5) * 4000 : (base.coin ?? 0))
+    // 木／石沿用平滑倍率，不再跟 8,000 舊基礎暴升。
+    scaled.wood = Math.round((base.wood ?? 0) * factor)
+    scaled.stone = Math.round((base.stone ?? 0) * factor)
+  } else {
+    const discount = EARLY_COIN_DISCOUNT[nextLevel]
+    if (discount !== undefined && scaled.coin !== undefined) scaled.coin = Math.round(scaled.coin * discount)
   }
   scaled.iron = Math.round((scaled.coin ?? 0) * IRON_BUILD_RATIO)
   return scaled

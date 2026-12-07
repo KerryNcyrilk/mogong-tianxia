@@ -46,6 +46,52 @@ export function SeasonBadge({
     gap: Math.round(4 * scale),
   }
 
+  // WP-56A：未建神壇時純靜態季節牌——無後綴、無箭咀、無 hover／點擊展開。
+  if (!altarBuilt) {
+    return (
+      <div style={wrapStyle}>
+        <div
+          data-ui-id="season_badge"
+          data-season={season}
+          data-static="true"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: Math.round(7 * scale),
+            minHeight: Math.round(34 * scale),
+            padding: `${Math.round(4 * scale)}px ${Math.round(10 * scale)}px`,
+            background: STYLE.panel,
+            color: STYLE.text,
+            border: `1px solid ${STYLE.gold}`,
+            boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+            fontFamily: STYLE.fontTitle,
+            fontSize: Math.max(11, Math.round(12 * scale)),
+            letterSpacing: 1,
+            whiteSpace: "nowrap",
+          }}
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              display: "inline-grid",
+              placeItems: "center",
+              width: Math.round(20 * scale),
+              height: Math.round(20 * scale),
+              background: STYLE.panelRaise,
+              color: ACCENT[season],
+              border: `1px solid ${STYLE.gold}`,
+              fontSize: Math.max(11, Math.round(12 * scale)),
+              lineHeight: 1,
+            }}
+          >
+            {meta.glyph}
+          </span>
+          <span style={{ color: STYLE.gold }}>{meta.shortName}</span>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
       style={wrapStyle}

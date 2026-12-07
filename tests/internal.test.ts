@@ -51,7 +51,7 @@ describe("B5 內政循環引擎", () => {
     const second = enqueue(first.state, config, "farm")
     expect(first.ok && second.ok).toBe(true)
     expect(first.state.slots.filter((slot) => slot.status === "building")).toHaveLength(1)
-    const coinAfter = base.resources.coin - 1200 - 900
+    const coinAfter = base.resources.coin - 840 - 630
     expect(second.state.resources.coin).toBe(coinAfter)
   })
 
@@ -63,7 +63,7 @@ describe("B5 內政循環引擎", () => {
     expect(cancelled.refunded.wood).toBe(Math.floor(300 * config.refundPct))
     expect(cancelled.refunded.coin).toBeUndefined()
     expect(cancelled.state.resources.wood).toBe(base.resources.wood - 300 + 210)
-    expect(cancelled.state.resources.coin).toBe(base.resources.coin - 1200)
+    expect(cancelled.state.resources.coin).toBe(base.resources.coin - 840)
   })
 
   it("GB5 存檔 round-trip 完整；未知版本不覆蓋", () => {

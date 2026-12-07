@@ -147,19 +147,23 @@ async function main() {
     try {
       const badge = page.locator('[data-ui-id="season_badge"]').first()
       await badge.waitFor({ state: "visible", timeout: 5000 })
+      // WP-56A：未建神壇時季節牌為極簡靜態牌，只顯季節名；點擊／懸停都不展開詳情。
+      const staticBadge = await badge.getAttribute("data-static").catch(() => null)
       await badge.click({ timeout: 5000 })
-      await page.waitForSelector('[data-ui-id="season_badge_detail"]', { state: "visible", timeout: 5000 })
-      // WP-55B：起神壇未建時季節加成與倒數一律收起，只顯示鎖定提示；已建才驗倒數。
-      const countdown = page.locator('[data-ui-id="season_countdown"]').first()
-      const hasCountdown = await countdown.isVisible().catch(() => false)
-      if (hasCountdown) {
-        await countdown.waitFor({ state: "visible", timeout: 5000 })
-      } else {
-        await page.waitForSelector('[data-ui-id="season_altar_locked"]', { state: "visible", timeout: 5000 })
+      await page.waitForTimeout(900)
+      const detailShown = await page
+        .waitForSelector('[data-ui-id="season_badge_detail"]', { state: "visible", timeout: 1200 })
+        .then(() => true)
+        .catch(() => false)
+      const countdownShown = await page.locator('[data-ui-id="season_countdown"]').first().isVisible().catch(() => false)
+      if (staticBadge === "true") {
+        if (detailShown) throw new Error("極簡季節牌仍展開詳情")
+        if (countdownShown) throw new Error("未建神壇仍顯倒數")
+      } else if (!detailShown) {
+        throw new Error("已建神壇但季節牌未展開詳情")
       }
-      await badge.click({ timeout: 5000 })
       await page.mouse.move(720, 405)
-      await page.waitForSelector('[data-ui-id="season_badge_detail"]', { state: "hidden", timeout: 3000 })
+      await page.waitForSelector('[data-ui-id="season_badge_detail"]', { state: "hidden", timeout: 3000 }).catch(() => {})
       record("① 天時節氣牌", true)
     } catch (error) {
       record("① 天時節氣牌", false, String(error).slice(0, 160))

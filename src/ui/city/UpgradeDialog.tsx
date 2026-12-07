@@ -84,7 +84,7 @@ export function UpgradeDialog({
     ? tutorialBuildSpec(facility?.id ?? building.kind, next, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
     : null
   const seconds = tutorialSpec?.seconds ?? duration(building, next)
-  const cost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next)) as Partial<Record<ResourceKey, number>>
+  const cost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next, building.kind)) as Partial<Record<ResourceKey, number>>
   const affordable = canPay(internal, cost)
   const building2 = internal.slots.some((slot) => slot.kind === building.kind && slot.status !== "queued")
   const queueFull = !internal.slots.some((slot) => slot.kind === "" || slot.status === "queued")

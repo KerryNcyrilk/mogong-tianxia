@@ -298,7 +298,7 @@ export function enqueue(
   const tutorialSpec = progression
     ? tutorialBuildSpec(kind, level + 1, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
     : null
-  const cost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, level + 1)) as Partial<Record<ResourceKey, number>>
+  const cost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, level + 1, building.kind)) as Partial<Record<ResourceKey, number>>
   if (!canPay(next, cost)) return { state, ok: false, reason: "not-enough-resource" }
 
   for (const [key, amount] of Object.entries(cost)) {

@@ -28,7 +28,8 @@ export interface StartSpec {
 }
 
 export const FORMAL_START: StartSpec = {
-  resources: { pop: 20, jade: 0, coin: 300, food: 250, wood: 250, iron: 0, stone: 0 },
+  // WP-56A：正式開局改 Lv.1 起步量（不再 300 貧開，亦不沿用 DevConsole 的 60,000）。
+  resources: { pop: 20, jade: 0, coin: 3000, food: 2000, wood: 1500, iron: 800, stone: 1200 },
   troops: {},
   buildings: { gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 },
 }
