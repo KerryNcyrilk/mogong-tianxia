@@ -123,7 +123,8 @@ export function UpgradeDialog({
       data-ui-id="upgrade_dialog"
       className="mg-upgrade-dialog"
       style={{
-        width: Math.round(880 * scale),
+        // WP-56B：收窄至緊湊比例，避免寬屏被拉成過長橫條。
+        width: Math.round(780 * Math.min(scale, 1)),
         maxWidth: "100%",
         color: STYLE.text,
         fontFamily: STYLE.fontTitle,

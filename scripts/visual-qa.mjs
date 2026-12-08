@@ -186,6 +186,98 @@ async function main() {
       record("② 徵兵營彈窗", false, String(error).slice(0, 160))
     }
 
+    // ── ⑩ WP-56B：升級彈窗收窄並置中於主城底圖可視區 ──
+    // 高庫存測試局所有建築已滿級，故另開一個乾淨存檔的新頁量測實際升級彈窗。
+    let wp56bPage
+    try {
+      const fresh = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 })
+      wp56bPage = await fresh.newPage()
+      const measure = async (page) => {
+        await page.waitForSelector('[data-ui-id="upgrade_modal"]', { state: "visible", timeout: 8000 })
+        await sleep(320)
+        return page.evaluate(() => {
+          const rect = (id) => {
+            const el = document.querySelector(`[data-ui-id="${id}"]`)
+            return el ? el.getBoundingClientRect().toJSON() : null
+          }
+          const left = rect("city_left_panel")
+          const bar = rect("city_bottom_bar")
+          return {
+            modal: rect("upgrade_modal"),
+            dialog: rect("upgrade_dialog") || rect("parchment_northgate"),
+            left: left ? left.width : 0,
+            bar: bar ? bar.height : 0,
+            viewW: innerWidth,
+            viewH: innerHeight,
+          }
+        })
+      }
+      const assertBox = (name, box) => {
+        if (!box.dialog) throw new Error(`${name} 升級彈窗未渲染內層`)
+        if (box.dialog.width > 800) throw new Error(`${name} 彈窗過寬：${Math.round(box.dialog.width)}px`)
+        const area = { left: box.left, right: box.viewW, bottom: box.viewH - box.bar }
+        if (
+          box.modal.x < area.left - 0.5 ||
+          box.modal.y < -0.5 ||
+          box.modal.right > area.right + 0.5 ||
+          box.modal.bottom > area.bottom + 0.5
+        ) {
+          throw new Error(`${name} 彈窗越出主城可視區（左 ${Math.round(box.modal.x)}／底 ${Math.round(box.modal.bottom)}）`)
+        }
+        const cx = box.modal.x + box.modal.width / 2
+        const cy = box.modal.y + box.modal.height / 2
+        const mapCx = (area.left + area.right) / 2
+        const mapCy = area.bottom / 2
+        if (Math.abs(cx - mapCx) > 3 || Math.abs(cy - mapCy) > 3) {
+          throw new Error(`${name} 彈窗未對齊可視區中心（${Math.round(cx)},${Math.round(cy)} ≠ ${Math.round(mapCx)},${Math.round(mapCy)}）`)
+        }
+        return `${Math.round(box.dialog.width)}px · 中心 ${Math.round(cx)},${Math.round(cy)}`
+      }
+
+      await wp56bPage.goto(BASE, { waitUntil: "domcontentloaded" })
+      await wp56bPage.waitForSelector('[data-ui-id="game_start_name_input"], [data-zone-id="gov"]', { timeout: 20000 })
+      if (await wp56bPage.locator('[data-ui-id="game_start_name_input"]').count()) {
+        await wp56bPage.fill('[data-ui-id="game_start_name_input"]', "彈窗驗收")
+        await wp56bPage.click('[data-ui-id="game_start_confirm"]', { force: true })
+      }
+      await wp56bPage.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
+      await sleep(900)
+      const guide = wp56bPage.locator('button', { hasText: "繼續" }).first()
+      if (await guide.isVisible().catch(() => false)) await guide.click({ force: true }).catch(() => {})
+      await sleep(300)
+      await wp56bPage.locator('[data-ui-id="tutorial_go"]').first().click({ force: true, timeout: 6000 })
+      const govNote = assertBox("官府", await measure(wp56bPage))
+      await shot(wp56bPage, "08_upgrade_modal.png", "⑩ 官府升級彈窗收窄並置中")
+      await wp56bPage.keyboard.press("Escape").catch(() => {})
+      await sleep(300)
+
+      await wp56bPage.evaluate(() => {
+        const data = JSON.parse(localStorage.getItem("mogong.general.v1") || "{}")
+        if (!data.state?.tutorial) return
+        data.state.tutorial = { ...data.state.tutorial, step: 2 }
+        localStorage.setItem("mogong.general.v1", JSON.stringify(data))
+      })
+      await wp56bPage.reload({ waitUntil: "domcontentloaded" })
+      await wp56bPage.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
+      await sleep(900)
+      // 重載後卷宗說明卡會再彈一次，先關掉才點得到引導「前往」。
+      for (let i = 0; i < 3; i += 1) {
+        const card = wp56bPage.locator('button', { hasText: "繼續" }).first()
+        if (!(await card.isVisible().catch(() => false))) break
+        await card.click({ force: true }).catch(() => {})
+        await sleep(250)
+      }
+      await wp56bPage.keyboard.press("Escape").catch(() => {})
+      await sleep(250)
+      await wp56bPage.locator('[data-ui-id="tutorial_go"]').first().click({ force: true, timeout: 6000 })
+      const farmNote = assertBox("農田", await measure(wp56bPage))
+      record("⑩ 升級彈窗寬度與居中對位", true, `官府 ${govNote}；農田 ${farmNote}`)
+    } catch (error) {
+      record("⑩ 升級彈窗寬度與居中對位", false, String(error).slice(0, 160))
+    } finally {
+      if (wp56bPage) await wp56bPage.context().close().catch(() => {})
+    }
+
     // ── ③ 墨城寶庫＋玉石珍寶兌換分頁 ──
     try {
       await clearModals(page)
@@ -403,7 +495,7 @@ async function main() {
   const summary = [
     "## Visual QA（Playwright · 1440×810 · Chromium headless）",
     "",
-    `- 截圖：**${shots.length}／7**（artifact \`visual-qa-screenshots\`）`,
+    `- 截圖：**${shots.length} 張**（artifact \`visual-qa-screenshots\`）`,
     `- 檢查項：**${passed}／${results.length} 通過**`,
     `- pageerror：**${pageErrors.length}**；console.error：**${consoleErrors.length}**`,
     "",

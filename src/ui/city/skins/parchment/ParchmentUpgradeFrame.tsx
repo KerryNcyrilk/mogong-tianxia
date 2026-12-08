@@ -84,7 +84,8 @@ export function ParchmentUpgradeFrame({
   /** 附加內容（如寶塔 1–15 層塔階）；放在右欄「升級後」列表之下。 */
   aside?: ReactNode
 }) {
-  const width = Math.round(900 * scale)
+  // WP-56B：羊皮紙升級殼同步收窄至 780 上限，維持緊湊比例。
+  const width = Math.round(780 * Math.min(scale, 1))
   const pad = Math.round(26 * scale)
   const short = (row: ParchmentCostRow) => row.have < row.need
 
@@ -95,6 +96,7 @@ export function ParchmentUpgradeFrame({
         position: "relative",
         width,
         maxWidth: "100%",
+        maxHeight: "100%",
         boxSizing: "border-box",
         padding: Math.round(10 * scale),
         background: PARCHMENT.wood,
