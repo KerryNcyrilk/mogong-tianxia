@@ -394,7 +394,7 @@ export function DevSandbox({ initialStage }: { initialStage?: string }) {
 
       <section data-ui-id="dev-general-inject" style={{ marginTop: 10, borderTop: "1px solid #3A2A1C", paddingTop: 8 }}>
         <strong style={{ color: "#C9A227" }}>武將六維注入（WP-20c）</strong>
-        <p style={{ margin: "2px 0 4px", color: "#9C8F78" }}>只覆寫出征隊伍嘅武將 copy，唔改 data/generals.json。</p>
+        <p style={{ margin: "2px 0 4px", color: "#9C8F78" }}>只覆寫出征隊伍的武將副本，不改 data/generals.json。</p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
           {(["atk", "def", "int", "spi", "spd", "cmd"] as const).map((key) => (
             <label key={key} style={{ display: "flex", alignItems: "center", gap: 3 }}>

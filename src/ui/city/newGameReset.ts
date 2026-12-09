@@ -29,6 +29,7 @@ export const NEW_GAME_RESET_KEYS: readonly string[] = [
 /** 純設定鍵（保留）：音量／皮膚／特效／手繪熱區／卷宗收合位置等。 */
 export const NEW_GAME_KEEP_KEYS: readonly string[] = [
   "mogong.audio.v1",
+  "mogong.sfx.volume",
   "mogong.sfx.muted",
   "mogong.uiSkin.v1",
   "mogong.vfx.v1",
