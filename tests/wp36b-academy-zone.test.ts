@@ -86,24 +86,24 @@ describe("WP-36B 第 17 區 academy（墨家書院）", () => {
 })
 
 describe("WP-36B 設施：academy 註冊、stable 回滾", () => {
-  it("academy 存在且為特殊類（上限＝官府 Lv，第二階段官府 Lv.3 解鎖）", () => {
+  it("academy 存在且為特殊類（上限＝官府 Lv，官府 Lv.5 解鎖）", () => {
     const academy = FACILITIES.find((item) => item.id === "academy")
     expect(academy).toBeTruthy()
     expect(academy!.label).toBe("墨家書院")
     expect(academy!.group).toBe("special")
-    expect(academy!.unlockGov).toBe(3)
+    expect(academy!.unlockGov).toBe(5)
     expect(capFor("academy", 1)).toBe(1)
     expect(capFor("academy", 7)).toBe(7)
   })
 
-  it("stable 回滾為馬廐、第三階段官府 5 級解鎖", () => {
+  it("stable 回滾為馬廐、官府 Lv.4 解鎖", () => {
     const stable = FACILITIES.find((item) => item.id === "stable")!
     expect(stable.label).toBe("馬廐")
-    expect(stable.unlockGov).toBe(5)
+    expect(stable.unlockGov).toBe(4)
     expect(isUnlocked("stable", 1)).toBe(false)
-    expect(isUnlocked("stable", 5)).toBe(true)
-    expect(isUnlocked("academy", 1)).toBe(false)
-    expect(isUnlocked("academy", 3)).toBe(true)
+    expect(isUnlocked("stable", 4)).toBe(true)
+    expect(isUnlocked("academy", 4)).toBe(false)
+    expect(isUnlocked("academy", 5)).toBe(true)
   })
 
   it("舊存檔缺 buildings.academy 時自動補 1 級", () => {

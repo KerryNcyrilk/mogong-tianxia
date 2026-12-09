@@ -13,7 +13,7 @@ import { TechPanel } from "./TechPanel.tsx"
 import { ForgePanel } from "./ForgePanel.tsx"
 import { WorldMapPanel } from "./WorldMapPanel.tsx"
 import { SectPanel } from "./SectPanel.tsx"
-import { assignTroops, dismiss, feast, fillGeneral, formationBlocker, recallGeneral, recallUnit, trainCollect, trainCost, trainStart, troopLinesWithCap } from "../../general/camp.ts"
+import { assignTroops, dismiss, feast, fillGeneral, fillUnitForGeneral, formationBlocker, recallGeneral, recallUnit, trainCollect, trainCost, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { applyFormationPref } from "../../general/formationPref.ts"
 import { applyStartProfile } from "../../general/startProfile.ts"
 import { STABLE_DRAW_FOOD, stableAura, stableDraw, stableDrawLeft, stableDrawTaken } from "../../config/stable.ts"
@@ -43,6 +43,7 @@ import { NorthGateSiegeModal } from "./NorthGateSiegeModal.tsx"
 import { NorthGateGarrisonPanel } from "./NorthGateGarrisonPanel.tsx"
 import { NorthGateEmergencyModal, NorthGatePatrolModal } from "./NorthGateAlertModal.tsx"
 import {
+  NORTHGATE_ALERT_GATE_LEVEL,
   adjustGarrisonTroop,
   assignGarrisonGeneral,
   avoidNorthGateSiege,
@@ -693,6 +694,11 @@ export function CityScreen() {
 
   /** WP-49B：觸發北門告急預警（?dev=1 強制測試或 120 分鐘警戒命中）。 */
   const launchNorthGateEmergency = (force = false): { ok: boolean; reason?: string } => {
+    // WP-59C：北門塔 Lv.1 只作城牆，Lv.2 啟用城門駐防後才可觸發告急（測試全開不繞過）。
+    if (facilityLevel(internalRef.current.levels, "gate_n") < NORTHGATE_ALERT_GATE_LEVEL) {
+      notify(`北門告急未啟：北門塔需升至 Lv.${NORTHGATE_ALERT_GATE_LEVEL}`)
+      return { ok: false, reason: "gate-level" }
+    }
     const nowMs = Date.now()
     const waveNo = Math.max(1, (rosterRef.current.siege?.clearedWaves ?? 0) + 1)
     const defense = northGateDefenseOf(rosterRef.current)
@@ -807,6 +813,7 @@ export function CityScreen() {
       tutorialActive: tutActive,
       inBattle: stageId !== null || siegeRun !== null,
       isFreshStart: boot.fresh,
+      gateLevel: facilityLevel(internalRef.current.levels, "gate_n"),
     })) return
     const tier = getNorthGateAlertTier(defense.garrisonGeneralId, defense.garrisonTroops)
     const outcome = rollNorthGateAlert(tier)
@@ -1304,10 +1311,16 @@ export function CityScreen() {
     const unlocked = progression
       ? FACILITIES.filter((item) => facilityUnlockInfo(item.id, progression).unlocked).map((item) => item.id)
       : []
+    // WP-59C：起神壇不在 FACILITIES（由 altar.ts 掌管），解鎖後同樣出解說卡。
+    if (progression && altarUnlocked(progression, internal.levels.gov ?? 1) && !unlocked.includes(ALTAR.id)) {
+      unlocked.push(ALTAR.id)
+    }
+    // 引導期間不記「已解鎖」快照，否則引導內解鎖的建築（如升官府開市集）永遠輪不到解說。
+    if (tutorialActive || !progression) return
     // 只教「今次新解鎖」的建築，避免引導一完成就連環彈九張卡。
     const prev = prevUnlockedRef.current
     prevUnlockedRef.current = new Set(unlocked)
-    if (tutorialActive || !progression || !prev) return
+    if (!prev) return
     const fresh = unlocked.filter((id) => !prev.has(id))
     const next = nextBuildingGuide(fresh, roster.tutorial?.guidedBuildings ?? [])
     if (next) setBuildingGuide(next)
@@ -2494,6 +2507,9 @@ export function CityScreen() {
               />
             ) : null}
             {buildingGuide && !startOpen && !inBattle && !anyModalOpen ? (
+              <TutorialSpotlight targetId={buildingGuide.id} hint="新解鎖建築" />
+            ) : null}
+            {buildingGuide && !startOpen && !inBattle && !anyModalOpen ? (
               <TutorialGuideCard title={buildingGuide.title} lines={[buildingGuide.body]} onClose={dismissBuildingGuide} />
             ) : null}
             <TutorialUnlockBurst trigger={burstKey} />
@@ -2597,7 +2613,8 @@ export function CityScreen() {
                   : !gateOpen
                     ? "未啟"
                     : alertTier.label
-                if (!pending && (!gateOpen || gateLv < 2)) return null
+                // WP-59C：北門塔 Lv.1 只作城牆，連告急紅框都不得出現。
+                if (!gateOpen || gateLv < NORTHGATE_ALERT_GATE_LEVEL) return null
                 return (
                   <button
                     type="button"
@@ -3745,6 +3762,27 @@ export function CityScreen() {
                 saveRoster(result.state)
                 setDrillAutoNote(`已為該將補入 ${result.added ?? 0} 兵（按統率上限）`)
                 notify(`補兵 ${result.added ?? 0}`)
+              }}
+              onFillUnit={(id, unit) => {
+                const result = fillUnitForGeneral(roster, GENERAL_CONFIG, id, unit, progression)
+                if (!result.ok) {
+                  setDrillAutoNote(
+                    result.reason === "garrisoned"
+                      ? "該將正駐防北門，請至北門塔「城防駐守」調兵"
+                      : result.reason === "locked"
+                        ? `🔒 未解鎖：${unitUnlockInfo(unit, progression).reason}`
+                        : result.reason === "full"
+                          ? "此兵種已達統率上限"
+                          : result.reason === "bad-count"
+                            ? "兵營存量不足以成隊"
+                            : "兵營無此兵種：先去軍營徵兵",
+                  )
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                setDrillAutoNote(`已補滿 ${unit}: +${result.added ?? 0}（上限 ${result.cap ?? 0}）`)
+                notify(`補滿一隊：+${result.added ?? 0}`)
               }}
               onTrainStart={(id, hours) => {
                 const cost = trainCost(hours)

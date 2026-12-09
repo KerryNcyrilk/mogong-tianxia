@@ -457,12 +457,19 @@ export interface NorthGateTriggerGuardInput {
   tutorialActive: boolean
   inBattle: boolean
   isFreshStart: boolean
+  /** WP-59C：北門塔當前等級（缺席視為 Lv.1，即未開放告急）。 */
+  gateLevel?: number
 }
+
+/** 北門告急／巡城事件開放所需北門塔等級（Lv.1 只可看見城牆，Lv.2 才啟用城門駐防）。 */
+export const NORTHGATE_ALERT_GATE_LEVEL = 2
 
 /** 自動觸發守衛：未解鎖北門塔、新檔首屏、新手 5 步引導、任何彈窗或戰鬥中、冷卻未滿皆禁止觸發。 */
 export function canTriggerNorthGateAlert(input: NorthGateTriggerGuardInput): boolean {
   if (input.isFreshStart || input.tutorialActive || input.inBattle || input.anyModalOpen) return false
   if (!facilityUnlockInfo("gate_n", input.progression).unlocked) return false
+  // WP-59C：北門塔 Lv.1 只作城牆，Lv.2 才正式啟用城門駐防與告急事件。
+  if (Math.max(1, Math.round(input.gateLevel ?? 1)) < NORTHGATE_ALERT_GATE_LEVEL) return false
   if (input.defense?.pendingAlert) return false
   return isNorthGateCooldownReady(input.defense, input.nowMs)
 }

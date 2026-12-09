@@ -134,12 +134,12 @@ describe("WP-49A 北門駐防、嚴格互斥、兵力守恆與動態 4 檔警戒
   })
 
   it("1) 駐防武將與左下 4 出征格／編隊／修煉嚴格互斥，可隨時撤回或替換", () => {
-    // Stage 2 開放 2 個出征位；共有 4 名武將：前 2 名佔出征格，第 3、4 名為閒置將領
-    const state = rosterWithGenerals(["g75_01", "g75_02", "g75_03"])
+    // 官府 Lv.3 開放 3 個出征位；前 3 名佔出征格，第 4 名為閒置將領
+    const state = rosterWithGenerals(["g75_01", "g75_02", "g75_03", "g75_04"])
     const gen0 = state.generals[0]!.id
     const gen1 = state.generals[1]!.id
-    const genIdleA = state.generals[2]!.id
-    const genIdleB = state.generals[3]!.id
+    const genIdleA = state.generals[3]!.id
+    const genIdleB = state.generals[4]!.id
 
     expect(isGeneralInExpeditionSlots(state, gen0, 200, STAGE2_PROG)).toBe(true)
     expect(isGeneralInExpeditionSlots(state, gen1, 200, STAGE2_PROG)).toBe(true)
@@ -185,8 +185,9 @@ describe("WP-49A 北門駐防、嚴格互斥、兵力守恆與動態 4 檔警戒
   })
 
   it("2) 7 兵種撥入與撤回嚴格遵守全鏈路兵力守恆（無刷兵、無負數、解僱同步退兵）", () => {
-    const base = rosterWithGenerals(["g75_01", "g75_02"])
-    const genIdle = base.generals[2]!.id
+    const base = rosterWithGenerals(["g75_01", "g75_02", "g75_03"])
+    // 官府 Lv.3 出征位 3 格：前 3 名在陣，取第 4 名為閒置將領
+    const genIdle = base.generals[3]!.id
     const startTotal = totalArmy(base)
 
     let working = assignGarrisonGeneral(base, genIdle, 200, STAGE2_PROG).state
@@ -296,8 +297,22 @@ describe("WP-49A 北門駐防、嚴格互斥、兵力守恆與動態 4 檔警戒
         tutorialActive: false,
         inBattle: false,
         isFreshStart: false,
+        gateLevel: 2,
       }),
     ).toBe(true)
+    // WP-59C：北門塔只 Lv.1 時嚴格不得觸發告急
+    expect(
+      canTriggerNorthGateAlert({
+        defense: ready,
+        progression: STAGE2_PROG,
+        nowMs: T0,
+        anyModalOpen: false,
+        tutorialActive: false,
+        inBattle: false,
+        isFreshStart: false,
+        gateLevel: 1,
+      }),
+    ).toBe(false)
     expect(
       canTriggerNorthGateAlert({
         defense: ready,

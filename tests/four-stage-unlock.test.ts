@@ -94,14 +94,21 @@ describe("1. 四階段門檻計算（官府等級 ＋ 北門烽火／主線里�
     expect(featureUnlockInfo("treasury_premium", p).unlocked).toBe(false)
   })
 
-  it("階段二（固城）：須同時滿足官府 Lv.3 與主線里程碑（通關≥1 或主線卷宗≥3）", () => {
-    // 僅官府 Lv.3 但未達成里程碑 → 仍停階段一
+  it("階段二（固城）：兵種仍要官府 Lv.3＋主線里程碑；酒館與第 2 武將位同在官府 Lv.2", () => {
+    // 僅官府 Lv.3 但未達成里程碑 → 兵種停在階段一；設施只看官府門檻
     const govOnly: ProgressionInput = { govLevel: 3, clearedStages: [], claimedQuests: ["Q01", "Q02"], siegeClearedWaves: 0, prestige: 0 }
     expect(stageRequirementStatus(2, govOnly).govMet).toBe(true)
     expect(stageRequirementStatus(2, govOnly).milestoneMet).toBe(false)
     expect(currentStageOf(govOnly)).toBe(1)
-    expect(facilityUnlockInfo("academy", govOnly).unlocked).toBe(false)
     expect(unitUnlockInfo("bow", govOnly).unlocked).toBe(false)
+    // WP-59C：酒館（Lv.2）不遲於第 2 武將位，兩者同級開放
+    const lv2: ProgressionInput = { govLevel: 2, clearedStages: [], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
+    expect(facilityUnlockInfo("market", lv2).unlocked).toBe(true)
+    expect(facilityUnlockInfo("tavern", lv2).unlocked).toBe(true)
+    expect(generalSlotUnlockInfo(2, lv2).unlocked).toBe(true)
+    expect(generalSlotUnlockInfo(3, lv2).unlocked).toBe(false)
+    expect(facilityUnlockInfo("workshop", lv2).unlocked).toBe(false)
+    expect(facilityUnlockInfo("academy", lv2).unlocked).toBe(false)
 
     // 僅通關 1 關但官府 Lv.2 → 仍停階段一
     const milestoneOnly: ProgressionInput = { govLevel: 2, clearedStages: ["s_yecun"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
@@ -112,10 +119,16 @@ describe("1. 四階段門檻計算（官府等級 ＋ 北門烽火／主線里�
     // 雙條件滿足（通關第 1 關）→ 進入階段二
     const byStage: ProgressionInput = { govLevel: 3, clearedStages: ["s_yecun"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
     expect(currentStageOf(byStage)).toBe(2)
-    expect(unlockedGeneralSlots(byStage)).toBe(2)
-    for (const id of ["mine", "quarry", "gate_n", "academy", "market", "pond"]) {
+    expect(unlockedGeneralSlots(byStage)).toBe(3)
+    for (const id of ["mine", "quarry", "gate_n", "market", "workshop"]) {
       expect(facilityUnlockInfo(id, byStage).unlocked).toBe(true)
     }
+    // 馬廄＋亭院要官府 Lv.4
+    expect(facilityUnlockInfo("stable", byStage).unlocked).toBe(false)
+    expect(facilityUnlockInfo("pavilion", byStage).unlocked).toBe(false)
+    // 墨家書院／池塘／寶塔留到官府 Lv.5
+    expect(facilityUnlockInfo("academy", byStage).unlocked).toBe(false)
+    expect(facilityUnlockInfo("pond", byStage).unlocked).toBe(false)
     expect(unitUnlockInfo("bow", byStage).unlocked).toBe(true)
     expect(unitUnlockInfo("shield", byStage).unlocked).toBe(true)
     expect(unitUnlockInfo("halberd", byStage).unlocked).toBe(false)
@@ -128,12 +141,14 @@ describe("1. 四階段門檻計算（官府等級 ＋ 北門烽火／主線里�
   it("階段三（強兵）：須官府 Lv.5 且北門烽火擊退≥1 波（或通關≥3 關）", () => {
     const govOnly: ProgressionInput = { govLevel: 5, clearedStages: ["s_yecun", "s_shankou"], siegeClearedWaves: 0, prestige: 500 }
     expect(currentStageOf(govOnly)).toBe(2)
-    expect(facilityUnlockInfo("stable", govOnly).unlocked).toBe(false)
+    // 設施只看官府門檻（Lv.4 起馬廄＋亭院已開），兵種仍看階段里程碑
+    expect(facilityUnlockInfo("stable", govOnly).unlocked).toBe(true)
+    expect(facilityUnlockInfo("academy", govOnly).unlocked).toBe(true)
     expect(unitUnlockInfo("cavalry", govOnly).unlocked).toBe(false)
 
     const bySiege: ProgressionInput = { govLevel: 5, clearedStages: ["s_yecun"], siegeClearedWaves: 1, prestige: 500 }
     expect(currentStageOf(bySiege)).toBe(3)
-    expect(unlockedGeneralSlots(bySiege)).toBe(3)
+    expect(unlockedGeneralSlots(bySiege)).toBe(4)
     for (const id of ["stable", "workshop", "tavern", "pavilion"]) {
       expect(facilityUnlockInfo(id, bySiege).unlocked).toBe(true)
     }
@@ -148,7 +163,8 @@ describe("1. 四階段門檻計算（官府等級 ＋ 北門烽火／主線里�
   it("階段四（墨攻）：須官府 Lv.7 且擊退烽火≥3 波／聲望≥2,000 晉爵／通關≥5 關", () => {
     const blocked: ProgressionInput = { govLevel: 7, clearedStages: ["s1", "s2", "s3"], siegeClearedWaves: 2, prestige: 1999 }
     expect(currentStageOf(blocked)).toBe(3)
-    expect(facilityUnlockInfo("shrine", blocked).unlocked).toBe(false)
+    // 寶塔官府 Lv.5 即開，晉爵／烽火只影響兵種與高階寶庫
+    expect(facilityUnlockInfo("shrine", blocked).unlocked).toBe(true)
     expect(unitUnlockInfo("beast", blocked).unlocked).toBe(false)
     expect(featureUnlockInfo("treasury_premium", blocked).unlocked).toBe(false)
 
@@ -188,7 +204,7 @@ describe("2. 邏輯層雙重守衛（不可繞過）", () => {
     state.resources.stone = 99_999
     state.resources.iron = 99_999
     state.levels.gov = 3
-    // 官府雖到 Lv.3，但未達第二階段里程碑 → 仍鎖住書院
+    // 官府只到 Lv.3：工坊／北門塔已開，但墨家書院（Lv.5）仍鎖
     const p: ProgressionInput = { govLevel: 3, clearedStages: [], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
     const res = enqueue(state, INTERNAL_CONFIG, "academy", p)
     expect(res.ok).toBe(false)
@@ -198,10 +214,11 @@ describe("2. 邏輯層雙重守衛（不可繞過）", () => {
     expect(res.state.slots.every((slot) => slot.kind === "")).toBe(true)
     expect(upgradeBlock("academy", state.levels, p)).toContain("🔒")
 
-    // 達成階段二里程碑後放行
+    // 官府到 Lv.3 即放行工坊（Lv.5 前書院仍鎖）
     const p2: ProgressionInput = { govLevel: 3, clearedStages: ["s_yecun"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
-    const ok = enqueue(state, INTERNAL_CONFIG, "academy", p2)
+    const ok = enqueue(state, INTERNAL_CONFIG, "workshop", p2)
     expect(ok.ok).toBe(true)
+    expect(enqueue(state, INTERNAL_CONFIG, "academy", p2).ok).toBe(false)
   })
 
   it("徵兵：未解鎖兵種被 recruitTroops 與 recruitLimits 攔截，零扣資源、零加兵", () => {
@@ -243,11 +260,15 @@ describe("2. 邏輯層雙重守衛（不可繞過）", () => {
     expect(blocked.reason).toBe("locked-slot")
     expect(blocked.state).toBe(roster)
 
-    // 進入階段二後第 2 位解鎖，但第 3 位仍鎖
-    const p2: ProgressionInput = { govLevel: 3, clearedStages: ["s_yecun"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
+    // 官府 Lv.2 開第 2 位（與酒館同級）；Lv.3 開第 3 位，第 4 位要 Lv.5
+    const p2: ProgressionInput = { govLevel: 2, clearedStages: [], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
     expect(lineupLimit(0, p2)).toBe(2)
     expect(assignToSlot(roster, "g75_03", 1, 0, p2).ok).toBe(true)
     expect(assignToSlot(roster, "g75_03", 2, 0, p2).reason).toBe("locked-slot")
+    const p3: ProgressionInput = { govLevel: 3, clearedStages: ["s_yecun"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
+    expect(lineupLimit(0, p3)).toBe(3)
+    const p5: ProgressionInput = { govLevel: 5, clearedStages: ["s_yecun"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
+    expect(lineupLimit(0, p5)).toBe(4)
   })
 })
 

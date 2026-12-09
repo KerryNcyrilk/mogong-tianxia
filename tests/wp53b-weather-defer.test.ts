@@ -43,8 +43,10 @@ describe("WP-53B 天氣暫隱／起神壇預留／民心移位／北門駐防延
 
   it("北門駐防入口要等北門塔 Lv.2；告急事件照樣顯示", () => {
     const city = src("src/ui/city/CityScreen.tsx")
-    expect(city).toContain("gateLv < 2")
-    expect(city).toContain("if (!pending && (!gateOpen || gateLv < 2)) return null")
+    expect(city).toContain("NORTHGATE_ALERT_GATE_LEVEL")
+    expect(city).toContain("if (!gateOpen || gateLv < NORTHGATE_ALERT_GATE_LEVEL) return null")
+    // Lv.1 時事件入口亦嚴格關閉
+    expect(city).toContain("facilityLevel(internalRef.current.levels, \"gate_n\") < NORTHGATE_ALERT_GATE_LEVEL")
   })
 
   it("民心由左下武將狀態移到爵位下方，帶書面語說明", () => {

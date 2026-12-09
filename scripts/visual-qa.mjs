@@ -902,6 +902,57 @@ async function main() {
       if (wp59bPage) await wp59bPage.context().close().catch(() => {})
     }
 
+    // ⑯ WP-59C：校場 0 兵「補滿」直呼、官府門檻解鎖節奏。
+    let wp59cPage = null
+    try {
+      wp59cPage = await browser.newContext({ viewport: { width: 1440, height: 810 } }).then((ctx) => ctx.newPage())
+      wp59cPage.on("pageerror", (error) => pageErrors.push(String(error)))
+      wp59cPage.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()) })
+      await wp59cPage.goto(BASE, { waitUntil: "domcontentloaded" })
+      await wp59cPage.waitForTimeout(1200)
+      await wp59cPage.evaluate(() => {
+        const rosterKey = "mogong.general.v1"
+        const roster = JSON.parse(localStorage.getItem(rosterKey) || "{}")
+        if (roster.state) {
+          roster.state.tutorial = { ...(roster.state.tutorial ?? {}), step: 5, completed: true, skipped: false }
+          roster.state.formation = (roster.state.formation ?? []).map(() => ({ generalId: null, unit: null, count: 0 }))
+          roster.state.troops = { ...(roster.state.troops ?? {}), blade: 800 }
+          localStorage.setItem(rosterKey, JSON.stringify(roster))
+        }
+        const key = "mogong.internal.v1"
+        const data = JSON.parse(localStorage.getItem(key) || "{}")
+        if (data.state) {
+          data.state.levels = { ...(data.state.levels ?? {}), gov: 1, gate_n: 0, market: 0, academy: 0 }
+          localStorage.setItem(key, JSON.stringify(data))
+        }
+      })
+      await wp59cPage.reload({ waitUntil: "domcontentloaded" })
+      await wp59cPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+      await sleep(600)
+      await clearModals(wp59cPage)
+      // Lv.1 未建北門塔：頂部告急入口嚴格不存在。
+      const gateEntry = wp59cPage.locator('[data-ui-id="northgate_siege_entry"]').first()
+      if (await gateEntry.isVisible().catch(() => false)) throw new Error("北門塔未建（Lv.1）仍見告急入口")
+      record("⑯-A 北門告急綁 Lv.2", true, "北門塔未達 Lv.2 時頂部告急入口與事件均不出現")
+      await wp59cPage.locator('[data-zone-id="drill"]').first().click({ force: true, timeout: 6000 })
+      await wp59cPage.waitForSelector('[data-ui-id="drill_panel"]', { timeout: 8000 })
+      await sleep(300)
+      const ownBefore = (await wp59cPage.locator('[data-ui-id="drill_own_blade"]').first().innerText()).trim()
+      if (ownBefore !== "0") throw new Error(`初始刀兵應為 0，實得 ${ownBefore}`)
+      const maxBtn = wp59cPage.locator('[data-ui-id="drill_max_blade"]').first()
+      if ((await maxBtn.innerText()).trim() !== "補滿") throw new Error("按鈕文案不是「補滿」")
+      await maxBtn.click({ timeout: 5000 })
+      await sleep(400)
+      const ownAfter = (await wp59cPage.locator('[data-ui-id="drill_own_blade"]').first().innerText()).trim()
+      if (!(Number(ownAfter) > 0)) throw new Error(`按「補滿」後刀兵仍為 ${ownAfter}`)
+      await shot(wp59cPage, "17_drill_fill_full.png", "⑯ 校場 0 兵一鍵補滿")
+      record("⑯-B 校場 0 兵補滿", true, `刀兵 0 → ${ownAfter}，單按一下即補滿，無需草稿兩步`)
+    } catch (error) {
+      record("⑯ WP-59C 解鎖節奏與校場補滿", false, String(error).slice(0, 200))
+    } finally {
+      if (wp59cPage) await wp59cPage.context().close().catch(() => {})
+    }
+
     // 白屏守衛：城市根節點仍在。
     const cityAlive = await page.locator('[data-zone-id="gov"]').count()
     record("零白屏（城市根節點存活）", cityAlive > 0, `${cityAlive} 個 gov 熱區`)

@@ -389,6 +389,46 @@ export function fillGeneral(
   return { state: next, ok: added > 0, reason: added > 0 ? undefined : "no-troops", added }
 }
 
+/**
+ * WP-59C：單一兵種一鍵補滿（0 兵／空槽亦通）。
+ * 與 `fillGeneral` 的分別：只補指定兵種，且空槽用盡時即時擴格；
+ * 兵營無貨或已滿上限時清楚回報原因，供 UI 出繁體提示。
+ */
+export function fillUnitForGeneral(
+  state: RosterState,
+  config: GeneralConfig,
+  id: string,
+  unit: string,
+  progression?: ProgressionInput,
+): { state: RosterState; ok: boolean; reason?: "unknown-general" | "garrisoned" | "locked" | "full" | "no-troops" | "bad-count"; added?: number; cap?: number } {
+  const record = recordOf(state, id)
+  if (!record) return { state, ok: false, reason: "unknown-general" }
+  if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
+  if (progression && !unitUnlockInfo(unit, progression).unlocked) return { state, ok: false, reason: "locked" }
+  const cap = commandCapByUnit(stats2009(record, config).cmd)[unit] ?? 0
+  const next = clone(state)
+  const slotIndex = next.formation.findIndex((slot) => slot?.generalId === id && slot?.unit === unit)
+  const own = slotIndex >= 0 ? Math.max(0, Math.floor(next.formation[slotIndex]!.count)) : 0
+  const room = Math.max(0, cap - own)
+  if (room <= 0) return { state, ok: false, reason: "full", added: 0, cap }
+  const stock = Math.floor(next.troops[unit] ?? 0)
+  const take = Math.min(room, stock)
+  if (take <= 0) return { state, ok: false, reason: "no-troops", added: 0, cap }
+  if (take < config.formation.minCount) return { state, ok: false, reason: "bad-count", added: 0, cap }
+  let index = slotIndex
+  if (index < 0) {
+    const free = next.formation.findIndex((slot) => !slot?.generalId && !slot?.unit)
+    if (free >= 0) index = free
+    else {
+      next.formation.push({ ...EMPTY_SLOT })
+      index = next.formation.length - 1
+    }
+  }
+  next.formation[index] = { generalId: id, unit, count: own + take }
+  next.troops[unit] = stock - take
+  return { state: next, ok: true, added: take, cap }
+}
+
 /** 未編隊原因（出征按鈕旁／點兵校場提示共用，講清楚下一步做乜）。 */
 export function formationBlocker(state: RosterState, config: GeneralConfig): string {
   if (state.generals.length === 0) return "未有武將：先去酒館僱用"

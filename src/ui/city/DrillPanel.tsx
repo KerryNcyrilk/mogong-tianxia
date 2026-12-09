@@ -48,6 +48,7 @@ export function DrillPanel({
   onRecallUnit,
   onRecallAll,
   onFill,
+  onFillUnit,
   onTrainStart,
   onTrainCollect,
   onPref,
@@ -68,6 +69,8 @@ export function DrillPanel({
   onRecallUnit: (id: string, unit: string) => void
   onRecallAll: (id: string) => void
   onFill: (id: string) => void
+  /** WP-59C：單一兵種一鍵補滿（0 兵／空槽亦通）。 */
+  onFillUnit: (id: string, unit: string) => void
   onTrainStart: (id: string, hours: number) => void
   onTrainCollect: (id: string) => void
   onPref: (pref: FormationPref) => void
@@ -360,15 +363,18 @@ export function DrillPanel({
                     <button
                       type="button"
                       data-ui-id={`drill_max_${row.id}`}
-                      disabled={locked || Boolean(blocked) || room <= 0}
+                      disabled={locked || room <= 0}
                       onClick={() => {
-                        if (locked || blocked) return
-                        setDraft((prev) => ({ ...prev, [row.id]: room }))
+                        // WP-59C：直接由兵營庫存補滿此兵種（0 兵、空槽都即時建立／擴格），
+                        // 不再靠草稿值兩步確認，修復「初始 0 兵按全撥永遠撥不動」。
+                        if (locked || room <= 0) return
+                        onFillUnit(active.id, row.id)
+                        setDraft((prev) => ({ ...prev, [row.id]: 0 }))
                       }}
-                      title="一次撥到上限"
-                      style={{ ...btn, minWidth: 34, padding: "4px 5px", color: locked || blocked || room <= 0 ? STYLE.textMuted : STYLE.gold, cursor: locked || blocked || room <= 0 ? "not-allowed" : "pointer" }}
+                      title="由兵營庫存一次補滿此兵種"
+                      style={{ ...btn, minWidth: 34, padding: "4px 5px", color: locked || room <= 0 ? STYLE.textMuted : STYLE.gold, cursor: locked || room <= 0 ? "not-allowed" : "pointer" }}
                     >
-                      全撥
+                      補滿
                     </button>
                     <button
                       type="button"

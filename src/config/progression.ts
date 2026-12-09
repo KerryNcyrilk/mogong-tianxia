@@ -121,6 +121,44 @@ export const FACILITY_STAGE: Readonly<Record<string, ProgressionStage>> = (() =>
   return table
 })()
 
+/**
+ * WP-59C：設施自身的官府等級門檻（與四階段並行；設施一經達標即開，不再等主線里程碑）。
+ * 節奏：Lv.1 基礎資源＋民居＋徵兵營＋校場｜Lv.2 市集＋酒館｜Lv.3 工坊＋北門塔｜
+ * Lv.4 馬廄＋亭院｜Lv.5 墨家書院＋池塘＋寶塔｜Lv.6 起神壇（由 `altar.ts` 掌管）。
+ */
+export const FACILITY_GOV: Readonly<Record<string, number>> = {
+  gov: 1,
+  house: 1,
+  farm: 1,
+  forest: 1,
+  barrack: 1,
+  drill: 1,
+  mine: 2,
+  quarry: 2,
+  market: 2,
+  tavern: 2,
+  workshop: 3,
+  gate_n: 3,
+  stable: 4,
+  pavilion: 4,
+  academy: 5,
+  pond: 5,
+  shrine: 5,
+}
+
+/** 設施解鎖所需官府等級（未列表者回 1）。 */
+export function facilityGovLevel(id: string): number {
+  return FACILITY_GOV[id] ?? 1
+}
+
+/** WP-59C：武將位官府門檻——保證酒館（Lv.2）不遲於第 2 武將位。 */
+export const GENERAL_SLOT_GOV: Readonly<Record<number, number>> = { 1: 1, 2: 2, 3: 3, 4: 5 }
+
+export function generalSlotGovLevel(slotIndex: number): number {
+  const slot = Math.min(4, Math.max(1, Math.floor(slotIndex || 1)))
+  return GENERAL_SLOT_GOV[slot] ?? 5
+}
+
 /** 兵種 id → 所屬階段。 */
 export const UNIT_STAGE: Readonly<Record<string, ProgressionStage>> = (() => {
   const table: Record<string, ProgressionStage> = {}
@@ -379,8 +417,20 @@ export function facilityUnlockInfo(id: string, input: ProgressionInput): UnlockI
   if (BASIC_FACILITY_IDS.includes(id as (typeof BASIC_FACILITY_IDS)[number])) {
     return basicUnlockInfo(id, input)
   }
+  // WP-59C：後期設施改以「官府等級門檻」為單一條件（四階段只留兵種與武將位）。
   const stage = FACILITY_STAGE[id] ?? 4
-  return infoFor(stage, input)
+  const stageTitle = stageDef(stage).title
+  const bypassed = unlockedFlag(input)
+  if (bypassed) return { unlocked: true, stage, stageTitle, reason: "", bypassed: true }
+  const need = facilityGovLevel(id)
+  const gov = Math.max(1, Math.floor(input.govLevel || 0))
+  if (!tutorialDone(input)) {
+    return { unlocked: false, stage, stageTitle, reason: `${FACILITY_NAMES[id] ?? "此建築"}：先完成新手引導，官府升至 Lv.${need} 後開放`, bypassed: false }
+  }
+  if (gov < need) {
+    return { unlocked: false, stage, stageTitle, reason: `${FACILITY_NAMES[id] ?? "此建築"}：官府升至 Lv.${need} 後開放`, bypassed: false }
+  }
+  return { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
 }
 
 export function unitUnlockInfo(unit: string, input: ProgressionInput): UnlockInfo {
@@ -392,7 +442,17 @@ export function unitUnlockInfo(unit: string, input: ProgressionInput): UnlockInf
 export function generalSlotUnlockInfo(slotIndex: number, input: ProgressionInput): UnlockInfo {
   const slot = Math.min(4, Math.max(1, Math.floor(slotIndex || 1)))
   const stage = GENERAL_SLOT_STAGE[slot] ?? 4
-  return infoFor(stage, input)
+  const stageTitle = stageDef(stage).title
+  if (unlockedFlag(input)) return { unlocked: true, stage, stageTitle, reason: "", bypassed: true }
+  const need = generalSlotGovLevel(slot)
+  const gov = Math.max(1, Math.floor(input.govLevel || 0))
+  if (!tutorialDone(input)) {
+    return { unlocked: false, stage, stageTitle, reason: `第 ${slot} 出戰位：先完成新手引導，官府升至 Lv.${need} 後開放`, bypassed: false }
+  }
+  if (gov < need) {
+    return { unlocked: false, stage, stageTitle, reason: `第 ${slot} 出戰位：官府升至 Lv.${need} 後開放`, bypassed: false }
+  }
+  return { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
 }
 
 export function unlockedGeneralSlots(input: ProgressionInput): number {
@@ -406,6 +466,8 @@ export function unlockedGeneralSlots(input: ProgressionInput): number {
 }
 
 export function featureUnlockInfo(feature: "treasury_premium", input: ProgressionInput): UnlockInfo {
+  // 高階寶庫仍屬階段四（官府 Lv.7 ＋ 烽火／聲望／通關里程碑），不隨設施官府門檻改版。
+  if (feature === "treasury_premium") return infoFor(4, input)
   return facilityUnlockInfo(feature, input)
 }
 

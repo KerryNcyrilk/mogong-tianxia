@@ -194,7 +194,7 @@ describe("4. 基礎 8 棟 vs 後期 9 棟：三層階梯與雙守衛", () => {
     expect(featureUnlockInfo("treasury_premium", { ...TUTORIAL_BASE, govLevel: 7, tutorialStep: 5 }).unlocked).toBe(false)
   })
 
-  it("引導完成後：基礎設施照官府等級、後期 9 棟依階段二／三／四判定", () => {
+  it("引導完成後：基礎設施照官府等級、後期 9 棟依官府門檻（酒館 Lv.2、書院 Lv.5）", () => {
     const done1: ProgressionInput = { ...TUTORIAL_BASE, govLevel: 1, tutorialCompleted: true, tutorialStep: 5 }
     for (const id of ["gov", "house", "farm", "forest", "barrack", "drill"]) {
       expect(facilityUnlockInfo(id, done1).unlocked).toBe(true)
@@ -203,13 +203,23 @@ describe("4. 基礎 8 棟 vs 後期 9 棟：三層階梯與雙守衛", () => {
     const done2: ProgressionInput = { ...done1, govLevel: 2 }
     expect(facilityUnlockInfo("mine", done2).unlocked).toBe(true)
 
-    const stage2: ProgressionInput = { govLevel: 3, clearedStages: ["s_demo_1"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
-    for (const id of ["market", "gate_n", "academy", "pond"]) expect(facilityUnlockInfo(id, stage2).unlocked).toBe(true)
-    expect(facilityUnlockInfo("workshop", stage2).unlocked).toBe(false)
+    // WP-59C 節奏：Lv.2 市集＋酒館｜Lv.3 工坊＋北門塔｜Lv.4 馬廄＋亭院｜Lv.5 書院＋池塘＋寶塔
+    const lv2: ProgressionInput = { govLevel: 2, clearedStages: [], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
+    for (const id of ["market", "tavern"]) expect(facilityUnlockInfo(id, lv2).unlocked).toBe(true)
+    expect(facilityUnlockInfo("workshop", lv2).unlocked).toBe(false)
+    expect(facilityUnlockInfo("gate_n", lv2).unlocked).toBe(false)
 
-    const stage3: ProgressionInput = { govLevel: 5, clearedStages: [], claimedQuests: [], siegeClearedWaves: 1, prestige: 0 }
-    for (const id of ["workshop", "stable", "tavern", "pavilion"]) expect(facilityUnlockInfo(id, stage3).unlocked).toBe(true)
-    expect(facilityUnlockInfo("shrine", stage3).unlocked).toBe(false)
+    const lv3: ProgressionInput = { govLevel: 3, clearedStages: ["s_demo_1"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
+    for (const id of ["gate_n", "workshop"]) expect(facilityUnlockInfo(id, lv3).unlocked).toBe(true)
+    expect(facilityUnlockInfo("stable", lv3).unlocked).toBe(false)
+
+    const lv4: ProgressionInput = { govLevel: 4, clearedStages: [], claimedQuests: [], siegeClearedWaves: 1, prestige: 0 }
+    for (const id of ["stable", "pavilion"]) expect(facilityUnlockInfo(id, lv4).unlocked).toBe(true)
+    expect(facilityUnlockInfo("academy", lv4).unlocked).toBe(false)
+
+    const lv5: ProgressionInput = { govLevel: 5, clearedStages: [], claimedQuests: [], siegeClearedWaves: 3, prestige: 0 }
+    for (const id of ["academy", "pond", "shrine"]) expect(facilityUnlockInfo(id, lv5).unlocked).toBe(true)
+    expect(featureUnlockInfo("treasury_premium", lv5).unlocked).toBe(false)
 
     const stage4: ProgressionInput = { govLevel: 7, clearedStages: [], claimedQuests: [], siegeClearedWaves: 3, prestige: 0 }
     expect(facilityUnlockInfo("shrine", stage4).unlocked).toBe(true)
@@ -236,7 +246,8 @@ describe("5. 未解鎖建築硬性互動守衛", () => {
     expect(canOpenFacilityPanel("farm", step1)).toEqual({ allowed: false, notice: "🔒 農田未解鎖：新手引導第 2 步「開墾糧木」時開放" })
     expect(canOpenFacilityPanel("barrack", step1).allowed).toBe(false)
     expect(canOpenFacilityPanel("barrack", { ...step1, tutorialStep: 5 }).allowed).toBe(true)
-    expect(canOpenFacilityPanel("workshop", { ...TUTORIAL_BASE, govLevel: 3, tutorialCompleted: true }).notice).toContain("階段三")
+    expect(canOpenFacilityPanel("academy", { ...TUTORIAL_BASE, govLevel: 3, tutorialCompleted: true }).notice).toContain("官府升至 Lv.5")
+    expect(canOpenFacilityPanel("workshop", { ...TUTORIAL_BASE, govLevel: 3, tutorialCompleted: true }).allowed).toBe(true)
     expect(facilityDisplayName("barrack")).toBe("徵兵營")
     expect(facilityDisplayName("drill")).toBe("點兵校場")
     expect(facilityDisplayName("treasury_premium")).toBe("高階寶庫")
