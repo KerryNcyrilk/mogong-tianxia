@@ -38,6 +38,8 @@ export function buildSquads(
     atkBonus?: number
     crit?: number
     tech?: { bowAtk?: number; cavalryAtk?: number; beastAtk?: number; shieldDef?: number }
+    /** WP-57B：神獸祝福——指定兵種於時限內攻防加成。 */
+    blessing?: { unit: UnitType; atk: number; def: number }
   },
   season?: Season | null,
 ): { ok: boolean; reason?: ExpeditionReason; squads: Squad[]; deployed: DeployedSlot[] } {
@@ -59,13 +61,14 @@ export function buildSquads(
     const tech = aura?.tech
     const atkMul = unit === "bow" ? (tech?.bowAtk ?? 1) : unit === "cavalry" ? (tech?.cavalryAtk ?? 1) : unit === "beast" ? (tech?.beastAtk ?? 1) : 1
     const defMul = unit === "shield" ? (tech?.shieldDef ?? 1) : 1
-    const def = Math.round(row.def * (1 + (aura?.defBonus ?? 0)) * defMul)
+    const blessed = aura?.blessing && aura.blessing.unit === unit ? aura.blessing : null
+    const def = Math.round(row.def * (1 + (aura?.defBonus ?? 0)) * defMul * (1 + (blessed?.def ?? 0)))
     const squadId = `mo-${index}-${unit}`
     squads.push({
       id: squadId,
       side: "attacker",
       type: unit,
-      atk: Math.round(row.atk * atkMul * (1 + (aura?.atkBonus ?? 0))),
+      atk: Math.round(row.atk * atkMul * (1 + (aura?.atkBonus ?? 0)) * (1 + (blessed?.atk ?? 0))),
       def,
       count: slot.count,
       hp,

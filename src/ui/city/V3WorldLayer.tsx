@@ -9,6 +9,7 @@ import type { InternalState } from "../../internal/types.ts"
 import { facilityLevel } from "../../config/facilities.ts"
 import { facilityUnlockInfo, facilityLockNotice, type ProgressionInput } from "../../config/progression.ts"
 import { zoneDisplayName } from "./zoneName.ts"
+import { ALTAR_HOTSPOT } from "../../config/altar.ts"
 
 /** 階段中文序數（鎖定名牌用）。 */
 const STAGE_CN: Record<number, string> = { 1: "一", 2: "二", 3: "三", 4: "四" }
@@ -30,7 +31,7 @@ interface Props {
   /** WP-53C：引導期間只亮出已輪到的建築；null = 全部顯示（引導完成後走四階段解鎖）。 */
   revealedIds?: readonly string[] | null
   /** WP-55B：起神壇熱區／名牌（官府中期解鎖後才亮出）。 */
-  altar?: { visible: boolean; built: boolean }
+  altar?: { visible: boolean; built: boolean; level?: number }
   onAltarClick?: () => void
   /** WP-55B：改用 pano 4096×2000 寬世界框，令核心區外嘅手繪熱區都渲染得到。 */
   wide?: { frame: { x: number; y: number; w: number; h: number }; margin: number; padTop: number; w: number; h: number }
@@ -142,37 +143,27 @@ export function V3WorldLayer({
             data-zone-id="altar"
             role="button"
             tabIndex={0}
-            aria-label={altar.built ? "起神壇 Lv.1" : "起神壇 · 可建造"}
+            aria-label={altar.built ? `起神壇 Lv.${Math.max(1, altar.level ?? 1)}` : "起神壇（可興建）"}
             onClick={() => onAltarClick?.()}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") onAltarClick?.()
             }}
             style={{
               position: "absolute",
-              left: pctL(870),
-              top: pctT(1250),
-              transform: "translate(-50%, -50%)",
+              // WP-57B：熱區對位「石階青銅鼎紅瓦祭殿庭院」（2496×1440 核心座標），不佔 17 區紅線登記表。
+              left: pctL(ALTAR_HOTSPOT.x),
+              top: pctT(ALTAR_HOTSPOT.y),
+              width: `${(ALTAR_HOTSPOT.w / W) * 100}%`,
+              height: `${(ALTAR_HOTSPOT.h / H) * 100}%`,
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
-              gap: Math.round(3 * scale),
+              justifyContent: "flex-end",
               cursor: "pointer",
               zIndex: 6,
+              boxShadow: `inset 0 0 0 ${Math.max(1, Math.round(1 * scale))}px ${altar.built ? "#D8C27A" : "#8A7F5C"}`,
             }}
           >
-            <svg
-              width={Math.round(58 * scale)}
-              height={Math.round(40 * scale)}
-              viewBox="0 0 58 40"
-              aria-hidden="true"
-              style={{ filter: altar.built ? "drop-shadow(0 0 8px #D8C27A)" : "grayscale(0.6) brightness(0.85)" }}
-            >
-              <path d="M4 36 L54 36 L50 31 L8 31 Z" fill="#6E6558" stroke="#2A241D" strokeWidth="1" />
-              <path d="M11 31 L47 31 L43 26 L15 26 Z" fill="#8A8172" stroke="#2A241D" strokeWidth="1" />
-              <path d="M18 26 L40 26 L37 17 L21 17 Z" fill={altar.built ? "#C9A85C" : "#7C7568"} stroke="#2A241D" strokeWidth="1" />
-              <path d="M22 17 L36 17 L34 9 L24 9 Z" fill={altar.built ? "#E3C87E" : "#8C8578"} stroke="#2A241D" strokeWidth="1" />
-              <circle cx="29" cy="6" r="3" fill={altar.built ? "#F2D98A" : "#9B9488"} stroke="#2A241D" strokeWidth="1" />
-            </svg>
             <span
               style={{
                 background: "#241A12",
@@ -182,11 +173,12 @@ export function V3WorldLayer({
                 fontSize: Math.round(11 * scale),
                 lineHeight: 1.3,
                 padding: "1px 7px",
+                marginBottom: Math.round(2 * scale),
                 whiteSpace: "nowrap",
                 pointerEvents: "none",
               }}
             >
-              {altar.built ? "起神壇 Lv.1" : "起神壇 · 未建"}
+              {altar.built ? `起神壇 Lv.${Math.max(1, altar.level ?? 1)}` : "起神壇（可興建）"}
             </span>
           </div>
         ) : null}

@@ -161,9 +161,70 @@ export function seasonBoostActive(): boolean {
   return altarSeasonBoost
 }
 
+/**
+ * WP-57B：神壇等級放大四季加成幅度（Lv.1 → Lv.5 線性 1.0× → 1.6×）。
+ * 只放大「偏離 1 的部分」，中性倍率（1）永遠維持 1，不會無中生有加成。
+ */
+export const ALTAR_SEASON_AMPLITUDE: readonly number[] = [1, 1.15, 1.3, 1.45, 1.6] as const
+
+/** 神壇等級 → 四季加成幅度（未建＝1，等級超界一律夾在 1–5）。 */
+export function altarSeasonAmplitude(level: number): number {
+  const safe = Number.isFinite(level) ? Math.floor(level) : 0
+  if (safe <= 0) return 1
+  const index = Math.min(ALTAR_SEASON_AMPLITUDE.length, safe) - 1
+  return ALTAR_SEASON_AMPLITUDE[index] ?? 1
+}
+
+let altarAmplitude = 1
+
+/** WP-57B：由主城／引擎按 `internal.altarLevel` 同步。 */
+export function syncAltarAmplitude(level: number): void {
+  altarAmplitude = altarSeasonAmplitude(level)
+}
+
+export function seasonAmplitude(): number {
+  return altarAmplitude
+}
+
+/** WP-57B：「祈天轉季」累計轉季數（每次 +1 季），由引擎／主城同步。 */
+let altarSeasonShift = 0
+
+export function syncSeasonShift(shift: number): void {
+  const safe = Number.isFinite(shift) ? Math.floor(shift) : 0
+  altarSeasonShift = ((safe % SEASONS.length) + SEASONS.length) % SEASONS.length
+}
+
+export function seasonShiftCount(): number {
+  return altarSeasonShift
+}
+
+/** 把天時往後推 `shift` 季（四季循環，負數亦安全）。 */
+export function shiftSeason(season: Season, shift: number = altarSeasonShift): Season {
+  const safe = Number.isFinite(shift) ? Math.floor(shift) : 0
+  const index = SEASONS.indexOf(season)
+  if (index < 0) return season
+  const size = SEASONS.length
+  return SEASONS[(((index + safe) % size) + size) % size] ?? season
+}
+
+function scaleModifiers(base: SeasonModifiers, amplitude: number): SeasonModifiers {
+  if (amplitude === 1) return { ...base }
+  const scale = (value: number) => 1 + (value - 1) * amplitude
+  return {
+    foodProdMult: scale(base.foodProdMult),
+    popGrowthMult: scale(base.popGrowthMult),
+    recruitTimeMult: scale(base.recruitTimeMult),
+    recruitFoodCostMult: scale(base.recruitFoodCostMult),
+    expeditionSpiritCostMult: scale(base.expeditionSpiritCostMult),
+    marketRateMult: scale(base.marketRateMult),
+    coinTaxMult: scale(base.coinTaxMult),
+    siegeDefenseBonus: base.siegeDefenseBonus * amplitude,
+  }
+}
+
 export function getSeasonModifiers(season: Season): SeasonModifiers {
   if (!altarSeasonBoost) return { ...NEUTRAL_MODIFIERS }
-  return { ...SEASON_MODIFIERS[season] }
+  return scaleModifiers(SEASON_MODIFIERS[season], altarAmplitude)
 }
 
 /** 計算套用天時後的出征技能精神力消耗（正數保底 1，零消耗技能仍為 0）。 */

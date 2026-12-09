@@ -85,6 +85,16 @@ export interface InternalState {
   defenseMedal?: number
   /** WP-55B：起神壇是否已建成（建成後季節數值與天氣粒子才生效）。 */
   altarBuilt?: boolean
+  /** WP-57B：神壇等級（0＝未建；舊存檔只有 altarBuilt 者視為 Lv.1）。 */
+  altarLevel?: number
+  /** WP-57B：上次「祈天轉季」的牆鐘毫秒（冷卻 4 小時）。 */
+  altarPrayerAt?: number
+  /** WP-57B：「祈天轉季」累計轉季數（每祈一次 +1 季）。 */
+  altarSeasonShift?: number
+  /** WP-57B：香火值（0–1000，滿格可兌換）。 */
+  altarIncense?: number
+  /** WP-57B：神獸祝福（指定兵種於時限內攻防加成）。 */
+  altarBlessing?: { unit: string; until: number } | null
 }
 
 export interface TickResult {

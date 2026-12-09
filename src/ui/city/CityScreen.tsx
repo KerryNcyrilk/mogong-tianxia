@@ -81,7 +81,21 @@ import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
 import { popSpeedReduction } from "../../config/troopCaps.ts"
 import { addPrestige, capFor, FACILITIES, facilityLevel, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
-import { ALTAR, altarLockNotice, altarUnlocked } from "../../config/altar.ts"
+import {
+  ALTAR,
+  ALTAR_MAX_LEVEL,
+  activateBlessing,
+  altarLevelOf,
+  altarLockNotice,
+  altarUnlocked,
+  altarUpgradeSpec,
+  offerIncense,
+  pray,
+  redeemIncense,
+  syncAltarSeasonCache,
+  type BlessingUnit,
+  type IncenseKey,
+} from "../../config/altar.ts"
 import {
   buildProgressionInput,
   canOpenFacilityPanel,
@@ -127,7 +141,7 @@ import {
 } from "../../city/scenic.ts"
 import { consoleRequested, currentSeason, readOverrides, subscribeOverrides } from "../../dev/devOverrides.ts"
 import { canPay, capOf, claim, createState, enqueue, load, moraleMultiplier, resourceCapFor, rollEvents, save, seasonYieldOf, setTax, tick, taxRate } from "../../internal/engine.ts"
-import { getSeasonAt, type Season } from "../../config/seasons.ts"
+import { SEASON_DURATION_MS, getSeasonAt, shiftSeason, type Season } from "../../config/seasons.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import {
@@ -729,11 +743,13 @@ export function CityScreen() {
   const [now, setNow] = useState(Date.now())
   const devOverrides = useSyncExternalStore(subscribeOverrides, readOverrides, readOverrides)
   const overrideSeason: Season | null = devOverrides?.season ?? null
-  const activeSeason: Season = getSeasonAt(now, overrideSeason)
+  // WP-57B：祈天轉季後天時往後推 N 季（模組快取由 syncAltarSeasonCache 同步）。
+  const activeSeason: Season = shiftSeason(getSeasonAt(now, overrideSeason))
   // WP-55B：起神壇未建成前，季節只顯示名稱，一切數值加成／粒子走中性。
   const effectSeason: Season | null = weatherEffectsActive(internal) ? activeSeason : null
   useEffect(() => {
     syncSeasonBoost(weatherEffectsActive(internalRef.current))
+    syncAltarSeasonCache(internalRef.current)
   }, [internal])
   const deadlines = useRef<Map<string, { remaining: number; at: number }>>(new Map())
   const internalRef = useRef(internal)
@@ -2237,11 +2253,14 @@ export function CityScreen() {
     h: WIDE_WORLD.h * worldK,
   }
   const upgradeBuilding = upgradeKind ? INTERNAL_CONFIG.buildings.find((item) => item.kind === upgradeKind) : undefined
+  // WP-57B：神壇可由 Lv.1 逐級升至 Lv.5；造價按等級查表。
+  const altarLevel = altarLevelOf(internal)
+  const altarNext = altarUpgradeSpec(Math.min(ALTAR_MAX_LEVEL, altarLevel + 1))
   const altarReason = internal.slots.some((slot) => slot.kind === "altar")
     ? "起神壇已在營造"
-    : internal.altarBuilt
-      ? "起神壇已建成"
-      : !canPay(internal, ALTAR.cost as Record<string, number>)
+    : altarLevel >= ALTAR_MAX_LEVEL
+      ? "神壇已達最高等級"
+      : !canPay(internal, altarNext.cost as Record<string, number>)
         ? "資源不足"
         : null
 
@@ -2443,7 +2462,11 @@ export function CityScreen() {
               tutorialTargets={tutorialTargets}
               revealedIds={tutorialRevealed}
               wide={{ frame: v3WideFrame, margin: WIDE_WORLD.margin, padTop: WIDE_WORLD.padTop, w: WIDE_WORLD.w, h: WIDE_WORLD.h }}
-              altar={{ visible: altarUnlocked(progression, internal.levels.gov ?? 1), built: weatherEffectsActive(internal) }}
+              altar={{
+                visible: altarUnlocked(progression, internal.levels.gov ?? 1),
+                built: weatherEffectsActive(internal),
+                level: altarLevelOf(internal),
+              }}
               onAltarClick={() => {
                 if (!altarUnlocked(progression, internal.levels.gov ?? 1)) {
                   notify(altarLockNotice(progression, internal.levels.gov ?? 1))
@@ -2546,7 +2569,14 @@ export function CityScreen() {
           {!inBattle ? (
             <>
               {!anyModalOpen ? (
-                <SeasonBadge season={activeSeason} nowMs={now} scale={scale} compact={compact} overridden={Boolean(overrideSeason)} altarBuilt={weatherEffectsActive(internal)} />
+                <SeasonBadge
+                  season={activeSeason}
+                  nowMs={now + (Number(internal.altarSeasonShift) || 0) * SEASON_DURATION_MS}
+                  scale={scale}
+                  compact={compact}
+                  overridden={Boolean(overrideSeason) || (Number(internal.altarSeasonShift) || 0) > 0}
+                  altarBuilt={weatherEffectsActive(internal)}
+                />
               ) : null}
               {/* 北門城防：主城右上獨立入口（取消玩家隨時演練入口，改為城防駐守狀態／真實警戒）。 */}
               {(() => {
@@ -4038,10 +4068,53 @@ export function CityScreen() {
                 season={activeSeason}
                 scale={scale}
                 reason={altarReason}
+                nowMs={now}
                 onConfirm={() => {
                   if (confirmUpgrade("altar")) setAltarOpen(false)
                 }}
                 onClose={() => setAltarOpen(false)}
+                onPray={() => {
+                  const out = pray(internalRef.current, Date.now())
+                  if (!out.ok) {
+                    notify(out.reason === "cooldown" ? "祈天轉季尚在冷卻" : out.reason === "locked" ? "神壇 Lv.3 解鎖祈天轉季" : "祭品不足")
+                    playSfx("ui_denied")
+                    return
+                  }
+                  setInternal(out.state)
+                  syncAltarSeasonCache(out.state)
+                  notify("祈天轉季：天時已轉入下一季")
+                }}
+                onOffer={(key: IncenseKey) => {
+                  const out = offerIncense(internalRef.current, key)
+                  if (!out.ok) {
+                    notify(out.reason === "locked" ? "神壇 Lv.4 解鎖香火獻祭" : "奉獻資源不足")
+                    playSfx("ui_denied")
+                    return
+                  }
+                  setInternal(out.state)
+                  notify(`香火 +${out.gained}`)
+                }}
+                onRedeem={(optionId: string) => {
+                  const out = redeemIncense(internalRef.current, rosterRef.current, optionId)
+                  if (!out.ok) {
+                    notify(out.reason === "locked" ? "神壇 Lv.4 解鎖香火兌換" : "香火尚未滿格")
+                    playSfx("ui_denied")
+                    return
+                  }
+                  setInternal(out.state)
+                  setRoster(out.roster)
+                  notify("香火已兌換，獎賞入庫")
+                }}
+                onBless={(unit: BlessingUnit) => {
+                  const out = activateBlessing(internalRef.current, unit, Date.now())
+                  if (!out.ok) {
+                    notify(out.reason === "locked" ? "神壇 Lv.5 解鎖神獸祝福" : "香火尚未滿格")
+                    playSfx("ui_denied")
+                    return
+                  }
+                  setInternal(out.state)
+                  notify("神獸祝福已降臨")
+                }}
               />
             </CityModal>
           ) : null}

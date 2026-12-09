@@ -7,7 +7,7 @@
 import { INTERNAL_CONFIG } from "../internal/config.ts"
 import { claim, resourceCapFor } from "../internal/engine.ts"
 import type { InternalConfig, InternalState, ResourceKey } from "../internal/types.ts"
-import { getSeasonAt, getSeasonModifiers, isSeason, type Season } from "../config/seasons.ts"
+import { getSeasonAt, getSeasonModifiers, isSeason, shiftSeason, type Season } from "../config/seasons.ts"
 
 export const STORAGE_KEY = "mg_dev_overrides_v1"
 
@@ -476,7 +476,8 @@ export function setSeasonOverride(season: Season | null): void {
 
 /** WP-50：依目前時刻與覆寫取得即時天時。 */
 export function currentSeason(nowMs = Date.now()): Season {
-  return getSeasonAt(nowMs, seasonOverride())
+  // WP-57B：祈天轉季後天時往後推 N 季。
+  return shiftSeason(getSeasonAt(nowMs, seasonOverride()))
 }
 
 export function resetOverrides(): void {

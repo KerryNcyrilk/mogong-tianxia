@@ -587,6 +587,90 @@ async function main() {
       if (wp57bPage) await wp57bPage.context().close().catch(() => {})
     }
 
+    // ── ⑬ WP-57B：起神壇熱區對位與羊皮紙面板（Lv.5 全功能）──
+    let wp57cPage
+    try {
+      const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 })
+      wp57cPage = await ctx.newPage()
+      await wp57cPage.addInitScript(() => {
+        try {
+          localStorage.setItem("mogong.testUnlockAll.v1", "1")
+        } catch {
+          /* 私隱模式：忽略 */
+        }
+      })
+      await wp57cPage.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+      await wp57cPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+      const seed = wp57cPage.locator('[data-ui-id="dev_seed_high_stock"]')
+      if (await seed.count()) {
+        await seed.first().click({ timeout: 5000 }).catch(() => {})
+        await wp57cPage.waitForLoadState("domcontentloaded")
+        await wp57cPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+      }
+      // 直接把存檔改成「神壇 Lv.5＋香火滿格」，驗收三段玩法齊備。
+      await wp57cPage.evaluate(() => {
+        const key = "mogong.internal.v1"
+        const data = JSON.parse(localStorage.getItem(key) || "{}")
+        if (!data.state) return
+        data.state.altarBuilt = true
+        data.state.altarLevel = 5
+        data.state.altarIncense = 1000
+        data.state.levels = { ...(data.state.levels ?? {}), gov: 20 }
+        localStorage.setItem(key, JSON.stringify(data))
+        // 神壇解鎖亦需新手引導完成（buildProgressionInput 讀 roster.tutorial）。
+        const rosterKey = "mogong.general.v1"
+        const roster = JSON.parse(localStorage.getItem(rosterKey) || "{}")
+        if (roster.state) {
+          roster.state.tutorial = { ...(roster.state.tutorial ?? {}), step: 5, completed: true, skipped: false }
+          localStorage.setItem(rosterKey, JSON.stringify(roster))
+        }
+      })
+      await wp57cPage.reload({ waitUntil: "domcontentloaded" })
+      await wp57cPage.waitForSelector('[data-zone-id="altar"]', { timeout: 30000 })
+      await sleep(900)
+      await clearModals(wp57cPage)
+      // 開發主控台（?dev=1）會蓋住地圖右上角，收合後才驗收熱區可點。
+      const collapse57 = wp57cPage.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
+      if (await collapse57.isVisible().catch(() => false)) await collapse57.click({ timeout: 4000 }).catch(() => {})
+      await sleep(400)
+      const hotspotText = await wp57cPage.locator('[data-ui-id="v3_altar_hotspot"]').first().innerText()
+      if (!hotspotText.includes("起神壇 Lv.5")) throw new Error(`熱區名牌未顯示等級：${hotspotText}`)
+      const box = await wp57cPage.locator('[data-ui-id="v3_altar_hotspot"]').first().boundingBox()
+      if (!box || box.width < 40 || box.height < 24) throw new Error("神壇熱區框異常")
+      // 命中測試：熱區中心不得被其他元件覆蓋（真實點擊可達）。
+      const covered = await wp57cPage.evaluate(() => {
+        const el = document.querySelector('[data-ui-id="v3_altar_hotspot"]')
+        if (!el) return "no-hotspot"
+        const r = el.getBoundingClientRect()
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+        return el.contains(top) ? null : top?.getAttribute("data-ui-id") || top?.tagName || "unknown"
+      })
+      if (covered) throw new Error(`神壇熱區被覆蓋：${covered}`)
+      await wp57cPage.locator('[data-ui-id="v3_altar_hotspot"]').first().click({ force: true, timeout: 6000 })
+      await wp57cPage.waitForSelector('[data-ui-id="altar_panel"]', { state: "visible", timeout: 8000 })
+      await sleep(400)
+      const panel = await wp57cPage.evaluate(() => {
+        const el = document.querySelector('[data-ui-id="altar_panel"]')
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return { w: Math.round(r.width), sw: el.scrollWidth, cw: el.clientWidth }
+      })
+      if (!panel) throw new Error("神壇面板未渲染")
+      if (panel.w > 800) throw new Error(`神壇面板過寬：${panel.w}px`)
+      if (panel.sw > panel.cw + 1) throw new Error(`神壇面板橫向溢出：${panel.sw} > ${panel.cw}`)
+      for (const id of ["altar_pray_confirm", "altar_offer_food", "altar_redeem_rush", "altar_bless_cavalry"]) {
+        if (!(await wp57cPage.locator(`[data-ui-id="${id}"]`).count())) throw new Error(`面板缺 ${id}`)
+      }
+      const incense = await wp57cPage.locator('[data-ui-id="altar_incense_value"]').first().innerText()
+      if (!incense.includes("1000")) throw new Error(`香火值未顯示滿格：${incense}`)
+      await shot(wp57cPage, "11_altar_panel.png", "⑬ 起神壇面板（Lv.5）")
+      record("⑬ 起神壇熱區對位與羊皮紙面板", true, `熱區 ${Math.round(box.width)}×${Math.round(box.height)} · 面板 ${panel.w}px · ${incense.replace(/\s+/g, " ")}`)
+    } catch (error) {
+      record("⑬ 起神壇熱區對位與羊皮紙面板", false, String(error).slice(0, 200))
+    } finally {
+      if (wp57cPage) await wp57cPage.context().close().catch(() => {})
+    }
+
     // 白屏守衛：城市根節點仍在。
     const cityAlive = await page.locator('[data-zone-id="gov"]').count()
     record("零白屏（城市根節點存活）", cityAlive > 0, `${cityAlive} 個 gov 熱區`)

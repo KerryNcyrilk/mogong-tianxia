@@ -34,6 +34,8 @@ import { gearOf, SLOT_LABEL, TIER_LABEL } from "../../config/equipment30.ts"
 import type { RosterState } from "../../general/types.ts"
 import type { Season } from "../../config/seasons.ts"
 import type { InternalState } from "../../internal/types.ts"
+import { blessingOf } from "../../config/altar.ts"
+import type { UnitType } from "../../combat/types.ts"
 
 type Settled = {
   roster: RosterState
@@ -118,11 +120,14 @@ export function ExpeditionView({
     const tower = towerAura(facilityLevel(entry.internal.levels, "shrine"))
     // WP-35A-2-D：墨家典籍光環（每 10 將 +2% 攻、每齊一階裝備 +2% 防）與寶塔光環同路徑相乘／相加。
     const codex = codexAuraOf(entry.roster)
+    // WP-57B：神獸祝福（指定兵種攻防加成，時限內有效）。
+    const blessing = blessingOf(entry.internal, Date.now())
     return {
       crit: tower.crit,
       defBonus: tower.defBonus + codex.defBonus,
       atkBonus: codex.atkBonus,
       tech: { bowAtk: tech.bowAtk, cavalryAtk: tech.cavalryAtk, beastAtk: tech.beastAtk, shieldDef: tech.shieldDef },
+      blessing: blessing ? { unit: blessing.unit as UnitType, atk: blessing.atk, def: blessing.def } : undefined,
     }
   }, [entry])
   const built = useMemo(() => buildSquads(entry.roster, GENERAL_CONFIG, stage, file, aura, entry.season), [entry, stage, file, aura])

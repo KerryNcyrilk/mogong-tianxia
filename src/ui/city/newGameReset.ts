@@ -7,6 +7,7 @@ import { resetEconomyForTest } from "../../config/economy.ts"
 import { resetPrestigeForTest } from "../../config/facilities.ts"
 import { resetRecruitQueue } from "../../config/recruitQueue.ts"
 import { resetScenicForTest } from "../../city/scenic.ts"
+import { resetAltarSeasonCache } from "../../config/altar.ts"
 
 /** 進度類鍵：新局一律 removeItem。 */
 export const NEW_GAME_RESET_KEYS: readonly string[] = [
@@ -54,4 +55,6 @@ export function resetNewGameProgress(
   resetEconomyForTest()
   resetScenicForTest()
   resetRecruitQueue()
+  // WP-57B：清掉神壇對天時的模組快取（轉季偏移／加成幅度），新局由未建神壇起步。
+  resetAltarSeasonCache()
 }

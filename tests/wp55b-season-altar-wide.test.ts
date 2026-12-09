@@ -23,7 +23,7 @@ describe("WP-55B 起神壇", () => {
     expect(ALTAR.cost.coin).toBe(6000)
   })
 
-  it("入隊扣資源、落成後 altarBuilt 才 true，且只能建一次", () => {
+  it("入隊扣資源、落成後 altarBuilt 才 true；WP-57B 起可逐級升至 Lv.5", () => {
     const base = rich(5)
     const queued = enqueue(base, INTERNAL_CONFIG, "altar", P)
     expect(queued.ok).toBe(true)
@@ -40,8 +40,15 @@ describe("WP-55B 起神壇", () => {
     const claimed = claim(done, slot.id)
     expect(claimed.ok).toBe(true)
     expect(claimed.state.altarBuilt).toBe(true)
+    // WP-57B：建成 Lv.1 後仍可升級（Lv.2 造價 9,000 刀幣），升到 Lv.5 才封頂。
+    expect(claimed.state.altarLevel).toBe(1)
 
-    const again = enqueue(claimed.state, INTERNAL_CONFIG, "altar", P)
+    const upgrade = enqueue(claimed.state, INTERNAL_CONFIG, "altar", P)
+    expect(upgrade.ok).toBe(true)
+    expect(upgrade.state.resources.coin).toBe(claimed.state.resources.coin - 9000)
+
+    const maxed = { ...claimed.state, altarLevel: 5 }
+    const again = enqueue(maxed, INTERNAL_CONFIG, "altar", P)
     expect(again.ok).toBe(false)
     expect(again.reason).toBe("max-level")
   })

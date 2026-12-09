@@ -9,7 +9,7 @@ import type {
 } from "./types.ts"
 import { buildCostForLevel } from "../balance/wp13.ts"
 import { FACILITIES, capForKind, facilityLevel, isUnlocked, popCapacity } from "../config/facilities.ts"
-import { ALTAR, altarLockNotice, altarUnlocked } from "../config/altar.ts"
+import { ALTAR, ALTAR_MAX_LEVEL, altarLevelOf, altarLockNotice, altarUnlocked, altarUpgradeSpec, syncAltarSeasonCache } from "../config/altar.ts"
 import { facilityUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 import { tutorialBuildSpec } from "../config/tutorial.ts"
 import { coinCapFor, RESOURCE_FACILITY as STORAGE_FACILITY, resourceStorageCap } from "../config/economy.ts"
@@ -117,6 +117,10 @@ export function createState(config: InternalConfig, now = Date.now(), seed = 202
     northGateDefense: emptyNorthGateDefense(0),
     defenseMedal: 0,
     altarBuilt: false,
+    // WP-57B：神壇等級／祈天轉季／香火／祝福預設值（舊存檔反序列化會覆蓋）。
+    altarLevel: 0,
+    altarSeasonShift: 0,
+    altarIncense: 0,
   }
 }
 
@@ -194,6 +198,8 @@ export function tick(
   const next = clone(state)
   // WP-55B：每次結算先按神壇狀態同步季節加成開關（未建＝全中性）。
   syncSeasonBoost(weatherEffectsActive(next))
+  // WP-57B：神壇等級放大四季幅度、祈天轉季偏移天時。
+  syncAltarSeasonCache(next)
   next.clock += seconds
   const multiplier = moraleMultiplier(next, config)
   const rate = taxRate(next, config)
@@ -274,21 +280,23 @@ export function enqueue(
   const next = clone(state)
   // WP-55B：起神壇唔入設施登記表（17 棟同 17 熱區一對一），用獨立配置。
   const isAltar = kind === ALTAR.id
+  // WP-57B：神壇可由 Lv.1 逐級升至 Lv.5，造價與工期按等級查表。
+  const altarSpec = isAltar ? altarUpgradeSpec(altarLevelOf(next) + 1) : null
   const building = isAltar
-    ? ({ kind: ALTAR.id, label: ALTAR.label, cost: ALTAR.cost, seconds: ALTAR.seconds } as BuildingDef)
+    ? ({ kind: ALTAR.id, label: ALTAR.label, cost: altarSpec?.cost ?? ALTAR.cost, seconds: altarSpec?.seconds ?? ALTAR.seconds } as BuildingDef)
     : config.buildings.find((item) => item.kind === kind)
   if (!building) return { state, ok: false, reason: "unknown-building" }
   const free = next.slots.find((slot) => slot.kind === "" || slot.status === "queued")
   if (!free) return { state, ok: false, reason: "queue-full" }
   // WP-55B：起神壇未建時由 0 級起建（唔可以當已建 Lv.1）。
-  const level = kind === "altar" ? (next.altarBuilt ? 1 : 0) : (next.levels[kind] ?? 1)
+  const level = kind === "altar" ? altarLevelOf(next) : (next.levels[kind] ?? 1)
   // WP-18／四階段：官府未解鎖（或未達里程碑）一律唔准入隊，零扣資源、零入隊。
   const gov = next.levels.gov ?? 1
   if (isAltar) {
     if (!altarUnlocked(progression, gov)) {
       return { state, ok: false, reason: "locked", lockText: altarLockNotice(progression, gov) }
     }
-    if (next.altarBuilt) return { state, ok: false, reason: "max-level" }
+    if (altarLevelOf(next) >= ALTAR_MAX_LEVEL) return { state, ok: false, reason: "max-level" }
   } else if (!isUnlocked(kind, gov, progression)) {
     const lockText = progression
       ? `🔒 ${facilityUnlockInfo(kind, progression).reason}`
@@ -301,13 +309,15 @@ export function enqueue(
   const tutorialSpec = progression
     ? tutorialBuildSpec(kind, level + 1, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
     : null
-  const cost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, level + 1, building.kind)) as Partial<Record<ResourceKey, number>>
+  const cost = (isAltar
+    ? (altarSpec?.cost ?? ALTAR.cost)
+    : (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, level + 1, building.kind))) as Partial<Record<ResourceKey, number>>
   if (!canPay(next, cost)) return { state, ok: false, reason: "not-enough-resource" }
 
   for (const [key, amount] of Object.entries(cost)) {
     next.resources[key as ResourceKey] -= amount ?? 0
   }
-  const seconds = tutorialSpec?.seconds ?? duration(building, level + 1)
+  const seconds = isAltar ? (altarSpec?.seconds ?? ALTAR.seconds) : (tutorialSpec?.seconds ?? duration(building, level + 1))
   // WP-39C：已有工程數未達佇列上限即時動工，否則排隊。
   const buildCap = Math.max(1, Math.floor(next.buildQueueCap ?? 1))
   const builders = next.slots.filter((slot) => slot.status === "building").length
@@ -328,9 +338,13 @@ export function claim(state: InternalState, slotId: string): { state: InternalSt
   const next = clone(state)
   const slot = next.slots.find((item) => item.id === slotId)
   if (!slot || slot.status !== "done") return { state, ok: false }
-  next.levels[slot.kind] = slot.levelAtStart + 1
-  // WP-55B：起神壇落成即開啟天時庇佑。
-  if (slot.kind === "altar") next.altarBuilt = true
+  if (slot.kind === "altar") {
+    // WP-57B：神壇落成／升級只動神壇等級，不污染 17 棟設施登記表。
+    next.altarLevel = Math.min(ALTAR_MAX_LEVEL, slot.levelAtStart + 1)
+    next.altarBuilt = true
+  } else {
+    next.levels[slot.kind] = slot.levelAtStart + 1
+  }
   slot.kind = ""
   slot.label = "待建"
   slot.status = "queued"
