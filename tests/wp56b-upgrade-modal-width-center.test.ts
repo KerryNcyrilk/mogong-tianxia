@@ -15,7 +15,8 @@ describe("WP-56B ① 升級彈窗收窄", () => {
   })
 
   it("羊皮紙升級殼同步收窄至 780 上限", () => {
-    expect(frame).toContain("Math.round(780 * Math.min(scale, 1))")
+    expect(frame).toContain("const s = Math.min(scale, 1)")
+    expect(frame).toContain("Math.round(780 * s)")
     expect(frame).not.toContain("Math.round(900 * scale)")
     expect(frame).toContain('maxHeight: "100%"')
   })

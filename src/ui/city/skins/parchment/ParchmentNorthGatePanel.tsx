@@ -50,6 +50,8 @@ export function ParchmentNorthGatePanel({
   onConfirm: () => void
   onClose: () => void
 }) {
+  // WP-57A：面板內部尺寸與羊皮紙殼同一上限。
+  const s = Math.min(scale, 1)
   const facility = FACILITIES.find((item) => item.id === "gate_n")
   const gov = facilityLevel(internal.levels, "gov")
   const level = internal.levels[building.kind] ?? 1
@@ -126,7 +128,7 @@ export function ParchmentNorthGatePanel({
       reason={reason}
       onConfirm={onConfirm}
       onClose={onClose}
-      scale={scale}
+      scale={s}
       footerNote="升級只改城防數值；羊皮紙外觀可於設定或 ?dev=1 控制台切回經典原版。"
     />
   )

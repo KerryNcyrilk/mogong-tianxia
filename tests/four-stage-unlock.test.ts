@@ -252,8 +252,8 @@ describe("2. 邏輯層雙重守衛（不可繞過）", () => {
 })
 
 describe("3. 白手興家開局資源與人口上限成長", () => {
-  it("新存檔（formal）刀幣 300／糧木 250／鐵石 0／人口 20、七兵種全 0，絕不爆倉", () => {
-    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 3000, food: 2000, wood: 1500, iron: 800, stone: 1200 })
+  it("新存檔（formal）刀幣 10,000／糧木石鐵各 5,000／人口 20、七兵種全 0，絕不爆倉", () => {
+    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 10000, food: 5000, wood: 5000, iron: 5000, stone: 5000 })
     expect(FORMAL_START.troops).toEqual({})
     expect(FORMAL_START.buildings).toEqual({ gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 })
     expect(DEV_START.buildings?.gov).toBe(7)

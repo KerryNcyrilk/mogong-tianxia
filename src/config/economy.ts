@@ -4,6 +4,7 @@
  * 一次定義：徵兵工期、刀幣儲存上限、民居城稅、徵兵營儲兵上限、北門城牆耐久／減傷、九階俸祿。
  * 全部係純函數 + 兩個 localStorage 時間戳，唔改任何紅線檔。
  */
+import { facilityLevel } from "./facilities.ts"
 import { barrackSpeedMul } from "./troopCaps.ts"
 import { getSeasonModifiers, isSeason, type Season } from "./seasons.ts"
 
@@ -41,6 +42,38 @@ export function recruitSeconds(
   const seasonMult = isSeason(season) ? getSeasonModifiers(season).recruitTimeMult : 1
   const buffMult = Number.isFinite(eventRecruitTimeMult) && eventRecruitTimeMult > 0 ? eventRecruitTimeMult : 1
   return Math.max(1, Math.round(base * barrackSpeedMul(barrackLevel) * seasonMult * buffMult))
+}
+
+/**
+ * WP-57A：四項基礎資源（糧／木／鐵／石）倉容上限（單一真相）。
+ *
+ * 舊版用 `data/internal.json` 的 `cap.base + cap.unit × levels` 並以「資源等級鏡像」
+ * 當 levels；`createState()` 會把鏡像種子成 `cap.levels`（70），故 Lv.1 開局即算出
+ * 2 + 900×70 = 63,002。改為由資源建築等級與官府等級決定：
+ * Lv.1 農田／森林／礦山／石窟 + 官府 Lv.1 = 12,000；其後每級資源建築 +6,000、每級官府 +4,000。
+ */
+export const RESOURCE_CAP_BASE = 12000
+export const RESOURCE_CAP_PER_FACILITY_LEVEL = 6000
+export const RESOURCE_CAP_PER_GOV_LEVEL = 4000
+
+/** 資源鍵 → 產出該資源的建築 id。 */
+export const RESOURCE_FACILITY: Readonly<Record<string, string>> = {
+  food: "farm",
+  wood: "forest",
+  iron: "mine",
+  stone: "quarry",
+}
+
+export function resourceStorageCap(key: string, levels: Readonly<Record<string, number>>): number {
+  const facility = RESOURCE_FACILITY[key]
+  if (!facility) return Number.POSITIVE_INFINITY
+  const lv = facilityLevel(levels as Record<string, number>, facility)
+  const gov = facilityLevel(levels as Record<string, number>, "gov")
+  return (
+    RESOURCE_CAP_BASE +
+    RESOURCE_CAP_PER_FACILITY_LEVEL * Math.max(0, lv - 1) +
+    RESOURCE_CAP_PER_GOV_LEVEL * Math.max(0, gov - 1)
+  )
 }
 
 /** 民居每升 1 級 +25,000 刀幣儲存上限（Lv.1 即有 25,000）。 */

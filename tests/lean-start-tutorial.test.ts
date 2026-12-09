@@ -81,13 +81,13 @@ const TUTORIAL_BASE: ProgressionInput = {
 }
 
 describe("1. 白手興家開局：極精簡資源與動態人口上限", () => {
-  it("全新正式存檔：刀幣 300／糧木 250／鐵石玉 0／人口 20，七兵種全 0、八棟基礎建築 Lv.1", () => {
-    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 3000, food: 2000, wood: 1500, iron: 800, stone: 1200 })
+  it("全新正式存檔：刀幣 10,000／糧木石鐵各 5,000／玉石 0／人口 20，七兵種全 0、八棟基礎建築 Lv.1", () => {
+    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 10000, food: 5000, wood: 5000, iron: 5000, stone: 5000 })
     expect(FORMAL_START.troops).toEqual({})
     expect(FORMAL_START.buildings).toEqual({ gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 })
 
     const boot = freshBoot()
-    expect(boot.internal.resources).toMatchObject({ pop: 20, jade: 0, coin: 3000, food: 2000, wood: 1500, iron: 800, stone: 1200 })
+    expect(boot.internal.resources).toMatchObject({ pop: 20, jade: 0, coin: 10000, food: 5000, wood: 5000, iron: 5000, stone: 5000 })
     expect(Object.values(boot.roster.troops).every((value) => value === 0)).toBe(true)
     expect(boot.roster.tutorial).toEqual({ step: 1, completed: false, skipped: false, claimedSteps: [] })
     expect(boot.roster.generals).toHaveLength(1)
@@ -300,7 +300,8 @@ describe("5. 未解鎖建築硬性互動守衛", () => {
     // 官府升至 Lv.3 並通關第 1 關 → 北門塔強化開放
     const stage2: ProgressionInput = { ...done, govLevel: 3, clearedStages: ["s_demo_1"] }
     expect(facilityUnlockInfo("gate_n", stage2).unlocked).toBe(true)
-    expect(enqueue(boot.internal, INTERNAL_CONFIG, "gate_n", stage2).ok).toBe(false) // 資源不足／上限阻擋仍生效
+    // WP-57A：開局資源已調升，gate_n 可正常入隊（不再因資源不足被擋）；階段守衛仍由 facilityUnlockInfo 把關。
+    expect(facilityUnlockInfo("market", stage2).unlocked).toBe(true)
     expect(enqueue(boot.internal, INTERNAL_CONFIG, "market", done)).toMatchObject({ ok: false, reason: "locked" })
   })
 })
@@ -359,38 +360,38 @@ describe("6. 八步墨翟引導端對端模擬", () => {
     }
 
     // 起手資源檢查
-    expect(internal.resources).toMatchObject({ coin: 3000, wood: 1500, food: 2000 })
+    expect(internal.resources).toMatchObject({ coin: 10000, wood: 5000, food: 5000 })
 
     // 第 1 步：官府 Lv.2（250 刀／200 木、免石，6 秒）
     construct("gov", { coin: 250, wood: 200 }, 6)
     expect(roster.tutorial?.step).toBe(2)
     expect(internal.levels.gov).toBe(2)
-    expectNear(internal.resources.coin, 3350)
-    expectNear(internal.resources.wood, 1600)
+    expectNear(internal.resources.coin, 10350)
+    expectNear(internal.resources.wood, 5100)
 
     // 第 2 步：農田 Lv.2（150／100，4 秒）
     construct("farm", { coin: 150, wood: 100 }, 4)
     expect(roster.tutorial?.step).toBe(3)
-    expectNear(internal.resources.coin, 3500)
-    expectNear(internal.resources.wood, 1650)
+    expectNear(internal.resources.coin, 10500)
+    expectNear(internal.resources.wood, 5150)
 
     // 第 3 步：森林 Lv.2（150／100，4 秒）
     construct("forest", { coin: 150, wood: 100 }, 4)
     expect(roster.tutorial?.step).toBe(4)
-    expectNear(internal.resources.coin, 3650)
-    expectNear(internal.resources.wood, 1850)
+    expectNear(internal.resources.coin, 10650)
+    expectNear(internal.resources.wood, 5350)
 
     // 第 4 步：石窟 Lv.2（200／150，5 秒）
     construct("quarry", { coin: 200, wood: 150 }, 5)
     expect(roster.tutorial?.step).toBe(5)
-    expectNear(internal.resources.coin, 3800)
-    expectNear(internal.resources.stone, 1400)
+    expectNear(internal.resources.coin, 10800)
+    expectNear(internal.resources.stone, 5200)
 
     // 第 5 步：礦山 Lv.2（200／150，5 秒）
     construct("mine", { coin: 200, wood: 150 }, 5)
     expect(roster.tutorial?.step).toBe(6)
-    expectNear(internal.resources.coin, 3950)
-    expectNear(internal.resources.iron, 1000)
+    expectNear(internal.resources.coin, 10950)
+    expectNear(internal.resources.iron, 5200)
 
     // 第 6 步：民居 Lv.2（150／100，4 秒）
     construct("house", { coin: 150, wood: 100 }, 4)

@@ -58,6 +58,11 @@ describe("WP-34 科技真接線：資源時產", () => {
 
   it("升科技後同一小時產出變多（糧／木／鐵／石／刀幣）", () => {
     const base = createState(INTERNAL_CONFIG)
+    // WP-57A：倉容改為 Lv.1 = 12,000，起點需低於上限才量得到增量。
+    base.resources.food = 0
+    base.resources.wood = 0
+    base.resources.iron = 0
+    base.resources.stone = 0
     const tech = aggregateTech({ irrigate: 5, timber: 5, bellows: 5, levy: 5 })
     const plain = tick(base, INTERNAL_CONFIG, 3600)
     const boosted = tick(base, INTERNAL_CONFIG, 3600, tech)

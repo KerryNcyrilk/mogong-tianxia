@@ -6,6 +6,7 @@
  */
 
 import type { InternalConfig, InternalState, ResourceKey } from "../internal/types.ts"
+import { coinCapFor, resourceStorageCap } from "./economy.ts"
 import type { RosterState } from "../general/types.ts"
 import {
   NORTH_GATE_TROOP_UNITS,
@@ -217,7 +218,7 @@ export function resolvePatrolEvent(
 export function applyPatrolSettlement(
   roster: RosterState,
   internal: InternalState,
-  internalConfig: InternalConfig,
+  _internalConfig: InternalConfig,
   resolution: PatrolResolution,
   nowMs = Date.now(),
 ): { roster: RosterState; internal: InternalState; resolution: PatrolResolution } {
@@ -267,14 +268,10 @@ export function applyPatrolSettlement(
     const k = key as ResourceKey
     const add = typeof amount === "number" && Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0
     if (add <= 0) continue
-    const def = internalConfig.resources.find((row) => row.key === k)
     const curVal = Number.isFinite(nextResources[k]) ? Math.max(0, nextResources[k]) : 0
-    if (def?.cap) {
-      const cap = def.cap.base + def.cap.unit * (internal.levels[k] ?? def.cap.levels)
-      nextResources[k] = Math.max(curVal, Math.min(cap, curVal + add))
-    } else {
-      nextResources[k] = curVal + add
-    }
+    // WP-57A：倉容改用與內政同一套公式（不再讀資源等級鏡像，避免 63,002 異常）。
+    const cap = k === "coin" ? coinCapFor(internal.levels?.house ?? 1) : resourceStorageCap(k, internal.levels ?? {})
+    nextResources[k] = Number.isFinite(cap) ? Math.max(curVal, Math.min(cap, curVal + add)) : curVal + add
   }
 
   const nextInternal: InternalState = {

@@ -20,35 +20,45 @@ function fresh(seed = 20261124): InternalState {
 }
 
 const FOOD_DEF = config.resources.find((def) => def.key === "food")!
-const FOOD_CAP = capOf(FOOD_DEF)
+/** 舊版定義上限（WP-52 回壓門檻沿用）。 */
+const LEGACY_FOOD_CAP = capOf(FOOD_DEF)
+/** WP-57A：Lv.1 農田＋Lv.1 官府的新倉容（12,000）。 */
+const FOOD_CAP = resourceCapFor(fresh(), config, "food")
+const WOOD_CAP = resourceCapFor(fresh(), config, "wood")
 
 describe("WP-52 糧食溢出封頂", () => {
   it("Lv.1 農田 1 小時糧食增量落在合理區間（約時產 480，唔會爆量）", () => {
-    const state = tick(fresh(), config, 3600)
-    const gain = state.resources.food - config.start.food
+    const base = fresh()
+    base.resources.food = 0
+    const state = tick(base, config, 3600)
+    const gain = state.resources.food
     expect(gain).toBeGreaterThanOrEqual(400)
     expect(gain).toBeLessThanOrEqual(700)
     expect(state.resources.food).toBeLessThanOrEqual(FOOD_CAP)
   })
 
   it("離線補算 12 小時糧食唔破上限，gain 受時產與倍率約束", () => {
-    const state = tick(fresh(), config, 12 * 3600)
+    const base = fresh()
+    base.resources.food = 0
+    const state = tick(base, config, 12 * 3600)
     expect(state.resources.food).toBeLessThanOrEqual(FOOD_CAP)
-    const gain = state.resources.food - config.start.food
     // 時產 480、春季 +30%、民心加成上限 1.1，12 小時理論上限約 8,000 上下。
-    expect(gain).toBeLessThanOrEqual(480 * 12 * 1.3 * 1.1)
+    expect(state.resources.food).toBeLessThanOrEqual(480 * 12 * 1.3 * 1.1)
   })
 
   it("長時間自然產出一律封頂在倉庫上限，唔會無限突破", () => {
-    const state = tick(fresh(), config, 3600 * 24 * 30)
+    const base = fresh()
+    base.resources.food = 0
+    base.resources.wood = 0
+    const state = tick(base, config, 3600 * 24 * 30)
     expect(state.resources.food).toBe(FOOD_CAP)
-    expect(state.resources.wood).toBeLessThanOrEqual(
-      capOf(config.resources.find((def) => def.key === "wood")!),
-    )
+    expect(state.resources.wood).toBeLessThanOrEqual(WOOD_CAP)
   })
 
   it("豐收事件連環加成亦唔會把糧食推出上限", () => {
-    const base = tick(fresh(), config, 3600)
+    const seed = fresh()
+    seed.resources.food = 0
+    const base = tick(seed, config, 3600)
     const rolled = rollEvents(base, config, 240)
     expect(rolled.state.resources.food).toBeLessThanOrEqual(FOOD_CAP)
   })
@@ -63,11 +73,11 @@ describe("WP-52 糧食溢出封頂", () => {
 
   it("舊存檔溢出庫存（food > cap×2）載入時安全回壓上限，膨脹等級一併還原", () => {
     const broken = fresh()
-    broken.resources.food = FOOD_CAP * 3
+    broken.resources.food = LEGACY_FOOD_CAP * 3
     broken.levels.food = 461
     const restored = deserialize(serialize(broken), config)
     expect(restored).not.toBeNull()
-    expect(restored!.resources.food).toBe(FOOD_CAP)
+    expect(restored!.resources.food).toBe(LEGACY_FOOD_CAP)
     expect(restored!.levels.food).toBe(FOOD_DEF.cap!.levels)
   })
 
@@ -89,8 +99,8 @@ describe("WP-52 糧食溢出封頂", () => {
 
   it("介於上限與上限兩倍之間的糧食遷移時保留，唔會誤回壓", () => {
     const state = fresh()
-    state.resources.food = Math.floor(FOOD_CAP * 1.5)
+    state.resources.food = Math.floor(LEGACY_FOOD_CAP * 1.5)
     const restored = deserialize(serialize(state), config)
-    expect(restored!.resources.food).toBe(Math.floor(FOOD_CAP * 1.5))
+    expect(restored!.resources.food).toBe(Math.floor(LEGACY_FOOD_CAP * 1.5))
   })
 })

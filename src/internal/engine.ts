@@ -12,7 +12,7 @@ import { FACILITIES, capForKind, facilityLevel, isUnlocked, popCapacity } from "
 import { ALTAR, altarLockNotice, altarUnlocked } from "../config/altar.ts"
 import { facilityUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 import { tutorialBuildSpec } from "../config/tutorial.ts"
-import { coinCapFor } from "../config/economy.ts"
+import { coinCapFor, RESOURCE_FACILITY as STORAGE_FACILITY, resourceStorageCap } from "../config/economy.ts"
 import { pondFarmBonus } from "../config/scenic.ts"
 import { getSeasonModifiers, isSeason, syncSeasonBoost, type Season } from "../config/seasons.ts"
 import {
@@ -64,6 +64,9 @@ export function popCapForState(state: InternalState, config: InternalConfig): nu
 export function resourceCapFor(state: InternalState, config: InternalConfig, key: ResourceKey): number {
   if (key === "pop") return popCapForState(state, config)
   if (key === "coin") return coinCapFor(state.levels.house ?? 1)
+  // WP-57A：四項基礎資源改由資源建築／官府等級決定（Lv.1 起步 12,000），
+  // 不再讀 `levels[key]` 資源等級鏡像（種子 70 會算出 63,002）。
+  if (key in STORAGE_FACILITY) return resourceStorageCap(key, state.levels ?? {})
   const def = config.resources.find((item) => item.key === key)
   if (!def?.cap) return Number.POSITIVE_INFINITY
   return capOf({ ...def, cap: { ...def.cap, levels: state.levels[key] ?? def.cap.levels } })
@@ -479,9 +482,11 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
         status: remaining === 0 ? ("done" as const) : slot.status,
       }
     })
-    const repaired: InternalState = { ...state, levels, resources, slots }
-    const foodCap = resourceCapFor(repaired, config, "food")
-    if (Number.isFinite(foodCap) && resources.food > foodCap * 2) resources.food = foodCap
+    // WP-57A：回壓門檻沿用舊版定義上限（capOf），避免新公式（Lv.1 = 12,000）把正常舊存檔的
+    // 既有庫存當成異常蒸發；新公式只約束「新增產出」與顯示上限。
+    const foodDef = config.resources.find((item) => item.key === "food")
+    const legacyFoodCap = foodDef ? capOf(foodDef) : Number.POSITIVE_INFINITY
+    if (Number.isFinite(legacyFoodCap) && resources.food > legacyFoodCap * 2) resources.food = legacyFoodCap
     const normalizedNorthGate = normalizeNorthGateDefense(state.northGateDefense, undefined, state.defenseMedal)
     return {
       ...state,

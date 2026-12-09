@@ -67,6 +67,8 @@ export function ParchmentPagodaPanel({
   onUpgrade: () => void
   onClose: () => void
 }) {
+  // WP-57A：面板內部尺寸與羊皮紙殼同一上限，避免 780px 外框內擠壓。
+  const s = Math.min(scale, 1)
   const [floor, setFloor] = useState(() => Math.min(TOWER_FLOORS, towerBest + 1))
   const facility = FACILITIES.find((item) => item.id === "shrine")
   const gov = facilityLevel(internal.levels, "gov")
@@ -108,7 +110,7 @@ export function ParchmentPagodaPanel({
   const open = floor === towerBest + 1
 
   const floors = (
-    <div style={{ marginTop: Math.round(8 * scale), display: "flex", flexDirection: "column", gap: Math.round(6 * scale) }}>
+    <div style={{ marginTop: Math.round(8 * s), display: "flex", flexDirection: "column", gap: Math.round(6 * s) }}>
       {Array.from({ length: 5 }, (_, seg) => {
         const from = seg * 3 + 1
         const to = Math.min(TOWER_FLOORS, from + 2)
@@ -116,21 +118,21 @@ export function ParchmentPagodaPanel({
           <div
             key={seg}
             data-ui-id={`parchment_tower_seg_${seg + 1}`}
-            style={{ display: "flex", alignItems: "center", gap: Math.round(6 * scale) }}
+            style={{ display: "flex", alignItems: "center", gap: Math.round(6 * s) }}
           >
             <span
               style={{
                 flex: "0 0 auto",
-                width: Math.round(62 * scale),
-                fontSize: Math.round(10 * scale),
+                width: Math.round(62 * s),
+                fontSize: Math.round(10 * s),
                 color: PARCHMENT.ink,
-                letterSpacing: Math.round(1 * scale),
+                letterSpacing: Math.round(1 * s),
                 fontVariantNumeric: "tabular-nums",
               }}
             >
               {from}–{to} 層
             </span>
-            <div style={{ flex: "1 1 auto", minWidth: 0, display: "grid", gridTemplateColumns: `repeat(${to - from + 1}, minmax(0, 1fr))`, gap: Math.round(3 * scale) }}>
+            <div style={{ flex: "1 1 auto", minWidth: 0, display: "grid", gridTemplateColumns: `repeat(${to - from + 1}, minmax(0, 1fr))`, gap: Math.round(3 * s) }}>
               {Array.from({ length: to - from + 1 }, (_, offset) => {
                 const n = from + offset
                 const done = n <= towerBest
@@ -145,16 +147,16 @@ export function ParchmentPagodaPanel({
                     onClick={() => setFloor(n)}
                     title={`第 ${n} 層`}
                     style={{
-                      height: Math.round(24 * scale),
+                      height: Math.round(24 * s),
                       border: 0,
                       padding: 0,
                       cursor: "pointer",
                       fontFamily: '"Noto Serif TC", serif',
-                      fontSize: Math.round(11 * scale),
+                      fontSize: Math.round(11 * s),
                       fontVariantNumeric: "tabular-nums",
                       color: picked ? PARCHMENT.wood : done ? PARCHMENT.value : can ? PARCHMENT.gold : PARCHMENT.ink,
                       background: picked ? PARCHMENT.buttonOn : done ? PARCHMENT.statCell : PARCHMENT.paperShade,
-                      boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${picked ? PARCHMENT.gold : can ? PARCHMENT.gold : PARCHMENT.woodHighlight}`,
+                      boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${picked ? PARCHMENT.gold : can ? PARCHMENT.gold : PARCHMENT.woodHighlight}`,
                     }}
                   >
                     {n}
@@ -169,34 +171,34 @@ export function ParchmentPagodaPanel({
       <div
         data-ui-id="parchment_tower_detail"
         style={{
-          marginTop: Math.round(4 * scale),
-          padding: Math.round(8 * scale),
+          marginTop: Math.round(4 * s),
+          padding: Math.round(8 * s),
           background: PARCHMENT.paperShade,
-          boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.gold}`,
+          boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.gold}`,
           display: "flex",
           flexDirection: "column",
-          gap: Math.round(5 * scale),
-          fontSize: Math.round(11 * scale),
+          gap: Math.round(5 * s),
+          fontSize: Math.round(11 * s),
         }}
       >
-        <div style={{ display: "flex", alignItems: "baseline", gap: Math.round(8 * scale) }}>
-          <span style={{ color: PARCHMENT.value, fontSize: Math.round(14 * scale), letterSpacing: Math.round(1 * scale) }}>{row.name}</span>
-          <span style={{ color: PARCHMENT.ink }}>第 {row.floor} 層</span>
-          <span style={{ marginLeft: "auto", color: cleared || open ? PARCHMENT.value : PARCHMENT.ink }}>
+        <div style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: Math.round(8 * s) }}>
+          <span style={{ color: PARCHMENT.value, fontSize: Math.round(14 * s), letterSpacing: Math.round(1 * s) }}>{row.name}</span>
+          <span style={{ color: PARCHMENT.ink, whiteSpace: "nowrap" }}>第 {row.floor} 層</span>
+          <span style={{ marginLeft: "auto", whiteSpace: "nowrap", color: cleared || open ? PARCHMENT.value : PARCHMENT.ink }}>
             {cleared ? "已通關" : open ? "可挑戰" : "未解鎖"}
           </span>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: Math.round(4 * scale) }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: Math.round(4 * s) }}>
           {row.enemy.map((draft, index) => (
             <span
               key={`${draft.type}_${index}`}
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: Math.round(4 * scale),
-                padding: `${Math.round(1 * scale)}px ${Math.round(6 * scale)}px`,
+                gap: Math.round(4 * s),
+                padding: `${Math.round(1 * s)}px ${Math.round(6 * s)}px`,
                 background: PARCHMENT.statCell,
-                boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.woodHighlight}`,
+                boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.woodHighlight}`,
               }}
             >
               <span>{unitName(draft.type)}</span>
@@ -204,12 +206,12 @@ export function ParchmentPagodaPanel({
             </span>
           ))}
         </div>
-        <div style={{ display: "flex", gap: Math.round(12 * scale), color: PARCHMENT.ink }}>
+        <div style={{ display: "flex", gap: Math.round(12 * s), color: PARCHMENT.ink }}>
           <span>首通聲望 <b style={{ color: PARCHMENT.value }}>+{row.prestige}</b></span>
           <span>玉石 <b style={{ color: PARCHMENT.value }}>{row.jade}</b></span>
           <span>生鐵 <b style={{ color: PARCHMENT.value }}>{row.iron}</b></span>
         </div>
-        <div style={{ display: "flex", gap: Math.round(6 * scale), flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: Math.round(6 * s), flexWrap: "wrap", alignItems: "center" }}>
           {open ? (
             <button
               type="button"
@@ -217,15 +219,15 @@ export function ParchmentPagodaPanel({
               disabled={locked}
               onClick={() => onFightTower(floor)}
               style={{
-                minHeight: Math.round(30 * scale),
-                padding: `0 ${Math.round(14 * scale)}px`,
+                minHeight: Math.round(30 * s),
+                padding: `0 ${Math.round(14 * s)}px`,
                 border: 0,
                 background: locked ? PARCHMENT.buttonOff : PARCHMENT.buttonOn,
                 color: locked ? PARCHMENT.paperShade : PARCHMENT.paper,
                 fontFamily: '"Noto Serif TC", serif',
-                fontSize: Math.round(12 * scale),
+                fontSize: Math.round(12 * s),
                 cursor: locked ? "not-allowed" : "pointer",
-                boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.gold}`,
+                boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.gold}`,
               }}
             >
               挑戰本層
@@ -238,15 +240,15 @@ export function ParchmentPagodaPanel({
               disabled={locked}
               onClick={() => onFightTower(floor)}
               style={{
-                minHeight: Math.round(30 * scale),
-                padding: `0 ${Math.round(14 * scale)}px`,
+                minHeight: Math.round(30 * s),
+                padding: `0 ${Math.round(14 * s)}px`,
                 border: 0,
                 background: locked ? PARCHMENT.buttonOff : PARCHMENT.buttonOn,
                 color: locked ? PARCHMENT.paperShade : PARCHMENT.paper,
                 fontFamily: '"Noto Serif TC", serif',
-                fontSize: Math.round(12 * scale),
+                fontSize: Math.round(12 * s),
                 cursor: locked ? "not-allowed" : "pointer",
-                boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.gold}`,
+                boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.gold}`,
               }}
             >
               一鍵掃蕩（重複通關）
@@ -257,7 +259,7 @@ export function ParchmentPagodaPanel({
             <select
               value={floor}
               onChange={(event) => setFloor(Number(event.target.value))}
-              style={{ minHeight: Math.round(28 * scale), fontFamily: '"Noto Serif TC", serif', fontSize: Math.round(11 * scale) }}
+              style={{ minHeight: Math.round(28 * s), fontFamily: '"Noto Serif TC", serif', fontSize: Math.round(11 * s) }}
             >
               {Array.from({ length: TOWER_FLOORS }, (_, index) => index + 1).map((value) => (
                 <option key={value} value={value}>
@@ -301,7 +303,7 @@ export function ParchmentPagodaPanel({
       reason={reason}
       onConfirm={onUpgrade}
       onClose={onClose}
-      scale={scale}
+      scale={s}
       aside={floors}
       footerNote="升級與掃蕩沿用原有結算；羊皮紙外觀可於設定或 ?dev=1 控制台切回經典原版。"
     />

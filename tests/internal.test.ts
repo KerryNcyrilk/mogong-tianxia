@@ -3,9 +3,9 @@ import { INTERNAL_CONFIG, assertConfig } from "../src/internal/config.ts"
 import {
   SAVE_VERSION,
   cancel,
-  capOf,
   claim,
   createState,
+  resourceCapFor,
   deserialize,
   enqueue,
   formatResource,
@@ -28,19 +28,29 @@ beforeEach(() => assertConfig(config))
 
 describe("B5 內政循環引擎", () => {
   it("GB1 tick 3600 s 的七資源增量與表一致（±1）", () => {
-    const state = tick(fresh(), config, 3600)
+    // WP-57A：倉容改為 Lv.1 = 12,000，故以「低於上限」的起點量測增量。
+    const base = fresh()
+    base.resources.food = 0
+    base.resources.wood = 0
+    base.resources.iron = 0
+    base.resources.stone = 0
+    const state = tick(base, config, 3600)
     expect(state.resources.pop).toBeCloseTo(320 + 12, 0)
     expect(state.resources.jade).toBeCloseTo(112 + 1, 0)
     expect(state.resources.coin).toBeCloseTo(12000 + 360, 0)
-    expect(state.resources.food).toBeCloseTo(51298 + 480, 0)
-    expect(state.resources.wood).toBeCloseTo(51298 + 480, 0)
-    expect(state.resources.iron).toBeCloseTo(51298 + 240, 0)
-    expect(state.resources.stone).toBeCloseTo(51298 + 240, 0)
+    expect(state.resources.food).toBeCloseTo(480, 0)
+    expect(state.resources.wood).toBeCloseTo(480, 0)
+    expect(state.resources.iron).toBeCloseTo(240, 0)
+    expect(state.resources.stone).toBeCloseTo(240, 0)
   })
 
   it("GB2 糧食到上限即停，並顯示 滿", () => {
-    const state = tick(fresh(), config, 3600 * 40)
-    const cap = capOf(config.resources.find((def) => def.key === "food")!)
+    const base = fresh()
+    base.resources.food = 0
+    const state = tick(base, config, 3600 * 40)
+    const cap = resourceCapFor(state, config, "food")
+    // WP-57A：Lv.1 農田＋Lv.1 官府 = 12,000（不再是 63,002）。
+    expect(cap).toBe(12000)
     expect(state.resources.food).toBe(cap)
     expect(formatResource(state, config, "food")).toContain("滿")
   })
@@ -57,6 +67,8 @@ describe("B5 內政循環引擎", () => {
 
   it("GB4 取消退還 70%，刀幣不退", () => {
     const base = fresh()
+    // WP-57A：退回款受倉容封頂，故起點需低於上限（Lv.1 = 12,000）。
+    base.resources.wood = 5000
     const queued = enqueue(base, config, "house")
     const cancelled = cancel(queued.state, config, "slot_1")
     expect(cancelled.ok).toBe(true)

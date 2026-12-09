@@ -85,8 +85,11 @@ export function ParchmentUpgradeFrame({
   aside?: ReactNode
 }) {
   // WP-56B：羊皮紙升級殼同步收窄至 780 上限，維持緊湊比例。
-  const width = Math.round(780 * Math.min(scale, 1))
-  const pad = Math.round(26 * scale)
+  // WP-57A：內部尺寸一併跟同一個上限（s），避免外框收窄而內容仍放大造成擠壓／爆框。
+
+  const s = Math.min(scale, 1)
+  const width = Math.round(780 * s)
+  const pad = Math.round(26 * s)
   const short = (row: ParchmentCostRow) => row.have < row.need
 
   return (
@@ -98,9 +101,9 @@ export function ParchmentUpgradeFrame({
         maxWidth: "100%",
         maxHeight: "100%",
         boxSizing: "border-box",
-        padding: Math.round(10 * scale),
+        padding: Math.round(10 * s),
         background: PARCHMENT.wood,
-        boxShadow: `inset 0 0 0 ${Math.round(2 * scale)}px ${PARCHMENT.woodHighlight}, inset 0 0 0 ${Math.round(6 * scale)}px ${PARCHMENT.wood}, 0 ${Math.round(6 * scale)}px ${Math.round(18 * scale)}px ${PARCHMENT.insetDark}`,
+        boxShadow: `inset 0 0 0 ${Math.round(2 * s)}px ${PARCHMENT.woodHighlight}, inset 0 0 0 ${Math.round(6 * s)}px ${PARCHMENT.wood}, 0 ${Math.round(6 * s)}px ${Math.round(18 * s)}px ${PARCHMENT.insetDark}`,
         fontFamily: SERIF,
         color: PARCHMENT.ink,
       }}
@@ -117,10 +120,10 @@ export function ParchmentUpgradeFrame({
           aria-hidden="true"
           style={{
             position: "absolute",
-            width: Math.round(26 * scale),
-            height: Math.round(26 * scale),
+            width: Math.round(26 * s),
+            height: Math.round(26 * s),
             background: PARCHMENT.bronze,
-            boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.bronzeEdge}`,
+            boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.bronzeEdge}`,
             pointerEvents: "none",
             ...corner,
           }}
@@ -131,8 +134,8 @@ export function ParchmentUpgradeFrame({
         style={{
           position: "relative",
           background: `linear-gradient(160deg, ${PARCHMENT.paper} 0%, ${PARCHMENT.paper} 58%, ${PARCHMENT.paperShade} 100%)`,
-          boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.woodHighlight}, inset 0 0 ${Math.round(24 * scale)}px ${PARCHMENT.paperShade}`,
-          padding: `${Math.round(20 * scale)}px ${pad}px ${Math.round(16 * scale)}px`,
+          boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.woodHighlight}, inset 0 0 ${Math.round(24 * s)}px ${PARCHMENT.paperShade}`,
+          padding: `${Math.round(20 * s)}px ${pad}px ${Math.round(16 * s)}px`,
         }}
       >
         {/* 頂部牌匾 */}
@@ -140,22 +143,22 @@ export function ParchmentUpgradeFrame({
           style={{
             display: "flex",
             justifyContent: "center",
-            marginBottom: Math.round(10 * scale),
+            marginBottom: Math.round(10 * s),
           }}
         >
           <div
             data-ui-id={`${uiId}_plaque`}
             style={{
-              minWidth: Math.round(220 * scale),
-              padding: `${Math.round(5 * scale)}px ${Math.round(30 * scale)}px`,
+              minWidth: Math.round(220 * s),
+              padding: `${Math.round(5 * s)}px ${Math.round(30 * s)}px`,
               background: PARCHMENT.plaque,
               color: PARCHMENT.gold,
               fontFamily: SERIF,
-              fontSize: Math.round(18 * scale),
-              letterSpacing: Math.round(3 * scale),
+              fontSize: Math.round(18 * s),
+              letterSpacing: Math.round(3 * s),
               textAlign: "center",
               clipPath: "polygon(7% 0, 93% 0, 100% 50%, 93% 100%, 7% 100%, 0 50%)",
-              boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.bronzeEdge}`,
+              boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.bronzeEdge}`,
             }}
           >
             {title}
@@ -163,16 +166,16 @@ export function ParchmentUpgradeFrame({
         </div>
 
         {/* 頂部資訊列 */}
-        <div style={{ display: "flex", alignItems: "center", gap: Math.round(10 * scale) }}>
+        <div style={{ display: "flex", alignItems: "center", gap: Math.round(10 * s) }}>
           {artSrc ? (
             <img
               src={artSrc}
               alt=""
               style={{
-                width: Math.round(56 * scale),
-                height: Math.round(56 * scale),
+                width: Math.round(56 * s),
+                height: Math.round(56 * s),
                 objectFit: "cover",
-                boxShadow: `0 0 0 ${Math.round(2 * scale)}px ${PARCHMENT.wood}, 0 0 0 ${Math.round(3 * scale)}px ${PARCHMENT.bronzeEdge}`,
+                boxShadow: `0 0 0 ${Math.round(2 * s)}px ${PARCHMENT.wood}, 0 0 0 ${Math.round(3 * s)}px ${PARCHMENT.bronzeEdge}`,
                 background: PARCHMENT.paperShade,
                 flex: "0 0 auto",
               }}
@@ -180,36 +183,36 @@ export function ParchmentUpgradeFrame({
           ) : (
             artFallback ?? null
           )}
-          <div style={{ display: "flex", flexDirection: "column", gap: Math.round(4 * scale), minWidth: 0 }}>
-            <span style={{ fontSize: Math.round(11 * scale), letterSpacing: Math.round(1 * scale), color: PARCHMENT.value }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: Math.round(4 * s), minWidth: 0 }}>
+            <span style={{ fontSize: Math.round(11 * s), letterSpacing: Math.round(1 * s), color: PARCHMENT.value }}>
               {category}
             </span>
             <span
               data-ui-id={`${uiId}_level`}
               style={{
-                fontSize: Math.round(13 * scale),
+                fontSize: Math.round(13 * s),
                 color: PARCHMENT.ink,
-                padding: `${Math.round(1 * scale)}px ${Math.round(8 * scale)}px`,
+                padding: `${Math.round(1 * s)}px ${Math.round(8 * s)}px`,
                 background: PARCHMENT.statCell,
-                boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.woodHighlight}`,
+                boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.woodHighlight}`,
                 alignSelf: "flex-start",
               }}
             >
               Lv.{level} → Lv.{nextLevel}
             </span>
           </div>
-          <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: Math.round(8 * scale) }}>
+          <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: Math.round(8 * s) }}>
             <span
               data-ui-id={`${uiId}_timer`}
               style={{
-                minWidth: Math.round(92 * scale),
+                minWidth: Math.round(92 * s),
                 textAlign: "center",
-                padding: `${Math.round(4 * scale)}px ${Math.round(10 * scale)}px`,
+                padding: `${Math.round(4 * s)}px ${Math.round(10 * s)}px`,
                 background: PARCHMENT.timer,
                 color: PARCHMENT.paper,
-                fontSize: Math.round(12 * scale),
-                letterSpacing: Math.round(1 * scale),
-                boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.bronzeEdge}`,
+                fontSize: Math.round(12 * s),
+                letterSpacing: Math.round(1 * s),
+                boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.bronzeEdge}`,
               }}
             >
               {secondsText}
@@ -220,14 +223,14 @@ export function ParchmentUpgradeFrame({
               onClick={onClose}
               title="關閉"
               style={{
-                width: Math.round(28 * scale),
-                height: Math.round(28 * scale),
+                width: Math.round(28 * s),
+                height: Math.round(28 * s),
                 background: PARCHMENT.paper,
                 color: PARCHMENT.wood,
                 border: 0,
-                boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.gold}, inset 0 0 0 ${Math.round(3 * scale)}px ${PARCHMENT.wood}`,
+                boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.gold}, inset 0 0 0 ${Math.round(3 * s)}px ${PARCHMENT.wood}`,
                 fontFamily: SERIF,
-                fontSize: Math.round(13 * scale),
+                fontSize: Math.round(13 * s),
                 cursor: "pointer",
               }}
             >
@@ -237,31 +240,32 @@ export function ParchmentUpgradeFrame({
         </div>
 
         {/* 中央：主屬性 ＋ 統計格 ／ 升級後列表 */}
-        <div style={{ display: "flex", gap: Math.round(14 * scale), marginTop: Math.round(14 * scale), alignItems: "stretch" }}>
+        <div style={{ display: "flex", gap: Math.round(14 * s), marginTop: Math.round(14 * s), alignItems: "stretch" }}>
           <div
             style={{
-              flex: `0 0 ${Math.round(300 * scale)}px`,
-              padding: Math.round(12 * scale),
+              flex: `0 1 ${Math.round(300 * s)}px`,
+              minWidth: 0,
+              padding: Math.round(12 * s),
               background: PARCHMENT.paperShade,
-              boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.woodHighlight}`,
+              boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.woodHighlight}`,
             }}
           >
-            <div style={{ fontSize: Math.round(11 * scale), letterSpacing: Math.round(1 * scale), color: PARCHMENT.ink }}>{gainLabel}</div>
+            <div style={{ fontSize: Math.round(11 * s), letterSpacing: Math.round(1 * s), color: PARCHMENT.ink }}>{gainLabel}</div>
             <div
               data-ui-id={`${uiId}_gain`}
-              style={{ fontSize: Math.round(30 * scale), lineHeight: 1.15, color: PARCHMENT.value, fontWeight: 700 }}
+              style={{ fontSize: Math.round(30 * s), lineHeight: 1.15, color: PARCHMENT.value, fontWeight: 700 }}
             >
               {gainValue}
             </div>
             {gainNote ? (
-              <div style={{ fontSize: Math.round(11 * scale), color: PARCHMENT.ink, marginTop: Math.round(2 * scale) }}>{gainNote}</div>
+              <div style={{ fontSize: Math.round(11 * s), color: PARCHMENT.ink, marginTop: Math.round(2 * s) }}>{gainNote}</div>
             ) : null}
             <div
               style={{
                 display: "grid",
                 gridTemplateColumns: "1fr 1fr",
-                gap: Math.round(6 * scale),
-                marginTop: Math.round(10 * scale),
+                gap: Math.round(6 * s),
+                marginTop: Math.round(10 * s),
               }}
             >
               {stats.slice(0, 4).map((cell) => (
@@ -269,12 +273,12 @@ export function ParchmentUpgradeFrame({
                   key={cell.label}
                   style={{
                     background: PARCHMENT.statCell,
-                    padding: `${Math.round(6 * scale)}px ${Math.round(8 * scale)}px`,
-                    boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.woodHighlight}`,
+                    padding: `${Math.round(6 * s)}px ${Math.round(8 * s)}px`,
+                    boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.woodHighlight}`,
                   }}
                 >
-                  <div style={{ fontSize: Math.round(10 * scale), color: PARCHMENT.ink }}>{cell.label}</div>
-                  <div style={{ fontSize: Math.round(14 * scale), color: PARCHMENT.value, fontWeight: 700 }}>{cell.value}</div>
+                  <div style={{ fontSize: Math.round(10 * s), color: PARCHMENT.ink }}>{cell.label}</div>
+                  <div style={{ fontSize: Math.round(14 * s), color: PARCHMENT.value, fontWeight: 700 }}>{cell.value}</div>
                 </div>
               ))}
             </div>
@@ -286,7 +290,7 @@ export function ParchmentUpgradeFrame({
               minWidth: 0,
               display: "flex",
               flexDirection: "column",
-              boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.wood}`,
+              boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.wood}`,
               background: PARCHMENT.wood,
             }}
           >
@@ -294,11 +298,11 @@ export function ParchmentUpgradeFrame({
               data-ui-id={`${uiId}_tab`}
               style={{
                 alignSelf: "flex-start",
-                padding: `${Math.round(3 * scale)}px ${Math.round(14 * scale)}px`,
+                padding: `${Math.round(3 * s)}px ${Math.round(14 * s)}px`,
                 background: PARCHMENT.wood,
                 color: PARCHMENT.gold,
-                fontSize: Math.round(11 * scale),
-                letterSpacing: Math.round(1 * scale),
+                fontSize: Math.round(11 * s),
+                letterSpacing: Math.round(1 * s),
               }}
             >
               升級後
@@ -307,16 +311,16 @@ export function ParchmentUpgradeFrame({
               style={{
                 flex: "1 1 auto",
                 background: PARCHMENT.paperShade,
-                padding: `${Math.round(8 * scale)}px ${Math.round(12 * scale)}px`,
+                padding: `${Math.round(8 * s)}px ${Math.round(12 * s)}px`,
                 display: "flex",
                 flexDirection: "column",
-                gap: Math.round(6 * scale),
-                fontSize: Math.round(12 * scale),
+                gap: Math.round(6 * s),
+                fontSize: Math.round(12 * s),
                 color: PARCHMENT.ink,
               }}
             >
               {rows.map((row, index) => (
-                <div key={index} style={{ display: "flex", gap: Math.round(8 * scale), lineHeight: 1.5 }}>
+                <div key={index} style={{ display: "flex", gap: Math.round(8 * s), lineHeight: 1.5 }}>
                   <span style={{ color: PARCHMENT.gold, flex: "0 0 auto" }}>◆</span>
                   <span style={{ minWidth: 0 }}>{row}</span>
                 </div>
@@ -330,9 +334,9 @@ export function ParchmentUpgradeFrame({
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: `repeat(auto-fit, minmax(${Math.round(110 * scale)}px, 1fr))`,
-            gap: Math.round(8 * scale),
-            marginTop: Math.round(12 * scale),
+            gridTemplateColumns: `repeat(auto-fit, minmax(${Math.round(110 * s)}px, 1fr))`,
+            gap: Math.round(8 * s),
+            marginTop: Math.round(12 * s),
           }}
         >
           {costs.map((row) => {
@@ -343,12 +347,12 @@ export function ParchmentUpgradeFrame({
                 data-ui-id={`${uiId}_cost_${row.key}`}
                 style={{
                   background: PARCHMENT.statCell,
-                  boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${isShort ? PARCHMENT.warn : PARCHMENT.woodHighlight}`,
-                  padding: `${Math.round(6 * scale)}px ${Math.round(8 * scale)}px`,
+                  boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${isShort ? PARCHMENT.warn : PARCHMENT.woodHighlight}`,
+                  padding: `${Math.round(6 * s)}px ${Math.round(8 * s)}px`,
                 }}
               >
-                <div style={{ fontSize: Math.round(10 * scale), color: PARCHMENT.ink }}>{row.label}</div>
-                <div style={{ fontSize: Math.round(13 * scale), color: isShort ? PARCHMENT.warn : PARCHMENT.value, fontWeight: 700 }}>
+                <div style={{ fontSize: Math.round(10 * s), color: PARCHMENT.ink }}>{row.label}</div>
+                <div style={{ fontSize: Math.round(13 * s), color: isShort ? PARCHMENT.warn : PARCHMENT.value, fontWeight: 700 }}>
                   {row.need.toLocaleString()}
                   {isShort ? " · 不足" : ""}
                 </div>
@@ -358,7 +362,7 @@ export function ParchmentUpgradeFrame({
         </div>
 
         {/* 底部主按鈕 */}
-        <div style={{ marginTop: Math.round(12 * scale) }}>
+        <div style={{ marginTop: Math.round(12 * s) }}>
           <button
             type="button"
             data-ui-id={`${uiId}_confirm`}
@@ -366,21 +370,21 @@ export function ParchmentUpgradeFrame({
             onClick={onConfirm}
             style={{
               width: "100%",
-              minHeight: Math.round(40 * scale),
+              minHeight: Math.round(40 * s),
               background: reason ? PARCHMENT.buttonOff : PARCHMENT.buttonOn,
               color: reason ? PARCHMENT.paperShade : PARCHMENT.paper,
               border: 0,
               fontFamily: SERIF,
-              fontSize: Math.round(15 * scale),
-              letterSpacing: Math.round(4 * scale),
+              fontSize: Math.round(15 * s),
+              letterSpacing: Math.round(4 * s),
               cursor: reason ? "not-allowed" : "pointer",
-              boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.gold}, inset 0 ${Math.round(2 * scale)}px 0 ${PARCHMENT.woodHighlight}, inset 0 ${Math.round(-2 * scale)}px 0 ${PARCHMENT.insetDark}`,
+              boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.gold}, inset 0 ${Math.round(2 * s)}px 0 ${PARCHMENT.woodHighlight}, inset 0 ${Math.round(-2 * s)}px 0 ${PARCHMENT.insetDark}`,
             }}
           >
             {reason ?? "開始營造"}
           </button>
           {footerNote ? (
-            <p style={{ margin: `${Math.round(6 * scale)}px 0 0`, fontSize: Math.round(10 * scale), color: PARCHMENT.ink }}>{footerNote}</p>
+            <p style={{ margin: `${Math.round(6 * s)}px 0 0`, fontSize: Math.round(10 * s), color: PARCHMENT.ink }}>{footerNote}</p>
           ) : null}
         </div>
       </div>

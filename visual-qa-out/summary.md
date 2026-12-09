@@ -1,7 +1,7 @@
 ## Visual QA（Playwright · 1440×810 · Chromium headless）
 
-- 截圖：**8 張**（artifact `visual-qa-screenshots`）
-- 檢查項：**15／15 通過**
+- 截圖：**10 張**（artifact `visual-qa-screenshots`）
+- 檢查項：**19／19 通過**
 - pageerror：**0**；console.error：**0**
 
 | 檢查 | 結果 | 備註 |
@@ -18,6 +18,10 @@
 | ⑦ 第 1 關戰場棋盤 | ✅ | 07_battle_board.png |
 | ⑧ 技能無目標不誤移動、再按可取消 | ✅ |  |
 | ⑨ 刷新後營造佇列與倒數保留 | ✅ | farm · building · 剩 600s |
+| ⑪ 寶塔面板（1440×810） | ✅ | 09_pagoda_panel.png |
+| ⑪ 墨家書院面板（1440×810） | ✅ | 10_academy_panel.png |
+| ⑪ 寶塔／墨家書院版面零橫向溢出 | ✅ | 1440×810：寶塔 800px · 內容 780/780；書院 800px · 內容 780/780｜1512×982：寶塔 800px · 內容 780/780；書院 800px · 內容 780/780 |
+| ⑫ 開新局初始資源與 Lv.1 倉容上限 | ✅ | 刀幣 10000／四項各 5000；左欄上限 12,000 |
 | 零白屏（城市根節點存活） | ✅ | 1 個 gov 熱區 |
 | 零未捕獲 JS 錯誤（pageerror） | ✅ |  |
 | 零 console.error | ✅ |  |

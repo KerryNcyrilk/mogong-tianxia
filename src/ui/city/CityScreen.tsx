@@ -126,7 +126,7 @@ import {
   towerBest,
 } from "../../city/scenic.ts"
 import { consoleRequested, currentSeason, readOverrides, subscribeOverrides } from "../../dev/devOverrides.ts"
-import { canPay, capOf, claim, createState, enqueue, load, moraleMultiplier, popCapForState, rollEvents, save, seasonYieldOf, setTax, tick, taxRate } from "../../internal/engine.ts"
+import { canPay, capOf, claim, createState, enqueue, load, moraleMultiplier, resourceCapFor, rollEvents, save, seasonYieldOf, setTax, tick, taxRate } from "../../internal/engine.ts"
 import { getSeasonAt, type Season } from "../../config/seasons.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
@@ -1316,11 +1316,9 @@ export function CityScreen() {
   const resourceFacilityId: Record<string, string> = { food: "farm", wood: "forest", iron: "mine", stone: "quarry" }
   const resourceView: Record<string, { value: string; yieldText: string; amount: number; cap: number | null }> = {}
   for (const def of INTERNAL_CONFIG.resources) {
-    const cap = def.key === "pop"
-      ? popCapForState(internal, INTERNAL_CONFIG)
-      : def.key === "coin"
-        ? coinCapFor(facilityLevel(internal.levels, "house"))
-        : def.cap ? def.cap.base + def.cap.unit * (internal.levels[def.key] ?? def.cap.levels) : null
+    // WP-57A：倉容一律走 `resourceCapFor` 單一真相（糧／木／鐵／石改由建築與官府等級決定）。
+    const capRaw = resourceCapFor(internal, INTERNAL_CONFIG, def.key)
+    const cap = Number.isFinite(capRaw) ? capRaw : null
     const raw = Math.floor(internal.resources[def.key])
     const full = cap !== null && raw >= cap
     // WP-39A：滿倉時亦必須保留「現值 / 上限」，只加「滿」標記，禁止退化成單一數字。
@@ -3983,7 +3981,7 @@ export function CityScreen() {
             </CityModal>
           ) : null}
           {scenicKind ? (
-          <CityModal label="scenic" onClose={() => setScenicKind(null)}>
+          <CityModal label="scenic" frame={{ left: leftW, bottom: barH }} onClose={() => setScenicKind(null)}>
             {scenicKind === "shrine" && uiSkin.parchmentUpgradeUi ? (
               <ParchmentPagodaPanel
                 building={INTERNAL_CONFIG.buildings.find((item) => item.kind === "shrine") ?? INTERNAL_CONFIG.buildings[0]!}
@@ -4034,7 +4032,7 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {altarOpen ? (
-            <CityModal label="altar" onClose={() => setAltarOpen(false)}>
+            <CityModal label="altar" frame={{ left: leftW, bottom: barH }} onClose={() => setAltarOpen(false)}>
               <AltarPanel
                 internal={internal}
                 season={activeSeason}
@@ -4048,7 +4046,7 @@ export function CityScreen() {
             </CityModal>
           ) : null}
           {techOpen ? (
-          <CityModal label="tech" onClose={() => setTechOpen(false)}>
+          <CityModal label="tech" frame={{ left: leftW, bottom: barH }} onClose={() => setTechOpen(false)}>
             {uiSkin.parchmentUpgradeUi ? (
               <ParchmentAcademyPanel
                 building={INTERNAL_CONFIG.buildings.find((item) => item.kind === "academy") ?? INTERNAL_CONFIG.buildings[0]!}

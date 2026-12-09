@@ -27,7 +27,8 @@ describe("WP-39A-1 資源滿上限顯示", () => {
     expect(text).toContain("/")
     expect(text.endsWith("滿")).toBe(true)
     // 超上限仍顯示實際庫存，右綴上限與「滿」
-    expect(text).toBe("999999/63002 滿")
+    // WP-57A：Lv.1 石窟＋Lv.1 官府倉容 = 12,000（不再是 63,002）。
+    expect(text).toBe("999999/12000 滿")
     expect(stone.cap).toBeTruthy()
   })
 

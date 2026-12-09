@@ -475,6 +475,118 @@ async function main() {
       record("⑨ 刷新後營造佇列與倒數保留", false, String(error).slice(0, 160))
     }
 
+    // ── ⑪ WP-57A：寶塔／墨家書院版面零橫向溢出（1440×810 與 1512×982 兩個 viewport）──
+    let wp57Page
+    try {
+      const measurePanel = async (page, zoneId) => {
+        await page.locator(`[data-zone-id="${zoneId}"]`).first().click({ force: true, timeout: 6000 })
+        await sleep(900)
+        return page.evaluate(() => {
+          const modal = [...document.querySelectorAll('[data-ui-id$="_modal"]')].filter((el) => el.offsetParent !== null)[0]
+          if (!modal) return null
+          const mr = modal.getBoundingClientRect()
+          const frame = modal.querySelector("section[data-ui-id]")
+          const offenders = [...modal.querySelectorAll("*")]
+            .filter((el) => {
+              const r = el.getBoundingClientRect()
+              return r.width > 0 && (r.right > mr.right + 1 || r.left < mr.left - 1)
+            })
+            .slice(0, 5)
+            .map((el) => el.getAttribute("data-ui-id") || el.tagName)
+          return {
+            modalW: Math.round(mr.width),
+            scrollW: modal.scrollWidth,
+            clientW: modal.clientWidth,
+            frameScrollW: frame ? frame.scrollWidth : 0,
+            frameClientW: frame ? frame.clientWidth : 0,
+            offenders,
+          }
+        })
+      }
+      const assertNoOverflow = (name, box) => {
+        if (!box) throw new Error(`${name} 面板未開`)
+        if (box.scrollW > box.clientW + 1) throw new Error(`${name} 彈窗橫向溢出：${box.scrollW} > ${box.clientW}`)
+        if (box.frameScrollW > box.frameClientW + 1) throw new Error(`${name} 內容橫向溢出：${box.frameScrollW} > ${box.frameClientW}`)
+        if (box.offenders.length) throw new Error(`${name} 有元件越出彈窗：${box.offenders.join("、")}`)
+        return `${box.modalW}px · 內容 ${box.frameScrollW}/${box.frameClientW}`
+      }
+
+      const notes = []
+      for (const [label, viewport] of [
+        ["1440×810", { width: 1440, height: 810 }],
+        ["1512×982", { width: 1512, height: 982 }],
+      ]) {
+        const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 })
+        wp57Page = await ctx.newPage()
+        await wp57Page.addInitScript(() => {
+          try {
+            localStorage.setItem("mogong.testUnlockAll.v1", "1")
+          } catch {
+            /* 私隱模式：忽略 */
+          }
+        })
+        await wp57Page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+        await wp57Page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+        const seed = wp57Page.locator('[data-ui-id="dev_seed_high_stock"]')
+        if (await seed.count()) {
+          await seed.first().click({ timeout: 5000 }).catch(() => {})
+          await wp57Page.waitForLoadState("domcontentloaded")
+          await wp57Page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+        }
+        const collapse = wp57Page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
+        if (await collapse.isVisible().catch(() => false)) await collapse.click({ timeout: 4000 }).catch(() => {})
+        await clearModals(wp57Page)
+        await sleep(500)
+
+        const pagodaNote = assertNoOverflow("寶塔", await measurePanel(wp57Page, "shrine"))
+        if (label === "1440×810") await shot(wp57Page, "09_pagoda_panel.png", "⑪ 寶塔面板（1440×810）")
+        await wp57Page.keyboard.press("Escape").catch(() => {})
+        await sleep(400)
+        const academyNote = assertNoOverflow("墨家書院", await measurePanel(wp57Page, "academy"))
+        if (label === "1440×810") await shot(wp57Page, "10_academy_panel.png", "⑪ 墨家書院面板（1440×810）")
+        notes.push(`${label}：寶塔 ${pagodaNote}；書院 ${academyNote}`)
+        await wp57Page.context().close().catch(() => {})
+        wp57Page = null
+      }
+      record("⑪ 寶塔／墨家書院版面零橫向溢出", true, notes.join("｜"))
+    } catch (error) {
+      record("⑪ 寶塔／墨家書院版面零橫向溢出", false, String(error).slice(0, 200))
+    } finally {
+      if (wp57Page) await wp57Page.context().close().catch(() => {})
+    }
+
+    // ── ⑫ WP-57A：開新局初始資源（刀幣 10,000／四項各 5,000）與 Lv.1 倉容上限（12,000／25,000）──
+    let wp57bPage
+    try {
+      const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 })
+      wp57bPage = await ctx.newPage()
+      await wp57bPage.goto(BASE, { waitUntil: "domcontentloaded" })
+      await wp57bPage.waitForSelector('[data-ui-id="game_start_name_input"], [data-zone-id="gov"]', { timeout: 20000 })
+      if (await wp57bPage.locator('[data-ui-id="game_start_name_input"]').count()) {
+        await wp57bPage.fill('[data-ui-id="game_start_name_input"]', "倉容驗收")
+        await wp57bPage.click('[data-ui-id="game_start_confirm"]', { force: true })
+      }
+      await wp57bPage.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
+      await sleep(900)
+      const snapshot = await wp57bPage.evaluate(() => {
+        const data = JSON.parse(localStorage.getItem("mogong.internal.v1") || "{}")
+        return { resources: data.state?.resources ?? null, levels: data.state?.levels ?? null }
+      })
+      const res = snapshot.resources ?? {}
+      if (res.coin !== 10000) throw new Error(`開局刀幣應為 10000，實得 ${res.coin}`)
+      for (const key of ["food", "wood", "stone", "iron"]) {
+        if (res[key] !== 5000) throw new Error(`開局 ${key} 應為 5000，實得 ${res[key]}`)
+      }
+      const leftText = await wp57bPage.locator('[data-ui-id="city_left_panel"]').first().innerText().catch(() => "")
+      if (leftText.includes("63,002") || leftText.includes("63002")) throw new Error("左欄仍顯示 63,002 舊上限")
+      if (!leftText.includes("12,000") && !leftText.includes("12000")) throw new Error("左欄未顯示 Lv.1 倉容 12,000")
+      record("⑫ 開新局初始資源與 Lv.1 倉容上限", true, `刀幣 ${res.coin}／四項各 ${res.food}；左欄上限 12,000`)
+    } catch (error) {
+      record("⑫ 開新局初始資源與 Lv.1 倉容上限", false, String(error).slice(0, 200))
+    } finally {
+      if (wp57bPage) await wp57bPage.context().close().catch(() => {})
+    }
+
     // 白屏守衛：城市根節點仍在。
     const cityAlive = await page.locator('[data-zone-id="gov"]').count()
     record("零白屏（城市根節點存活）", cityAlive > 0, `${cityAlive} 個 gov 熱區`)

@@ -28,8 +28,8 @@ export interface StartSpec {
 }
 
 export const FORMAL_START: StartSpec = {
-  // WP-56A：正式開局改 Lv.1 起步量（不再 300 貧開，亦不沿用 DevConsole 的 60,000）。
-  resources: { pop: 20, jade: 0, coin: 3000, food: 2000, wood: 1500, iron: 800, stone: 1200 },
+  // WP-57A：正式開局資源（刀幣 10,000；糧／木／石／鐵各 5,000），全部低於 Lv.1 倉容上限。
+  resources: { pop: 20, jade: 0, coin: 10000, food: 5000, wood: 5000, iron: 5000, stone: 5000 },
   troops: {},
   buildings: { gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 },
 }

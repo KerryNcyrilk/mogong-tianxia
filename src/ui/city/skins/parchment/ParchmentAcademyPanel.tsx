@@ -64,6 +64,8 @@ export function ParchmentAcademyPanel({
   onUpgrade: () => void
   onClose: () => void
 }) {
+  // WP-57A：面板內部尺寸與羊皮紙殼同一上限，避免 780px 外框內擠壓。
+  const s = Math.min(scale, 1)
   const facility = FACILITIES.find((item) => item.id === "academy")
   const gov = facilityLevel(internal.levels, "gov")
   const level = Math.max(1, Math.floor(internal.levels[building.kind] ?? 1))
@@ -104,7 +106,7 @@ export function ParchmentAcademyPanel({
       style={{
         display: "grid",
         gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-        gap: Math.round(4 * scale),
+        gap: Math.round(4 * s),
       }}
     >
       {GROUPS.flatMap((group) =>
@@ -127,29 +129,28 @@ export function ParchmentAcademyPanel({
               style={{
                 display: "flex",
                 flexDirection: "column",
-                gap: Math.round(1 * scale),
+                gap: Math.round(1 * s),
                 minWidth: 0,
                 lineHeight: 1.15,
-                padding: `${Math.round(2 * scale)}px ${Math.round(6 * scale)}px`,
+                padding: `${Math.round(2 * s)}px ${Math.round(6 * s)}px`,
                 background: unlocked ? PARCHMENT.statCell : PARCHMENT.paperShade,
-                boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${PARCHMENT.woodHighlight}`,
+                boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${PARCHMENT.woodHighlight}`,
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: Math.round(5 * scale) }}>
+              <div style={{ display: "flex", alignItems: "center", gap: Math.round(5 * s) }}>
                 <span
                   style={{
                     flex: "1 1 auto",
                     minWidth: 0,
                     color: PARCHMENT.ink,
-                    fontSize: Math.round(11 * scale),
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
+                    fontSize: Math.round(11 * s),
+                    lineHeight: 1.25,
+                    overflowWrap: "anywhere",
                   }}
                 >
                   <span style={{ color: PARCHMENT.ink }}>{TECH_GROUP_LABEL[group]} · </span>
                   {def.name}
-                  <span style={{ color: PARCHMENT.value, marginLeft: Math.round(4 * scale), fontVariantNumeric: "tabular-nums" }}>
+                  <span style={{ color: PARCHMENT.value, marginLeft: Math.round(4 * s), fontVariantNumeric: "tabular-nums" }}>
                     Lv.{techLv}／{TECH_MAX_LEVEL}
                   </span>
                 </span>
@@ -163,15 +164,15 @@ export function ParchmentAcademyPanel({
                   }}
                   style={{
                     flex: "0 0 auto",
-                    minHeight: Math.round(22 * scale),
+                    minHeight: Math.round(22 * s),
                     border: 0,
-                    padding: `0 ${Math.round(7 * scale)}px`,
+                    padding: `0 ${Math.round(7 * s)}px`,
                     fontFamily: '"Noto Serif TC", serif',
-                    fontSize: Math.round(10 * scale),
+                    fontSize: Math.round(10 * s),
                     cursor: ok ? "pointer" : "not-allowed",
                     color: ok ? PARCHMENT.paper : PARCHMENT.ink,
                     background: ok ? PARCHMENT.buttonOn : PARCHMENT.statCell,
-                    boxShadow: `inset 0 0 0 ${Math.round(1 * scale)}px ${ok ? PARCHMENT.gold : PARCHMENT.woodHighlight}`,
+                    boxShadow: `inset 0 0 0 ${Math.round(1 * s)}px ${ok ? PARCHMENT.gold : PARCHMENT.woodHighlight}`,
                   }}
                 >
                   {locked ? "封存" : !unlocked ? `需 Lv.${need}` : techCapped ? "滿級" : "研習"}
@@ -181,10 +182,9 @@ export function ParchmentAcademyPanel({
                 title={`${def.effect} · ${unlocked ? (techCapped ? "已滿級" : parts.join(" · ")) : `需書院 Lv.${need}`}`}
                 style={{
                   color: PARCHMENT.ink,
-                  fontSize: Math.round(9 * scale),
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
+                  fontSize: Math.round(9 * s),
+                  lineHeight: 1.25,
+                  overflowWrap: "anywhere",
                 }}
               >
                 {def.effect} · {unlocked ? (techCapped ? "已滿級" : parts.join(" · ")) : `需書院 Lv.${need}`}
@@ -218,17 +218,17 @@ export function ParchmentAcademyPanel({
         <div
           data-ui-id="parchment_academy_badge"
           style={{
-            width: Math.round(56 * scale),
-            height: Math.round(56 * scale),
+            width: Math.round(56 * s),
+            height: Math.round(56 * s),
             flex: "0 0 auto",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             background: PARCHMENT.paperShade,
-            boxShadow: `0 0 0 ${Math.round(2 * scale)}px ${PARCHMENT.wood}, 0 0 0 ${Math.round(3 * scale)}px ${PARCHMENT.bronzeEdge}`,
+            boxShadow: `0 0 0 ${Math.round(2 * s)}px ${PARCHMENT.wood}, 0 0 0 ${Math.round(3 * s)}px ${PARCHMENT.bronzeEdge}`,
           }}
         >
-          <svg width={Math.round(38 * scale)} height={Math.round(38 * scale)} viewBox="0 0 38 38" aria-hidden="true">
+          <svg width={Math.round(38 * s)} height={Math.round(38 * s)} viewBox="0 0 38 38" aria-hidden="true">
             <rect x="7" y="4" width="24" height="30" fill={PARCHMENT.paper} stroke={PARCHMENT.wood} strokeWidth="1.4" />
             <path d="M7 8 Q4 19 7 30" fill="none" stroke={PARCHMENT.bronzeEdge} strokeWidth="1.4" />
             <path d="M31 8 Q34 19 31 30" fill="none" stroke={PARCHMENT.bronzeEdge} strokeWidth="1.4" />
@@ -256,7 +256,7 @@ export function ParchmentAcademyPanel({
       reason={reason}
       onConfirm={onUpgrade}
       onClose={onClose}
-      scale={scale}
+      scale={s}
       aside={techList}
       footerNote="書院升級與墨經研習沿用原有結算；羊皮紙外觀可於設定或 ?dev=1 控制台切回經典原版。"
     />
