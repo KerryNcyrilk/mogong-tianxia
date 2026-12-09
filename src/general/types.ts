@@ -88,6 +88,8 @@ export interface TutorialState {
   claimedSteps: number[]
   /** WP-53D：已教過單步引導的後期建築 id（每座只教一次）。 */
   guidedBuildings?: string[]
+  /** WP-59D：已解說過的兵種 id（每個只教一次）。 */
+  unlockedUnits?: string[]
 }
 
 export interface RosterState {

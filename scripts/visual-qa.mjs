@@ -953,6 +953,57 @@ async function main() {
       if (wp59cPage) await wp59cPage.context().close().catch(() => {})
     }
 
+    // ⑰ WP-59D：徵兵營／校場 Lv.1 曲線（百兵起步、單將 120）。
+    let wp59dPage = null
+    try {
+      wp59dPage = await browser.newContext({ viewport: { width: 1440, height: 810 } }).then((ctx) => ctx.newPage())
+      wp59dPage.on("pageerror", (error) => pageErrors.push(String(error)))
+      wp59dPage.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()) })
+      await wp59dPage.goto(BASE, { waitUntil: "domcontentloaded" })
+      await wp59dPage.waitForTimeout(1200)
+      await wp59dPage.evaluate(() => {
+        const rosterKey = "mogong.general.v1"
+        const roster = JSON.parse(localStorage.getItem(rosterKey) || "{}")
+        if (roster.state) {
+          roster.state.tutorial = { ...(roster.state.tutorial ?? {}), step: 5, completed: true, skipped: false }
+          roster.state.formation = (roster.state.formation ?? []).map(() => ({ generalId: null, unit: null, count: 0 }))
+          roster.state.troops = {}
+          localStorage.setItem(rosterKey, JSON.stringify(roster))
+        }
+        const key = "mogong.internal.v1"
+        const data = JSON.parse(localStorage.getItem(key) || "{}")
+        if (data.state) {
+          data.state.levels = { ...(data.state.levels ?? {}), gov: 2, barrack: 1, drill: 1, stable: 0, academy: 0 }
+          data.state.resources = { ...(data.state.resources ?? {}), pop: 0, coin: 50000, food: 20000, wood: 20000, stone: 20000, iron: 20000 }
+          localStorage.setItem(key, JSON.stringify(data))
+        }
+      })
+      await wp59dPage.reload({ waitUntil: "domcontentloaded" })
+      await wp59dPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+      await sleep(600)
+      await clearModals(wp59dPage)
+      await wp59dPage.locator('[data-zone-id="barrack"]').first().click({ force: true, timeout: 6000 })
+      await wp59dPage.waitForSelector('[data-ui-id="recruit_panel"]', { timeout: 8000 })
+      const haveBlade = (await wp59dPage.locator('[data-ui-id="recruit-have-blade"]').first().innerText()).replace(/\s+/g, "")
+      if (!haveBlade.includes("1,200")) throw new Error(`舊存檔刀兵存量應原樣顯示：${haveBlade}`)
+      // 舊存檔 1,200 刀兵高於 Lv.1 新上限 100：只能顯示 0 額度，不得出現負數或溢出。
+      const roomBlade = (await wp59dPage.locator('[data-ui-id="recruit-unlock-blade"]').first().innerText()).replace(/\s+/g, "")
+      if (roomBlade !== "可徵0") throw new Error(`徵兵營 Lv.1 刀兵額度應為 0：${roomBlade}`)
+      await shot(wp59dPage, "18_recruit_caps_lv1.png", "⑰ 徵兵營 Lv.1 曲線（舊兵超上限不溢出）")
+      await wp59dPage.locator('[data-ui-id="recruit_close"]').first().click({ timeout: 5000 })
+      await wp59dPage.waitForSelector('[data-ui-id="recruit_panel"]', { state: "hidden", timeout: 5000 })
+      await wp59dPage.locator('[data-zone-id="drill"]').first().click({ force: true, timeout: 6000 })
+      await wp59dPage.waitForSelector('[data-ui-id="drill_panel"]', { timeout: 8000 })
+      const bladeRow = (await wp59dPage.locator('[data-ui-id="drill_row_blade"]').first().innerText()).replace(/\s+/g, "")
+      if (!bladeRow.includes("上限120")) throw new Error(`校場 Lv.1 刀兵上限應為 120：${bladeRow.slice(0, 80)}`)
+      await shot(wp59dPage, "19_drill_cap_lv1.png", "⑰ 校場 Lv.1 單將帶兵 120")
+      record("⑰ WP-59D 前期曲線", true, "徵兵營 Lv.1 舊存檔 1,200 兵以上限 100 截斷為 0 額度；校場 Lv.1 單將 120")
+    } catch (error) {
+      record("⑰ WP-59D 前期曲線", false, String(error).slice(0, 200))
+    } finally {
+      if (wp59dPage) await wp59dPage.context().close().catch(() => {})
+    }
+
     // 白屏守衛：城市根節點仍在。
     const cityAlive = await page.locator('[data-zone-id="gov"]').count()
     record("零白屏（城市根節點存活）", cityAlive > 0, `${cityAlive} 個 gov 熱區`)

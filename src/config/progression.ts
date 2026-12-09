@@ -32,6 +32,10 @@ export interface ProgressionInput {
   tutorialStep?: number
   /** 新手引導是否已完成／跳過；未傳時預設 `true`（舊存檔、舊測試一律視為已完成）。 */
   tutorialCompleted?: boolean
+  /** WP-59D：當前建築實際等級（供七兵種「純建築解鎖」判定）。未傳時退回舊四階段語意。 */
+  levels?: Readonly<Record<string, number>>
+  /** WP-59D：起神壇等級（神獸解鎖用；神壇不在 levels 表）。 */
+  altarLevel?: number
 }
 
 export interface ProgressionStageDef {
@@ -157,6 +161,16 @@ export const GENERAL_SLOT_GOV: Readonly<Record<number, number>> = { 1: 1, 2: 2, 
 export function generalSlotGovLevel(slotIndex: number): number {
   const slot = Math.min(4, Math.max(1, Math.floor(slotIndex || 1)))
   return GENERAL_SLOT_GOV[slot] ?? 5
+}
+
+const UNIT_LABEL: Readonly<Record<string, string>> = {
+  blade: "刀兵",
+  bow: "弓兵",
+  shield: "盾兵",
+  halberd: "戟兵",
+  cavalry: "騎兵",
+  scholar: "學者",
+  beast: "神獸",
 }
 
 /** 兵種 id → 所屬階段。 */
@@ -433,8 +447,36 @@ export function facilityUnlockInfo(id: string, input: ProgressionInput): UnlockI
   return { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
 }
 
+/**
+ * WP-59D：七兵種「純建築等級解鎖」單一真相（零烽火／聲望／通關附加條件）。
+ * 刀弓＝徵兵營 Lv.1；盾＝徵兵營 Lv.2；戟＝徵兵營 Lv.4；騎＝馬廄 Lv.1；學者＝書院 Lv.1；神獸＝起神壇 Lv.1。
+ */
+export const UNIT_BUILDING_UNLOCK: Readonly<Record<string, { building: string; level: number; label: string }>> = {
+  blade: { building: "barrack", level: 1, label: "徵兵營" },
+  bow: { building: "barrack", level: 1, label: "徵兵營" },
+  shield: { building: "barrack", level: 2, label: "徵兵營" },
+  halberd: { building: "barrack", level: 4, label: "徵兵營" },
+  cavalry: { building: "stable", level: 1, label: "馬廄" },
+  scholar: { building: "academy", level: 1, label: "墨家書院" },
+  beast: { building: "altar", level: 1, label: "起神壇" },
+}
+
 export function unitUnlockInfo(unit: string, input: ProgressionInput): UnlockInfo {
   const stage = UNIT_STAGE[unit] ?? 1
+  const stageTitle = stageDef(stage).title
+  const spec = UNIT_BUILDING_UNLOCK[unit]
+  // 有實際建築等級 → 純建築判定（不看烽火／聲望／通關）。
+  if (spec && input.levels) {
+    if (unlockedFlag(input)) return { unlocked: true, stage, stageTitle, reason: "", bypassed: true }
+    // 純建築解鎖：不看引導進度、烽火、聲望或通關數。
+    const have = spec.building === "altar"
+      ? Math.max(0, Math.floor(input.altarLevel ?? 0))
+      : Math.max(0, Math.floor(input.levels[spec.building] ?? 0))
+    if (have < spec.level) {
+      return { unlocked: false, stage, stageTitle, reason: `${UNIT_LABEL[unit] ?? "此兵種"}：${spec.label}升至 Lv.${spec.level} 後解鎖`, bypassed: false }
+    }
+    return { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
+  }
   return infoFor(stage, input)
 }
 
@@ -570,6 +612,8 @@ export function buildProgressionInput(
     // 舊存檔缺 tutorial 欄 → 視為已完成引導（向下相容）。
     tutorialStep: tutorial?.step ?? 5,
     tutorialCompleted: tutorial ? tutorial.completed || tutorial.skipped : true,
+    levels: internal.levels,
+    altarLevel: internal.altarLevel ?? 0,
   }
 }
 

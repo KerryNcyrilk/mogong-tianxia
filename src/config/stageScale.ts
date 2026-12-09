@@ -10,16 +10,17 @@
 
 /** 每關敵軍數量倍率（S1 1.6 → S10 1.1，後期本來就夠多，只輕微上調）。 */
 export const ENEMY_SIZE_MULT: Readonly<Record<string, number>> = {
-  s_yecun: 1.6,
-  s_shankou: 1.5,
-  s_qinying: 1.45,
-  s_hangu: 1.4,
-  s_xianyang: 1.35,
-  s_linzi: 1.3,
-  s_chuishui: 1.2,
-  s_queu: 1.2,
-  s_julu: 1.15,
-  s_moshou: 1.1,
+  // WP-59D：敵軍總兵力已直接寫入 data/stages*.json（120→28,000），載入層不再二次放大。
+  s_yecun: 1,
+  s_shankou: 1,
+  s_qinying: 1,
+  s_hangu: 1,
+  s_xianyang: 1,
+  s_linzi: 1,
+  s_chuishui: 1,
+  s_queu: 1,
+  s_julu: 1,
+  s_moshou: 1,
 }
 
 /** 該關敵軍倍率；未列（例如寶塔試煉自組關）一律 1。 */

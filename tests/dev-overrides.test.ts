@@ -248,7 +248,8 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     const broke = { ...internal, resources: { ...internal.resources, iron: 10 } }
     const denied = recruitTroops(roster, broke, GENERAL_CONFIG, INTERNAL_CONFIG, "shield", 100)
     expect(denied.reason).toBe("no-resource")
-    expect(denied.cost?.iron).toBe(18)
+    // WP-59D：Lv.1 盾兵上限 85（舊 80），按 85 兵計鐵
+    expect(denied.cost?.iron).toBe(19)
     expect(broke.resources.iron).toBe(10)
 
     const job = pushRecruitJob("blade", 100)
@@ -278,10 +279,10 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
       file: STAGE_FILE,
       deployed: built.deployed,
     }
-    // WP-53E：S1 敵軍 48 → 192 總經驗，按 1 名出陣武將結算。
-    expect(settleBattle(input).report.expPerGeneral).toBe(192)
+    // WP-59D：S1 敵軍 120 → 480 總經驗，按 1 名出陣武將結算。
+    expect(settleBattle(input).report.expPerGeneral).toBe(480)
     updateOverrides({ winExpMultiplier: 2 })
-    expect(settleBattle(input).report.expPerGeneral).toBe(384)
+    expect(settleBattle(input).report.expPerGeneral).toBe(960)
   })
 
   it("人數權重已停用（固定 1）、士氣門檻仍可放寬", () => {

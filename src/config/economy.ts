@@ -5,7 +5,7 @@
  * 全部係純函數 + 兩個 localStorage 時間戳，唔改任何紅線檔。
  */
 import { facilityLevel } from "./facilities.ts"
-import { barrackSpeedMul } from "./troopCaps.ts"
+import { barrackSpeedMul, RECRUIT_BATCH_CAP_SECONDS } from "./troopCaps.ts"
 import { getSeasonModifiers, isSeason, type Season } from "./seasons.ts"
 
 /** 單兵基礎耗時（秒）：步／戟／弓 1.5、盾 2、騎 3、學者 4、神獸 15。 */
@@ -41,7 +41,9 @@ export function recruitSeconds(
   const base = (per * Math.max(0, Math.floor(men))) / drillSpeed(drillLevel)
   const seasonMult = isSeason(season) ? getSeasonModifiers(season).recruitTimeMult : 1
   const buffMult = Number.isFinite(eventRecruitTimeMult) && eventRecruitTimeMult > 0 ? eventRecruitTimeMult : 1
-  return Math.max(1, Math.round(base * barrackSpeedMul(barrackLevel) * seasonMult * buffMult))
+  const seconds = Math.max(1, Math.round(base * barrackSpeedMul(barrackLevel) * seasonMult * buffMult))
+  // WP-59D：單批時間封頂，後期千軍萬馬亦唔會卡同一個批次。
+  return Math.min(seconds, RECRUIT_BATCH_CAP_SECONDS)
 }
 
 /**

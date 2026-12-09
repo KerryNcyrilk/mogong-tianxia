@@ -25,16 +25,16 @@ describe("WP-32C 徵兵營精修", () => {
     expect(panelSource).not.toMatch(/Math\.floor\([^)]*\/ step\) \* step/)
   })
 
-  it("七兵種各自獨立上限：WP-53E 收緊 Lv.1 120／100／120／80，之後每級 +200", () => {
-    // WP-53E：刀兵 Lv.1 收緊到 120，之後每級 +200
-    expect(troopCapFor(GENERAL_CONFIG, "blade", 1)).toBe(120)
-    expect(troopCapFor(GENERAL_CONFIG, "blade", 2)).toBe(320)
-    expect(troopCapFor(GENERAL_CONFIG, "blade", 25) - troopCapFor(GENERAL_CONFIG, "blade", 1)).toBe(24 * 200)
-    expect(troopCapFor(GENERAL_CONFIG, "halberd", 1)).toBe(100)
-    expect(troopCapFor(GENERAL_CONFIG, "shield", 1)).toBe(80)
-    // 學者 Lv.1 收緊到 60
-    expect(troopCapFor(GENERAL_CONFIG, "scholar", 1)).toBe(60)
-    expect(troopCapFor(GENERAL_CONFIG, "cavalry", 25) - troopCapFor(GENERAL_CONFIG, "cavalry", 1)).toBe(24 * 80)
+  it("七兵種各自獨立上限：WP-59D 凸曲線 Lv.1 100→Lv.10 5,500，按兵種比例", () => {
+    expect(troopCapFor(GENERAL_CONFIG, "blade", 1)).toBe(100)
+    expect(troopCapFor(GENERAL_CONFIG, "blade", 2)).toBe(160)
+    expect(troopCapFor(GENERAL_CONFIG, "blade", 10)).toBe(5500)
+    expect(troopCapFor(GENERAL_CONFIG, "blade", 3)).toBeGreaterThan(troopCapFor(GENERAL_CONFIG, "blade", 2))
+    // 盾 ≈85%、戟 ≈80%、騎 ≈55%、學者 ≈45%
+    expect(troopCapFor(GENERAL_CONFIG, "shield", 1)).toBe(85)
+    expect(troopCapFor(GENERAL_CONFIG, "halberd", 1)).toBe(80)
+    expect(troopCapFor(GENERAL_CONFIG, "cavalry", 1)).toBe(55)
+    expect(troopCapFor(GENERAL_CONFIG, "scholar", 1)).toBe(45)
     // 神獸固定 20，唔隨等級成長
     expect(troopCapFor(GENERAL_CONFIG, "beast", 1)).toBe(20)
     expect(troopCapFor(GENERAL_CONFIG, "beast", 25)).toBe(20)
@@ -71,13 +71,13 @@ describe("WP-32C 徵兵營精修", () => {
     expect(bag.pop).toBeCloseTo(shield.pop)
   })
 
-  it("徵兵營每級縮 3% 工期，封頂 50%", () => {
-    const lv1 = recruitSeconds("blade", 1000, 1, 1)
-    const lv2 = recruitSeconds("blade", 1000, 1, 2)
+  it("徵兵營每級縮 5% 工期，封頂 65%", () => {
+    const lv1 = recruitSeconds("blade", 100, 1, 1)
+    const lv2 = recruitSeconds("blade", 100, 1, 2)
     expect(lv2).toBeLessThan(lv1)
     expect(barrackSpeedMul(1)).toBe(1)
-    expect(barrackSpeedMul(30)).toBe(0.5)
-    expect(barrackSpeedMul(10)).toBeCloseTo(0.73, 5)
+    expect(barrackSpeedMul(30)).toBe(0.35)
+    expect(barrackSpeedMul(10)).toBeCloseTo(0.55, 5)
   })
 
   it("面板：單行倒數＋進度條＋只鎖該兵種＋升級鈕＋七兵種上限概覽", () => {

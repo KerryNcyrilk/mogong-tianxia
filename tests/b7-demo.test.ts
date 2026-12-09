@@ -109,12 +109,12 @@ describe("GB7-3 戰後結算", () => {
     const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed })
     const report = settled.report
     expect(report.outcome).toBe("win")
-    // WP-53E：S1 敵軍 30 → 48（×1.6），經驗與戰利品同步放大。
-    expect(report.enemyDeployed).toBe(48)
-    expect(report.expPerGeneral).toBe(64)
+    // WP-59D：S1 敵軍總兵力 120，經驗與戰利品同步放大。
+    expect(report.enemyDeployed).toBe(120)
+    expect(report.expPerGeneral).toBe(160)
     expect(report.expTotal).toBe(report.enemyDeployed * 4)
-    expect(report.lootCoin).toBe(96)
-    expect(settled.internal.resources.coin).toBe(internal.resources.coin + 96)
+    expect(report.lootCoin).toBe(240)
+    expect(settled.internal.resources.coin).toBe(internal.resources.coin + 240)
     expect(settled.internal.morale).toBe(internal.morale + 5)
     // WP-32 方案 A：戰後唔再清空編隊——殘兵留在該將原格，只扣戰損。
     expect(settled.roster.formation.some((slot) => slot.generalId !== null && slot.count > 0)).toBe(true)

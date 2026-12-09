@@ -45,43 +45,43 @@
       "enemy": [
         {
           "type": "halberd",
-          "count": 30,
+          "count": 308,
           "x": 7,
           "y": 2
         },
         {
           "type": "bow",
-          "count": 34,
+          "count": 615,
           "x": 8,
           "y": 0
         },
         {
           "type": "shield",
-          "count": 36,
+          "count": 923,
           "x": 8,
           "y": 4
         },
         {
           "type": "blade",
-          "count": 28,
+          "count": 308,
           "x": 9,
           "y": 1
         },
         {
           "type": "cavalry",
-          "count": 18,
+          "count": 615,
           "x": 10,
           "y": 3
         },
         {
-          "type": "scholar",
-          "count": 40,
+          "type": "halberd",
+          "count": 923,
           "x": 10,
           "y": 1
         },
         {
-          "type": "beast",
-          "count": 4,
+          "type": "bow",
+          "count": 308,
           "x": 11,
           "y": 5
         }
@@ -101,43 +101,43 @@
       "enemy": [
         {
           "type": "blade",
-          "count": 44,
+          "count": 538,
           "x": 7,
           "y": 3
         },
         {
           "type": "shield",
-          "count": 38,
+          "count": 1077,
           "x": 8,
           "y": 5
         },
         {
           "type": "halberd",
-          "count": 36,
+          "count": 1615,
           "x": 9,
           "y": 0
         },
         {
           "type": "bow",
-          "count": 42,
+          "count": 538,
           "x": 10,
           "y": 2
         },
         {
           "type": "cavalry",
-          "count": 22,
+          "count": 1077,
           "x": 10,
           "y": 6
         },
         {
           "type": "scholar",
-          "count": 56,
+          "count": 1615,
           "x": 11,
           "y": 1
         },
         {
           "type": "beast",
-          "count": 7,
+          "count": 540,
           "x": 11,
           "y": 4
         }
@@ -156,38 +156,38 @@
       ],
       "enemy": [
         {
-          "type": "cavalry",
-          "count": 56,
+          "type": "blade",
+          "count": 2000,
           "x": 9,
           "y": 3
         },
         {
-          "type": "blade",
-          "count": 40,
+          "type": "halberd",
+          "count": 1000,
           "x": 7,
           "y": 1
         },
         {
-          "type": "bow",
-          "count": 44,
+          "type": "scholar",
+          "count": 3000,
           "x": 10,
           "y": 0
         },
         {
-          "type": "halberd",
-          "count": 46,
+          "type": "bow",
+          "count": 1000,
           "x": 8,
           "y": 5
         },
         {
           "type": "shield",
-          "count": 40,
+          "count": 2000,
           "x": 9,
           "y": 6
         },
         {
-          "type": "scholar",
-          "count": 24,
+          "type": "beast",
+          "count": 3000,
           "x": 11,
           "y": 2
         }
@@ -207,43 +207,43 @@
       "enemy": [
         {
           "type": "shield",
-          "count": 70,
+          "count": 1385,
           "x": 8,
           "y": 4
         },
         {
           "type": "halberd",
-          "count": 64,
+          "count": 2769,
           "x": 9,
           "y": 1
         },
         {
           "type": "blade",
-          "count": 52,
+          "count": 4154,
           "x": 7,
           "y": 2
         },
         {
           "type": "bow",
-          "count": 56,
+          "count": 1385,
           "x": 10,
           "y": 5
         },
         {
           "type": "cavalry",
-          "count": 34,
+          "count": 2769,
           "x": 10,
           "y": 0
         },
         {
           "type": "scholar",
-          "count": 40,
+          "count": 4154,
           "x": 11,
           "y": 3
         },
         {
           "type": "beast",
-          "count": 4,
+          "count": 1384,
           "x": 11,
           "y": 6
         }
@@ -263,43 +263,43 @@
       "enemy": [
         {
           "type": "shield",
-          "count": 90,
+          "count": 2154,
           "x": 8,
           "y": 3
         },
         {
           "type": "halberd",
-          "count": 84,
+          "count": 4308,
           "x": 9,
           "y": 6
         },
         {
           "type": "blade",
-          "count": 72,
+          "count": 6462,
           "x": 7,
           "y": 1
         },
         {
           "type": "bow",
-          "count": 76,
+          "count": 2154,
           "x": 10,
           "y": 4
         },
         {
           "type": "cavalry",
-          "count": 50,
+          "count": 4308,
           "x": 10,
           "y": 7
         },
         {
           "type": "scholar",
-          "count": 60,
+          "count": 6462,
           "x": 11,
           "y": 0
         },
         {
           "type": "beast",
-          "count": 8,
+          "count": 2152,
           "x": 11,
           "y": 5
         }

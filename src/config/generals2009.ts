@@ -115,7 +115,33 @@ export const COMMAND_UNITS_PER_4 = { infantry: 15, cavalry: 5, scholar: 5, beast
 /** WP-20c 選項 C：統帥換算統一倍率。 */
 export const CMD_SCALE = 16
 
-export function commandCapByUnit(cmd: number, techMul = 1): Record<string, number> {
+/**
+ * WP-59D：點兵校場 Lv.1–10 單武將基礎帶兵上限（統率 8 基準）。
+ * 前期精兵（120）→ 中期整軍 → 後期千軍萬馬（6,500），每級加速遞增。
+ */
+export const DRILL_UNIT_CAP_TABLE = [120, 200, 340, 550, 900, 1450, 2200, 3200, 4500, 6500] as const
+
+/** WP-59D：校場等級＋統率換算單武將帶兵上限（步兵基準；騎／學 1/3、神獸 1/6）。 */
+export function drillUnitCap(drillLevel: number, cmd: number, unit: string): number {
+  const lv = Math.max(1, Math.min(10, Math.round(drillLevel || 1)))
+  const table = DRILL_UNIT_CAP_TABLE[lv - 1] ?? DRILL_UNIT_CAP_TABLE[0]
+  const ratio = Math.max(0.5, Math.max(0, cmd) / 8)
+  const times = unit === "cavalry" || unit === "scholar" ? 1 / 3 : unit === "beast" ? 1 / 6 : 1
+  return Math.floor(table * ratio * times)
+}
+
+export function commandCapByUnit(cmd: number, techMul = 1, drillLevel?: number): Record<string, number> {
+  if (drillLevel !== undefined) {
+    return {
+      blade: drillUnitCap(drillLevel, cmd, "blade"),
+      halberd: drillUnitCap(drillLevel, cmd, "halberd"),
+      bow: drillUnitCap(drillLevel, cmd, "bow"),
+      shield: drillUnitCap(drillLevel, cmd, "shield"),
+      cavalry: drillUnitCap(drillLevel, cmd, "cavalry"),
+      scholar: drillUnitCap(drillLevel, cmd, "scholar"),
+      beast: drillUnitCap(drillLevel, cmd, "beast"),
+    }
+  }
   const base = (Math.max(0, Math.round(cmd)) / 4) * CMD_SCALE * Math.max(0.1, techMul)
   return {
     blade: Math.floor(base * COMMAND_UNITS_PER_4.infantry),

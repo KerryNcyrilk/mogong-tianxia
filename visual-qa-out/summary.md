@@ -1,7 +1,7 @@
 ## Visual QA（Playwright · 1440×810 · Chromium headless）
 
-- 截圖：**17 張**（artifact `visual-qa-screenshots`）
-- 檢查項：**36／36 通過**
+- 截圖：**19 張**（artifact `visual-qa-screenshots`）
+- 檢查項：**39／39 通過**
 - pageerror：**0**；console.error：**0**
 
 | 檢查 | 結果 | 備註 |
@@ -38,7 +38,10 @@
 | ⑮-C 撤退二次確認 | ✅ | 一按只開確認框；「繼續作戰」可返回棋盤繼續打 |
 | ⑯-A 北門告急綁 Lv.2 | ✅ | 北門塔未達 Lv.2 時頂部告急入口與事件均不出現 |
 | ⑯ 校場 0 兵一鍵補滿 | ✅ | 17_drill_fill_full.png |
-| ⑯-B 校場 0 兵補滿 | ✅ | 刀兵 0 → 480，單按一下即補滿，無需草稿兩步 |
+| ⑯-B 校場 0 兵補滿 | ✅ | 刀兵 0 → 120，單按一下即補滿，無需草稿兩步 |
+| ⑰ 徵兵營 Lv.1 曲線（舊兵超上限不溢出） | ✅ | 18_recruit_caps_lv1.png |
+| ⑰ 校場 Lv.1 單將帶兵 120 | ✅ | 19_drill_cap_lv1.png |
+| ⑰ WP-59D 前期曲線 | ✅ | 徵兵營 Lv.1 舊存檔 1,200 兵以上限 100 截斷為 0 額度；校場 Lv.1 單將 120 |
 | 零白屏（城市根節點存活） | ✅ | 1 個 gov 熱區 |
 | 零未捕獲 JS 錯誤（pageerror） | ✅ |  |
 | 零 console.error | ✅ |  |

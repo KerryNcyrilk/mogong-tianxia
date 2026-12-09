@@ -1,12 +1,24 @@
 {
   "schemaVersion": "stages.b7.v0.1",
   "source": "WP-25（DEC-03 拍板：Kerry 2026-11-29「開」）— S4 函谷關 / S5 咸陽宮。本檔與 data/stages.json（紅線，S1–S3）同 schema，載入時合併。",
-  "grid": { "cols": 12, "rows": 8 },
+  "grid": {
+    "cols": 12,
+    "rows": 8
+  },
   "attacker": {
     "positions": [
-      { "x": 1, "y": 2 },
-      { "x": 2, "y": 4 },
-      { "x": 1, "y": 6 }
+      {
+        "x": 1,
+        "y": 2
+      },
+      {
+        "x": 2,
+        "y": 4
+      },
+      {
+        "x": 1,
+        "y": 6
+      }
     ]
   },
   "stages": [
@@ -16,12 +28,42 @@
       "level": 4,
       "note": "一夫當關，重甲堵隘，弩手據高",
       "enemy": [
-        { "type": "shield", "count": 36, "x": 7, "y": 4 },
-        { "type": "halberd", "count": 30, "x": 8, "y": 1 },
-        { "type": "bow", "count": 20, "x": 10, "y": 3 },
-        { "type": "cavalry", "count": 14, "x": 9, "y": 6 },
-        { "type": "scholar", "count": 12, "x": 10, "y": 0 },
-        { "type": "beast", "count": 2, "x": 11, "y": 5 }
+        {
+          "type": "shield",
+          "count": 92,
+          "x": 7,
+          "y": 4
+        },
+        {
+          "type": "halberd",
+          "count": 183,
+          "x": 8,
+          "y": 1
+        },
+        {
+          "type": "bow",
+          "count": 275,
+          "x": 10,
+          "y": 3
+        },
+        {
+          "type": "cavalry",
+          "count": 92,
+          "x": 9,
+          "y": 6
+        },
+        {
+          "type": "shield",
+          "count": 183,
+          "x": 10,
+          "y": 0
+        },
+        {
+          "type": "halberd",
+          "count": 275,
+          "x": 11,
+          "y": 5
+        }
       ]
     },
     {
@@ -30,13 +72,48 @@
       "level": 5,
       "note": "宮衛精銳盡出，玄甲刀陣壓陣",
       "enemy": [
-        { "type": "blade", "count": 40, "x": 7, "y": 3 },
-        { "type": "shield", "count": 30, "x": 8, "y": 6 },
-        { "type": "halberd", "count": 34, "x": 9, "y": 1 },
-        { "type": "bow", "count": 26, "x": 10, "y": 5 },
-        { "type": "cavalry", "count": 18, "x": 11, "y": 2 },
-        { "type": "scholar", "count": 20, "x": 10, "y": 0 },
-        { "type": "beast", "count": 3, "x": 11, "y": 7 }
+        {
+          "type": "blade",
+          "count": 169,
+          "x": 7,
+          "y": 3
+        },
+        {
+          "type": "shield",
+          "count": 338,
+          "x": 8,
+          "y": 6
+        },
+        {
+          "type": "halberd",
+          "count": 508,
+          "x": 9,
+          "y": 1
+        },
+        {
+          "type": "bow",
+          "count": 169,
+          "x": 10,
+          "y": 5
+        },
+        {
+          "type": "cavalry",
+          "count": 338,
+          "x": 11,
+          "y": 2
+        },
+        {
+          "type": "blade",
+          "count": 508,
+          "x": 10,
+          "y": 0
+        },
+        {
+          "type": "shield",
+          "count": 170,
+          "x": 11,
+          "y": 7
+        }
       ]
     }
   ],

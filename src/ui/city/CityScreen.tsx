@@ -69,7 +69,7 @@ import { StageMap } from "../expedition/StageMap.tsx"
 import { weatherEffectsActive } from "../../config/godAltar.ts"
 import { syncSeasonBoost } from "../../config/seasons.ts"
 import { AltarPanel } from "./AltarPanel.tsx"
-import { cardForStep, nextBuildingGuide, type BuildingGuide } from "../../config/tutorialGuides.ts"
+import { cardForStep, nextBuildingGuide, nextUnitGuide, type BuildingGuide } from "../../config/tutorialGuides.ts"
 import { TutorialCompleteSeal, TutorialGuideCard, TutorialSpotlight, TutorialUnlockBurst } from "../../vfx/TutorialFocus.tsx"
 import { STYLE } from "./tokens.ts"
 import { ACADEMY_NAME, isAcademyZone } from "./zoneName.ts"
@@ -1184,8 +1184,10 @@ export function CityScreen() {
   const [burstKey, setBurstKey] = useState(0)
   const [sealKey, setSealKey] = useState(0)
   const [buildingGuide, setBuildingGuide] = useState<BuildingGuide | null>(null)
+  const [unitGuide, setUnitGuide] = useState<BuildingGuide | null>(null)
   const prevTutorialRef = useRef<{ step: number; completed: boolean } | null>(null)
   const prevUnlockedRef = useRef<ReadonlySet<string> | null>(null)
+  const prevUnitsRef = useRef<ReadonlySet<string> | null>(null)
   const tutorialRevealed: readonly string[] | null = tutorialActive
     ? TUTORIAL_STEPS.slice(0, tutorialStep).flatMap((def) => def.targets)
     : null
@@ -1325,6 +1327,30 @@ export function CityScreen() {
     const next = nextBuildingGuide(fresh, roster.tutorial?.guidedBuildings ?? [])
     if (next) setBuildingGuide(next)
   }, [tutorialActive, progression, roster.tutorial?.guidedBuildings])
+
+  // WP-59D：七兵種純建築解鎖——解鎖當下彈一次定位解說，持久化去重。
+  useEffect(() => {
+    if (tutorialActive || !progression) return
+    const open = GENERAL_CONFIG.troops
+      .map((row) => row.id)
+      .filter((unit) => unitUnlockInfo(unit, progression).unlocked)
+    const prev = prevUnitsRef.current
+    prevUnitsRef.current = new Set(open)
+    if (!prev) return
+    const fresh = open.filter((unit) => !prev.has(unit))
+    const next = nextUnitGuide(fresh, roster.tutorial?.unlockedUnits ?? [])
+    if (!next) return
+    setUnitGuide(next)
+    const row = rosterRef.current
+    if (!row.tutorial) return
+    const saved: RosterState = {
+      ...row,
+      tutorial: { ...row.tutorial, unlockedUnits: [...(row.tutorial.unlockedUnits ?? []), next.id] },
+    }
+    setRoster(saved)
+    saveRoster(saved)
+    markSaved()
+  }, [tutorialActive, progression, roster.tutorial?.unlockedUnits])
 
   function dismissBuildingGuide() {
     const guide = buildingGuide
@@ -1480,7 +1506,7 @@ export function CityScreen() {
 
   const activeGeneral = roster.generals.find((item) => item.id === roster.activeId) ?? roster.generals[0]
   const activeSix = activeGeneral ? stats2009(activeGeneral, GENERAL_CONFIG) : null
-  const commandCaps = activeSix ? commandCapByUnit(activeSix.cmd, aggregateTech(roster.tech).command) : null
+  const commandCaps = activeSix ? commandCapByUnit(activeSix.cmd, aggregateTech(roster.tech).command, facilityLevel(internal.levels, "drill")) : null
   // WP-29：左下角 4 格頭像槽資料（前 4 位非北門駐防武將）。
   // WP-39D：出戰位 1–4 由聲望解鎖；四階段制下改由 progression 決定（1–4 格）。
   const lineupCap = lineupLimit(prestige, progression)
@@ -1536,7 +1562,7 @@ export function CityScreen() {
         troopLine: `統 ${activeSix.cmd}　帶兵上限 步 ${commandCaps?.blade ?? 0}／騎 ${commandCaps?.cavalry ?? 0}／學 ${commandCaps?.scholar ?? 0}／獸 ${commandCaps?.beast ?? 0}`,
       }
     : null
-  const troopView = troopLinesWithCap(roster, GENERAL_CONFIG)
+  const troopView = troopLinesWithCap(roster, GENERAL_CONFIG, facilityLevel(internal.levels, "drill"))
   const wallet = { coin: internal.resources.coin, jade: internal.resources.jade }
   const pavilionInfo = pavilionStatus(now)
   /** 北門城牆減傷（城牆等級＋書院科技＋天時＋奇遇增益），軍情彈窗與守城戰場共用同一口徑。 */
@@ -2511,6 +2537,9 @@ export function CityScreen() {
             ) : null}
             {buildingGuide && !startOpen && !inBattle && !anyModalOpen ? (
               <TutorialGuideCard title={buildingGuide.title} lines={[buildingGuide.body]} onClose={dismissBuildingGuide} />
+            ) : null}
+            {unitGuide && !startOpen && !inBattle && !anyModalOpen ? (
+              <TutorialGuideCard title={unitGuide.title} lines={[unitGuide.body]} onClose={() => setUnitGuide(null)} />
             ) : null}
             <TutorialUnlockBurst trigger={burstKey} />
             <TutorialCompleteSeal trigger={sealKey} />
@@ -3708,7 +3737,7 @@ export function CityScreen() {
               }}
               onAssign={(slotIndex, id, unit, count) => {
                 const record = roster.generals.find((item) => item.id === id)
-                const result = assignTroops(roster, GENERAL_CONFIG, id, unit, count, slotIndex, progression)
+                const result = assignTroops(roster, GENERAL_CONFIG, id, unit, count, slotIndex, progression, facilityLevel(internalRef.current.levels, "drill"))
                 if (!result.ok) {
                   const reason =
                     result.reason === "locked"
@@ -3752,7 +3781,7 @@ export function CityScreen() {
                 notify(`已遣返 ${result.returned ?? 0} 兵回兵營`)
               }}
               onFill={(id) => {
-                const result = fillGeneral(roster, id, GENERAL_CONFIG, progression)
+                const result = fillGeneral(roster, id, GENERAL_CONFIG, progression, facilityLevel(internalRef.current.levels, "drill"))
                 if (!result.ok) {
                   setDrillAutoNote("兵營無可撥兵力：先去軍營徵兵")
                   notify("一鍵補滿失敗：兵營無兵")
@@ -3764,7 +3793,7 @@ export function CityScreen() {
                 notify(`補兵 ${result.added ?? 0}`)
               }}
               onFillUnit={(id, unit) => {
-                const result = fillUnitForGeneral(roster, GENERAL_CONFIG, id, unit, progression)
+                const result = fillUnitForGeneral(roster, GENERAL_CONFIG, id, unit, progression, facilityLevel(internalRef.current.levels, "drill"))
                 if (!result.ok) {
                   setDrillAutoNote(
                     result.reason === "garrisoned"

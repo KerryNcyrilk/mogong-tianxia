@@ -1,12 +1,24 @@
 {
   "schemaVersion": "stages.b7.v0.1",
   "source": "spec/B7_可玩Demo整合規格_v0.1.md §2.2–2.4（Gemini B7-KICKOFF 20261125-1418）",
-  "grid": { "cols": 12, "rows": 8 },
+  "grid": {
+    "cols": 12,
+    "rows": 8
+  },
   "attacker": {
     "positions": [
-      { "x": 1, "y": 2 },
-      { "x": 2, "y": 4 },
-      { "x": 1, "y": 6 }
+      {
+        "x": 1,
+        "y": 2
+      },
+      {
+        "x": 2,
+        "y": 4
+      },
+      {
+        "x": 1,
+        "y": 6
+      }
     ]
   },
   "stages": [
@@ -16,8 +28,18 @@
       "level": 1,
       "note": "流寇盤踞，試刀第一戰",
       "enemy": [
-        { "type": "blade", "count": 18, "x": 8, "y": 3 },
-        { "type": "bow", "count": 12, "x": 10, "y": 5 }
+        {
+          "type": "blade",
+          "count": 40,
+          "x": 8,
+          "y": 3
+        },
+        {
+          "type": "bow",
+          "count": 80,
+          "x": 10,
+          "y": 5
+        }
       ]
     },
     {
@@ -26,9 +48,24 @@
       "level": 2,
       "note": "扼守山道，弓騎混合",
       "enemy": [
-        { "type": "halberd", "count": 24, "x": 7, "y": 2 },
-        { "type": "bow", "count": 16, "x": 10, "y": 3 },
-        { "type": "cavalry", "count": 10, "x": 9, "y": 6 }
+        {
+          "type": "shield",
+          "count": 47,
+          "x": 7,
+          "y": 2
+        },
+        {
+          "type": "bow",
+          "count": 93,
+          "x": 10,
+          "y": 3
+        },
+        {
+          "type": "shield",
+          "count": 140,
+          "x": 9,
+          "y": 6
+        }
       ]
     },
     {
@@ -37,10 +74,30 @@
       "level": 3,
       "note": "秦軍前營，盾陣加神獸",
       "enemy": [
-        { "type": "shield", "count": 30, "x": 7, "y": 4 },
-        { "type": "scholar", "count": 18, "x": 10, "y": 1 },
-        { "type": "beast", "count": 6, "x": 8, "y": 6 },
-        { "type": "bow", "count": 20, "x": 10, "y": 6 }
+        {
+          "type": "shield",
+          "count": 74,
+          "x": 7,
+          "y": 4
+        },
+        {
+          "type": "bow",
+          "count": 149,
+          "x": 10,
+          "y": 1
+        },
+        {
+          "type": "shield",
+          "count": 223,
+          "x": 8,
+          "y": 6
+        },
+        {
+          "type": "bow",
+          "count": 74,
+          "x": 10,
+          "y": 6
+        }
       ]
     }
   ],

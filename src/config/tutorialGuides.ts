@@ -55,6 +55,26 @@ export interface BuildingGuide {
   body: string
 }
 
+/** WP-59D：解鎖兵種時的一次性定位與克制解說（每個兵種只教一次）。 */
+export const UNIT_GUIDES: Readonly<Record<string, BuildingGuide>> = {
+  blade: { id: "unit_blade", title: "刀兵解鎖", body: "近戰中堅：正面衝鋒、守土最基本，廉宜量大。" },
+  bow: { id: "unit_bow", title: "弓兵解鎖", body: "五格遠射：先手消耗敵軍，忌被近身。" },
+  shield: { id: "unit_shield", title: "盾兵解鎖", body: "高防低攻：頂在最前吸收傷害，為弓兵護航。" },
+  halberd: { id: "unit_halberd", title: "戟兵解鎖", body: "兩格長兵：隔位支援，正面剋制騎兵衝鋒。" },
+  cavalry: { id: "unit_cavalry", title: "騎兵解鎖", body: "高速突進：一回合直插敵陣後排，專斬弓兵學者。" },
+  scholar: { id: "unit_scholar", title: "學者解鎖", body: "三格術法：範圍壓制與增益，皮薄需盾兵保護。" },
+  beast: { id: "unit_beast", title: "神獸解鎖", body: "神壇神獸：高血高壓、數量稀少，攻堅破陣之用。" },
+}
+
+/** WP-59D：取今次新解鎖、且未解說過的兵種（一次只教一個）。 */
+export function nextUnitGuide(fresh: readonly string[], guided: readonly string[]): BuildingGuide | null {
+  for (const id of fresh) {
+    const guide = UNIT_GUIDES[id]
+    if (guide && !guided.includes(guide.id)) return guide
+  }
+  return null
+}
+
 /** 後期建築解鎖時的一次性單步引導（每座只教一次）。 */
 export const BUILDING_GUIDES: Readonly<Record<string, BuildingGuide>> = {
   market: { id: "market", title: "市集", body: "以刀幣兌換糧、木、石、鐵；季節與奇遇會影響匯率。" },

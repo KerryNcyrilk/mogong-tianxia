@@ -97,7 +97,7 @@ export function DrillPanel({
     null
   const six = active ? stats2009(active, config) : null
   const commandMul = aggregateTech(roster.tech).command
-  const caps = six ? commandCapByUnit(six.cmd, commandMul) : null
+  const caps = six ? commandCapByUnit(six.cmd, commandMul, drillLevel) : null
   const mine = active ? troopsOf(roster, active.id) : {}
   const mineTotal = active ? troopsTotalOf(roster, active.id) : 0
   const minCount = config.formation.minCount

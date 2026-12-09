@@ -186,12 +186,13 @@ export function assignTroops(
   count: number,
   slotIndex: number,
   progression?: ProgressionInput,
+  drillLevel?: number,
 ): { state: RosterState; ok: boolean; reason?: string; cap?: number } {
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned", cap: 0 }
   // WP-20c：統帥 ×16 換算係唯一上限，唔再同舊 lead 上限取細。
-  const cap = commandCapByUnit(stats2009(record, config).cmd)[unit] ?? 0
+  const cap = commandCapByUnit(stats2009(record, config).cmd, 1, drillLevel)[unit] ?? 0
   const wanted = Math.max(0, Math.floor(count))
   if (wanted > cap) return { state, ok: false, reason: "over-cap", cap }
   if (wanted > 0 && wanted < config.formation.minCount) return { state, ok: false, reason: "bad-count", cap }
@@ -238,6 +239,7 @@ export function autoFormation(
   state: RosterState,
   config: GeneralConfig,
   progression?: ProgressionInput,
+  drillLevel?: number,
 ): { state: RosterState; ok: boolean; placed: number; reason?: "no-general" | "no-troops" } {
   if (state.generals.length === 0) return { state, ok: false, placed: 0, reason: "no-general" }
   const next = clone(state)
@@ -263,7 +265,7 @@ export function autoFormation(
   for (let index = 0; index < formation.length; index += 1) {
     const general = order[index]
     if (!general) break
-    const caps = commandCapByUnit(stats2009(general, config).cmd)
+    const caps = commandCapByUnit(stats2009(general, config).cmd, 1, drillLevel)
     let chosen: { unit: string; count: number } | null = null
     for (const unit of UNIT_ORDER) {
       if (progression && !unitUnlockInfo(unit, progression).unlocked) continue
@@ -347,11 +349,12 @@ export function fillGeneral(
   id: string,
   config: GeneralConfig,
   progression?: ProgressionInput,
+  drillLevel?: number,
 ): { state: RosterState; ok: boolean; reason?: string; added?: number } {
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
-  const caps = commandCapByUnit(stats2009(record, config).cmd)
+  const caps = commandCapByUnit(stats2009(record, config).cmd, 1, drillLevel)
   const next = clone(state)
   let added = 0
   const minCount = config.formation.minCount
@@ -400,12 +403,13 @@ export function fillUnitForGeneral(
   id: string,
   unit: string,
   progression?: ProgressionInput,
+  drillLevel?: number,
 ): { state: RosterState; ok: boolean; reason?: "unknown-general" | "garrisoned" | "locked" | "full" | "no-troops" | "bad-count"; added?: number; cap?: number } {
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
   if (progression && !unitUnlockInfo(unit, progression).unlocked) return { state, ok: false, reason: "locked" }
-  const cap = commandCapByUnit(stats2009(record, config).cmd)[unit] ?? 0
+  const cap = commandCapByUnit(stats2009(record, config).cmd, 1, drillLevel)[unit] ?? 0
   const next = clone(state)
   const slotIndex = next.formation.findIndex((slot) => slot?.generalId === id && slot?.unit === unit)
   const own = slotIndex >= 0 ? Math.max(0, Math.floor(next.formation[slotIndex]!.count)) : 0
@@ -458,10 +462,11 @@ export function placeOnGrid(state: RosterState, index: number, id: string | null
 export function troopLinesWithCap(
   state: RosterState,
   config: GeneralConfig,
+  drillLevel?: number,
 ): { id: string; name: string; count: number; cap: number }[] {
   const active = state.activeId ? recordOf(state, state.activeId) : null
   // WP-20c：逐兵種讀統帥上限（每 4 統＝240 步／80 騎／80 學／40 獸），同點兵校場調兵同一真相。
-  const caps = active ? commandCapByUnit(stats2009(active, config).cmd) : null
+  const caps = active ? commandCapByUnit(stats2009(active, config).cmd, 1, drillLevel) : null
   // P0-CORE-LOOP：左下角只顯示「當前選中武將麾下實帶兵力」，不再混入兵營庫存
   // （兵營庫存請到徵兵營／點兵校場查看），切換武將即時切換。
   const own = active ? troopsOf(state, active.id) : {}

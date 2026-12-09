@@ -124,8 +124,8 @@ describe("WP-13 平衡層", () => {
     const s1to3 = STAGE_FILE.stages.filter((stage) => ["s_yecun", "s_shankou", "s_qinying"].includes(stage.id))
     const total = s1to3.reduce((sum, stage) => sum + stage.enemy.reduce((n, draft) => n + draft.count, 0) * 4, 0)
     expect(total).toBeGreaterThan(100)
-    // WP-53E：S1–S3 敵軍上調（48／75／108）後合計 231 兵 → 924 經驗。
-    expect(total).toBe(924)
+    // WP-59D：S1–S3 總兵力 120／280／520，合計 920 兵 → 3,680 經驗。
+    expect(total).toBe(3680)
   })
 
   it("校場經驗改成每小時 +12", () => {

@@ -26,9 +26,10 @@ describe("WP-53E 收緊 Lv.1 徵兵上限", () => {
     }
     expect(troopCapFor(GENERAL_CONFIG, "cavalry", 1)).toBeLessThanOrEqual(120)
     expect(troopCapFor(GENERAL_CONFIG, "scholar", 1)).toBeLessThanOrEqual(120)
-    // 每升一級基礎兵 +200、精銳 +80
-    expect(troopCapFor(GENERAL_CONFIG, "blade", 2) - troopCapFor(GENERAL_CONFIG, "blade", 1)).toBe(200)
-    expect(troopCapFor(GENERAL_CONFIG, "cavalry", 2) - troopCapFor(GENERAL_CONFIG, "cavalry", 1)).toBe(80)
+    // WP-59D：凸曲線 Lv.1→2 刀兵 +60、騎兵 +33（按 55% 比例）
+    expect(troopCapFor(GENERAL_CONFIG, "blade", 2) - troopCapFor(GENERAL_CONFIG, "blade", 1)).toBe(60)
+    expect(troopCapFor(GENERAL_CONFIG, "cavalry", 2) - troopCapFor(GENERAL_CONFIG, "cavalry", 1)).toBe(33)
+    expect(troopCapFor(GENERAL_CONFIG, "blade", 10)).toBe(5500)
     // 人口加成仍然生效（每 100 人口基礎兵 +50）
     expect(troopCapFor(GENERAL_CONFIG, "blade", 1, 500) - troopCapFor(GENERAL_CONFIG, "blade", 1)).toBe(250)
     // 神獸恆 20
@@ -80,22 +81,22 @@ describe("WP-53E S1–S10 敵軍規模上調", () => {
   it("S1 落在 40–60 敵兵，往後逐步遞增", () => {
     const total = (id: string) => STAGE_FILE.stages.find((stage) => stage.id === id)!.enemy.reduce((sum, draft) => sum + draft.count, 0)
     const s1 = total("s_yecun")
-    expect(s1).toBeGreaterThanOrEqual(40)
-    expect(s1).toBeLessThanOrEqual(60)
+    // WP-59D：S1 總兵力 120
+    expect(s1).toBe(120)
     const order = ["s_yecun", "s_shankou", "s_qinying", "s_hangu", "s_xianyang", "s_linzi", "s_chuishui", "s_queu", "s_julu", "s_moshou"]
     for (let index = 1; index < order.length; index += 1) {
       expect(total(order[index]), order[index]).toBeGreaterThan(total(order[index - 1]))
     }
   })
 
-  it("紅線資料檔零改動：JSON 內 S1 原值仍是 30", () => {
+  it("WP-59D 授權改檔：JSON 內 S1 總兵力 120", () => {
     const json = JSON.parse(readFileSync(new URL("../data/stages.json", import.meta.url), "utf8")) as {
       stages: { id: string; enemy: { count: number }[] }[]
     }
     const s1 = json.stages.find((stage) => stage.id === "s_yecun")!
-    expect(s1.enemy.reduce((sum, draft) => sum + draft.count, 0)).toBe(30)
-    expect(enemySizeMult("s_yecun")).toBe(1.6)
-    expect(scaleEnemyCount("s_yecun", 30)).toBe(48)
+    expect(s1.enemy.reduce((sum, draft) => sum + draft.count, 0)).toBe(120)
+    expect(enemySizeMult("s_yecun")).toBe(1)
+    expect(scaleEnemyCount("s_yecun", 120)).toBe(120)
     expect(Object.keys(ENEMY_SIZE_MULT)).toHaveLength(10)
     // 未列關卡（寶塔自組）不加乘
     expect(enemySizeMult("tower_5")).toBe(1)

@@ -7,11 +7,11 @@ import { GEARS } from "../src/config/equipment30.ts"
 
 const LATE = [
   // WP-53E：敵軍按倍率上調（×1.3／1.2／1.2／1.15／1.1，逐兵種四捨五入），XP＝兵數×每敵經驗。
-  { id: "s_linzi", name: "臨淄書院", level: 8, total: 246, xp: 984, prestige: 180, cap: "red" },
-  { id: "s_chuishui", name: "垂沙水寨", level: 10, total: 293, xp: 1172, prestige: 240, cap: "gold" },
-  { id: "s_queu", name: "閼與奇襲", level: 13, total: 300, xp: 1500, prestige: 320, cap: "darkgold" },
-  { id: "s_julu", name: "巨鹿堅城", level: 16, total: 369, xp: 1845, prestige: 420, cap: "darkgold" },
-  { id: "s_moshou", name: "墨守咸陽", level: 20, total: 484, xp: 2420, prestige: 650, cap: "darkgold" },
+  { id: "s_linzi", name: "臨淄書院", level: 8, total: 4000, xp: 16000, prestige: 180, cap: "red" },
+  { id: "s_chuishui", name: "垂沙水寨", level: 10, total: 7000, xp: 28000, prestige: 240, cap: "gold" },
+  { id: "s_queu", name: "閼與奇襲", level: 13, total: 12000, xp: 60000, prestige: 320, cap: "darkgold" },
+  { id: "s_julu", name: "巨鹿堅城", level: 16, total: 18000, xp: 90000, prestige: 420, cap: "darkgold" },
+  { id: "s_moshou", name: "墨守咸陽", level: 20, total: 28000, xp: 140000, prestige: 650, cap: "darkgold" },
 ] as const
 
 describe("WP-27A S6–S10 擴充", () => {
