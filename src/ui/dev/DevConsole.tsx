@@ -77,6 +77,8 @@ const LIVE: readonly { key: ResourceKey; label: string }[] = [
   { key: "food", label: "糧食" },
   { key: "wood", label: "木材" },
   { key: "iron", label: "生鐵" },
+  { key: "stone", label: "石頭" },
+  { key: "jade", label: "玉石" },
   { key: "pop", label: "人口" },
 ]
 
@@ -424,6 +426,20 @@ function DevConsole({ onClose }: { onClose: () => void }) {
               </div>
             )
           })}
+
+          <div data-ui-id="dev_jade_quick" style={{ display: "flex", gap: 6, alignItems: "center", margin: "2px 0 8px" }}>
+            <span style={{ width: 36 }}>玉石</span>
+            <button type="button" style={chip(false)} disabled={!bridge} onClick={() => bridge?.addResource("jade", 100)}>
+              +100 玉
+            </button>
+            <button type="button" style={chip(false)} disabled={!bridge} onClick={() => bridge?.addResource("jade", 1000)}>
+              +1,000 玉
+            </button>
+            <button type="button" style={chip(false)} disabled={!bridge} onClick={() => bridge?.addResource("jade", 10000)}>
+              +10,000 玉
+            </button>
+            <span style={{ color: STYLE.textMuted }}>測試秒完佇列／重金尋訪／寶庫兌換用</span>
+          </div>
 
           <Row label="時間倍率" dirty={bag?.timescale !== undefined}>
             <input

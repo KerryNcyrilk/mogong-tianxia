@@ -11,13 +11,16 @@ import type { ProgressionInput } from "./progression.ts"
 export const ALTAR = {
   id: "altar",
   label: "起神壇",
-  /** 官府 Lv.5／階段三・強兵解鎖。 */
-  unlockGov: 5,
+  /** WP-59A／WP-59C：官府 Lv.6 解鎖（測試全開時不受官府等級限制）。 */
+  unlockGov: 6,
   cost: { coin: 6000, wood: 800, stone: 600, iron: 200 },
   seconds: 300,
 } as const
 
 export function altarUnlocked(progression: ProgressionInput | undefined, govLevel: number): boolean {
+  // WP-59A：測試全開（?dev=1 右上角「測試全開」）一律亮出神壇熱區，
+  // 否則官府 Lv.3 開全開時仍然見唔到起神壇。
+  if (progression?.testUnlockAll) return true
   if (!progression) return Math.max(1, Math.round(govLevel)) >= ALTAR.unlockGov
   if (!progression.tutorialCompleted) return false
   return Math.max(1, Math.round(progression.govLevel)) >= ALTAR.unlockGov
@@ -26,7 +29,7 @@ export function altarUnlocked(progression: ProgressionInput | undefined, govLeve
 export function altarLockNotice(progression: ProgressionInput | undefined, govLevel: number): string {
   if (progression && !progression.tutorialCompleted) return "🔒 未解鎖：完成新手引導後開啟"
   const gov = progression ? progression.govLevel : govLevel
-  return `🔒 未解鎖：階段三·強兵（官府 Lv.${ALTAR.unlockGov}，現 Lv.${Math.max(1, Math.round(gov))}）`
+  return `🔒 未解鎖：官府 Lv.${ALTAR.unlockGov}（現 Lv.${Math.max(1, Math.round(gov))}）`
 }
 
 /* ───────────────────────── WP-57B：起神壇深化玩法 ───────────────────────── */

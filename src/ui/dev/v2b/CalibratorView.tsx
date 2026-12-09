@@ -66,6 +66,28 @@ export function CalibratorView() {
     setNote("")
   }, [selectedId])
 
+  /**
+   * WP-59A：開始重繪／切換目標時，自動清空該建築舊有草稿點，
+   * 手繪畫面上只留新點，唔會殘留上一座建築嘅紅／黃控制點。
+   */
+  function startRedraw(id: string, announce = true) {
+    if (!id) return
+    clearDraft(id)
+    setDraft([])
+    if (announce) setNote(`已清空此區舊點，可以直接開始重繪（${snap.zones.find((item) => item.id === id)?.label ?? id}）`)
+  }
+
+  function toggleDraw() {
+    if (!draw) startRedraw(selectedId)
+    setDraw((value) => !value)
+  }
+
+  function switchTarget(nextId: string) {
+    if (draw && selectedId && selectedId !== nextId) clearDraft(selectedId)
+    setSelected(nextId)
+    if (draw) startRedraw(nextId, false)
+  }
+
   function level(preset: LevelPreset) {
     const ids = batchBuildingLevel(preset)
     pushDevEvent("calibrator.level", { level: preset, count: ids.length })
@@ -141,7 +163,7 @@ export function CalibratorView() {
           揀好區再開手繪，直接在底圖點落去加點；拖圓點改頂點。草稿只存記憶體，按「完成寫入」才入 polygon，並自動存 localStorage。
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-          <button type="button" style={chip(draw)} onClick={() => setDraw((value) => !value)}>
+          <button type="button" style={chip(draw)} onClick={toggleDraw}>
             {draw ? "手繪中（點底圖加點，名牌暫停拖動）" : "開手繪模式"}
           </button>
           <button type="button" style={chip(false)} onClick={undoPoint}>
@@ -150,8 +172,8 @@ export function CalibratorView() {
           <button type="button" style={chip(false)} onClick={commitDraft}>
             完成寫入（草稿 {draft.length} 點）
           </button>
-          <button type="button" style={chip(false)} onClick={clearPoints}>
-            重繪（清草稿）
+          <button type="button" style={chip(false)} onClick={() => startRedraw(selectedId)}>
+            重繪（清舊點同草稿）
           </button>
         </div>
         <p data-ui-id="dev_v2b_draft_count" style={{ margin: "6px 0 0", color: draft.length >= 3 ? STYLE.gold : STYLE.textMuted }}>
@@ -188,7 +210,7 @@ export function CalibratorView() {
       </div>
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <span>區</span>
-        <select value={zone?.id ?? ""} onChange={(event) => setSelected(event.target.value)} style={{ ...fieldStyle(), width: "auto" }}>
+        <select value={zone?.id ?? ""} onChange={(event) => switchTarget(event.target.value)} style={{ ...fieldStyle(), width: "auto" }}>
           {snap.zones.map((item) => (
             <option key={item.id} value={item.id}>
               {item.label}
@@ -343,7 +365,7 @@ export function CalibratorView() {
                 <strong style={{ color: STYLE.gold }}>手繪中</strong>
                 <select
                   value={selectedId}
-                  onChange={(event) => setSelected(event.target.value)}
+                  onChange={(event) => switchTarget(event.target.value)}
                   style={{ ...fieldStyle(), width: "auto" }}
                 >
                   {snap.zones.map((item) => (
@@ -520,15 +542,20 @@ function CalibratorOverlay({
         {draft.map((point, index) => (
           <circle key={`draft-${index}`} cx={point[0]} cy={point[1]} r={16} fill={STYLE.cinnabar} style={{ pointerEvents: "none" }} />
         ))}
-        {snap.zones.map((zone) =>
-          zone.polygon.map((point, index) => (
+        {/* WP-59A：手繪時只顯示新草稿點；非手繪時只顯示選中區嘅頂點，
+            唔再把 17 區全部頂點鋪成一片紅／黃雜點。 */}
+        {!draw
+          ? snap.zones
+              .filter((zone) => zone.id === selected)
+              .map((zone) =>
+                zone.polygon.map((point, index) => (
             <circle
               key={`${zone.id}-${index}`}
               cx={point[0]}
               cy={point[1]}
-              r={zone.id === selected ? 18 : 12}
-              fill={zone.id === selected ? STYLE.cinnabar : STYLE.gold}
-              style={{ pointerEvents: draw ? "none" : "all", cursor: draw ? "crosshair" : "grab" }}
+              r={18}
+              fill={STYLE.cinnabar}
+              style={{ pointerEvents: "all", cursor: "grab" }}
               onPointerDown={(event) => {
                 onSelect(zone.id)
                 drag(
@@ -538,8 +565,9 @@ function CalibratorOverlay({
                 )
               }}
             />
-          )),
-        )}
+                )),
+              )
+          : null}
       </svg>
       <div style={box}>
         {snap.zones.map((zone) => {

@@ -671,6 +671,136 @@ async function main() {
       if (wp57cPage) await wp57cPage.context().close().catch(() => {})
     }
 
+    // ── ⑭ WP-59A：測試全開見起神壇＋寬幅 hover 零裁切＋校準器零殘點＋控制台玉石 ──
+    let wp59aPage
+    try {
+      const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 })
+      wp59aPage = await ctx.newPage()
+      await wp59aPage.addInitScript(() => {
+        try {
+          localStorage.setItem("mogong.testUnlockAll.v1", "1")
+        } catch {
+          /* 私隱模式：忽略 */
+        }
+      })
+      await wp59aPage.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+      await wp59aPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+      // 官府 Lv.3、未建神壇、引導完成：派單截圖同款存檔。
+      await wp59aPage.evaluate(() => {
+        const key = "mogong.internal.v1"
+        const data = JSON.parse(localStorage.getItem(key) || "{}")
+        if (!data.state) return
+        data.state.levels = { ...(data.state.levels ?? {}), gov: 3 }
+        data.state.altarBuilt = false
+        data.state.altarLevel = 0
+        localStorage.setItem(key, JSON.stringify(data))
+        const rosterKey = "mogong.general.v1"
+        const roster = JSON.parse(localStorage.getItem(rosterKey) || "{}")
+        if (roster.state) {
+          roster.state.tutorial = { ...(roster.state.tutorial ?? {}), step: 5, completed: true, skipped: false }
+          localStorage.setItem(rosterKey, JSON.stringify(roster))
+        }
+      })
+      await wp59aPage.reload({ waitUntil: "domcontentloaded" })
+      await wp59aPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+      await sleep(900)
+      await clearModals(wp59aPage)
+      const collapse59 = wp59aPage.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
+      if (await collapse59.isVisible().catch(() => false)) await collapse59.click({ timeout: 4000 }).catch(() => {})
+      await sleep(400)
+      // ① 官府 Lv.3＋測試全開：熱區必須亮出「可興建」並可開面板。
+      const hotspot = wp59aPage.locator('[data-ui-id="v3_altar_hotspot"]').first()
+      if (!(await hotspot.count())) throw new Error("官府 Lv.3＋測試全開下仍無神壇熱區")
+      const label = await hotspot.innerText()
+      if (!label.includes("起神壇")) throw new Error(`神壇名牌異常：${label}`)
+      await shot(wp59aPage, "12_altar_testunlock_gov3.png", "⑭ 測試全開＋官府 Lv.3 見起神壇")
+      await hotspot.click({ force: true, timeout: 6000 })
+      await wp59aPage.waitForSelector('[data-ui-id="altar_build_confirm"]', { state: "visible", timeout: 8000 })
+      await clearModals(wp59aPage)
+      record("⑭-A 測試全開見起神壇（官府 Lv.3）", true, `名牌「${label.replace(/\s+/g, " ")}」可點開興建確認`)
+    } catch (error) {
+      record("⑭-A 測試全開見起神壇（官府 Lv.3）", false, String(error).slice(0, 200))
+    }
+
+    try {
+      // ② 寬幅 hover：提亮圖必須用 4096×2000 pano 並向左上偏移 800／280，唔再被核心右界切半。
+      const pond = wp59aPage.locator('polygon[data-zone-id="pond"]').first()
+      const pondBox0 = await pond.boundingBox()
+      if (!pondBox0) throw new Error("池塘熱區未渲染")
+      // force hover 唔會真正移動滑鼠（會被上層 canvas 攔），要用 mouse.move 走位。
+      const hx = pondBox0.x + pondBox0.width * 0.6
+      const hy = pondBox0.y + pondBox0.height * 0.6
+      await wp59aPage.mouse.move(hx - 24, hy - 16)
+      await wp59aPage.mouse.move(hx, hy, { steps: 6 })
+      await sleep(400)
+      const hoverArt = await wp59aPage.evaluate(() => {
+        const clip = document.querySelector("#v3-hover-clip")
+        const image = clip?.closest("svg")?.querySelector("image")
+        if (!image) return null
+        const r = image.getBoundingClientRect()
+        return {
+          x: image.getAttribute("x"),
+          y: image.getAttribute("y"),
+          w: image.getAttribute("width"),
+          h: image.getAttribute("height"),
+          screenW: Math.round(r.width),
+        }
+      })
+      if (!hoverArt) throw new Error("hover 提亮圖未渲染")
+      if (hoverArt.x !== "-800" || hoverArt.y !== "-280") throw new Error(`hover 圖偏移錯：${hoverArt.x}, ${hoverArt.y}`)
+      if (hoverArt.w !== "4096" || hoverArt.h !== "2000") throw new Error(`hover 圖尺寸錯：${hoverArt.w}×${hoverArt.h}`)
+      const pondBox = await pond.boundingBox()
+      if (!pondBox || pondBox.width < 60) throw new Error("池塘熱區框異常")
+      await shot(wp59aPage, "13_pond_hover_wide.png", "⑭ 池塘寬幅 hover 完整高亮")
+      record("⑭-B 寬幅 hover 零裁切", true, `提亮圖 ${hoverArt.w}×${hoverArt.h} @ (${hoverArt.x}, ${hoverArt.y}) · 池塘框 ${Math.round(pondBox.width)}px`)
+    } catch (error) {
+      record("⑭-B 寬幅 hover 零裁切", false, String(error).slice(0, 200))
+    }
+
+    try {
+      // ③ 校準器：開手繪後畫面上不得殘留任何舊控制點。
+      await wp59aPage.goto(`${BASE}?dev=1&v2tab=calibrator`, { waitUntil: "domcontentloaded" })
+      await wp59aPage.waitForSelector('[data-ui-id="dev_v2b_calibrator"]', { timeout: 30000 })
+      await sleep(600)
+      const before = await wp59aPage.evaluate(() => document.querySelectorAll('[data-ui-id="dev_v2b_overlay"] svg circle').length)
+      const drawBtn = wp59aPage.locator('[data-ui-id="dev_v2b_calibrator"] button', { hasText: "開手繪模式" }).first()
+      if (!(await drawBtn.count())) throw new Error("校準器未見手繪開關")
+      await drawBtn.click({ timeout: 5000 })
+      await sleep(500)
+      const after = await wp59aPage.evaluate(() => document.querySelectorAll('[data-ui-id="dev_v2b_overlay"] svg circle').length)
+      if (after !== 0) throw new Error(`開手繪後仍有 ${after} 個殘留控制點`)
+      if (before <= after) throw new Error(`未見清點效果：before ${before}／after ${after}`)
+      await shot(wp59aPage, "14_calibrator_draw_clean.png", "⑭ 校準器手繪零殘點")
+      record("⑭-C 校準器手繪零殘點", true, `開手繪前 ${before} 點 → 之後 ${after} 點`)
+    } catch (error) {
+      record("⑭-C 校準器手繪零殘點", false, String(error).slice(0, 200))
+    }
+
+    try {
+      // ④ 開發控制台玉石快捷鍵。
+      await wp59aPage.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+      await wp59aPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+      await sleep(700)
+      const jade = wp59aPage.locator('[data-ui-id="dev_jade_quick"] button', { hasText: "+100 玉" }).first()
+      if (!(await jade.count())) throw new Error("控制台未見 +100 玉 按鈕")
+      const before = await wp59aPage.evaluate(() => {
+        const data = JSON.parse(localStorage.getItem("mogong.internal.v1") || "{}")
+        return Number(data?.state?.resources?.jade ?? 0)
+      })
+      await jade.click({ timeout: 5000 })
+      await sleep(500)
+      const after = await wp59aPage.evaluate(() => {
+        const data = JSON.parse(localStorage.getItem("mogong.internal.v1") || "{}")
+        return Number(data?.state?.resources?.jade ?? 0)
+      })
+      if (after !== before + 100) throw new Error(`玉石未 +100：${before} → ${after}`)
+      record("⑭-D 控制台玉石快捷鍵", true, `玉石 ${before} → ${after}`)
+    } catch (error) {
+      record("⑭-D 控制台玉石快捷鍵", false, String(error).slice(0, 200))
+    } finally {
+      if (wp59aPage) await wp59aPage.context().close().catch(() => {})
+    }
+
     // 白屏守衛：城市根節點仍在。
     const cityAlive = await page.locator('[data-zone-id="gov"]').count()
     record("零白屏（城市根節點存活）", cityAlive > 0, `${cityAlive} 個 gov 熱區`)

@@ -10,6 +10,7 @@ import { facilityLevel } from "../../config/facilities.ts"
 import { facilityUnlockInfo, facilityLockNotice, type ProgressionInput } from "../../config/progression.ts"
 import { zoneDisplayName } from "./zoneName.ts"
 import { ALTAR_HOTSPOT } from "../../config/altar.ts"
+import { WIDE_WORLD } from "./rects.ts"
 
 /** 階段中文序數（鎖定名牌用）。 */
 const STAGE_CN: Record<number, string> = { 1: "一", 2: "二", 3: "三", 4: "四" }
@@ -194,11 +195,14 @@ export function V3WorldLayer({
         </defs>
         {hovered ? (
           <image
-            href={asset(art.src)}
-            x={0}
-            y={0}
-            width={art.w}
-            height={art.h}
+            // WP-59A：寬世界模式要用同一張 4096×2000 pano 提亮；
+            // 舊版貼核心 2496×1440 圖，向右下偏移一整個 margin／padTop，
+            // 令延伸段（例如池塘右半）兩邊對唔上、又被核心右界切一半。
+            href={asset(wide ? WIDE_WORLD.src : art.src)}
+            x={wide ? -ox : 0}
+            y={wide ? -oy : 0}
+            width={wide ? W : art.w}
+            height={wide ? H : art.h}
             preserveAspectRatio="none"
             clipPath="url(#v3-hover-clip)"
             style={{ filter: `brightness(1.28) drop-shadow(0 0 10px ${STYLE.gold})` }}

@@ -1,7 +1,7 @@
 ## Visual QA（Playwright · 1440×810 · Chromium headless）
 
-- 截圖：**11 張**（artifact `visual-qa-screenshots`）
-- 檢查項：**21／21 通過**
+- 截圖：**14 張**（artifact `visual-qa-screenshots`）
+- 檢查項：**28／28 通過**
 - pageerror：**0**；console.error：**0**
 
 | 檢查 | 結果 | 備註 |
@@ -24,6 +24,13 @@
 | ⑫ 開新局初始資源與 Lv.1 倉容上限 | ✅ | 刀幣 10000／四項各 5000；左欄上限 12,000 |
 | ⑬ 起神壇面板（Lv.5） | ✅ | 11_altar_panel.png |
 | ⑬ 起神壇熱區對位與羊皮紙面板 | ✅ | 熱區 72×41 · 面板 780px · 香火 1000／1000 |
+| ⑭ 測試全開＋官府 Lv.3 見起神壇 | ✅ | 12_altar_testunlock_gov3.png |
+| ⑭-A 測試全開見起神壇（官府 Lv.3） | ✅ | 名牌「起神壇（可興建）」可點開興建確認 |
+| ⑭ 池塘寬幅 hover 完整高亮 | ✅ | 13_pond_hover_wide.png |
+| ⑭-B 寬幅 hover 零裁切 | ✅ | 提亮圖 4096×2000 @ (-800, -280) · 池塘框 157px |
+| ⑭ 校準器手繪零殘點 | ✅ | 14_calibrator_draw_clean.png |
+| ⑭-C 校準器手繪零殘點 | ✅ | 開手繪前 6 點 → 之後 0 點 |
+| ⑭-D 控制台玉石快捷鍵 | ✅ | 玉石 0 → 100 |
 | 零白屏（城市根節點存活） | ✅ | 1 個 gov 熱區 |
 | 零未捕獲 JS 錯誤（pageerror） | ✅ |  |
 | 零 console.error | ✅ |  |

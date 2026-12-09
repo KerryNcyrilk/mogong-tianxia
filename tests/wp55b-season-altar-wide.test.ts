@@ -4,7 +4,7 @@ import { INTERNAL_CONFIG } from "../src/internal/config.ts"
 import { claim, createState, enqueue, seasonYieldOf, tick } from "../src/internal/engine.ts"
 import { getSeasonModifiers, syncSeasonBoost } from "../src/config/seasons.ts"
 
-function rich(gov = 5) {
+function rich(gov = 6) {
   const base = createState(INTERNAL_CONFIG)
   return {
     ...base,
@@ -13,18 +13,20 @@ function rich(gov = 5) {
   }
 }
 
-const P = { govLevel: 5, tutorialCompleted: true }
+const P = { govLevel: 6, tutorialCompleted: true }
 
 describe("WP-55B 起神壇", () => {
-  it("官府 Lv.5／引導完成才解鎖，未完成引導一律鎖", () => {
-    expect(altarUnlocked(P, 5)).toBe(true)
-    expect(altarUnlocked({ ...P, govLevel: 4 }, 4)).toBe(false)
+  it("官府 Lv.6／引導完成才解鎖，未完成引導一律鎖", () => {
+    expect(altarUnlocked(P, 6)).toBe(true)
+    expect(altarUnlocked({ ...P, govLevel: 5 }, 5)).toBe(false)
+    // WP-59A：測試全開一律亮出神壇，不受官府等級限制。
+    expect(altarUnlocked({ ...P, govLevel: 1, testUnlockAll: true }, 1)).toBe(true)
     expect(altarUnlocked({ ...P, tutorialCompleted: false }, 9)).toBe(false)
     expect(ALTAR.cost.coin).toBe(6000)
   })
 
   it("入隊扣資源、落成後 altarBuilt 才 true；WP-57B 起可逐級升至 Lv.5", () => {
-    const base = rich(5)
+    const base = rich(6)
     const queued = enqueue(base, INTERNAL_CONFIG, "altar", P)
     expect(queued.ok).toBe(true)
     const slot = queued.state.slots.find((item) => item.kind === "altar")!
@@ -54,8 +56,8 @@ describe("WP-55B 起神壇", () => {
   })
 
   it("未解鎖時零扣資源、零入隊", () => {
-    const base = rich(4)
-    const out = enqueue(base, INTERNAL_CONFIG, "altar", { ...P, govLevel: 4 })
+    const base = rich(5)
+    const out = enqueue(base, INTERNAL_CONFIG, "altar", { ...P, govLevel: 5 })
     expect(out.ok).toBe(false)
     expect(out.reason).toBe("locked")
     expect(out.state.resources.coin).toBe(base.resources.coin)
