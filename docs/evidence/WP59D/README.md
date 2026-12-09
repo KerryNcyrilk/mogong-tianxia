@@ -5,7 +5,7 @@
 | 閘門 | 結果 |
 | --- | --- |
 | `tsc -b` | 綠 |
-| `vitest run`（全量） | 1343 passed／4 skipped（含新增 `tests/wp59d-army-curve.test.ts` 11 項） |
+| `vitest run`（全量） | 1354 passed／4 skipped（含新增 `tests/wp59d-army-curve.test.ts` 11 項） |
 | `npm run lint`（oxlint） | 0 error／73 warning（基線不變） |
 | `npm run build` | 綠 |
 | `city-check`／`v3-check`／`ui-check` | 全 PASS（overlap 0、layout 17 zones、combat-live 3 entries） |
