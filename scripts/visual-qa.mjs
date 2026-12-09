@@ -403,6 +403,10 @@ async function main() {
     try {
       if (!battleReady) throw new Error("選關按鈕仍 disabled（編隊／兵力不足）")
       await page.locator('[data-ui-id="stage_go_s_yecun"]').first().click({ timeout: 6000 })
+      // WP-59B：兵力不足三成會先出防呆框，這裡按「仍要出戰」照入棋盤。
+      const troopAsk = page.locator('[data-ui-id="stage_troop_force_go"]').first()
+      await troopAsk.waitFor({ state: "visible", timeout: 2500 }).catch(() => {})
+      if (await troopAsk.isVisible().catch(() => false)) await troopAsk.click({ timeout: 4000 })
       await page.waitForSelector('[data-ui-id="battle_objective"]', { timeout: 20000 })
       // 黑幕必須自行收起：等 battle_curtain 消失。
       await page
@@ -799,6 +803,103 @@ async function main() {
       record("⑭-D 控制台玉石快捷鍵", false, String(error).slice(0, 200))
     } finally {
       if (wp59aPage) await wp59aPage.context().close().catch(() => {})
+    }
+
+    // ── ⑮ WP-59B：格色圖例＋撤退二次確認＋出戰低兵力防呆 ──
+    let wp59bPage
+    try {
+      const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 })
+      wp59bPage = await ctx.newPage()
+      const prep = async () => {
+        await wp59bPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+        await wp59bPage.evaluate(() => {
+          const roster = JSON.parse(localStorage.getItem("mogong.general.v1") || "{}")
+          if (roster.state) {
+            roster.state.tutorial = { ...(roster.state.tutorial ?? {}), step: 5, completed: true, skipped: false }
+            localStorage.setItem("mogong.general.v1", JSON.stringify(roster))
+          }
+        })
+        await wp59bPage.reload({ waitUntil: "domcontentloaded" })
+        await wp59bPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+        await sleep(800)
+        await clearModals(wp59bPage)
+        const collapse = wp59bPage.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
+        if (await collapse.isVisible().catch(() => false)) await collapse.click({ timeout: 4000 }).catch(() => {})
+        await sleep(300)
+      }
+      await wp59bPage.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+      await prep()
+      // 先入校場一鍵補兵，令編隊成形（否則立即出戰一直 disabled，測不到防呆）。
+      await wp59bPage.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 6000 })
+      await wp59bPage.waitForSelector('[data-ui-id="stage_map"]', { timeout: 8000 })
+      const goBtn = wp59bPage.locator('[data-ui-id="stage_go_s_yecun"]').first()
+      if (await goBtn.isDisabled()) {
+        await wp59bPage.locator('[data-ui-id="stage_go_drill"]').first().click({ timeout: 5000 })
+        await wp59bPage.waitForSelector('[data-ui-id="drill_panel"]', { timeout: 8000 })
+        await wp59bPage.locator('[data-ui-id="drill_fill"]').first().click({ timeout: 5000 })
+        await sleep(400)
+        await wp59bPage.keyboard.press("Escape").catch(() => {})
+        await sleep(300)
+      }
+      // 把三名上陣武將的帶兵壓到 1：總兵力遠低於上限三成，且一兵不倒，剛好觸發低兵力防呆。
+      await wp59bPage.evaluate(() => {
+        const roster = JSON.parse(localStorage.getItem("mogong.general.v1") || "{}")
+        const state = roster.state
+        if (!state) return
+        // 直接排三人出征、每人一兵：總兵力遠低於上限三成，但每個位都仍有兵（觸發「不足三成」）。
+        const units = ["blade", "bow", "shield"]
+        const slots = Math.max(4, state.formation?.length ?? 4)
+        state.formation = Array.from({ length: slots }, (_, index) => {
+          const general = state.generals?.[index]
+          if (!general || index >= units.length) return { generalId: null, unit: null, count: 0 }
+          return { generalId: general.id, unit: units[index], count: 1 }
+        })
+        for (const unit of units) state.troops = { ...(state.troops ?? {}), [unit]: Math.max(1, state.troops?.[unit] ?? 0) }
+        localStorage.setItem("mogong.general.v1", JSON.stringify(roster))
+      })
+      await wp59bPage.reload({ waitUntil: "domcontentloaded" })
+      await prep()
+      await wp59bPage.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 6000 })
+      await wp59bPage.waitForSelector('[data-ui-id="stage_map"]', { timeout: 8000 })
+      await wp59bPage.locator('[data-ui-id="stage_go_s_yecun"]').first().click({ timeout: 5000 })
+      await wp59bPage.waitForSelector('[data-ui-id="stage_troop_warn"]', { state: "visible", timeout: 6000 })
+      const warnText = (await wp59bPage.locator('[data-ui-id="stage_troop_warn"]').innerText()).replace(/\s+/g, "")
+      if (!warnText.includes("不足三成")) throw new Error(`防呆文案未見兵力比例：${warnText.slice(0, 60)}`)
+      await shot(wp59bPage, "15_stage_troop_warn.png", "⑮ 出戰低兵力防呆")
+      await wp59bPage.locator('[data-ui-id="stage_troop_go_drill"]').first().click({ timeout: 5000 })
+      await wp59bPage.waitForSelector('[data-ui-id="drill_panel"]', { timeout: 8000 })
+      record("⑮-A 出戰低兵力防呆", true, "點立即出戰先出「兵馬未足」，前往補兵可直達點兵校場")
+      await wp59bPage.keyboard.press("Escape").catch(() => {})
+      await sleep(300)
+      await wp59bPage.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 6000 })
+      await wp59bPage.waitForSelector('[data-ui-id="stage_go_s_yecun"]', { timeout: 8000 })
+      await wp59bPage.locator('[data-ui-id="stage_go_s_yecun"]').first().click({ timeout: 5000 })
+      await wp59bPage.waitForSelector('[data-ui-id="stage_troop_force_go"]', { state: "visible", timeout: 6000 })
+      await wp59bPage.locator('[data-ui-id="stage_troop_force_go"]').first().click({ timeout: 5000 })
+      await wp59bPage.waitForSelector('[data-ui-id="battle_objective"]', { timeout: 20000 })
+      await sleep(700)
+      const coach = wp59bPage.locator('[data-ui-id="battle_coach_close"]').first()
+      if (await coach.isVisible().catch(() => false)) await coach.click({ force: true }).catch(() => {})
+      await sleep(300)
+      const legendMove = await wp59bPage.locator('[data-ui-id="battle_legend_move"]').first().isVisible()
+      const legendAttack = await wp59bPage.locator('[data-ui-id="battle_legend_attack"]').first().isVisible()
+      if (!legendMove || !legendAttack) throw new Error("戰場未見可行／可打格圖例")
+      record("⑮-B 格色圖例可讀", true, "可行格（青藍）／可打格（朱紅）圖例常駐棋盤右上方")
+      // 撤退：一按只出二次確認，取消後仍在棋盤。
+      const retreatBtn = wp59bPage.locator('[data-ui-id="board-retreat"]').first()
+      if (!(await retreatBtn.count())) throw new Error("未見撤退鍵")
+      await retreatBtn.click({ timeout: 5000 })
+      await wp59bPage.waitForSelector('[data-ui-id="battle_retreat_confirm"]', { state: "visible", timeout: 6000 })
+      await shot(wp59bPage, "16_battle_retreat_confirm.png", "⑮ 撤退二次確認")
+      await wp59bPage.locator('[data-ui-id="battle_retreat_cancel"]').first().click({ timeout: 5000 })
+      await wp59bPage.locator('[data-ui-id="battle_retreat_confirm"]').first().waitFor({ state: "hidden", timeout: 5000 })
+      const stillBoard = await wp59bPage.locator('[data-ui-id="expedition-board"]').isVisible().catch(() => false)
+      if (!stillBoard) throw new Error("按「繼續作戰」後棋盤消失")
+      record("⑮-C 撤退二次確認", true, "一按只開確認框；「繼續作戰」可返回棋盤繼續打")
+    } catch (error) {
+      record("⑮ WP-59B 戰棋手感與出戰防呆", false, String(error).slice(0, 200))
+    } finally {
+      if (wp59bPage) await wp59bPage.context().close().catch(() => {})
     }
 
     // 白屏守衛：城市根節點仍在。

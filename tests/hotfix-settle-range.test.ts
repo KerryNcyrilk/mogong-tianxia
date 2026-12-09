@@ -32,21 +32,21 @@ describe("HOTFIX 結算白屏 ＋ 移動範圍可讀性", () => {
     expect(expeditionSource).toContain("zIndex: 180")
   })
 
-  it("可走範圍改為實色青綠＋金邊＋格心點，並整體呼吸", () => {
+  it("可走範圍改為實色青藍＋翡翠邊＋格心點，並整體呼吸（WP-59B 分色）", () => {
     expect(canvasSource).toContain('RANGE_LAYER_LABEL')
-    expect(canvasSource).toMatch(/fallback\.fill\(\{ color: 0x6E8B4F, alpha: 0\.34 \}\)/)
-    expect(canvasSource).toMatch(/stroke\(\{ width: 2\.5, color: 0xC9A227 \}\)/)
+    expect(canvasSource).toMatch(/fallback\.fill\(\{ color: 0x2C7C86, alpha: 0\.42 \}\)/)
+    expect(canvasSource).toMatch(/stroke\(\{ width: 2\.5, color: 0x62C6B4 \}\)/)
     expect(canvasSource).toMatch(/Math\.sin\(now \/ 340\)/)
     // 原生 overlay 貼圖降為底紋，不再靠它做主要辨識。
     expect(canvasSource).toMatch(/node\.alpha = 0\.4\n/)
   })
 
-  it("攻擊範圍用朱紅實底＋米白描邊，與可走範圍分得開", () => {
-    expect(canvasSource).toMatch(/fill\(\{ color: 0xA5342A, alpha: 0\.4 \}\)/)
-    expect(canvasSource).toMatch(/stroke\(\{ width: 2\.5, color: 0xE8DCC0 \}\)/)
+  it("攻擊範圍用朱紅實底＋赤金描邊，與可走範圍分得開（WP-59B 分色）", () => {
+    expect(canvasSource).toMatch(/fill\(\{ color: 0xB0362A, alpha: 0\.44 \}\)/)
+    expect(canvasSource).toMatch(/stroke\(\{ width: 2\.5, color: 0xD9A441 \}\)/)
   })
 
-  it("點兵即有文字圖例：金框＝可行 N 格；紅底＝可打", () => {
-    expect(battleSource).toMatch(/金框＝可行 \$\{Math\.max\(0, steps\)\} 格；紅底＝可打敵軍/)
+  it("點兵即有文字圖例：青藍＝可行 N 格；朱紅＝可打", () => {
+    expect(battleSource).toMatch(/青藍＝可行 \$\{Math\.max\(0, steps\)\} 格；朱紅＝可打敵軍/)
   })
 })

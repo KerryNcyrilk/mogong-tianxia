@@ -1,7 +1,7 @@
 ## Visual QA（Playwright · 1440×810 · Chromium headless）
 
-- 截圖：**14 張**（artifact `visual-qa-screenshots`）
-- 檢查項：**28／28 通過**
+- 截圖：**16 張**（artifact `visual-qa-screenshots`）
+- 檢查項：**33／33 通過**
 - pageerror：**0**；console.error：**0**
 
 | 檢查 | 結果 | 備註 |
@@ -31,6 +31,11 @@
 | ⑭ 校準器手繪零殘點 | ✅ | 14_calibrator_draw_clean.png |
 | ⑭-C 校準器手繪零殘點 | ✅ | 開手繪前 6 點 → 之後 0 點 |
 | ⑭-D 控制台玉石快捷鍵 | ✅ | 玉石 0 → 100 |
+| ⑮ 出戰低兵力防呆 | ✅ | 15_stage_troop_warn.png |
+| ⑮-A 出戰低兵力防呆 | ✅ | 點立即出戰先出「兵馬未足」，前往補兵可直達點兵校場 |
+| ⑮-B 格色圖例可讀 | ✅ | 可行格（青藍）／可打格（朱紅）圖例常駐棋盤右上方 |
+| ⑮ 撤退二次確認 | ✅ | 16_battle_retreat_confirm.png |
+| ⑮-C 撤退二次確認 | ✅ | 一按只開確認框；「繼續作戰」可返回棋盤繼續打 |
 | 零白屏（城市根節點存活） | ✅ | 1 個 gov 熱區 |
 | 零未捕獲 JS 錯誤（pageerror） | ✅ |  |
 | 零 console.error | ✅ |  |

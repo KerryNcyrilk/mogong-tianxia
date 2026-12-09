@@ -1066,9 +1066,10 @@ function paint(
         node.alpha = 0.4
         layer.addChild(node)
       }
-      fallback.fill({ color: 0x6E8B4F, alpha: 0.34 }).rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4)
-      fallback.rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4).stroke({ width: 2.5, color: 0xC9A227 })
-      fallback.circle(x0 + CELL / 2, y0 + CELL / 2, 3.2).fill({ color: 0xF2E3B4, alpha: 0.85 })
+      // WP-59B：可行格＝青藍／翡翠，與攻擊格（朱紅／赤金）一眼分得開。
+      fallback.fill({ color: 0x2C7C86, alpha: 0.42 }).rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4)
+      fallback.rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4).stroke({ width: 2.5, color: 0x62C6B4 })
+      fallback.circle(x0 + CELL / 2, y0 + CELL / 2, 3.2).fill({ color: 0xCFF3E8, alpha: 0.85 })
     }
     const attackTexture = textures.get(overlaySprites.rangeAttack.key)
     for (const key of attackCells ?? []) {
@@ -1085,8 +1086,9 @@ function paint(
         node.alpha = 0.4
         layer.addChild(node)
       }
-      fallback.fill({ color: 0xA5342A, alpha: 0.4 }).rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4)
-      fallback.rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4).stroke({ width: 2.5, color: 0xE8DCC0 })
+      // WP-59B：可打格＝朱紅底＋赤金描邊。
+      fallback.fill({ color: 0xB0362A, alpha: 0.44 }).rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4)
+      fallback.rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4).stroke({ width: 2.5, color: 0xD9A441 })
     }
     layer.addChildAt(fallback, 0)
     world.addChild(layer)

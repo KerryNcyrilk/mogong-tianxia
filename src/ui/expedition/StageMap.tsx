@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { STYLE } from "../city/tokens.ts"
 import { HUD } from "../city/hudAssets.ts"
 import { WIN_EXP_PER_ENEMY_BY_STAGE } from "../../balance/wp13.ts"
@@ -5,6 +6,7 @@ import { bossSprites, type FieldId } from "../../art/manifest.ts"
 import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
 import type { Stage, StageFile } from "../../demo/types.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
+import { statsOf } from "../../general/engine.ts"
 import { stageCompare } from "../../config/battleCompare.ts"
 import { firstClearPrestigeOf, isStageCleared } from "../../city/prestigeTrack.ts"
 import { STAGE_TIER_CAP, poolFor } from "../../engine/lootTable.ts"
@@ -51,6 +53,37 @@ export function StageMap({
   onGoDrill: () => void
   onClose: () => void
 }) {
+  /** WP-59B 第 5 項：低兵力防呆——確認框留住待出征關卡 id。 */
+  const [askStage, setAskStage] = useState<string | null>(null)
+  /** 出征陣容現況：總帶兵、帶兵上限，以及 0 兵武將。 */
+  const army = (() => {
+    if (!roster || !config) return null
+    const slots = roster.formation.filter((slot) => slot?.generalId)
+    if (!slots.length) return null
+    let total = 0
+    let cap = 0
+    const idle: string[] = []
+    for (const slot of slots) {
+      const record = roster.generals.find((item) => item.id === slot.generalId)
+      const count = Math.max(0, Math.round(slot.count ?? 0))
+      total += count
+      if (record) cap += statsOf(record, config).troopCap
+      if (record && count <= 0) idle.push(record.name)
+    }
+    if (cap <= 0) return null
+    const low = total < Math.round(cap * 0.3)
+    if (!low && idle.length === 0) return null
+    return { total, cap, idle, low }
+  })()
+
+  const pickOrAsk = (id: string) => {
+    if (army) {
+      setAskStage(id)
+      return
+    }
+    onPick(id)
+  }
+
   return (
     <div
       data-ui-id="stage_map"
@@ -248,7 +281,7 @@ export function StageMap({
                 type="button"
                 data-ui-id={`stage_go_${stage.id}`}
                 disabled={!ready}
-                onClick={() => onPick(stage.id)}
+                onClick={() => pickOrAsk(stage.id)}
                 title={ready ? `立即出戰 ${stage.name}` : "先到點兵校場編隊"}
                 style={{
                   marginTop: 4,
@@ -294,6 +327,77 @@ export function StageMap({
           )
         })}
       </div>
+      {askStage ? (
+        <div
+          data-ui-id="stage_troop_warn"
+          style={{
+            position: "fixed",
+            left: "50%",
+            top: "50%",
+            transform: "translate(-50%, -50%)",
+            zIndex: 120,
+            width: 360,
+            padding: "16px 18px",
+            textAlign: "center",
+            background: "#1A120C",
+            boxShadow: "inset 0 0 0 1px #C9A227, inset 0 0 0 3px #1A120C, inset 0 0 0 4px #6E8B4F",
+            color: STYLE.text,
+          }}
+        >
+          <div style={{ color: "#E8C868", fontSize: 15, letterSpacing: "0.12em" }}>兵馬未足</div>
+          <div style={{ margin: "10px 0 12px", fontSize: 12, lineHeight: 1.9, color: "#C8BFA8" }}>
+            {army?.idle.length ? `陣中有武將未帶一兵：${army.idle.join("、")}。` : ""}
+            {army?.low ? `現時總帶兵 ${army.total}／上限 ${army.cap}，不足三成。` : ""}
+            <br />
+            兵少則陣虛，先行補兵較穩妥；仍要出戰亦可，惟傷亡自負。
+          </div>
+          <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+            <button
+              type="button"
+              data-ui-id="stage_troop_go_drill"
+              onClick={() => {
+                setAskStage(null)
+                onGoDrill()
+              }}
+              style={{
+                minWidth: 116,
+                minHeight: 32,
+                background: "#3C4A34",
+                color: "#F3E3C6",
+                border: 0,
+                boxShadow: "inset 0 0 0 1px #6E8B4F",
+                fontFamily: STYLE.fontTitle,
+                fontSize: 13,
+                cursor: "pointer",
+              }}
+            >
+              前往補兵
+            </button>
+            <button
+              type="button"
+              data-ui-id="stage_troop_force_go"
+              onClick={() => {
+                const id = askStage
+                setAskStage(null)
+                onPick(id)
+              }}
+              style={{
+                minWidth: 116,
+                minHeight: 32,
+                background: "#8A2E22",
+                color: "#F3E3C6",
+                border: 0,
+                boxShadow: "inset 0 0 0 1px #C9A227",
+                fontFamily: STYLE.fontTitle,
+                fontSize: 13,
+                cursor: "pointer",
+              }}
+            >
+              仍要出戰
+            </button>
+          </div>
+        </div>
+      ) : null}
       <p style={{ margin: "10px 0 0", color: STYLE.textMuted, fontSize: 11, lineHeight: 1.7 }}>
         12×8 手動棋盤。勝：經驗＝敵兵×獎勵倍率、戰利品＝敵兵×2 刀幣；敗：傷兵 40% 回池；撤退保留 70%。戰後一鍵回城結算。
       </p>

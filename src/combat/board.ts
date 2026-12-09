@@ -720,6 +720,32 @@ function spawnAmbush(state: BoardState): BoardState {
 }
 
 /** 一方全部行動完 → 換邊；兩邊都完 → 新回合（士氣／增益在 tickTurn 結算）。 */
+/**
+ * WP-59B：移動完之後仲有冇「值得入 ACT 相」嘅後續？
+ * 射程內有敵軍＝有；或仍有可施放嘅自輔／友輔主動技（無須敵方目標）＝有。
+ * 兩者皆無就自動跳過攻擊階段，直接交棒下一支行動部隊，消除空等。
+ */
+export function hasAttackTarget(state: BoardState, unitId: string): boolean {
+  const unit = state.units.find((item) => item.id === unitId)
+  if (!unit || unit.hp <= 0) return false
+  const range = effectiveRange(state, unit)
+  for (const foe of state.units) {
+    if (foe.hp <= 0 || foe.side === unit.side) continue
+    if (manhattan(unit, foe) <= range) return true
+  }
+  const spirit = unit.general?.spirit ?? 0
+  for (const skill of unit.skills ?? []) {
+    if ((skill.kind ?? "active") !== "active") continue
+    // 只計無須敵方目標嘅自輔（鐵壁）／友輔（兼愛非攻）。
+    if (skill.effect !== "tiebi" && skill.effect !== "jianai") continue
+    if ((unit.cd[skill.id] ?? 0) > 0) continue
+    if (!isUnitSkillUnlocked(unit.general?.level, skill.id)) continue
+    if ((skill.mp ?? 0) > spirit) continue
+    return true
+  }
+  return false
+}
+
 export function advance(state: BoardState): BoardState {
   // 混亂單位本輪唔出手，計入「已完成」，否則全員混亂時會卡死。
   const finished = initiative(state).every((unit) => state.acted.includes(unit.id) || (unit.confused ?? 0) > 0)

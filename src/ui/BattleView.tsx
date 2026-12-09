@@ -11,6 +11,7 @@ import {
   pathTo,
   reachable,
   retreat,
+  hasAttackTarget,
   settleSides,
   type BoardState,
   type BoardUnit,
@@ -260,6 +261,8 @@ function ManualBoard({
     if (actingTimer.current) window.clearTimeout(actingTimer.current)
     actingTimer.current = window.setTimeout(() => setActing(new Set()), 300)
   }
+  // WP-59B：撤退改為二次確認，避免誤按一鍵散陣。
+  const [retreatAsk, setRetreatAsk] = useState(false)
   const [skillMode, setSkillMode] = useState<string | null>(null)
   const [ultimateMode, setUltimateMode] = useState(false)
   // WP-26 第 8 項：戰報抽屜，預設收合，避免擠佔棋盤。
@@ -426,6 +429,19 @@ function ManualBoard({
       setSelected(command.unitId)
       setSkillMode(null)
       setUltimateMode(false)
+      // WP-59B：新位置射程內零敵軍（且無可施放的自輔／友輔技）＝無後續可做，
+      // 直接代為待機交棒，免玩家白點一下空棋盤。
+      if (!hasAttackTarget(result.state, command.unitId)) {
+        const skip = applyCommand(result.state, { type: "wait", unitId: command.unitId })
+        if (skip.ok) {
+          setSelected(null)
+          setBoard(adjustBoardHit(result.state, skip))
+          setNotice(`${board.units.find((unit) => unit.id === command.unitId)?.general?.name ?? "此部隊"}：射程內無敵軍，已自動跳過攻擊階段。`)
+          setHoverCell(null)
+          setAttackHint(false)
+          return true
+        }
+      }
     }
     if (command.type === "undoMove") {
       setSelected(command.unitId)
@@ -480,7 +496,7 @@ function ManualBoard({
       }
       // HOTFIX-RANGE-CLEAR：一選兵就講清楚金框／紅底各代表乜，唔靠玩家自己猜。
       const steps = reachable(board, ally.id).size - 1
-      setNotice(`金框＝可行 ${Math.max(0, steps)} 格；紅底＝可打敵軍。點格即動。`)
+      setNotice(`青藍＝可行 ${Math.max(0, steps)} 格；朱紅＝可打敵軍。點格即動。`)
       return
     }
     // 未揀人時，直接用「本回合應行動」的墨方部隊，少一步盲點。
@@ -913,6 +929,112 @@ function ManualBoard({
         </div>
       ) : null}
 
+      {/* WP-59B：格色圖例，令「可行」與「可打」唔再靠猜 */}
+      <div
+        data-ui-id="battle_legend"
+        style={{
+          position: "absolute",
+          right: 10,
+          top: 46,
+          zIndex: 29,
+          display: "flex",
+          gap: 8,
+          padding: "4px 8px",
+          background: "#1A120C",
+          boxShadow: "inset 0 0 0 1px #6E8B4F",
+          fontFamily: "serif",
+          fontSize: 11,
+          lineHeight: 1.5,
+          pointerEvents: "none",
+        }}
+      >
+        <span data-ui-id="battle_legend_move" style={{ display: "flex", alignItems: "center", gap: 5, color: "#CFF3E8" }}>
+          <span style={{ width: 12, height: 12, background: "rgba(44,124,134,0.62)", boxShadow: "inset 0 0 0 1.5px #62C6B4" }} />
+          可行格
+        </span>
+        <span data-ui-id="battle_legend_attack" style={{ display: "flex", alignItems: "center", gap: 5, color: "#F0C977" }}>
+          <span style={{ width: 12, height: 12, background: "rgba(176,54,42,0.66)", boxShadow: "inset 0 0 0 1.5px #D9A441" }} />
+          可打格
+        </span>
+      </div>
+
+      {/* WP-59B：撤退二次確認（古風木框） */}
+      {retreatAsk ? (
+        <div
+          data-ui-id="battle_retreat_confirm_panel"
+          style={{
+            position: "absolute",
+            left: "50%",
+            top: "50%",
+            transform: "translate(-50%, -50%)",
+            zIndex: 60,
+            width: 330,
+            padding: "14px 16px",
+            background: "#1A120C",
+            boxShadow: "inset 0 0 0 1px #C9A227, inset 0 0 0 3px #1A120C, inset 0 0 0 4px #6E8B4F",
+            color: "#E8DCC0",
+            fontFamily: "serif",
+            textAlign: "center",
+          }}
+        >
+          <div style={{ color: "#E8C868", fontSize: 15, letterSpacing: "0.12em" }}>收兵回城</div>
+          <div style={{ margin: "8px 0 12px", fontSize: 12, lineHeight: 1.8, color: "#C8BFA8" }}>
+            撤退只保原本兵員七成，未取戰利品一律作廢。確定收兵？
+          </div>
+          <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+            <button
+              type="button"
+              data-ui-id="battle_retreat_confirm"
+              onClick={() => {
+                setRetreatAsk(false)
+                stopBgm()
+                const withdrawn = retreat(board)
+                settledRef.current = true
+                setBoard(withdrawn)
+                setSelected(null)
+                setSkillMode(null)
+                if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current)
+                settleTimerRef.current = window.setTimeout(() => {
+                  settleTimerRef.current = null
+                  finishRef.current?.(withdrawn)
+                }, 460)
+              }}
+              style={{
+                minWidth: 108,
+                minHeight: 32,
+                background: "#8A2E22",
+                color: "#F3E3C6",
+                border: 0,
+                boxShadow: "inset 0 0 0 1px #C9A227",
+                fontFamily: "serif",
+                fontSize: 13,
+                cursor: "pointer",
+              }}
+            >
+              確定撤退
+            </button>
+            <button
+              type="button"
+              data-ui-id="battle_retreat_cancel"
+              onClick={() => setRetreatAsk(false)}
+              style={{
+                minWidth: 108,
+                minHeight: 32,
+                background: "#2E3A2A",
+                color: "#E8DCC0",
+                border: 0,
+                boxShadow: "inset 0 0 0 1px #6E8B4F",
+                fontFamily: "serif",
+                fontSize: 13,
+                cursor: "pointer",
+              }}
+            >
+              繼續作戰
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {/* 右上工具列：託管／待機／教學／撤退 */}
       <div
         data-ui-id="battle_toolbar"
@@ -963,23 +1085,11 @@ function ManualBoard({
         {onFinish ? (
           <ToolButton
             id="board-retreat"
-            onClick={() => {
-              stopBgm()
-              const withdrawn = retreat(board)
-              settledRef.current = true
-              setBoard(withdrawn)
-              setSelected(null)
-              setSkillMode(null)
-              if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current)
-              settleTimerRef.current = window.setTimeout(() => {
-                settleTimerRef.current = null
-                finishRef.current?.(withdrawn)
-              }, 460)
-            }}
+            onClick={() => setRetreatAsk(true)}
             disabled={board.auto || Boolean(board.over)}
             label="撤退"
             danger
-            title="收兵回城"
+            title="收兵回城（會先出二次確認）"
           />
         ) : null}
         {onFinish && board.over ? (
