@@ -145,6 +145,48 @@ async function flow1NewGame() {
   }
 }
 
+/** 對棋盤格派發 pointerdown（格層係 HTML button，onPointerDown 接住）。 */
+async function cellTap(page, x, y) {
+  const ok = await page.evaluate(
+    ({ x, y }) => {
+      const el = document.querySelector(`[data-ui-id="battle_cell_${x}_${y}"]`)
+      if (!el) return false
+      el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))
+      return true
+    },
+    { x, y },
+  )
+  if (!ok) throw new Error(`找不到格 (${x},${y})`)
+  await sleep(420)
+}
+
+/** 逐格 hover，回傳第一個出現傷害預覽（＝射程內敵軍）的格。 */
+async function findAttackableFoe(page, origin = { x: 6, y: 3 }, radius = 6) {
+  for (let y = 0; y < 8; y += 1) {
+    for (let x = 0; x < 12; x += 1) {
+      if (Math.abs(x - origin.x) + Math.abs(y - origin.y) > radius) continue
+      await page.evaluate(
+        ({ x, y }) => {
+          document.querySelector(`[data-ui-id="battle_cell_${x}_${y}"]`)?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }))
+        },
+        { x, y },
+      )
+      if (await page.locator('[data-ui-id="battle_damage_preview"]').first().isVisible().catch(() => false)) return { x, y }
+    }
+  }
+  return null
+}
+
+/** 等我方回到可移動相（敵軍行動完畢）。 */
+async function waitMovePhase(page, timeout = 20000) {
+  const started = Date.now()
+  while (Date.now() - started < timeout) {
+    if (/可移動/.test(await text(page, "battle_phase_chip"))) return true
+    await sleep(400)
+  }
+  throw new Error("敵軍回合未結束（等不到可移動相）")
+}
+
 async function flow2RecruitDrillBattle() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1 })
   const page = await context.newPage()
@@ -204,9 +246,51 @@ async function flow2RecruitDrillBattle() {
       if (!(await visible(page, "battle_cell_layer"))) throw new Error("強行出征後仍未入戰棋")
     }
 
-    // ── 戰棋：MOVE→ACT、undoMove、撤退二次確認 ──
+    // ── 戰棋：MOVE→ACT 兩步制、undoMove、攻擊、撤退二次確認 ──
     const chipMove = await text(page, "battle_phase_chip")
-    if (!/移動|MOVE/.test(chipMove)) throw new Error(`戰棋起始階段非移動：${chipMove.slice(0, 20)}`)
+    if (!/可移動|移動|MOVE/.test(chipMove)) throw new Error(`戰棋起始階段非移動：${chipMove.slice(0, 20)}`)
+
+    // ① 選我方先鋒（野村攻擊方站位首格 1,2）
+    await cellTap(page, 1, 2)
+    const pickNotice = await text(page, "battle_notice")
+    if (!/可行/.test(pickNotice)) throw new Error(`點 (1,2) 未選中我方部隊：${pickNotice.slice(0, 30) || "（無提示）"}`)
+
+    // ② MOVE 第一步：移動到射程外空地 → 兩步制自動跳過攻擊階段（MOVE 完結即 ACT 相終止）
+    await cellTap(page, 4, 2)
+    const skipNotice = await text(page, "battle_notice")
+    if (!/自動跳過攻擊階段/.test(skipNotice)) throw new Error(`移動後未見兩步制自動待機：${skipNotice.slice(0, 30) || "（無提示）"}`)
+    await tap(page, "battle_end_turn")
+    await waitMovePhase(page)
+
+    // ③ 再移動一步，射程內有敵軍 → 停在 ACT 相（紅底可打、復原移動可退回）
+    await cellTap(page, 4, 2)
+    await cellTap(page, 6, 3)
+    const chipAct = await text(page, "battle_phase_chip")
+    if (!/請出手/.test(chipAct)) throw new Error(`移動後未停 ACT 相：${chipAct.slice(0, 24)}`)
+    if (!(await visible(page, "battle_undo_move"))) throw new Error("ACT 相未見「復原移動」按鈕")
+
+    // ④ 復原移動：退回原位、回合相回到可移動，按鈕消失
+    await tap(page, "battle_undo_move")
+    await sleep(400)
+    const chipUndo = await text(page, "battle_phase_chip")
+    if (!/可移動/.test(chipUndo)) throw new Error(`復原移動後相位未回可移動：${chipUndo.slice(0, 24)}`)
+    if (await visible(page, "battle_undo_move")) throw new Error("復原移動後按鈕仍在")
+
+    // ⑤ 重新移動並實際出手：掃描射程內敵軍 → 攻擊 → 戰報須記下損失
+    await cellTap(page, 6, 3)
+    if (!/請出手/.test(await text(page, "battle_phase_chip"))) throw new Error("重新移動後未停 ACT 相")
+    const foe = await findAttackableFoe(page, { x: 6, y: 3 })
+    if (!foe) throw new Error("ACT 相掃描不到射程內敵軍")
+    await cellTap(page, foe.x, foe.y)
+    await sleep(900)
+    await tap(page, "battle_log_toggle")
+    await sleep(300)
+    const battleLog = await text(page, "battle_log")
+    if (!/攻 qin|qin-[^ ]*(被|受)/.test(battleLog) || !/-\d+ 兵/.test(battleLog)) {
+      throw new Error(`戰報未記載出手損失：${battleLog.replace(/\n/g, " ").slice(-60)}`)
+    }
+    await shot(page, "02_battle_move_act.png")
+
     await page.locator('[data-ui-id="battle_retreat_confirm_panel"]').waitFor({ state: "hidden", timeout: 2000 }).catch(() => {})
     const retreat = page.locator('[data-ui-id="expedition_retreat_btn"], [data-ui-id="battle_toolbar"] [aria-label*="撤退"]').first()
     if (await retreat.count()) {
@@ -222,6 +306,19 @@ async function flow2RecruitDrillBattle() {
   } finally {
     await context.close()
   }
+}
+
+/** 開發控制台「完成建造隊列」：面板內按鈕（不靠文字搜全站）。 */
+async function finishBuildQueue(page) {
+  const ok = await page.evaluate(() => {
+    const buttons = [...document.querySelectorAll("button")]
+    const target = buttons.find((node) => node.textContent && node.textContent.includes("完成建造隊列"))
+    if (!target) return false
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    return true
+  })
+  if (!ok) throw new Error("找不到「完成建造隊列」按鈕")
+  await sleep(600)
 }
 
 async function flow3AltarLateGame() {
@@ -249,15 +346,7 @@ async function flow3AltarLateGame() {
     await sleep(900)
     if (await visible(page, "altar_build_confirm")) throw new Error("神壇興建未生效")
     // Lv.1 工期 300 秒：用開發控制台「完成建造隊列」即時完工（等同急築）
-    const done = await page.evaluate(() => {
-      const buttons = [...document.querySelectorAll("button")]
-      const target = buttons.find((node) => node.textContent && node.textContent.includes("完成建造隊列"))
-      if (!target) return false
-      target.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-      return true
-    })
-    if (!done) throw new Error("找不到「完成建造隊列」按鈕，無法加速神壇完工")
-    await sleep(600)
+    await finishBuildQueue(page)
     if (await visible(page, "altar_panel")) await page.keyboard.press("Escape").catch(() => {})
     await sleep(500)
 
@@ -265,6 +354,113 @@ async function flow3AltarLateGame() {
     const staticAfter = await page.locator('[data-ui-id="season_badge"]').first().getAttribute("data-static").catch(() => null)
     if (staticAfter === "true") throw new Error("神壇建成後季節牌仍為靜態")
     await shot(page, "03_altar_built.png")
+
+    // 升到 Lv.3（祈天門檻）：每級都是「開面板確認現級 → 確認營造 → 完成建造隊列」
+    for (const level of [2, 3]) {
+      await tapZone(page, "altar")
+      await page.waitForSelector('[data-ui-id="altar_panel"]', { state: "visible", timeout: 8000 })
+      const levelBefore = await text(page, "altar_panel_level")
+      if (!new RegExp(`Lv\\.?\\s*${level - 1}\\s*→\\s*Lv\\.?\\s*${level}`).test(levelBefore)) {
+        throw new Error(`神壇現級不符（預期 Lv.${level - 1} → Lv.${level}）：${levelBefore.slice(0, 24) || "（空）"}`)
+      }
+      await tap(page, "altar_build_confirm")
+      await sleep(700)
+      await finishBuildQueue(page)
+      await page.keyboard.press("Escape").catch(() => {})
+      await sleep(400)
+    }
+
+    // 祈天轉季（Lv.3 解鎖）：季節實際輪轉、按鈕轉為冷卻
+    await tapZone(page, "altar")
+    await page.waitForSelector('[data-ui-id="altar_panel"]', { state: "visible", timeout: 8000 })
+    const seasonBefore = await page.locator('[data-ui-id="season_badge"]').first().getAttribute("data-season").catch(() => null)
+    const prayBtn = page.locator('[data-ui-id="altar_pray_confirm"]').first()
+    if (!(await prayBtn.isVisible().catch(() => false))) throw new Error("Lv.3 未見「祈天轉季」按鈕")
+    if (await prayBtn.isDisabled().catch(() => true)) throw new Error("「祈天轉季」在 Lv.3 仍停用")
+    await tap(page, "altar_pray_confirm")
+    await sleep(700)
+    const prayText = await text(page, "altar_pray_confirm")
+    if (!/冷卻中/.test(prayText)) throw new Error(`祈天後未轉冷卻：${prayText.slice(0, 20) || "（無文字）"}`)
+    const seasonAfter = await page.locator('[data-ui-id="season_badge"]').first().getAttribute("data-season").catch(() => null)
+    if (!seasonBefore || !seasonAfter) throw new Error("讀不到季節牌 data-season")
+    if (seasonBefore === seasonAfter) throw new Error(`祈天後季節未輪轉：仍為 ${seasonBefore}`)
+    const seasonNote = await text(page, "altar_season_note")
+    if (!seasonNote.trim()) throw new Error("祈天後季節註記為空")
+    await shot(page, "03b_altar_pray.png")
+    await page.keyboard.press("Escape").catch(() => {})
+    await sleep(300)
+  } finally {
+    await context.close()
+  }
+}
+/** 等引導條推進到第 n 步。 */
+async function expectStep(page, n, timeout = 12000) {
+  const started = Date.now()
+  while (Date.now() - started < timeout) {
+    if (new RegExp(`第 ${n}／8 步`).test(await text(page, "modi_tutorial_bar"))) return true
+    await sleep(400)
+  }
+  throw new Error(`引導未推進到第 ${n} 步：${(await text(page, "modi_tutorial_bar")).slice(0, 24) || "（引導條已隱藏）"}`)
+}
+
+async function flow5TutorialEightSteps() {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1 })
+  const page = await context.newPage()
+  try {
+    // 全新一局（不套高庫存種子），由第 1／8 步開始逐步走完
+    await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+    await page.waitForSelector('[data-ui-id="game_start_name_input"]', { timeout: 20000 })
+    await page.fill('[data-ui-id="game_start_name_input"]', "驗收乙")
+    await page.click('[data-ui-id="game_start_confirm"]', { force: true })
+    await page.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
+    await sleep(600)
+    await expectStep(page, 1)
+
+    // ①②③④⑤⑥：官府／農田／森林／石窟／礦山／民居升至 Lv.2，每步完成即推進
+    const firstSix = [
+      { step: 1, zone: "gov" },
+      { step: 2, zone: "farm" },
+      { step: 3, zone: "forest" },
+      { step: 4, zone: "quarry" },
+      { step: 5, zone: "mine" },
+      { step: 6, zone: "house" },
+    ]
+    for (const row of firstSix) {
+      await tapZone(page, row.zone)
+      await page.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 })
+      await tap(page, "upgrade_confirm")
+      await sleep(400)
+      await finishBuildQueue(page)
+      await page.keyboard.press("Escape").catch(() => {})
+      await sleep(300)
+      await expectStep(page, row.step + 1)
+    }
+
+    // ⑦ 徵兵營：徵召 50 刀兵（引導期 3 秒工期），完成徵兵隊列即推進
+    await tapZone(page, "barrack")
+    await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 8000 })
+    await page.locator('[data-ui-id="recruit-input-blade"]').fill("50").catch(() => {})
+    await tap(page, "recruit-confirm-blade")
+    await sleep(500)
+    await page.evaluate(() => {
+      const target = [...document.querySelectorAll("button")].find((node) => node.textContent?.includes("完成徵兵隊列"))
+      target?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    await sleep(600)
+    await tap(page, "recruit_close").catch(() => {})
+    await sleep(400)
+    await expectStep(page, 8)
+
+    // ⑧ 點兵校場：一鍵補滿編入麾下 → 八步全清，引導條收起
+    await tapZone(page, "drill")
+    await page.waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 8000 })
+    await tap(page, "drill_fill")
+    await sleep(900)
+    const bar = page.locator('[data-ui-id="modi_tutorial_bar"]').first()
+    const hidden = !(await bar.isVisible().catch(() => false))
+    const barText = hidden ? "" : await text(page, "modi_tutorial_bar")
+    if (!hidden && /第 \d／8 步/.test(barText)) throw new Error(`第 8 步完成後引導條仍在：${barText.slice(0, 24)}`)
+    await shot(page, "05_tutorial_complete.png")
   } finally {
     await context.close()
   }
@@ -309,6 +505,7 @@ async function main() {
     await flow("② 徵兵→校場→戰棋", flow2RecruitDrillBattle)
     await flow("③ 起神壇與後期系統", flow3AltarLateGame)
     await flow("④ 寬幅校準器", flow4WideCalibrator)
+    await flow("⑤ 八步引導逐步", flow5TutorialEightSteps)
   } finally {
     if (browser) await browser.close().catch(() => {})
     if (preview) {
