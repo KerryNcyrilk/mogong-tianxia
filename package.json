@@ -15,7 +15,8 @@
     "ui-table": "node scripts/ui-table.mjs",
     "preview": "vite preview",
     "v3-check": "node scripts/v3-check.mjs",
-    "layout-audit": "node scripts/layout-audit.mjs"
+    "layout-audit": "node scripts/layout-audit.mjs",
+    "e2e": "node scripts/e2e-golden-path.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.0",

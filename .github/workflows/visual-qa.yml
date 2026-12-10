@@ -54,6 +54,20 @@ jobs:
           QA_LAYOUT_OUT: docs/evidence/WP58B
         run: node scripts/layout-audit.mjs
 
+      - name: E2E golden path（四條黃金鏈路，90 秒內）
+        env:
+          QA_E2E_OUT: docs/evidence/WP58C
+        run: node scripts/e2e-golden-path.mjs
+
+      - name: Upload e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-golden-path-evidence
+          path: docs/evidence/WP58C/
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Upload layout-audit evidence
         if: always()
         uses: actions/upload-artifact@v4
