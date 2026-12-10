@@ -88,7 +88,7 @@ export function StageMap({
     <div
       data-ui-id="stage_map"
       style={{
-        width: 720,
+        width: "100%",
         maxWidth: "96vw",
         fontFamily: STYLE.fontTitle,
         color: STYLE.text,

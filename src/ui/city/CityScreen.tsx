@@ -2833,7 +2833,7 @@ export function CityScreen() {
           ) : null}
           {mapOpen ? (
             <CityModal label="expedition" onClose={() => setMapOpen(false)}>
-              <div data-ui-id="gate_modal" style={{ width: 760, maxWidth: "100%", maxHeight: "100%", overflow: "auto", background: STYLE.panel, padding: 10, boxSizing: "border-box" }}>
+              <div data-ui-id="gate_modal" style={{ width: "100%", maxWidth: 760, maxHeight: "min(64vh, 560px)", overflow: "auto", background: STYLE.panel, padding: 10, boxSizing: "border-box" }}>
                 <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
                   {[
                     { id: "expedition" as const, label: "出征選關（S1–S3）" },

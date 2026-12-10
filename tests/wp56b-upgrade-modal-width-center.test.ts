@@ -31,8 +31,9 @@ describe("WP-56B ② 置中於主城底圖可視區", () => {
   it("CityModal 支援 frame，居中容器扣除左欄與底欄", () => {
     expect(modal).toContain("frame?: { left: number; bottom: number }")
     expect(modal).toContain("_center")
-    expect(modal).toContain("left: frame ? frame.left : 0")
-    expect(modal).toContain("bottom: frame ? frame.bottom : 0")
+    expect(modal).toContain("const useFrame = frame ?? autoFrame")
+    expect(modal).toContain("left: useFrame ? useFrame.left : 0")
+    expect(modal).toContain("bottom: useFrame ? useFrame.bottom : 0")
   })
 
   it("升級 CityModal 以 cityFrame 的 leftW／barH 作內縮", () => {

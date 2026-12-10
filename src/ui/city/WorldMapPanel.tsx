@@ -72,7 +72,7 @@ export function WorldMapPanel({ world, claims, govLevel, supplyFactor, now, onCl
   const yieldNow = tile && claimedAt ? garrisonYield(tile, hoursOf(now, claimedAt)) : null
 
   return (
-    <div data-ui-id="world_map_panel" style={{ ...box, width: 760, maxWidth: "100%", color: STYLE.text, fontFamily: STYLE.fontTitle }}>
+    <div data-ui-id="world_map_panel" style={{ ...box, width: "100%", maxWidth: 760, color: STYLE.text, fontFamily: STYLE.fontTitle }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
         <span style={{ color: STYLE.gold, fontSize: 14, letterSpacing: 2 }}>天下圖 · {MAP_SIZE}×{MAP_SIZE}</span>
         <span data-ui-id="world_claim_count" style={{ fontFamily: STYLE.fontValue, color: STYLE.textMuted, fontSize: 11 }}>
