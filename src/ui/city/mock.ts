@@ -59,13 +59,14 @@ export const MOCK_GENERAL = {
 } as const
 
 export const MOCK_RESOURCES: readonly MockResource[] = [
-  { id: "res_pop", name: "人口", value: "320/500", yieldText: "+12/時", format: "cap" },
-  { id: "res_jade", name: "玉石", value: "112", yieldText: "+1/時", format: "int" },
-  { id: "res_coin", name: "刀幣", value: "12000", yieldText: "+360/時", format: "int" },
-  { id: "res_food", name: "糧食", value: "51298/63002", yieldText: "+480/時", format: "pair" },
-  { id: "res_wood", name: "木材", value: "51298/63002", yieldText: "+480/時", format: "pair" },
-  { id: "res_iron", name: "生鐵", value: "51298/63002", yieldText: "+240/時", format: "pair" },
-  { id: "res_stone", name: "石頭", value: "51298/63002", yieldText: "+240/時", format: "pair" },
+  // WP-60C：正式開局資源與 Lv.1 倉容（四資源 2,000、刀幣 4,500）。
+  { id: "res_pop", name: "人口", value: "20/80", yieldText: "+12/時", format: "cap" },
+  { id: "res_jade", name: "玉石", value: "0", yieldText: "+1/時", format: "int" },
+  { id: "res_coin", name: "刀幣", value: "2400", yieldText: "+1,200/時", format: "int" },
+  { id: "res_food", name: "糧食", value: "1200/2000", yieldText: "+600/時", format: "pair" },
+  { id: "res_wood", name: "木材", value: "1100/2000", yieldText: "+600/時", format: "pair" },
+  { id: "res_iron", name: "生鐵", value: "600/2000", yieldText: "+600/時", format: "pair" },
+  { id: "res_stone", name: "石頭", value: "800/2000", yieldText: "+600/時", format: "pair" },
 ]
 
 export const MOCK_TROOPS = [

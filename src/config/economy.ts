@@ -7,6 +7,7 @@
 import { facilityLevel } from "./facilities.ts"
 import { barrackSpeedMul, RECRUIT_BATCH_CAP_SECONDS } from "./troopCaps.ts"
 import { getSeasonModifiers, isSeason, type Season } from "./seasons.ts"
+import { coinCapAt, resourceCapAt } from "./economyCurves.ts"
 
 /** 單兵基礎耗時（秒）：步／戟／弓 1.5、盾 2、騎 3、學者 4、神獸 15。 */
 export const RECRUIT_SECONDS: Readonly<Record<string, number>> = {
@@ -47,16 +48,13 @@ export function recruitSeconds(
 }
 
 /**
- * WP-57A：四項基礎資源（糧／木／鐵／石）倉容上限（單一真相）。
+ * WP-60C：四項基礎資源（糧／木／鐵／石）倉容上限（單一真相）。
  *
- * 舊版用 `data/internal.json` 的 `cap.base + cap.unit × levels` 並以「資源等級鏡像」
- * 當 levels；`createState()` 會把鏡像種子成 `cap.levels`（70），故 Lv.1 開局即算出
- * 2 + 900×70 = 63,002。改為由資源建築等級與官府等級決定：
- * Lv.1 農田／森林／礦山／石窟 + 官府 Lv.1 = 12,000；其後每級資源建築 +6,000、每級官府 +4,000。
+ * 倉容只看官府等級（曲線見 `economyCurves.ts`：Lv.1 2,000 → Lv.10 540,000），
+ * 升資源田只提速、不擴倉，令「升官府擴倉、升資源田提速」分工清晰。
+ * 舊存檔既有庫存超出新倉容時不回扣，只擋自然產出繼續溢倉（見 `tick`）。
  */
-export const RESOURCE_CAP_BASE = 12000
-export const RESOURCE_CAP_PER_FACILITY_LEVEL = 6000
-export const RESOURCE_CAP_PER_GOV_LEVEL = 4000
+export const RESOURCE_CAP_BASE = 2000
 
 /** 資源鍵 → 產出該資源的建築 id。 */
 export const RESOURCE_FACILITY: Readonly<Record<string, string>> = {
@@ -67,22 +65,16 @@ export const RESOURCE_FACILITY: Readonly<Record<string, string>> = {
 }
 
 export function resourceStorageCap(key: string, levels: Readonly<Record<string, number>>): number {
-  const facility = RESOURCE_FACILITY[key]
-  if (!facility) return Number.POSITIVE_INFINITY
-  const lv = facilityLevel(levels as Record<string, number>, facility)
+  if (!RESOURCE_FACILITY[key]) return Number.POSITIVE_INFINITY
   const gov = facilityLevel(levels as Record<string, number>, "gov")
-  return (
-    RESOURCE_CAP_BASE +
-    RESOURCE_CAP_PER_FACILITY_LEVEL * Math.max(0, lv - 1) +
-    RESOURCE_CAP_PER_GOV_LEVEL * Math.max(0, gov - 1)
-  )
+  return resourceCapAt(gov)
 }
 
-/** 民居每升 1 級 +25,000 刀幣儲存上限（Lv.1 即有 25,000）。 */
-export const COIN_CAP_PER_HOUSE_LEVEL = 25000
+/** WP-60C：刀幣倉容亦只看官府等級（Lv.1 4,500 → Lv.10 1,100,000）。 */
+export const COIN_CAP_BASE = 4500
 
-export function coinCapFor(houseLevel: number): number {
-  return COIN_CAP_PER_HOUSE_LEVEL * Math.max(1, Math.round(houseLevel))
+export function coinCapFor(govLevel: number): number {
+  return coinCapAt(govLevel)
 }
 
 /** 城稅：每 4 小時一筆，金額 = 民居 Lv × 350，最多囤 12 小時（3 筆）。 */

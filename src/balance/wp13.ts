@@ -6,15 +6,15 @@
  * spec/BALANCE_AUDIT.md 第 7 節嘅每一行，喺呢度都有對應常數。
  */
 
-/** 起始刀幣（審計建議 245608 → 12000）。真正入帳由 data/internal.json 讀，兩者要一致。 */
-export const START_COIN = 12000
+import { buildCostFraction, coinCapAt, resourceCapAt } from "../config/economyCurves.ts"
+
+/** 起始刀幣（WP-60C 正式開局 2,400；真正入帳由 `startProfile.ts` 的 FORMAL_START 讀，兩者要一致）。 */
+export const START_COIN = 2400
 
 /**
- * 七兵每 100 兵造價（刀幣／糧食／生鐵／木材／石頭／玉石）。
- *
- * WP-53E：七兵種改「多元資源」消耗，唔再淨係刀幣＋糧食——
- * 刀兵食木、戟兵食鐵、弓兵重木、盾兵食鐵＋石、騎兵高刀幣＋鐵、
- * 學者食木＋石、神獸另要玉石；同時整體拉高，令 Lv.1 唔可以輕易囤千兵。
+ * WP-60C：七兵每 100 兵造價全面分階拉高（刀幣／糧食／生鐵／木材／石頭／玉石）。
+ * 前期約 0.6–1 小時產出、中期 1.5–2.5 小時、後期 4–6 小時；神獸上限 20 隻，
+ * 表內按「每 10 隻」規格換算成每百人值（3,500 → 35,000）。
  */
 export interface RecruitPrice {
   coin: number
@@ -26,13 +26,14 @@ export interface RecruitPrice {
 }
 
 export const RECRUIT_PRICE: Readonly<Record<string, RecruitPrice>> = {
-  blade: { coin: 300, food: 120, iron: 0, wood: 30 },
-  halberd: { coin: 420, food: 150, iron: 25 },
-  bow: { coin: 330, food: 110, iron: 0, wood: 80 },
-  shield: { coin: 520, food: 190, iron: 45, stone: 50 },
-  cavalry: { coin: 900, food: 300, iron: 85 },
-  scholar: { coin: 700, food: 40, iron: 0, wood: 55, stone: 45 },
-  beast: { coin: 1600, food: 460, iron: 90, jade: 10 },
+  blade: { coin: 700, food: 450, iron: 0, wood: 220 },
+  halberd: { coin: 1500, food: 800, iron: 500, wood: 400 },
+  bow: { coin: 800, food: 400, iron: 0, wood: 400 },
+  shield: { coin: 1100, food: 600, iron: 280, stone: 420 },
+  cavalry: { coin: 2400, food: 1400, iron: 750 },
+  scholar: { coin: 2200, food: 700, iron: 0, wood: 800, stone: 700 },
+  // 神獸每 10 隻：刀 3,500／糧 2,000／鐵 1,000／石 800（×10 即每百人值）。
+  beast: { coin: 35000, food: 20000, iron: 10000, stone: 8000, jade: 10 },
 }
 
 /** 神獸單獨設上限；其餘六種維持「人口上限 × 4」。 */
@@ -62,33 +63,66 @@ export const IRON_BUILD_RATIO = 0.05
 export type CostBag = Record<string, number>
 
 /**
- * 建築費用：第 1 次（升 2 級）用官方表；第 n 次（n≥2，即升 3 級起）
- * ＝官方表 × (1 + 0.5 × (n−1))，另加生鐵＝該次刀幣 × 5%。
+ * WP-60C：建築升級成本三段曲線（前緊 15–30% 倉容 → 中緩 35–55% → 後高 60–85%）。
+ *
+ * 成本單一真相：比例 × 同階倉容 × 設施權重。倉容以「官府等級」為基準，
+ * 參考級數取 `min(官府等級, 目標等級)`，確保任何時候成本都嚴格 ≤ 當前倉容。
+ * `base` 只作未知設施的後備（維持舊平滑倍率），17 棟設施全部走新曲線。
  */
-/**
- * WP-56A：官府前期刀幣曲線（Lv.1→5），之後每級 +4,000 平滑遞增。
- * 只影響建築升級成本，不動任何熱區座標或底圖。
- */
-const GOV_EARLY_COIN: Readonly<Record<number, number>> = { 2: 1500, 3: 3000, 4: 5500, 5: 9000 }
-/** 其他主城建築 Lv.1–5 的刀幣折扣（相對舊公式），令前期靠任務與收稅即可連升。 */
-const EARLY_COIN_DISCOUNT: Readonly<Record<number, number>> = { 2: 0.7, 3: 0.8, 4: 0.9, 5: 1 }
+export interface BuildCostWeight {
+  coin: number
+  food?: number
+  wood?: number
+  stone?: number
+  iron?: number
+}
 
-export function buildCostForLevel(base: CostBag, nextLevel: number, id?: string): CostBag {
+/** 設施權重（Lv.1→2 對照：官府刀 800＋木石各 200、農田刀 200＋木 220、民居刀 400＋糧木石）。 */
+const BUILD_COST_WEIGHT: Readonly<Record<string, BuildCostWeight>> = {
+  gov: { coin: 1.185, wood: 0.667, stone: 0.667 },
+  house: { coin: 0.593, food: 1.067, wood: 1.267, stone: 0.667 },
+  farm: { coin: 0.296, wood: 0.733 },
+  forest: { coin: 0.296, wood: 0.733 },
+  mine: { coin: 0.326, stone: 0.733 },
+  quarry: { coin: 0.326, wood: 0.733 },
+  barrack: { coin: 1.333, wood: 0.833, stone: 0.5 },
+  drill: { coin: 1.333, wood: 0.833, stone: 0.5 },
+  gate_n: { coin: 1.778, stone: 2 },
+  market: { coin: 1.037, wood: 0.667 },
+  tavern: { coin: 0.963, wood: 0.667 },
+  pond: { coin: 0.741, wood: 0.5 },
+  workshop: { coin: 1.111, wood: 0.833, stone: 0.333 },
+  pavilion: { coin: 0.889, wood: 0.667 },
+  stable: { coin: 1.185, wood: 0.833, iron: 0.333 },
+  academy: { coin: 1.185, wood: 0.833, iron: 0.333 },
+  shrine: { coin: 1.481, stone: 1.333, iron: 0.333 },
+}
+
+/** 未知設施的舊平滑倍率（只用於兼容，唔會再落喺 17 棟）。 */
+function legacyBuildCost(base: CostBag, nextLevel: number): CostBag {
   const times = Math.max(1, nextLevel - 1)
   const factor = times <= 1 ? 1 : 1 + 0.5 * (times - 1)
   const scaled: CostBag = {}
-  for (const [key, amount] of Object.entries(base)) {
-    scaled[key] = Math.round(amount * factor)
-  }
-  if (id === "gov") {
-    scaled.coin = GOV_EARLY_COIN[nextLevel] ?? (nextLevel > 5 ? 9000 + (nextLevel - 5) * 4000 : (base.coin ?? 0))
-    // 木／石沿用平滑倍率，不再跟 8,000 舊基礎暴升。
-    scaled.wood = Math.round((base.wood ?? 0) * factor)
-    scaled.stone = Math.round((base.stone ?? 0) * factor)
-  } else {
-    const discount = EARLY_COIN_DISCOUNT[nextLevel]
-    if (discount !== undefined && scaled.coin !== undefined) scaled.coin = Math.round(scaled.coin * discount)
-  }
+  for (const [key, amount] of Object.entries(base)) scaled[key] = Math.round(amount * factor)
   scaled.iron = Math.round((scaled.coin ?? 0) * IRON_BUILD_RATIO)
   return scaled
+}
+
+export function buildCostForLevel(base: CostBag, nextLevel: number, id?: string, govLevel?: number): CostBag {
+  const weight = id ? BUILD_COST_WEIGHT[id] : undefined
+  if (!weight) return legacyBuildCost(base, nextLevel)
+  const level = Math.max(2, Math.round(nextLevel))
+  const gov = Math.max(1, Math.round(govLevel ?? level))
+  // 倉容參考級：取官府與目標等級較低者，避免「官府低但硬升資源田」出現天價。
+  const refLevel = Math.min(gov, level)
+  const fraction = buildCostFraction(level)
+  const coinCap = coinCapAt(refLevel)
+  const resCap = resourceCapAt(refLevel)
+  const cost: CostBag = { coin: Math.max(1, Math.round(fraction * coinCap * weight.coin)) }
+  for (const key of ["food", "wood", "stone", "iron"] as const) {
+    const w = weight[key]
+    if (!w) continue
+    cost[key] = Math.max(1, Math.round(fraction * resCap * w))
+  }
+  return cost
 }

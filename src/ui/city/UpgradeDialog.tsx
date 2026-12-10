@@ -84,7 +84,7 @@ export function UpgradeDialog({
     ? tutorialBuildSpec(facility?.id ?? building.kind, next, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
     : null
   const seconds = tutorialSpec?.seconds ?? duration(building, next)
-  const cost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next, building.kind)) as Partial<Record<ResourceKey, number>>
+  const cost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next, building.kind, facilityLevel(internal.levels, "gov"))) as Partial<Record<ResourceKey, number>>
   const affordable = canPay(internal, cost)
   const building2 = internal.slots.some((slot) => slot.kind === building.kind && slot.status !== "queued")
   const queueFull = !internal.slots.some((slot) => slot.kind === "" || slot.status === "queued")
@@ -256,7 +256,7 @@ export function UpgradeDialog({
             {facility?.id === "house" ? (
               <div data-ui-id="upgrade_house_tax" className="mg-house-tax">
                 <span>
-                  城稅 Lv.{level} × 350／4 時（可囤 12 時）{season === "autumn" ? "（秋收 +15%）" : ""}　刀幣上限 {coinCapFor(level).toLocaleString()} → {coinCapFor(next).toLocaleString()}
+                  城稅 Lv.{level} × 350／4 時（可囤 12 時）{season === "autumn" ? "（秋收 +15%）" : ""}　刀幣上限 {coinCapFor(facilityLevel(internal.levels, "gov")).toLocaleString()}（官府擴倉）　刀幣產速 +10%／級
                 </span>
                 <button
                   type="button"

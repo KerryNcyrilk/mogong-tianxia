@@ -177,7 +177,7 @@ describe("GB7-3 戰後結算", () => {
 })
 
 describe("GB7-4 徵兵", () => {
-  it("每 100 兵扣刀幣 300／糧 120／木材 30；人口純增量不扣（P0＋WP-53E）", () => {
+  it("每 100 刀兵扣刀幣 700／糧 450／木材 220；人口純增量不扣（P0＋WP-60C）", () => {
     const base = createRoster(GENERAL_CONFIG, 1700000000000)
     const roster = { ...base, troops: { ...base.troops, blade: 0 } }
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
@@ -185,9 +185,9 @@ describe("GB7-4 徵兵", () => {
     const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100)
     expect(result.ok).toBe(true)
     expect(result.roster.troops.blade).toBe(before + 100)
-    expect(result.internal.resources.coin).toBe(internal.resources.coin - 300)
-    expect(result.internal.resources.food).toBe(internal.resources.food - 120)
-    expect(result.internal.resources.wood).toBe(internal.resources.wood - 30)
+    expect(result.internal.resources.coin).toBe(internal.resources.coin - 700)
+    expect(result.internal.resources.food).toBe(internal.resources.food - 450)
+    expect(result.internal.resources.wood).toBe(internal.resources.wood - 220)
     expect(result.internal.resources.pop).toBe(internal.resources.pop)
   })
 

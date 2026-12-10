@@ -28,20 +28,20 @@ beforeEach(() => assertConfig(config))
 
 describe("B5 內政循環引擎", () => {
   it("GB1 tick 3600 s 的七資源增量與表一致（±1）", () => {
-    // WP-57A：倉容改為 Lv.1 = 12,000，故以「低於上限」的起點量測增量。
+    // WP-60C：正式開局 2400/1200/1100/600/800，倉容 Lv.1 = 2,000（刀 4,500）。
     const base = fresh()
     base.resources.food = 0
     base.resources.wood = 0
     base.resources.iron = 0
     base.resources.stone = 0
     const state = tick(base, config, 3600)
-    expect(state.resources.pop).toBeCloseTo(320 + 12, 0)
-    expect(state.resources.jade).toBeCloseTo(112 + 1, 0)
-    expect(state.resources.coin).toBeCloseTo(12000 + 360, 0)
-    expect(state.resources.food).toBeCloseTo(480, 0)
-    expect(state.resources.wood).toBeCloseTo(480, 0)
-    expect(state.resources.iron).toBeCloseTo(240, 0)
-    expect(state.resources.stone).toBeCloseTo(240, 0)
+    expect(state.resources.pop).toBeCloseTo(20 + 12, 0)
+    expect(state.resources.jade).toBeCloseTo(0 + 1, 0)
+    expect(state.resources.coin).toBeCloseTo(2400 + 1200, 0)
+    expect(state.resources.food).toBeCloseTo(600, 0)
+    expect(state.resources.wood).toBeCloseTo(600, 0)
+    expect(state.resources.iron).toBeCloseTo(600, 0)
+    expect(state.resources.stone).toBeCloseTo(600, 0)
   })
 
   it("GB2 糧食到上限即停，並顯示 滿", () => {
@@ -49,8 +49,8 @@ describe("B5 內政循環引擎", () => {
     base.resources.food = 0
     const state = tick(base, config, 3600 * 40)
     const cap = resourceCapFor(state, config, "food")
-    // WP-57A：Lv.1 農田＋Lv.1 官府 = 12,000（不再是 63,002）。
-    expect(cap).toBe(12000)
+    // WP-60C：倉容只看官府等級，Lv.1 = 2,000（不再是 63,002／12,000）。
+    expect(cap).toBe(2000)
     expect(state.resources.food).toBe(cap)
     expect(formatResource(state, config, "food")).toContain("滿")
   })
@@ -61,21 +61,23 @@ describe("B5 內政循環引擎", () => {
     const second = enqueue(first.state, config, "farm")
     expect(first.ok && second.ok).toBe(true)
     expect(first.state.slots.filter((slot) => slot.status === "building")).toHaveLength(1)
-    const coinAfter = base.resources.coin - 840 - 630
+    // WP-60C：民居 400＋農田 200 刀幣。
+    const coinAfter = base.resources.coin - 400 - 200
     expect(second.state.resources.coin).toBe(coinAfter)
   })
 
   it("GB4 取消退還 70%，刀幣不退", () => {
     const base = fresh()
-    // WP-57A：退回款受倉容封頂，故起點需低於上限（Lv.1 = 12,000）。
-    base.resources.wood = 5000
+    // WP-60C：退回款受倉容封頂，故起點需低於上限（Lv.1 = 2,000）。
+    base.resources.wood = 1500
     const queued = enqueue(base, config, "house")
     const cancelled = cancel(queued.state, config, "slot_1")
     expect(cancelled.ok).toBe(true)
-    expect(cancelled.refunded.wood).toBe(Math.floor(300 * config.refundPct))
+    // WP-60C：民居 Lv.1→2 木 380、刀 400。
+    expect(cancelled.refunded.wood).toBe(Math.floor(380 * config.refundPct))
     expect(cancelled.refunded.coin).toBeUndefined()
-    expect(cancelled.state.resources.wood).toBe(base.resources.wood - 300 + 210)
-    expect(cancelled.state.resources.coin).toBe(base.resources.coin - 840)
+    expect(cancelled.state.resources.wood).toBe(base.resources.wood - 380 + Math.floor(380 * config.refundPct))
+    expect(cancelled.state.resources.coin).toBe(base.resources.coin - 400)
   })
 
   it("GB5 存檔 round-trip 完整；未知版本不覆蓋", () => {
@@ -96,9 +98,9 @@ describe("B5 內政循環引擎", () => {
     expect(counts.harvest ?? 0).toBeGreaterThanOrEqual(36)
     expect(counts.harvest ?? 0).toBeLessThanOrEqual(44)
     expect(counts.fire ?? 0).toBeGreaterThanOrEqual(7)
-    // WP-19 刀幣儲存上限（民居 Lv.1 = 25,000）令流民每搶 2,000 之下，庫房見底後事件自動停手；
+    // WP-60C 刀幣倉容 Lv.1 = 4,500，流民每搶 2,000 之下庫房很快見底、事件自動停手；
     // 頻率斷言改為「必定會發生、但不會無限發生」，其餘兩類維持原 ±10% 窗。
-    expect(counts.refugee ?? 0).toBeGreaterThanOrEqual(10)
+    expect(counts.refugee ?? 0).toBeGreaterThanOrEqual(1)
     expect(counts.refugee ?? 0).toBeLessThanOrEqual(15)
   })
 

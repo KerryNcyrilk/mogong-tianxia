@@ -7,6 +7,7 @@
 
 import type { InternalConfig, InternalState, ResourceKey } from "../internal/types.ts"
 import { coinCapFor, resourceStorageCap } from "./economy.ts"
+import { facilityLevel } from "./facilities.ts"
 import type { RosterState } from "../general/types.ts"
 import {
   NORTH_GATE_TROOP_UNITS,
@@ -270,7 +271,7 @@ export function applyPatrolSettlement(
     if (add <= 0) continue
     const curVal = Number.isFinite(nextResources[k]) ? Math.max(0, nextResources[k]) : 0
     // WP-57A：倉容改用與內政同一套公式（不再讀資源等級鏡像，避免 63,002 異常）。
-    const cap = k === "coin" ? coinCapFor(internal.levels?.house ?? 1) : resourceStorageCap(k, internal.levels ?? {})
+    const cap = k === "coin" ? coinCapFor(facilityLevel(internal.levels ?? {}, "gov")) : resourceStorageCap(k, internal.levels ?? {})
     nextResources[k] = Number.isFinite(cap) ? Math.max(curVal, Math.min(cap, curVal + add)) : curVal + add
   }
 

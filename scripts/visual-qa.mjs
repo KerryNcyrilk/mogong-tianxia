@@ -577,14 +577,15 @@ async function main() {
         return { resources: data.state?.resources ?? null, levels: data.state?.levels ?? null }
       })
       const res = snapshot.resources ?? {}
-      if (res.coin !== 10000) throw new Error(`開局刀幣應為 10000，實得 ${res.coin}`)
-      for (const key of ["food", "wood", "stone", "iron"]) {
-        if (res[key] !== 5000) throw new Error(`開局 ${key} 應為 5000，實得 ${res[key]}`)
+      // WP-60C：正式開局刀 2,400／糧 1,200／木 1,100／石 800／鐵 600。
+      const want = { coin: 2400, food: 1200, wood: 1100, stone: 800, iron: 600 }
+      for (const [key, value] of Object.entries(want)) {
+        if (res[key] !== value) throw new Error(`開局 ${key} 應為 ${value}，實得 ${res[key]}`)
       }
       const leftText = await wp57bPage.locator('[data-ui-id="city_left_panel"]').first().innerText().catch(() => "")
       if (leftText.includes("63,002") || leftText.includes("63002")) throw new Error("左欄仍顯示 63,002 舊上限")
-      if (!leftText.includes("12,000") && !leftText.includes("12000")) throw new Error("左欄未顯示 Lv.1 倉容 12,000")
-      record("⑫ 開新局初始資源與 Lv.1 倉容上限", true, `刀幣 ${res.coin}／四項各 ${res.food}；左欄上限 12,000`)
+      if (!leftText.includes("2,000") && !leftText.includes("2000")) throw new Error("左欄未顯示 Lv.1 倉容 2,000")
+      record("⑫ 開新局初始資源與 Lv.1 倉容上限", true, `刀幣 ${res.coin}／糧 ${res.food}／四項倉容 2,000`)
     } catch (error) {
       record("⑫ 開新局初始資源與 Lv.1 倉容上限", false, String(error).slice(0, 200))
     } finally {

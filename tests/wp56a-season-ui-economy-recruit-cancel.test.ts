@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import { buildCostForLevel, IRON_BUILD_RATIO } from "../src/balance/wp13.ts"
+import { buildCostForLevel } from "../src/balance/wp13.ts"
+import { coinCapAt, resourceCapAt } from "../src/config/economyCurves.ts"
 import { FORMAL_START } from "../src/general/startProfile.ts"
 
 const read = (p: string): string => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8")
@@ -26,9 +27,9 @@ describe("WP-56A ① 未建神壇的極簡季節牌", () => {
 })
 
 describe("WP-56A ② 新局資源與 DevConsole 分離", () => {
-  it("正式開局 Lv.1 起步量（WP-57A：刀幣 10,000／四項各 5,000），全部低於 Lv.1 倉容", () => {
-    expect(FORMAL_START.resources).toMatchObject({ coin: 10000, food: 5000, wood: 5000, stone: 5000, iron: 5000, pop: 20 })
-    expect(FORMAL_START.resources.coin).toBeLessThan(25000)
+  it("正式開局 Lv.1 起步量（WP-60C：刀 2,400／糧 1,200／木 1,100／石 800／鐵 600），全部低於 Lv.1 倉容", () => {
+    expect(FORMAL_START.resources).toMatchObject({ coin: 2400, food: 1200, wood: 1100, stone: 800, iron: 600, pop: 20 })
+    expect(FORMAL_START.resources.coin).toBeLessThan(4500)
   })
 
   it("開新局不再疊加 DevConsole 的 start 覆寫（60,000 泄漏源）", () => {
@@ -40,25 +41,38 @@ describe("WP-56A ② 新局資源與 DevConsole 分離", () => {
 
 describe("WP-56A ③ 前期建築刀幣曲線", () => {
   const base = { coin: 8000, wood: 900, stone: 600 }
-  it("官府 Lv.1→5 依 1,500／3,000／5,500／9,000，之後平滑遞增", () => {
-    expect(buildCostForLevel(base, 2, "gov").coin).toBe(1500)
-    expect(buildCostForLevel(base, 3, "gov").coin).toBe(3000)
-    expect(buildCostForLevel(base, 4, "gov").coin).toBe(5500)
-    expect(buildCostForLevel(base, 5, "gov").coin).toBe(9000)
-    expect(buildCostForLevel(base, 6, "gov").coin).toBe(13000)
-    expect(buildCostForLevel(base, 7, "gov").coin).toBe(17000)
+  it("官府升級走 WP-60C 三段曲線：Lv.2 刀 800、逐級遞增且 ≤ 同階倉容", () => {
+    expect(buildCostForLevel(base, 2, "gov", 1).coin).toBe(800)
+    const lv3 = buildCostForLevel(base, 3, "gov", 2)
+    const lv4 = buildCostForLevel(base, 4, "gov", 3)
+    expect(lv3.coin).toBeGreaterThan(800)
+    expect(lv4.coin).toBeGreaterThan(lv3.coin)
+    expect(lv3.coin).toBeLessThanOrEqual(coinCapAt(2))
+    expect(lv4.coin).toBeLessThanOrEqual(coinCapAt(3))
+    // 刀幣比例落在設計帶：Lv.3 20–30%、Lv.4 31–40%
+    expect(lv3.coin / coinCapAt(2)).toBeGreaterThanOrEqual(0.2)
+    expect(lv3.coin / coinCapAt(2)).toBeLessThanOrEqual(0.3)
   })
 
-  it("其他建築 Lv.1–5 早期折扣，Lv.6 起回到舊曲線", () => {
-    expect(buildCostForLevel(base, 2, "farm").coin).toBe(5600)
-    expect(buildCostForLevel(base, 3, "farm").coin).toBe(9600)
-    expect(buildCostForLevel(base, 5, "farm").coin).toBe(20000)
-    expect(buildCostForLevel(base, 6, "farm").coin).toBe(24000)
+  it("其他建築同走三段曲線：農田 Lv.2 刀 200／木 220，逐級遞增", () => {
+    const farm2 = buildCostForLevel(base, 2, "farm", 1)
+    expect(farm2.coin).toBe(200)
+    expect(farm2.wood).toBe(220)
+    const farm3 = buildCostForLevel(base, 3, "farm", 2)
+    expect(farm3.coin).toBeGreaterThan(farm2.coin)
+    expect(farm3.coin).toBeLessThanOrEqual(coinCapAt(2))
   })
 
-  it("生鐵＝刀幣 × 5%，跟新曲線走", () => {
-    expect(buildCostForLevel(base, 3, "gov").iron).toBe(150)
-    expect(buildCostForLevel(base, 3, "gov").iron).toBe(Math.round(3000 * IRON_BUILD_RATIO))
+  it("後期成本 ≤ 同階倉容：Lv.8–10 逐一檢查四資源與刀幣", () => {
+    for (const level of [8, 9, 10]) {
+      for (const id of ["gov", "farm", "house", "barrack", "shrine"]) {
+        const cost = buildCostForLevel(base, level, id, level - 1)
+        expect(cost.coin, `${id} Lv.${level} coin`).toBeLessThanOrEqual(coinCapAt(level))
+        for (const key of ["food", "wood", "stone", "iron"]) {
+          if (cost[key] !== undefined) expect(cost[key], `${id} Lv.${level} ${key}`).toBeLessThanOrEqual(resourceCapAt(level))
+        }
+      }
+    }
   })
 })
 

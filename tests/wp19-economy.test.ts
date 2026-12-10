@@ -35,9 +35,9 @@ describe("WP-19 economy", () => {
     expect(recruitSeconds("blade", 100, 20)).toBe(Math.round(150 / 0.335))
   })
 
-  it("刀幣儲存上限：每級 25,000", () => {
-    expect(coinCapFor(1)).toBe(25000)
-    expect(coinCapFor(10)).toBe(250000)
+  it("刀幣儲存上限（WP-60C 跟官府）：Lv.1 4,500、Lv.10 1,100,000", () => {
+    expect(coinCapFor(1)).toBe(4500)
+    expect(coinCapFor(10)).toBe(1100000)
   })
 
   it("城稅：4 小時一筆、Lv × 350、最多囤 3 筆", () => {

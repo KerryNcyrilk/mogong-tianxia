@@ -112,7 +112,7 @@ describe("DEV-CONSOLE-V2B 覆寫預留", () => {
     expect(phase3EquipAffixes()).toEqual(["af_lab"])
     expect(overridesIdle()).toBe(false)
     expect(scaledTickSeconds(4)).toBe(4)
-    expect(priceRecruit("blade", 1).coin).toBe(300)
+    expect(priceRecruit("blade", 1).coin).toBe(700)
     expect(readOverrides()?.start).toBeUndefined()
     const saved = store.map.get(STORAGE_KEY) ?? ""
     expect(saved.includes("copper")).toBe(true)
@@ -256,7 +256,7 @@ describe("音效、彈窗預覽、安全框", () => {
     expect(pop.forceReason).toBe("人口已滿")
     expect(pop.kind).toBe("house")
     expect(pop.state.resources.pop).toBe(500)
-    expect(state.resources.pop).toBe(320)
+    expect(state.resources.pop).toBe(20)
   })
 
   it("五聲、1 分到 12 小時、三個安全框", () => {

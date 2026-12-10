@@ -39,16 +39,16 @@ describe("WP-53E 收緊 Lv.1 徵兵上限", () => {
 
 describe("WP-53E 七兵種多元消耗", () => {
   it("刀兵另扣木、戟兵另扣鐵、弓兵重木、盾兵鐵＋石、學者木＋石、神獸另扣玉", () => {
-    expect(priceForMen("blade", 100).wood).toBe(30)
+    expect(priceForMen("blade", 100).wood).toBe(220)
     expect(priceForMen("blade", 100).iron).toBe(0)
-    expect(priceForMen("halberd", 100).iron).toBe(25)
-    expect(priceForMen("bow", 100).wood).toBe(80)
+    expect(priceForMen("halberd", 100).iron).toBe(500)
+    expect(priceForMen("bow", 100).wood).toBe(400)
     expect(priceForMen("bow", 100).wood).toBeGreaterThan(priceForMen("blade", 100).wood)
-    expect(priceForMen("shield", 100).iron).toBe(45)
-    expect(priceForMen("shield", 100).stone).toBe(50)
+    expect(priceForMen("shield", 100).iron).toBe(280)
+    expect(priceForMen("shield", 100).stone).toBe(420)
     expect(priceForMen("cavalry", 100).coin).toBeGreaterThan(priceForMen("blade", 100).coin * 2)
-    expect(priceForMen("scholar", 100).wood).toBe(55)
-    expect(priceForMen("scholar", 100).stone).toBe(45)
+    expect(priceForMen("scholar", 100).wood).toBe(800)
+    expect(priceForMen("scholar", 100).stone).toBe(700)
     expect(priceForMen("beast", 100).jade).toBe(10)
   })
 
@@ -61,8 +61,8 @@ describe("WP-53E 七兵種多元消耗", () => {
     }
     const ok = recruitTroops(roster, rich, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 50)
     expect(ok.ok).toBe(true)
-    expect(ok.internal.resources.wood).toBe(rich.resources.wood - 15)
-    expect(ok.cost?.wood).toBe(15)
+    expect(ok.internal.resources.wood).toBe(rich.resources.wood - 110)
+    expect(ok.cost?.wood).toBe(110)
 
     const noWood = { ...rich, resources: { ...rich.resources, wood: 0 } }
     const denied = recruitTroops(roster, noWood, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 50)

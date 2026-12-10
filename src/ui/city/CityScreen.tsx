@@ -141,7 +141,7 @@ import {
   towerBest,
 } from "../../city/scenic.ts"
 import { consoleRequested, currentSeason, readOverrides, subscribeOverrides } from "../../dev/devOverrides.ts"
-import { canPay, capOf, claim, createState, enqueue, load, moraleMultiplier, resourceCapFor, rollEvents, save, seasonYieldOf, setTax, tick, taxRate } from "../../internal/engine.ts"
+import { canPay, capOf, claim, createState, enqueue, load, moraleMultiplier, resourceCapFor, resourceRateFor, rollEvents, save, seasonYieldOf, setTax, tick, taxRate } from "../../internal/engine.ts"
 import { SEASON_DURATION_MS, getSeasonAt, shiftSeason, type Season } from "../../config/seasons.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
@@ -1386,7 +1386,7 @@ export function CityScreen() {
       cap,
       yieldText: gated
         ? "+0/時"
-        : `${cap !== null && raw >= cap ? "滿" : `+${Math.round(def.rate * (def.key === "food" ? 1 + pondFarmBonus(facilityLevel(internal.levels, "pond")) : 1) * moraleMultiplier(internal, INTERNAL_CONFIG) * seasonYieldOf(def.key, effectSeason) * (def.taxable ? rate.tax * 5 : 1))}/時`}`,
+        : `${cap !== null && raw >= cap ? "滿" : `+${Math.round(resourceRateFor(internal, INTERNAL_CONFIG, def.key) * (def.key === "food" ? 1 + pondFarmBonus(facilityLevel(internal.levels, "pond")) : 1) * moraleMultiplier(internal, INTERNAL_CONFIG) * seasonYieldOf(def.key, effectSeason) * (def.taxable ? rate.tax * 5 : 1))}/時`}`,
     }
   }
   const queueView = internal.slots.map((slot, index) => {
@@ -1476,7 +1476,8 @@ export function CityScreen() {
       notify("城稅未滿 4 小時，暫無可收")
       return
     }
-    const cap = coinCapFor(house)
+    // WP-60C：刀幣倉容跟官府等級。
+    const cap = coinCapFor(facilityLevel(internal.levels, "gov"))
     const next = { ...internal, resources: { ...internal.resources, coin: Math.min(cap, internal.resources.coin + picked.coin) } }
     applySettlement({ roster, internal: next })
     playSfx("city_coin")
@@ -2183,9 +2184,9 @@ export function CityScreen() {
       notify("付出資源不足")
       return
     }
-    const house = facilityLevel(internal.levels, "house")
     const resources = { ...internal.resources, [from]: stock - amount, [to]: internal.resources[to] + receive }
-    if (to === "coin") resources.coin = Math.min(coinCapFor(house), resources.coin)
+    // WP-60C：刀幣倉容跟官府等級。
+    if (to === "coin") resources.coin = Math.min(coinCapFor(facilityLevel(internal.levels, "gov")), resources.coin)
     applySettlement({ roster, internal: { ...internal, resources } })
     addPrestige(tradePrestige(amount))
     playSfx("city_coin")

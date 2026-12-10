@@ -8,11 +8,12 @@ import type {
   TaxRate,
 } from "./types.ts"
 import { buildCostForLevel } from "../balance/wp13.ts"
-import { FACILITIES, capForKind, facilityLevel, isUnlocked, popCapacity } from "../config/facilities.ts"
+import { FACILITIES, capForKind, facilityLevel, isUnlocked, popCapacity, productionPerHour } from "../config/facilities.ts"
 import { ALTAR, ALTAR_MAX_LEVEL, altarLevelOf, altarLockNotice, altarUnlocked, altarUpgradeSpec, syncAltarSeasonCache } from "../config/altar.ts"
 import { facilityUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 import { tutorialBuildSpec } from "../config/tutorial.ts"
 import { coinCapFor, RESOURCE_FACILITY as STORAGE_FACILITY, resourceStorageCap } from "../config/economy.ts"
+import { coinRateAt } from "../config/economyCurves.ts"
 import { pondFarmBonus } from "../config/scenic.ts"
 import { getSeasonModifiers, isSeason, syncSeasonBoost, type Season } from "../config/seasons.ts"
 import {
@@ -63,13 +64,32 @@ export function popCapForState(state: InternalState, config: InternalConfig): nu
  */
 export function resourceCapFor(state: InternalState, config: InternalConfig, key: ResourceKey): number {
   if (key === "pop") return popCapForState(state, config)
-  if (key === "coin") return coinCapFor(state.levels.house ?? 1)
-  // WP-57A：四項基礎資源改由資源建築／官府等級決定（Lv.1 起步 12,000），
-  // 不再讀 `levels[key]` 資源等級鏡像（種子 70 會算出 63,002）。
+  // WP-60C：刀幣倉容改跟官府等級（民居只影響刀幣產速加成，不再單獨擴倉）。
+  if (key === "coin") return coinCapFor(facilityLevel(state.levels ?? {}, "gov"))
+  // WP-60C：四項基礎資源倉容只看官府等級（Lv.1 2,000），升資源田只提速、不擴倉。
   if (key in STORAGE_FACILITY) return resourceStorageCap(key, state.levels ?? {})
   const def = config.resources.find((item) => item.key === key)
   if (!def?.cap) return Number.POSITIVE_INFINITY
   return capOf({ ...def, cap: { ...def.cap, levels: state.levels[key] ?? def.cap.levels } })
+}
+
+/**
+ * WP-60C：單一資源每小時產速（tick 與 HUD 同一真相）。
+ * - 糧／木／鐵／石：按各自資源田等級走 RATE_CURVE（Lv.1 600/時 → Lv.10 30,000/時）。
+ * - 刀幣：按官府等級走 COIN_RATE_CURVE，民居每級再 +10%。
+ * - 人口／玉石：沿用 `data/internal.json` 的固定 rate（紅線檔零改）。
+ */
+export function resourceRateFor(state: InternalState, config: InternalConfig, key: ResourceKey): number {
+  const levels = state.levels ?? {}
+  if (key === "coin") {
+    const gov = facilityLevel(levels, "gov")
+    const house = facilityLevel(levels, "house")
+    return Math.round(coinRateAt(gov) * (1 + 0.1 * Math.max(0, house - 1)))
+  }
+  const facility = STORAGE_FACILITY[key]
+  if (facility) return productionPerHour(facility, facilityLevel(levels, facility))
+  const def = config.resources.find((item) => item.key === key)
+  return def?.rate ?? 0
 }
 
 export function moraleMultiplier(state: InternalState, config: InternalConfig): number {
@@ -213,8 +233,10 @@ export function tick(
   const pondBonus = 1 + pondFarmBonus(next.levels.pond ?? 1)
   for (const def of config.resources) {
     const gate = resourceYieldGate(def.key, progression)
+    // WP-60C：產速不再寫死於 data/internal.json，四資源按資源田等級、刀幣按官府／民居等級。
+    const baseRate = resourceRateFor(next, config, def.key)
     const income =
-      ((def.rate * seconds) / 3600) *
+      ((baseRate * seconds) / 3600) *
       (def.key === "food" ? pondBonus : 1) *
       techYieldOf(def.key, tech) *
       seasonYieldOf(def.key, season, weatherEffectsActive(next)) *
@@ -311,7 +333,7 @@ export function enqueue(
     : null
   const cost = (isAltar
     ? (altarSpec?.cost ?? ALTAR.cost)
-    : (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, level + 1, building.kind))) as Partial<Record<ResourceKey, number>>
+    : (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, level + 1, building.kind, gov))) as Partial<Record<ResourceKey, number>>
   if (!canPay(next, cost)) return { state, ok: false, reason: "not-enough-resource" }
 
   for (const [key, amount] of Object.entries(cost)) {

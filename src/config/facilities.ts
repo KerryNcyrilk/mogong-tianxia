@@ -11,6 +11,7 @@ import {
   facilityUnlockInfo,
   type ProgressionInput,
 } from "./progression.ts"
+import { resourceRateAt } from "./economyCurves.ts"
 
 export type FacilityGroup = "gov" | "resource" | "population" | "military" | "special"
 
@@ -37,13 +38,15 @@ export interface FacilityDef {
 /** 官府滿級。 */
 export const GOV_MAX_LEVEL = 15
 
-/** 四項資源設施產出：base × (1 + 0.35×(Lv−1) + 0.02×(Lv−1)²)。 */
+/**
+ * 四項資源設施產出（WP-60C）：四資源共用 `economyCurves.ts` 的 RATE_CURVE，
+ * 每小時 Lv.1 600 → Lv.3 1,500 → Lv.5 3,600 → Lv.7 9,500 → Lv.10 30,000。
+ */
 export function productionPerHour(id: string, level: number): number {
   const def = FACILITIES.find((item) => item.id === id)
   if (!def?.product) return 0
   const lv = Math.max(1, Math.min(def.maxLevel, Math.round(level)))
-  const n = lv - 1
-  return Math.round(def.product.base * (1 + 0.35 * n + 0.02 * n * n))
+  return resourceRateAt(lv)
 }
 
 /** 升一級即刻多幾多每小時（用於升級彈窗「現階段 → 下階段（+Δ/時）」）。 */
@@ -187,7 +190,7 @@ export function exportFacilitiesConfig(): Record<string, unknown> {
     schema: 1,
     govMaxLevel: GOV_MAX_LEVEL,
     prestige: { upgradePerLevel: 4, stageWin: STAGE_WIN_PRESTIGE, stageFirstClear: STAGE_FIRST_CLEAR_PRESTIGE },
-    production: { formula: "base×(1+0.35×(Lv−1)+0.02×(Lv−1)²)", lv1: { food: 120, wood: 120, iron: 80, stone: 80 } },
+    production: { formula: "WP-60C 共用曲線 Lv.1 600 → Lv.10 30,000/時", lv1: { food: 600, wood: 600, iron: 600, stone: 600 } },
     caps: { resource: "min(30, 官府×3)", population: "min(25, 官府×2+2)", military: "min(20, floor(官府×1.5)+1)", special: "官府Lv" },
     facilities: FACILITIES.map((item) => ({
       ...item,

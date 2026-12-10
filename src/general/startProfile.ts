@@ -28,8 +28,9 @@ export interface StartSpec {
 }
 
 export const FORMAL_START: StartSpec = {
-  // WP-57A：正式開局資源（刀幣 10,000；糧／木／石／鐵各 5,000），全部低於 Lv.1 倉容上限。
-  resources: { pop: 20, jade: 0, coin: 10000, food: 5000, wood: 5000, iron: 5000, stone: 5000 },
+  // WP-60C：正式開局資源收緊（刀 2,400／糧 1,200／木 1,100／石 800／鐵 600），
+  // 佔 Lv.1 倉容（四資源 2,000、刀幣 4,500）約 30–60%，並由 `resetNewGameProgress()` + 本設定接入新局。
+  resources: { pop: 20, jade: 0, coin: 2400, food: 1200, wood: 1100, iron: 600, stone: 800 },
   troops: {},
   buildings: { gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 },
 }

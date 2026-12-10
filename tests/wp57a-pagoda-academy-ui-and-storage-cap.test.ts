@@ -4,8 +4,6 @@ import { INTERNAL_CONFIG } from "../src/internal/config.ts"
 import { createState, resourceCapFor } from "../src/internal/engine.ts"
 import {
   RESOURCE_CAP_BASE,
-  RESOURCE_CAP_PER_FACILITY_LEVEL,
-  RESOURCE_CAP_PER_GOV_LEVEL,
   coinCapFor,
   resourceStorageCap,
 } from "../src/config/economy.ts"
@@ -68,19 +66,19 @@ describe("WP-57A ① 寶塔／墨家書院版面", () => {
 })
 
 describe("WP-57A ② 正式開局資源與倉容上限", () => {
-  it("正式開局：刀幣 10,000，糧／木／石／鐵各 5,000", () => {
-    expect(FORMAL_START.resources).toMatchObject({ coin: 10000, food: 5000, wood: 5000, stone: 5000, iron: 5000, pop: 20, jade: 0 })
+  it("正式開局（WP-60C）：刀幣 2,400、糧 1,200、木 1,100、石 800、鐵 600", () => {
+    expect(FORMAL_START.resources).toMatchObject({ coin: 2400, food: 1200, wood: 1100, stone: 800, iron: 600, pop: 20, jade: 0 })
   })
 
-  it("Lv.1 倉容：四項資源 12,000、刀幣 25,000（不再是 63,002／50,000）", () => {
+  it("Lv.1 倉容：四項資源 2,000、刀幣 4,500（WP-60C 新曲線）", () => {
     const state = createState(INTERNAL_CONFIG, T0)
-    expect(RESOURCE_CAP_BASE).toBe(12000)
-    expect(resourceCapFor(state, INTERNAL_CONFIG, "food")).toBe(12000)
-    expect(resourceCapFor(state, INTERNAL_CONFIG, "wood")).toBe(12000)
-    expect(resourceCapFor(state, INTERNAL_CONFIG, "iron")).toBe(12000)
-    expect(resourceCapFor(state, INTERNAL_CONFIG, "stone")).toBe(12000)
+    expect(RESOURCE_CAP_BASE).toBe(2000)
+    expect(resourceCapFor(state, INTERNAL_CONFIG, "food")).toBe(2000)
+    expect(resourceCapFor(state, INTERNAL_CONFIG, "wood")).toBe(2000)
+    expect(resourceCapFor(state, INTERNAL_CONFIG, "iron")).toBe(2000)
+    expect(resourceCapFor(state, INTERNAL_CONFIG, "stone")).toBe(2000)
     expect(resourceCapFor(state, INTERNAL_CONFIG, "coin")).toBe(coinCapFor(1))
-    expect(coinCapFor(1)).toBe(25000)
+    expect(coinCapFor(1)).toBe(4500)
   })
 
   it("新局起始資源全部低於起始上限", () => {
@@ -90,13 +88,11 @@ describe("WP-57A ② 正式開局資源與倉容上限", () => {
     }
   })
 
-  it("倉容隨資源建築與官府等級平滑成長", () => {
-    expect(resourceStorageCap("food", { farm: 1, gov: 1 })).toBe(12000)
-    expect(resourceStorageCap("food", { farm: 2, gov: 1 })).toBe(12000 + RESOURCE_CAP_PER_FACILITY_LEVEL)
-    expect(resourceStorageCap("food", { farm: 1, gov: 2 })).toBe(12000 + RESOURCE_CAP_PER_GOV_LEVEL)
-    expect(resourceStorageCap("food", { farm: 5, gov: 3 })).toBe(
-      12000 + RESOURCE_CAP_PER_FACILITY_LEVEL * 4 + RESOURCE_CAP_PER_GOV_LEVEL * 2,
-    )
+  it("倉容只看官府等級：升資源田提速、不擴倉", () => {
+    expect(resourceStorageCap("food", { farm: 1, gov: 1 })).toBe(2000)
+    expect(resourceStorageCap("food", { farm: 5, gov: 1 })).toBe(2000)
+    expect(resourceStorageCap("food", { farm: 1, gov: 2 })).toBe(4000)
+    expect(resourceStorageCap("food", { farm: 5, gov: 3 })).toBe(6800)
   })
 
   it("根因已修：不再用資源等級鏡像（種子 70）計算上限", () => {
@@ -109,7 +105,7 @@ describe("WP-57A ② 正式開局資源與倉容上限", () => {
 
   it("visual-qa 補上開新局初始資源與 Lv.1 上限斷言", () => {
     expect(qa).toContain("⑫ 開新局初始資源與 Lv.1 倉容上限")
-    expect(qa).toContain("10000")
-    expect(qa).toContain("12000")
+    expect(qa).toContain("coin: 2400")
+    expect(qa).toContain("2,000")
   })
 })

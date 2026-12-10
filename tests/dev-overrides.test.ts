@@ -177,7 +177,7 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     }
     expect(file.schema).toBe("balance-override.v1")
     expect(file.iron.per100.cavalry).toBe(IRON_PER_100.cavalry)
-    expect(file.iron.per100.shield).toBe(45)
+    expect(file.iron.per100.shield).toBe(IRON_PER_100.shield)
     expect(file.unitCost.blade).toBe(1)
     expect(file.unitCost.beast).toBe(4)
     expect(file.drillExpPerMinute).toBe(0.2)
@@ -196,7 +196,8 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     expect(state.resources.coin).toBe(INTERNAL_CONFIG.start.coin)
 
     const rich = withResource(state, INTERNAL_CONFIG, "coin", state.resources.coin + 10000)
-    expect(rich.resources.coin).toBe(state.resources.coin + 10000)
+    // WP-60C：Lv.1 刀幣倉 4,500，超額入庫封頂。
+    expect(rich.resources.coin).toBe(4500)
     // WP-52：超出倉庫上限的入庫一律封頂，且唔會反抬等級鏡像撐高上限。
     const crowded = withResource(state, INTERNAL_CONFIG, "pop", 10000)
     const popCap = resourceCapFor(crowded, INTERNAL_CONFIG, "pop")
@@ -224,32 +225,34 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
     const plain = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100)
     expect(plain.ok).toBe(true)
-    expect(plain.internal.resources.coin).toBe(internal.resources.coin - 300)
-    expect(plain.internal.resources.food).toBe(internal.resources.food - 120)
+    expect(plain.internal.resources.coin).toBe(internal.resources.coin - 700)
+    expect(plain.internal.resources.food).toBe(internal.resources.food - 450)
     expect(plain.internal.resources.pop).toBe(internal.resources.pop)
     expect(plain.internal.resources.iron).toBe(internal.resources.iron)
     expect(plain.cost?.iron).toBe(0)
 
     updateOverrides({ unitCost: { blade: 2, shield: 1 } })
     const doubled = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100)
-    expect(doubled.internal.resources.coin).toBe(internal.resources.coin - 600)
-    expect(doubled.internal.resources.food).toBe(internal.resources.food - 240)
+    expect(doubled.internal.resources.coin).toBe(internal.resources.coin - 1400)
+    expect(doubled.internal.resources.food).toBe(internal.resources.food - 900)
     expect(doubled.cost?.pop).toBe(1)
     expect(doubled.internal.resources.iron).toBe(internal.resources.iron)
 
     updateOverrides({ iron: { on: true, ratio: 0.5 }, unitCost: { blade: 1 } })
-    // WP-53E：價目改 騎 85／盾 45，半價即 42／22（四捨五入）。
-    expect(priceRecruit("cavalry", 1).iron).toBe(43)
-    expect(priceRecruit("shield", 1).iron).toBe(23)
+    // WP-60C：每 100 兵騎鐵 750、盾鐵 280，半價即 375／140。
+    expect(priceRecruit("cavalry", 1).iron).toBe(375)
+    expect(priceRecruit("shield", 1).iron).toBe(140)
     expect(priceRecruit("blade", 1).iron).toBe(0)
-    const cavalry = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "cavalry", 100, 3)
+    // WP-60C 騎兵每 100 需刀 2,400／糧 1,400，正式開局不足，故先補足再驗倍率。
+    const richInternal = { ...internal, resources: { ...internal.resources, coin: 1e6, food: 1e6 } }
+    const cavalry = recruitTroops(roster, richInternal, GENERAL_CONFIG, INTERNAL_CONFIG, "cavalry", 100, 3)
     expect(cavalry.ok).toBe(true)
-    expect(cavalry.internal.resources.iron).toBe(internal.resources.iron - 43)
-    const broke = { ...internal, resources: { ...internal.resources, iron: 10 } }
+    expect(cavalry.internal.resources.iron).toBe(richInternal.resources.iron - 375)
+    const broke = { ...internal, resources: { ...internal.resources, coin: 1e6, food: 1e6, stone: 1e6, iron: 10 } }
     const denied = recruitTroops(roster, broke, GENERAL_CONFIG, INTERNAL_CONFIG, "shield", 100)
     expect(denied.reason).toBe("no-resource")
-    // WP-59D：Lv.1 盾兵上限 85（舊 80），按 85 兵計鐵
-    expect(denied.cost?.iron).toBe(19)
+    // WP-59D：Lv.1 盾兵上限 85，按 85 兵計鐵（280×0.85×0.5 = 119）。
+    expect(denied.cost?.iron).toBe(119)
     expect(broke.resources.iron).toBe(10)
 
     const job = pushRecruitJob("blade", 100)

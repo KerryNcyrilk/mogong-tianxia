@@ -6,6 +6,7 @@ import { createRoster } from "../src/general/engine.ts"
 import { INTERNAL_CONFIG } from "../src/internal/config.ts"
 import { createState, enqueue } from "../src/internal/engine.ts"
 import { priceRecruit } from "../src/dev/devOverrides.ts"
+import { coinCapAt } from "../src/config/economyCurves.ts"
 import { BEAST_CAP, DRILL_EXP_PER_HOUR, RECRUIT_PRICE, START_COIN, WIN_EXP_PER_ENEMY_BY_STAGE, buildCostForLevel } from "../src/balance/wp13.ts"
 import { recruitTroops, troopCapOf } from "../src/demo/recruit.ts"
 import { STAGE_FILE } from "../src/demo/stages.ts"
@@ -35,20 +36,20 @@ function unit(partial: Partial<BoardUnit> & { type: BoardUnit["type"]; atk: numb
 }
 
 describe("WP-13 平衡層", () => {
-  it("起始刀幣降到 12000，平衡層與真源一致", () => {
+  it("起始刀幣收緊至 2,400，平衡層與真源一致", () => {
     expect(INTERNAL_CONFIG.start.coin).toBe(START_COIN)
-    expect(createState(INTERNAL_CONFIG, 1).resources.coin).toBe(12000)
+    expect(createState(INTERNAL_CONFIG, 1).resources.coin).toBe(2400)
   })
 
-  it("七兵造價差異化：神獸最貴、學者最平、盾騎食生鐵", () => {
-    // WP-53E：價目整體拉高並改多元資源，神獸最貴、學者價位中上（改食木石）。
-    expect(RECRUIT_PRICE.beast.coin).toBe(1600)
-    expect(RECRUIT_PRICE.scholar.coin).toBe(700)
-    expect(RECRUIT_PRICE.shield.iron).toBe(45)
-    expect(RECRUIT_PRICE.cavalry.iron).toBe(85)
-    expect(priceRecruit("beast", 1)).toEqual({ coin: 1600, food: 460, pop: 1, iron: 90, wood: 0, stone: 0, jade: 10 })
-    expect(priceRecruit("scholar", 1).coin).toBe(700)
-    expect(priceRecruit("cavalry", 1).iron).toBe(85)
+  it("七兵造價分階拉高（WP-60C）：神獸最貴、盾戟騎食生鐵", () => {
+    expect(RECRUIT_PRICE.beast.coin).toBe(35000)
+    expect(RECRUIT_PRICE.scholar.coin).toBe(2200)
+    expect(RECRUIT_PRICE.shield.iron).toBe(280)
+    expect(RECRUIT_PRICE.cavalry.iron).toBe(750)
+    // 神獸每 10 隻 3,500／2,000／鐵 1,000／石 800 → 每百人 ×10。
+    expect(priceRecruit("beast", 1)).toEqual({ coin: 35000, food: 20000, pop: 1, iron: 10000, wood: 0, stone: 8000, jade: 10 })
+    expect(priceRecruit("scholar", 1).coin).toBe(2200)
+    expect(priceRecruit("cavalry", 1).iron).toBe(750)
   })
 
   it("神獸上限 20，其餘為七兵種獨立上限", () => {
@@ -59,7 +60,7 @@ describe("WP-13 平衡層", () => {
 
   it("神獸買唔爆：priced 徵兵撞 20 上限即拒絕", () => {
     const roster = createRoster(GENERAL_CONFIG, 1)
-    const internal = { ...createState(INTERNAL_CONFIG, 1), resources: { ...createState(INTERNAL_CONFIG, 1).resources, coin: 1e6, food: 1e6 } }
+    const internal = { ...createState(INTERNAL_CONFIG, 1), resources: { ...createState(INTERNAL_CONFIG, 1).resources, coin: 1e6, food: 1e6, iron: 1e6, stone: 1e6, wood: 1e6, jade: 1e6 } }
     const first = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "beast", 100)
     expect(first.ok).toBe(true)
     expect(first.added).toBe(BEAST_CAP - 1)
@@ -69,28 +70,28 @@ describe("WP-13 平衡層", () => {
     expect(over.reason).toBe("pop-cap")
   })
 
-  it("建築第 3 級起加價並加生鐵出口", () => {
-    // WP-56A：其他建築 Lv.2–5 刀幣折扣，Lv.3 起仍按舊平滑倍率加價。
-    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 2)).toEqual({ coin: 5600, wood: 900, stone: 600, iron: 280 })
-    const lv3 = buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 3)
-    expect(lv3.coin).toBe(9600)
-    expect(lv3.wood).toBe(1350)
-    expect(lv3.iron).toBe(480)
-    // 官府走專屬前期曲線（WP-56A：1→2 1,500、2→3 3,000、3→4 5,500、4→5 9,000）。
-    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 2, "gov").coin).toBe(1500)
-    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 3, "gov").coin).toBe(3000)
-    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 4, "gov").coin).toBe(5500)
-    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 5, "gov").coin).toBe(9000)
-    expect(buildCostForLevel({ coin: 8000, wood: 900, stone: 600 }, 6, "gov").coin).toBe(13000)
+  it("建築升級走三段曲線（WP-60C）：Lv.2 對齊示例、逐級遞增且 ≤ 同階倉容", () => {
+    const base = { coin: 8000, wood: 900, stone: 600 }
+    const gov2 = buildCostForLevel(base, 2, "gov", 1)
+    expect(gov2.coin).toBe(800)
+    expect(gov2.wood).toBe(200)
+    expect(gov2.stone).toBe(200)
+    expect(buildCostForLevel({ coin: 900, wood: 200 }, 2, "farm", 1)).toEqual({ coin: 200, wood: 220 })
+    const house2 = buildCostForLevel({ coin: 600, food: 320, wood: 380, stone: 200 }, 2, "house", 1)
+    expect(house2.coin).toBe(400)
+    expect(house2.food).toBe(320)
+    expect(house2.wood).toBe(380)
+    const gov3 = buildCostForLevel(base, 3, "gov", 2)
+    expect(gov3.coin).toBeGreaterThan(gov2.coin)
+    expect(gov3.coin).toBeLessThanOrEqual(coinCapAt(2))
 
     const rich = { ...createState(INTERNAL_CONFIG, 1) }
     rich.resources = { ...rich.resources, coin: 1e6, wood: 1e6, stone: 1e6, iron: 1e6 }
     const atLevel2 = { ...rich, levels: { ...rich.levels, gov: 2 } }
     const up3 = enqueue(atLevel2, INTERNAL_CONFIG, "gov")
     expect(up3.ok).toBe(true)
-    expect(up3.state.resources.coin).toBe(1e6 - 3000)
-    expect(up3.state.resources.wood).toBe(1e6 - 1350)
-    expect(up3.state.resources.iron).toBe(1e6 - 150)
+    expect(up3.state.resources.coin).toBe(1e6 - gov3.coin)
+    expect(up3.state.resources.wood).toBe(1e6 - (gov3.wood ?? 0))
   })
 
   it("棋盤普攻乘人數同武將光環：弓剋盾，刀被盾壓但不再免疫", () => {

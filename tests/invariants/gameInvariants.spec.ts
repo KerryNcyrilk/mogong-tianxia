@@ -9,6 +9,9 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { FORMAL_START } from "../../src/general/startProfile.ts"
 import { coinCapFor, RESOURCE_CAP_BASE } from "../../src/config/economy.ts"
+import { resourceRateAt, resourceCapAt, coinCapAt, fullHours } from "../../src/config/economyCurves.ts"
+import { TUTORIAL_STEPS, tutorialBuildSpec } from "../../src/config/tutorial.ts"
+import { priceForMen } from "../../src/dev/devOverrides.ts"
 import { buildCostForLevel } from "../../src/balance/wp13.ts"
 import { NEW_GAME_KEEP_KEYS, NEW_GAME_RESET_KEYS } from "../../src/ui/city/newGameReset.ts"
 import { BARRACK_CAP_TABLE, troopCapFor } from "../../src/config/troopCaps.ts"
@@ -24,7 +27,7 @@ import { GENERAL_CONFIG } from "../../src/general/config.ts"
 import { createRoster } from "../../src/general/engine.ts"
 import { assignTroops, troopsOf } from "../../src/general/camp.ts"
 import { FACILITIES as BUILDINGS } from "../../src/config/facilities.ts"
-import { createState } from "../../src/internal/engine.ts"
+import { createState, resourceCapFor, tick } from "../../src/internal/engine.ts"
 import { INTERNAL_CONFIG } from "../../src/internal/config.ts"
 
 const BASE_INTERNAL = createState(INTERNAL_CONFIG)
@@ -64,17 +67,80 @@ function walk(dir: string): string[] {
 }
 
 describe("WP-58A ① 開局與倉容契約", () => {
-  it("正式新局資源精準：刀幣 10,000、糧木鐵石各 5,000、人口 20", () => {
-    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 10000, food: 5000, wood: 5000, iron: 5000, stone: 5000 })
+  it("正式新局資源精準：刀幣 2,400、糧 1,200、木 1,100、石 800、鐵 600、人口 20", () => {
+    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 2400, food: 1200, wood: 1100, iron: 600, stone: 800 })
   })
 
   it("正式新局零兵力（不白送兵）", () => {
     expect(FORMAL_START.troops).toEqual({})
   })
 
-  it("Lv.1 倉容：基礎資源 12,000、刀幣 25,000（防 63,002 溢出回歸）", () => {
-    expect(RESOURCE_CAP_BASE).toBe(12000)
-    expect(coinCapFor(1)).toBe(25000)
+  it("Lv.1 倉容：基礎資源 2,000、刀幣 4,500（WP-60C 新曲線，防 63,002 溢出回歸）", () => {
+    expect(RESOURCE_CAP_BASE).toBe(2000)
+    expect(coinCapFor(1)).toBe(4500)
+  })
+
+  it("WP-60C 三段曲線：產速／倉容／滿倉時間全部落於設計區間", () => {
+    // 產速：Lv.1 600、Lv.3 1,500、Lv.5 3,600、Lv.7 9,500、Lv.10 30,000
+    expect([1, 3, 5, 7, 10].map((lv) => resourceRateAt(lv))).toEqual([600, 1500, 3600, 9500, 30000])
+    // 倉容：Lv.1 2,000、Lv.3 6,800、Lv.5 27,000、Lv.7 95,000、Lv.10 540,000；刀幣 4,500 → 1,100,000
+    expect([1, 3, 5, 7, 10].map((lv) => resourceCapAt(lv))).toEqual([2000, 6800, 27000, 95000, 540000])
+    expect([1, 3, 5, 7, 10].map((lv) => coinCapAt(lv))).toEqual([4500, 15000, 58000, 200000, 1100000])
+    // 滿倉時間：前期 Lv.1 3.3h、Lv.2 4.0h、Lv.3 4.53h（派單定值 6,800/1,500，容差上沿 4.6）
+    for (const lv of [1, 2, 3]) expect(fullHours(resourceCapAt(lv), resourceRateAt(lv))).toBeLessThanOrEqual(4.6)
+    for (const lv of [4, 5, 6, 7]) {
+      const hours = fullHours(resourceCapAt(lv), resourceRateAt(lv))
+      expect(hours).toBeGreaterThanOrEqual(5.5)
+      expect(hours).toBeLessThanOrEqual(10.5)
+    }
+    for (const lv of [8, 9, 10]) {
+      const hours = fullHours(resourceCapAt(lv), resourceRateAt(lv))
+      expect(hours).toBeGreaterThanOrEqual(12)
+      expect(hours).toBeLessThanOrEqual(18)
+    }
+  })
+
+  it("WP-60C 開局＋引導獎勵−引導消耗 ≥ 徵 120 兵（60 刀＋60 弓）打贏 S1 所需", () => {
+    const start = { ...FORMAL_START.resources }
+    const upgrade = { coin: 0, wood: 0, food: 0, stone: 0, iron: 0 }
+    for (const def of TUTORIAL_STEPS) {
+      const spec = tutorialBuildSpec(def.targets[0] ?? "", 2, { step: def.step, completed: false, skipped: false })
+      for (const [key, value] of Object.entries(spec?.cost ?? {})) upgrade[key as keyof typeof upgrade] += value
+      for (const [key, value] of Object.entries(def.reward)) {
+        if (key === "prestige") continue
+        start[key as keyof typeof start] = (start[key as keyof typeof start] ?? 0) + (value as number)
+      }
+    }
+    for (const [key, value] of Object.entries(upgrade)) start[key as keyof typeof start] -= value
+    const blade = priceForMen("blade", 60)
+    const bow = priceForMen("bow", 60)
+    for (const key of ["coin", "food", "wood", "stone", "iron"] as const) {
+      const need = (blade[key] ?? 0) + (bow[key] ?? 0)
+      expect(start[key], `開局＋引導後 ${key} 不足以徵 120 兵`).toBeGreaterThanOrEqual(need)
+    }
+    for (const key of ["coin", "food", "wood", "stone", "iron"] as const) {
+      expect(start[key]).toBeGreaterThan(0)
+    }
+  })
+
+  it("WP-60C 舊存檔超新倉容不回扣、只擋自然產出", () => {
+    const legacy = { ...BASE_INTERNAL, resources: { ...BASE_INTERNAL.resources, food: 51298 } }
+    const after = tick(legacy, INTERNAL_CONFIG, 3600)
+    expect(after.resources.food).toBe(51298)
+    expect(resourceCapFor(legacy, INTERNAL_CONFIG, "food")).toBe(2000)
+  })
+
+  it("WP-60C 建築升級三段成本：每級 ≤ 同階倉容、同階比例落於設計區間", () => {
+    for (const building of BUILDINGS) {
+      for (let lv = 2; lv <= 10; lv += 1) {
+        const gov = Math.max(1, lv - 1)
+        const cost = buildCostForLevel(building.cost, lv, building.id, gov)
+        expect(cost.coin).toBeLessThanOrEqual(coinCapAt(lv))
+        for (const key of ["food", "wood", "stone", "iron"]) {
+          if (cost[key] !== undefined) expect(cost[key]).toBeLessThanOrEqual(resourceCapAt(lv))
+        }
+      }
+    }
   })
 })
 

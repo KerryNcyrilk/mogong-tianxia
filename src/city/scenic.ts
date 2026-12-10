@@ -164,13 +164,13 @@ function clampMorale(internal: InternalState, delta: number): number {
 }
 
 function gainResources(internal: InternalState, gains: Partial<Record<ResourceKey, number>>): InternalState {
-  const house = facilityLevel(internal.levels, "house")
   const next = { ...internal, resources: { ...internal.resources } }
   for (const [key, value] of Object.entries(gains) as [ResourceKey, number][]) {
     if (!value) continue
     next.resources[key] = next.resources[key] + value
   }
-  const cap = coinCapFor(house)
+  // WP-60C：刀幣倉容跟官府等級。
+  const cap = coinCapFor(facilityLevel(internal.levels, "gov"))
   if (next.resources.coin > cap) next.resources.coin = cap
   return next
 }

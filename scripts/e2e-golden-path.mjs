@@ -127,9 +127,9 @@ async function flow1NewGame() {
     const tutorial = await text(page, "modi_tutorial_bar")
     if (!/第 1／8 步/.test(tutorial)) throw new Error(`引導未從第 1／8 步起：${tutorial.slice(0, 30)}`)
 
-    // 正式開局資源：刀幣 10,000、糧食 5,000、木材 5,000
+    // WP-60C 正式開局資源：刀幣 2,400／4,500、糧食 1,200／2,000（四資源倉容 2,000）
     const res = await text(page, "city_left_panel")
-    for (const expect of ["10,000/25,000", "5,000/12,000"]) {
+    for (const expect of ["2,400/4,500", "1,200/2,000"]) {
       if (!res.includes(expect)) throw new Error(`開局資源未見 ${expect}`)
     }
 
@@ -142,7 +142,7 @@ async function flow1NewGame() {
     if (!/官府 1 → 2/.test(queue)) throw new Error(`升級未入隊：${queue.slice(0, 40)}`)
     if (!/00:0\d/.test(queue)) throw new Error(`營造未見倒數：${queue.slice(0, 40)}`)
     const after = await text(page, "city_left_panel")
-    if (!/9,750\/25,000/.test(after)) throw new Error("升級未扣 250 刀幣")
+    if (!/2,150\/4,500/.test(after)) throw new Error("升級未扣 250 刀幣")
 
     // reload 續建：倒數與隊列仍在
     await page.reload({ waitUntil: "domcontentloaded" })
@@ -218,7 +218,9 @@ async function flow2RecruitDrillBattle() {
     await tap(page, "recruit-confirm-blade")
     await sleep(500)
     const coinMid = Number((await text(page, "city_left_panel")).match(/刀幣\s*([\d,]+)\//)?.[1]?.replace(/,/g, "") ?? "-1")
-    if (coinMid !== coinBefore - 15) throw new Error(`徵兵 5 兵未扣 15 刀幣：${coinBefore} → ${coinMid}`)
+    // 刀兵每百 700 → 5 兵實扣 35；讀值前的自然產出（約 1 刀／秒）會抵掉少量，故驗 20–35 區間。
+    const paidCoin = coinBefore - coinMid
+    if (paidCoin < 20 || paidCoin > 35) throw new Error(`徵兵 5 兵扣款異常（應為 35）：${coinBefore} → ${coinMid}`)
     const pending = await visible(page, "recruit_pending_bar")
     if (!pending && !(await text(page, "recruit_timer-blade")).includes(":")) {
       throw new Error("徵兵下單後未見待收隊列")
@@ -233,7 +235,9 @@ async function flow2RecruitDrillBattle() {
     if (coinAfter < 0) throw new Error("讀不到刀幣數值")
     // 取消按已完成時間比例保留，退還未徵部分（15 兵費中 21% 進度約留 3，實測退回 12）
     if (coinAfter <= coinMid) throw new Error(`取消徵兵未退還刀幣：${coinMid} → ${coinAfter}`)
-    if (coinAfter > coinBefore) throw new Error(`退款超過實付：${coinBefore} → ${coinAfter}`)
+    // 只驗「退回 ≤ 實付 35」；結算期間的自然產出（約 1 刀／秒）另計，故以 coinMid 為基準。
+    // 結算會補算離線／背景產出（實測 ±10 刀），故容差取 45，仍遠低於任何一筆退款幻覺。
+    if (coinAfter - coinMid > 45) throw new Error(`退款超過實付（上限 35＋自然產出）：${coinMid} → ${coinAfter}`)
     await tap(page, "recruit_close")
     await sleep(300)
 

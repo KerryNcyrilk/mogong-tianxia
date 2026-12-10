@@ -55,12 +55,15 @@ describe("WP-18 設施登記表", () => {
   })
 
   it("四資源產出曲線對得上官方 Lv.1 值與公式", () => {
-    expect(productionPerHour("farm", 1)).toBe(120)
-    expect(productionPerHour("forest", 1)).toBe(120)
-    expect(productionPerHour("mine", 1)).toBe(80)
-    expect(productionPerHour("quarry", 1)).toBe(80)
-    // Lv.10：120×(1+0.35×9+0.02×81)=120×5.77≈692
-    expect(productionPerHour("farm", 10)).toBe(692)
+    expect(productionPerHour("farm", 1)).toBe(600)
+    expect(productionPerHour("forest", 1)).toBe(600)
+    expect(productionPerHour("mine", 1)).toBe(600)
+    expect(productionPerHour("quarry", 1)).toBe(600)
+    // WP-60C：Lv.3 1,500、Lv.5 3,600、Lv.7 9,500、Lv.10 30,000
+    expect(productionPerHour("farm", 3)).toBe(1500)
+    expect(productionPerHour("farm", 5)).toBe(3600)
+    expect(productionPerHour("farm", 7)).toBe(9500)
+    expect(productionPerHour("farm", 10)).toBe(30000)
     expect(productionDelta("farm", 10)).toBe(productionPerHour("farm", 10) - productionPerHour("farm", 9))
     expect(productionPerHour("gov", 10)).toBe(0)
   })
@@ -135,8 +138,8 @@ describe("WP-18 設施登記表", () => {
     expect(json.facilities.length).toBe(17)
     expect(json.caps.resource).toBe("min(30, 官府×3)")
     expect(json.caps.population).toBe("min(25, 官府×2+2)")
-    expect(json.production.formula).toContain("0.35")
-    expect(json.facilities.find((item) => item.id === "quarry")?.productLv1).toBe(80)
+    expect(json.production.formula).toContain("600")
+    expect(json.facilities.find((item) => item.id === "quarry")?.productLv1).toBe(600)
     expect(json.facilities.find((item) => item.id === "farm")?.capAtGov15).toBe(30)
   })
 })
