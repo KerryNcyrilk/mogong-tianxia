@@ -13,24 +13,13 @@ import {
   UI_1280,
   UI_1920,
   scale,
+  tokenColors,
 } from "../src/ui/city/tokens.ts"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const cityDir = resolve(here, "../src/ui/city")
 const expeditionDir = resolve(here, "../src/ui/expedition")
-const ALLOWED_HEX = new Set([
-  "#2B1F17",
-  "#3A2A1C",
-  "#1A120C",
-  "#C8A96B",
-  "#E8DCC0",
-  "#9C8F78",
-  "#6E8B4F",
-  "#6B625A",
-  "#C9A227",
-  "#A5342A",
-  "#55603F",
-])
+const ALLOWED_HEX = new Set(tokenColors())
 
 function nodeById(profile, id) {
   const found = profile.nodes.find((item) => item.id === id)

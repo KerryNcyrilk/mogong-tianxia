@@ -71,7 +71,10 @@ export function CityModal({
       data-ui-id={`${label}_backdrop`}
       onClick={onClose}
       style={{
-        position: "absolute",
+        // WP-60A：一律以「視口」為錨。此前用 absolute，彈窗若掛在地圖容器內
+        // （容器 left=左欄寬、高=視口−底欄），會變成左欄寬與底欄高各被扣兩次：
+        // 徵兵營中心 1031 vs 應有 875、卷宗高 450 而非 630，實機見明顯偏右貼邊。
+        position: "fixed",
         inset: 0,
         zIndex: 50,
         backdropFilter: "brightness(0.58)",
@@ -106,6 +109,9 @@ export function CityModal({
           onClick={(event) => event.stopPropagation()}
           style={{
             ...modalStyle,
+            // WP-60A：與關閉鈕共用同一格（1/1）。此前彈窗為自動置位，會被排到第 2 列，
+            // 於是矮彈窗（出征選關 538px）在 630px 區內被壓低 68px，實機見「偏右偏下」。
+            gridArea: "1 / 1",
             maxWidth: "100%",
             maxHeight: modalMaxH ? `${modalMaxH}px` : "100%",
             overflow: "auto",

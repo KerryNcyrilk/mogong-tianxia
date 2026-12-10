@@ -6,6 +6,8 @@ import {
   QUEST_COUNT,
   claimableQuests,
   currentQuest,
+  questProgressText,
+  zoneLabel,
   type QuestContext,
   type QuestReward,
 } from "../../config/questsAndSiege.ts"
@@ -199,9 +201,12 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
           </div>
           <div style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.textMuted, margin: "3px 0" }}>{current.brief}</div>
           <div style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.text }}>獎勵：{rewardText(current.reward)}</div>
+          <div data-ui-id="sect_progress" style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: STYLE.textMuted, marginTop: 2 }}>
+            進度：{questProgressText(current, ctx)}
+          </div>
           {current.zone ? (
             <button type="button" data-ui-id="sect_go" style={{ ...btn, marginTop: 5, color: STYLE.gold }} onClick={() => onGo(current.zone)}>
-              前往 · {current.zone}
+              前往 · {zoneLabel(current.zone)}
             </button>
           ) : null}
         </div>

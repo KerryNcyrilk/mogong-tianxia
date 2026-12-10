@@ -8,6 +8,7 @@ import { heldOf, recruitLimits, recruitPreview, RECRUIT_BATCH } from "../../demo
 import { popCapBonus, popSpeedReduction } from "../../config/troopCaps.ts"
 import { recruitJobSeconds } from "../../config/recruitQueue.ts"
 import type { Season } from "../../config/seasons.ts"
+import { orderedTroops } from "../../config/troopOrder.ts"
 import { troopCapsOf } from "../../config/troopCaps.ts"
 import { unitUnlockState } from "../../config/unitUnlock.ts"
 import { currentStageLabel, currentStageOf, isTestUnlockAll, type ProgressionInput } from "../../config/progression.ts"
@@ -201,7 +202,7 @@ export function RecruitPanel({
         </p>
       ) : null}
 
-      {GENERAL_CONFIG.troops.map((troupe) => {
+      {orderedTroops(GENERAL_CONFIG.troops).map((troupe) => {
         const held = season ? heldOf(picks, troupe.id, season) : heldOf(picks, troupe.id)
         const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, barrackLevel, troupe.id, held, internal.resources.pop, progression, season)
         const current = Math.floor(roster.troops[troupe.id] ?? 0)

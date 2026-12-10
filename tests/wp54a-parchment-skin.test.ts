@@ -3,6 +3,7 @@ import citySource from "../src/ui/city/CityScreen.tsx?raw"
 import dialogSource from "../src/ui/city/UpgradeDialog.tsx?raw"
 import frameSource from "../src/ui/city/skins/parchment/ParchmentUpgradeFrame.tsx?raw"
 import panelSource from "../src/ui/city/skins/parchment/ParchmentNorthGatePanel.tsx?raw"
+import tokenSource from "../src/ui/city/tokens.ts?raw"
 import { UI_SKIN_KEY, readUiSkinFlags, setUiSkinFlag, toggleParchmentUpgradeUi } from "../src/config/uiSkinFlags.ts"
 
 /** 最小 localStorage 替身：node 測試環境沒有 Storage。 */
@@ -49,9 +50,12 @@ describe("WP-54A 羊皮紙升級皮膚", () => {
   })
 
   it("羊皮紙色盤與層次齊備", () => {
+    // WP-60A：裸 hex 已收斂入 `tokens.ts` 的 SKIN 色票，色值本身不變，只由 frame 直寫改為引用 token。
     for (const hex of ["#DDCEBA", "#D2C1A9", "#3E2A20", "#6B4A35", "#3F3B2E", "#8A7F5C", "#505142", "#D8C27A", "#4A3B2C", "#3E5641", "#A63A2E", "#C9B8A1", "#4A3226", "#80623A", "#75634F"]) {
-      expect(frameSource.toUpperCase()).toContain(hex)
+      expect(tokenSource.toUpperCase()).toContain(hex)
     }
+    expect(frameSource).toContain("SKIN")
+    expect(frameSource).not.toMatch(/#[0-9A-Fa-f]{6}"/)
     expect(frameSource).toContain("polygon(")
     expect(frameSource).toContain("clipPath")
   })

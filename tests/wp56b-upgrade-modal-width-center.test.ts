@@ -23,7 +23,7 @@ describe("WP-56B ① 升級彈窗收窄", () => {
 
   it("彈窗內容超高時在內層滾動，不撐破可視區", () => {
     expect(modal).toContain('overflow: "auto"')
-    expect(modal).toContain('maxHeight: "100%"')
+    expect(modal).toMatch(/maxHeight: modalMaxH \? `\$\{modalMaxH\}px` : "100%"/)
   })
 })
 

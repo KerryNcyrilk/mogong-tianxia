@@ -2,6 +2,7 @@
  * WP-28C 墨門卷宗（18 步主線）＋北門烽火（AI 秦軍攻城 5 波）。
  * 純邏輯：完成判定由呼叫方傳入 Context；攻城只出「波次強度／判定／懲罰」。
  */
+import { FACILITIES } from "./facilities.ts"
 
 export type QuestGoalKind =
   | "govLevel"
@@ -101,6 +102,41 @@ export function questDone(quest: QuestDef, ctx: QuestContext): boolean {
       return ctx.forgeMax >= goal.value
     default:
       return false
+  }
+}
+
+/** WP-60A：熱區 id → 繁體中文建築名（卷宗「前往」按鈕不再露出英文 zone id）。 */
+export function zoneLabel(zone: string): string {
+  if (!zone) return ""
+  if (zone === "gate_n") return "北門塔"
+  return FACILITIES.find((fac) => fac.id === zone)?.label ?? zone
+}
+
+/**
+ * WP-60A：數值任務顯示具體進度（例「兵 37/100」「官府 Lv.1/2」）。
+ * 只讀呼叫方已傳入的 QuestContext，不改判定邏輯。
+ */
+export function questProgressText(quest: QuestDef, ctx: QuestContext): string {
+  const goal = quest.goal
+  switch (goal.kind) {
+    case "govLevel":
+      return `官府 Lv.${ctx.govLevel}/${goal.value}`
+    case "facilityLevel":
+      return `${zoneLabel(goal.target ?? "")} Lv.${ctx.levels[goal.target ?? ""] ?? 0}/${goal.value}`
+    case "stageClear":
+      return ctx.clearedStages.includes(goal.target ?? "") ? "已通關" : "未通關"
+    case "stageCount":
+      return `通關 ${Math.min(ctx.clearedStages.length, goal.value)}/${goal.value}`
+    case "troops":
+      return `兵力 ${Math.min(ctx.troops, goal.value)}/${goal.value}`
+    case "generals":
+      return `武將 ${Math.min(ctx.generals, goal.value)}/${goal.value}`
+    case "techAny":
+      return `已研科技 ${Math.min(ctx.techTotal, goal.value)}/${goal.value}`
+    case "forgeLevel":
+      return `最高強化 +${Math.min(ctx.forgeMax, goal.value)}/+${goal.value}`
+    default:
+      return ""
   }
 }
 

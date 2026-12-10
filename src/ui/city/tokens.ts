@@ -43,6 +43,51 @@ export const STYLE = {
   fontValue: '"Noto Sans SC", "Microsoft YaHei", sans-serif',
 } as const
 
+/**
+ * WP-60A：皮膚／卡片色票集中表。
+ * 羊皮紙卷宗、徵兵取消確認、神壇熱區名牌此前的裸 hex 全數收斂至此；
+ * `scripts/ui-check.mjs` 的允許色清單改由 `tokenColors()` 生成，確保「只准用 token」。
+ */
+export const SKIN = {
+  paper: "#DDCEBA",
+  paperShade: "#D2C1A9",
+  wood: "#3E2A20",
+  woodHighlight: "#6B4A35",
+  bronze: "#3F3B2E",
+  bronzeEdge: "#8A7F5C",
+  plaque: "#505142",
+  skinGold: "#D8C27A",
+  ink: "#4A3B2C",
+  valueInk: "#3E5641",
+  statCell: "#C9B8A1",
+  buttonOff: "#4A3226",
+  buttonOn: "#80623A",
+  timer: "#75634F",
+  insetDark: "#2A1C14",
+  insetLight: "#F0E4D0",
+  // 羊皮紙卷宗的警示朱紅（與 STYLE.cinnabar 的 #A5342A 不同，保留原卷宗色值）。
+  warn: "#A63A2E",
+  card: "#2A1B12",
+  cardEdge: "#8B6A38",
+  cardRing: "#5A4025",
+  deepShadow: "#050403",
+  cardText: "#E8D9B5",
+  cardMuted: "#B9A985",
+  cardBtn: "#3A2718",
+  cardBtnEdge: "#6B4A2A",
+  cardBtnText: "#F6E3A6",
+  badgeOn: "#F2D98A",
+  badgeOff: "#D9C9A6",
+  badgeBg: "#241A12",
+} as const
+
+/** 全部已登記色票（大寫），供 ui-check 判「是否只用 token」。 */
+export function tokenColors(): string[] {
+  const collect = (bag: Record<string, unknown>) =>
+    Object.values(bag).filter((value): value is string => typeof value === "string" && value.startsWith("#"))
+  return [...collect(STYLE), ...collect(SKIN)].map((value) => value.toUpperCase())
+}
+
 export const CAMERA_ZOOMS = [0.4, 0.5, 1.0, 1.2] as const
 export const CAMERA_DEFAULT_ZOOM = 0.5
 export const ARTBOARD = { w: 2496, h: 1440 } as const
@@ -58,7 +103,7 @@ const RESOURCE_ROWS = [
   ["res_stone", "石頭"],
 ] as const
 
-const TROOP_ROWS = ["刀兵", "戟兵", "弓兵", "盾兵", "騎兵", "學者", "神獸"] as const
+const TROOP_ROWS = ["刀兵", "弓兵", "盾兵", "戟兵", "騎兵", "學者", "神獸"] as const
 
 const CHAT_TABS = [
   ["chat_all", "綜合"],

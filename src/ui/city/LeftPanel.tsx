@@ -72,6 +72,9 @@ export interface LeftTroopView {
   count: number | string
 }
 
+/** WP-60A：需顯示「每小時產速」的資源列（人口／玉石不涉自然產出，不顯示）。 */
+const RATE_ROWS = new Set(["res_food", "res_wood", "res_iron", "res_stone"])
+
 /** 把「51,298/63,002」拆成存量比例；無分母時回 null。 */
 function stockRatio(text: string | undefined): number | null {
   if (!text) return null
@@ -380,6 +383,24 @@ export function LeftPanel({
                 </span>
               ) : null}
             </div>
+            {isCoin || RATE_ROWS.has(resource.id) ? (
+              <span
+                data-ui-id={`${resource.id}_rate`}
+                title="每小時產出（已含建築等級、四季天時與民心加成）"
+                style={{
+                  position: "absolute",
+                  left: icon.x + icon.w + 34,
+                  top: row.y + 5,
+                  fontFamily: STYLE.fontValue,
+                  fontSize: 10,
+                  lineHeight: "14px",
+                  color: STYLE.gold,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {resources?.[resource.id]?.yieldText ?? resource.yieldText}
+              </span>
+            ) : null}
             <div
               data-ui-id={`${resource.id}_bar`}
               data-static={isPop ? "1" : "0"}

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { SKIN } from "../../tokens.ts"
 
 /**
  * WP-54A：羊皮紙＋深木＋青銅包角共用升級框。
@@ -6,23 +7,23 @@ import type { ReactNode } from "react"
  * 色票與層次對齊《官府升級 UI 復現規格書》；本目錄只可在 `parchmentUpgradeUi` 開啟時掛載。
  */
 export const PARCHMENT = {
-  paper: "#DDCEBA",
-  paperShade: "#D2C1A9",
-  wood: "#3E2A20",
-  woodHighlight: "#6B4A35",
-  bronze: "#3F3B2E",
-  bronzeEdge: "#8A7F5C",
-  plaque: "#505142",
-  gold: "#D8C27A",
-  ink: "#4A3B2C",
-  value: "#3E5641",
-  warn: "#A63A2E",
-  statCell: "#C9B8A1",
-  buttonOff: "#4A3226",
-  buttonOn: "#80623A",
-  timer: "#75634F",
-  insetDark: "#2A1C14",
-  insetLight: "#F0E4D0",
+  paper: SKIN.paper,
+  paperShade: SKIN.paperShade,
+  wood: SKIN.wood,
+  woodHighlight: SKIN.woodHighlight,
+  bronze: SKIN.bronze,
+  bronzeEdge: SKIN.bronzeEdge,
+  plaque: SKIN.plaque,
+  gold: SKIN.skinGold,
+  ink: SKIN.ink,
+  value: SKIN.valueInk,
+  warn: SKIN.warn,
+  statCell: SKIN.statCell,
+  buttonOff: SKIN.buttonOff,
+  buttonOn: SKIN.buttonOn,
+  timer: SKIN.timer,
+  insetDark: SKIN.insetDark,
+  insetLight: SKIN.insetLight,
 } as const
 
 const SERIF = '"Noto Serif TC", "Source Han Serif TC", "Songti TC", serif'

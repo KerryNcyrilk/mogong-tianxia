@@ -9,6 +9,7 @@ import { EMPTY_SLOT, expToNext } from "./engine.ts"
 import { pavilionExpBonus } from "../config/scenic.ts"
 import { GENERAL_SLOT_CAP, generalSlotCap } from "../config/generalSlots.ts"
 import { unitUnlockInfo, type ProgressionInput } from "../config/progression.ts"
+import { orderedTroops } from "../config/troopOrder.ts"
 
 export const FEAST_COIN = 300
 export const TRAIN_EXP_PER_HOUR = 12
@@ -470,7 +471,8 @@ export function troopLinesWithCap(
   // P0-CORE-LOOP：左下角只顯示「當前選中武將麾下實帶兵力」，不再混入兵營庫存
   // （兵營庫存請到徵兵營／點兵校場查看），切換武將即時切換。
   const own = active ? troopsOf(state, active.id) : {}
-  return config.troops.map((row) => ({
+  // WP-60A：顯示次序跟解鎖先後（刀→弓→盾→戟→騎→學→獸），不改配置本體。
+  return orderedTroops(config.troops).map((row) => ({
     id: row.id,
     name: row.name,
     count: Math.floor(own[row.id] ?? 0),

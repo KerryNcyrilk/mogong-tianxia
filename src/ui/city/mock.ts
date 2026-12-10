@@ -70,9 +70,9 @@ export const MOCK_RESOURCES: readonly MockResource[] = [
 
 export const MOCK_TROOPS = [
   { id: "blade", name: "刀兵", count: "MOCK_1200" },
-  { id: "halberd", name: "戟兵", count: "MOCK_800" },
   { id: "bow", name: "弓兵", count: "MOCK_960" },
   { id: "shield", name: "盾兵", count: "MOCK_640" },
+  { id: "halberd", name: "戟兵", count: "MOCK_800" },
   { id: "cavalry", name: "騎兵", count: "MOCK_320" },
   { id: "scholar", name: "學者", count: "MOCK_40" },
   { id: "beast", name: "神獸", count: "MOCK_1" },

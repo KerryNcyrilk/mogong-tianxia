@@ -99,7 +99,7 @@ describe("WP-25 開 S4／S5（函谷關・咸陽宮）", () => {
   test("出征頁對映五關、選關列出全部關卡（不再 slice 3）", () => {
     expect(VIEW).toContain('s_hangu: "hangu"')
     expect(VIEW).toContain('s_xianyang: "xianyang"')
-    expect(MAP).toContain("file.stages.map((stage)")
+    expect(MAP).toContain("file.stages.map((stage")
     expect(MAP).not.toContain("slice(0, 3)")
     expect(MAP).not.toContain("三關「立即出戰」")
   })

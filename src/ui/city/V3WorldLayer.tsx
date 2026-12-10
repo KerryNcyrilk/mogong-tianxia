@@ -1,6 +1,6 @@
 import { useMemo, useState, useSyncExternalStore } from "react"
 import { asset } from "../../lib/asset.ts"
-import { STYLE } from "./tokens.ts"
+import { SKIN, STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 import { V3_LAYOUT, type V3Zone } from "../../demo/cityV3.ts"
 import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibrator.ts"
@@ -162,13 +162,13 @@ export function V3WorldLayer({
               justifyContent: "flex-end",
               cursor: "pointer",
               zIndex: 6,
-              boxShadow: `inset 0 0 0 ${Math.max(1, Math.round(1 * scale))}px ${altar.built ? "#D8C27A" : "#8A7F5C"}`,
+              boxShadow: `inset 0 0 0 ${Math.max(1, Math.round(1 * scale))}px ${altar.built ? SKIN.skinGold : SKIN.bronzeEdge}`,
             }}
           >
             <span
               style={{
-                background: "#241A12",
-                color: altar.built ? "#F2D98A" : "#D9C9A6",
+                background: SKIN.badgeBg,
+                color: altar.built ? SKIN.badgeOn : SKIN.badgeOff,
                 border: `1px solid ${STYLE.gold}`,
                 fontFamily: STYLE.fontTitle,
                 fontSize: Math.round(11 * scale),
