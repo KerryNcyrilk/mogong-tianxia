@@ -154,6 +154,16 @@ export function commandCapByUnit(cmd: number, techMul = 1, drillLevel?: number):
   }
 }
 
+/**
+ * WP-60B：校場新曲線下的單將「總帶兵」（步 4 格＋騎 1＋學 1）。
+ * 舊 `totalCommandCap` 的 統×16 倍率係 WP-20c 遺留，Lv.1 開局統 16 會計出 4,480，
+ * 與校場 Lv.1（120 基準）嚴重脫節；UI 一律改用本函數。
+ */
+export function schoolTotalCap(cmd: number, drillLevel = 1, techMul = 1): number {
+  const caps = commandCapByUnit(cmd, techMul, drillLevel)
+  return caps.blade * 4 + caps.cavalry + caps.scholar
+}
+
 /** 帶兵總和上限（步兵基準，用於左欄「當前帶兵 / 上限」的粗算）。 */
 export function totalCommandCap(cmd: number, techMul = 1): number {
   const caps = commandCapByUnit(cmd, techMul)

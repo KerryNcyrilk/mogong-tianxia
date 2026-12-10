@@ -86,12 +86,26 @@ export interface CounterHint {
   note: string
 }
 
-export function counterHint(stage: Stage): CounterHint | null {
+/**
+ * WP-60B：`unlocked` 傳入當前已解鎖兵種（canonical id）時，克制建議只推可用的兵；
+ * 理想克制兵尚未解鎖則只提示敵主力與正面打法，避免 S1 一味推「學兵」（學者要書院 Lv.1）。
+ */
+export function counterHint(stage: Stage, unlocked?: ReadonlySet<string>): CounterHint | null {
   const main = mainEnemyUnit(stage)
   if (!main) return null
   const canon = canonicalUnitId(main.type)
   const mainName = UNIT_SHORT[canon] ?? canon
-  const counter = ADVANTAGE_OVER[canon] ?? null
+  const ideal = ADVANTAGE_OVER[canon] ?? null
+  const counter = ideal && unlocked && !unlocked.has(ideal) ? null : ideal
+  if (ideal && !counter) {
+    return {
+      main: canon,
+      mainName,
+      counter: null,
+      counterName: UNIT_SHORT[ideal] ?? ideal,
+      note: `敵主力 ${mainName}（${main.count}）· 克制兵種${UNIT_SHORT[ideal] ?? ideal}兵尚未解鎖，先以刀兵正面推進`,
+    }
+  }
   if (!counter) {
     return { main: canon, mainName, counter: null, counterName: "", note: `敵主力 ${mainName}（${main.count}）· 獸兵不受兵種克制左右，備足兵力硬撼` }
   }
@@ -106,8 +120,13 @@ export function counterHint(stage: Stage): CounterHint | null {
 }
 
 /** UI 一次取齊：我方、敵方、判定、克制。 */
-export function stageCompare(stage: Stage, roster: RosterState | null, config: GeneralConfig | null) {
+export function stageCompare(
+  stage: Stage,
+  roster: RosterState | null,
+  config: GeneralConfig | null,
+  unlocked?: ReadonlySet<string>,
+) {
   const ours = roster && config ? ourPower(roster, config) : 0
   const theirs = enemyPower(stage)
-  return { ours, theirs, verdict: comparePower(ours, theirs), hint: counterHint(stage) }
+  return { ours, theirs, verdict: comparePower(ours, theirs), hint: counterHint(stage, unlocked) }
 }

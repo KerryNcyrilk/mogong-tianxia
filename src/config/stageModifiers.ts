@@ -118,14 +118,10 @@ export const STAGE_MODIFIERS: Readonly<Record<string, StageModifier>> = {
     name: "秦營",
     terrain: cells([9, 2, "tower"], [6, 5, "oil"], [4, 2, "forest"], [5, 1, "river"]),
     affix: { id: "none", label: "無特殊詞綴", note: "秦軍前營列陣嚴整，但無特殊戰法", effect: "none" },
-    victory: {
-      kind: "decapitate",
-      boss: { x: 8, y: 6 },
-      bossName: "秦營神獸",
-      label: "斬首主將：秦營神獸",
-      note: "擊破 (8,6) 神獸即勝，不必清光雜兵",
-    },
-    recommend: "學者穿甲集火神獸，盾兵擋住正面",
+    // WP-60B：S3 編制只有盾兵與弓兵（`data/stages.json`），(8,6) 並無神獸，
+    // 舊「斬首主將：秦營神獸」於編制上既說不通、亦判定不到，改回全殲；推薦也不再提未解鎖的學者。
+    victory: { kind: "rout", label: "全殲敵軍", note: "擊破場上所有秦軍即勝" },
+    recommend: "刀兵正面推進，弓兵壓制盾陣，盾兵擋箭",
     dropFocus: { slots: ["武器", "護甲"], resources: ["糧食", "生鐵"] },
   },
   s_hangu: {

@@ -6,12 +6,12 @@ import { bossSprites, type FieldId } from "../../art/manifest.ts"
 import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
 import type { Stage, StageFile } from "../../demo/types.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
-import { statsOf } from "../../general/engine.ts"
 import { stageCompare } from "../../config/battleCompare.ts"
 import { firstClearPrestigeOf, isStageCleared } from "../../city/prestigeTrack.ts"
 import { STAGE_TIER_CAP, poolFor } from "../../engine/lootTable.ts"
 import { SLOT_LABEL, TIER_LABEL, type GearDef, type GearTier } from "../../config/equipment30.ts"
 import { modifierOf, victoryLine, TERRAIN } from "../../config/stageModifiers.ts"
+import { isTestUnlockAll } from "../../config/progression.ts"
 
 /**
  * WP-15 第 1 項：出城入口的「出征選關」彈窗內容。
@@ -38,6 +38,7 @@ export function StageMap({
   onSweep,
   onGoDrill,
   onClose,
+  unlockedUnits,
 }: {
   file: StageFile
   formation: readonly string[]
@@ -52,6 +53,8 @@ export function StageMap({
   onSweep?: (id: string) => void
   onGoDrill: () => void
   onClose: () => void
+  /** WP-60B：當前已解鎖兵種（canonical id），克制建議只推可用的兵。 */
+  unlockedUnits?: readonly string[]
 }) {
   /** WP-59B 第 5 項：低兵力防呆——確認框留住待出征關卡 id。 */
   const [askStage, setAskStage] = useState<string | null>(null)
@@ -61,23 +64,23 @@ export function StageMap({
     const slots = roster.formation.filter((slot) => slot?.generalId)
     if (!slots.length) return null
     let total = 0
-    let cap = 0
     const idle: string[] = []
     for (const slot of slots) {
       const record = roster.generals.find((item) => item.id === slot.generalId)
-      const count = Math.max(0, Math.round(slot.count ?? 0))
-      total += count
-      if (record) cap += statsOf(record, config).troopCap
-      if (record && count <= 0) idle.push(record.name)
+      total += Math.max(0, Math.round(slot.count ?? 0))
+      if (record && Math.max(0, Math.round(slot.count ?? 0)) <= 0) idle.push(record.name)
     }
-    if (cap <= 0) return null
-    const low = total < Math.round(cap * 0.3)
-    if (!low && idle.length === 0) return null
-    return { total, cap, idle, low }
+    if (total <= 0 && idle.length === 0) return null
+    return { total, idle }
   })()
 
+  /** WP-60B：出戰防呆改「我方總帶兵 < 該關敵軍總兵量」即提示（不再用帶兵上限三成）。 */
+  const unlockedSet = unlockedUnits ? new Set(unlockedUnits) : undefined
   const pickOrAsk = (id: string) => {
-    if (army) {
+    const stage = file.stages.find((row) => row.id === id)
+    const enemyTotal = stage ? stage.enemy.reduce((sum, draft) => sum + draft.count, 0) : 0
+    const ours = army?.total ?? 0
+    if (ours <= 0 || ours < enemyTotal) {
       setAskStage(id)
       return
     }
@@ -157,25 +160,32 @@ export function StageMap({
         </div>
       )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 8 }}>
-        {file.stages.map((stage) => {
+        {file.stages.map((stage, stageIndex) => {
           const total = stage.enemy.reduce((sum, draft) => sum + draft.count, 0)
           const kinds = stage.enemy.map((draft) => `${UNIT_NAME[draft.type]}${draft.count}`).join("　")
           const per = stageWinExp(stage)
           // WP-35A-A：戰前敵我戰力對比＋兵種克制。
-          const cmp = stageCompare(stage, roster ?? null, config ?? null)
+          const cmp = stageCompare(stage, roster ?? null, config ?? null, unlockedSet)
           // WP-37A：已首通關卡才可掃蕩（避免用掃蕩偷首通聲望與首通賞）。
           const cleared = roster ? isStageCleared(roster, stage.id) : false
           // WP-25：每關卡片顯示自家敵將立繪，Boss 圖不再只做素材存貨。
           const boss = bossSprites[FIELD_OF_STAGE[stage.id] ?? "yecun"]
-          // WP-40 ①：戰前情報＋掉落預覽（增量資料，唔改 data/*.json）。
+          // WP-40 ①：戰前情報＋掉落預覽（增量資料，不改 data/*.json）。
           const mod = modifierOf(stage.id)
+          // WP-60B：S1–S10 嚴格逐關解鎖——首關恆開，其後必須先通關前一關（測試全開可任意跳關）。
+          const unlockAll = isTestUnlockAll()
+          const prev = file.stages[stageIndex - 1]
+          const unlocked = unlockAll || stageIndex === 0 || Boolean(roster?.clearedStages?.includes(prev?.id ?? ""))
+          const lockText = prev ? `通關〈${prev.name}〉後解鎖` : ""
           return (
             <div
               key={stage.id}
               data-stage-id={stage.id}
+              data-stage-locked={unlocked ? "0" : "1"}
               style={{
                 background: STYLE.panelRaise,
-                boxShadow: `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${ready ? STYLE.gold : STYLE.queued}`,
+                boxShadow: `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${!unlocked ? STYLE.queued : ready ? STYLE.gold : STYLE.queued}`,
+                filter: unlocked ? undefined : "grayscale(0.45)",
                 padding: 10,
                 display: "flex",
                 flexDirection: "column",
@@ -280,32 +290,32 @@ export function StageMap({
               <button
                 type="button"
                 data-ui-id={`stage_go_${stage.id}`}
-                disabled={!ready}
-                onClick={() => pickOrAsk(stage.id)}
-                title={ready ? `立即出戰 ${stage.name}` : "先到點兵校場編隊"}
+                disabled={!ready || !unlocked}
+                onClick={() => (unlocked ? pickOrAsk(stage.id) : undefined)}
+                title={!unlocked ? lockText : ready ? `立即出戰 ${stage.name}` : "先到點兵校場編隊"}
                 style={{
                   marginTop: 4,
                   width: "100%",
                   minHeight: 34,
-                  background: ready ? STYLE.gold : STYLE.queued,
-                  backgroundImage: `url(${ready ? HUD.btnPrimary : HUD.btnDisabled})`,
+                  background: unlocked && ready ? STYLE.gold : STYLE.queued,
+                  backgroundImage: `url(${unlocked && ready ? HUD.btnPrimary : HUD.btnDisabled})`,
                   backgroundSize: "100% 100%",
                   backgroundRepeat: "no-repeat",
-                  color: ready ? STYLE.border : STYLE.textMuted,
+                  color: unlocked && ready ? STYLE.border : STYLE.textMuted,
                   border: 0,
                   fontFamily: STYLE.fontTitle,
                   fontSize: 13,
-                  cursor: ready ? "pointer" : "not-allowed",
+                  cursor: unlocked && ready ? "pointer" : "not-allowed",
                 }}
               >
-                立即出戰
+                {unlocked ? "立即出戰" : lockText}
               </button>
               {cleared ? (
                 <button
                   type="button"
                   data-ui-id={`stage_sweep_${stage.id}`}
-                  disabled={!ready}
-                  onClick={() => onSweep?.(stage.id)}
+                  disabled={!ready || !unlocked}
+                  onClick={() => (unlocked ? onSweep?.(stage.id) : undefined)}
                   title={ready ? `一鍵掃蕩 ${stage.name}（無須入棋盤，直接結算）` : "先到點兵校場編隊"}
                   style={{
                     width: "100%",
@@ -347,8 +357,6 @@ export function StageMap({
           <div style={{ color: "#E8C868", fontSize: 15, letterSpacing: "0.12em" }}>兵馬未足</div>
           <div style={{ margin: "10px 0 12px", fontSize: 12, lineHeight: 1.9, color: "#C8BFA8" }}>
             {army?.idle.length ? `陣中有武將未帶一兵：${army.idle.join("、")}。` : ""}
-            {army?.low ? `現時總帶兵 ${army.total}／上限 ${army.cap}，不足三成。` : ""}
-            <br />
             兵少則陣虛，先行補兵較穩妥；仍要出戰亦可，惟傷亡自負。
           </div>
           <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
@@ -420,7 +428,7 @@ const UNIT_NAME: Record<Stage["enemy"][number]["type"], string> = {
   shield: "盾",
 }
 
-/** 品階色標：沿用城市 11 色 token，唔另開新 hex。 */
+/** 品階色標：沿用城市 11 色 token，不另開新 hex。 */
 const TIER_COLOR: Record<GearTier, string> = {
   white: STYLE.textMuted,
   green: STYLE.building,

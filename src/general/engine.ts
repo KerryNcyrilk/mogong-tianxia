@@ -1,6 +1,6 @@
 import type { GeneralConfig, GeneralRecord, GeneralStats, RosterState, SkillDef } from "./types.ts"
 import { ensureLoot, emptyGearRow, gearBonusOf } from "../engine/lootTable.ts"
-import { commandCapByUnit, general2009Of, stats2009, totalCommandCap } from "../config/generals2009.ts"
+import { commandCapByUnit, general2009Of, schoolTotalCap, stats2009 } from "../config/generals2009.ts"
 import { getSkillUnlockLevel } from "../config/skillUnlock.ts"
 import { makeGeneral75, tavern75PoolIds } from "./tavern75.ts"
 import { ensureInventory } from "./treasury.ts"
@@ -58,7 +58,7 @@ function archetypeOf(record: GeneralRecord, config: GeneralConfig) {
 }
 
 /** 屬性＝原型基礎 + (等級-1)×每級成長 + 裝備加成；帶兵上限＝(基礎 + 統率×係數)×兵法加成。 */
-export function statsOf(record: GeneralRecord, config: GeneralConfig): GeneralStats {
+export function statsOf(record: GeneralRecord, config: GeneralConfig, drillLevel = 1): GeneralStats {
   const archetype = archetypeOf(record, config)
   const grow = config.level.perLevel
   let atk = (archetype?.atk ?? 0) + grow.atk * (record.level - 1)
@@ -83,8 +83,8 @@ export function statsOf(record: GeneralRecord, config: GeneralConfig): GeneralSt
     atk,
     def,
     lead,
-    // WP-20c（選項 C）：統帥換算 ×16 係帶兵上限唯一準則；lead×capPer 只留作顯示，唔再參與上限。
-    troopCap: totalCommandCap(stats2009(record, config).cmd),
+    // WP-60B：帶兵上限一律走校場新曲線（舊 統×16 倍率會令開局統 16 顯示 4,480）。
+    troopCap: schoolTotalCap(stats2009(record, config).cmd, drillLevel),
   }
 }
 

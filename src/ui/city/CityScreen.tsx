@@ -1516,10 +1516,12 @@ export function CityScreen() {
     const locked = index >= lineupCap
     const needPrestige = GENERAL_SLOT_PRESTIGE[index] ?? 0
     const row = expeditionGenerals[index]
-    if (!row && locked) {
+    // WP-60B：鎖定與否只看 progression（官府門檻），不因名冊剛好有第 2 位武將就當已解鎖。
+    // 此前 `!row && locked` 令開局（官府 Lv.1、名冊已有 2 將）時 2 號位直接顯示「在陣」。
+    if (locked) {
       const slotInfo = generalSlotUnlockInfo(index + 1, progression)
       return {
-        id: `locked_${index}`,
+        id: row?.id ?? `locked_${index}`,
         name: "未開啟",
         level: 0,
         pct: 0,
@@ -2871,6 +2873,11 @@ export function CityScreen() {
                 </div>
                 {gateTab === "expedition" ? (
                   <StageMap
+                    unlockedUnits={progression
+                      ? GENERAL_CONFIG.troops
+                          .map((row) => row.id)
+                          .filter((unit) => unitUnlockInfo(unit, progression).unlocked)
+                      : undefined}
                     file={STAGE_FILE}
                     formation={formationSummary(roster, GENERAL_CONFIG)}
                     ready={slotsToDeploy(roster.formation, STAGE_FILE.attacker.positions.length).length > 0}

@@ -177,11 +177,11 @@ describe("WP-40 地形與詞綴實戰", () => {
 })
 
 describe("WP-40 勝敗條件", () => {
-  it("斬首主將：主將倒下即勝，唔理雜兵", () => {
-    // 秦營主將神獸在 (8,6)。
+  it("斬首主將：主將倒下即勝，不理雜兵", () => {
+    // WP-60B：S3 秦營已改全殲（原 (8,6) 神獸於編制中並不存在）；斬首改以 S5 咸陽宮王翦親衛（11,7）驗證。
     const board = createBoard(
-      [squad("a1", "attacker", "blade", 7, 6, 60), squad("boss", "defender", "beast", 8, 6, 1), squad("d1", "defender", "blade", 11, 0)],
-      "s_qinying",
+      [squad("a1", "attacker", "blade", 10, 7, 60), squad("boss", "defender", "beast", 11, 7, 1), squad("d1", "defender", "blade", 0, 0)],
+      "s_xianyang",
     )
     expect(board.bossId).toBe("boss")
     const next = applyCommand(board, { type: "attack", unitId: "a1", targetId: "boss" }).state

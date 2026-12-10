@@ -123,20 +123,20 @@ describe("Phase 2 敵將預兆", () => {
   test("只標關卡主將的下一擊，最多 4 格，文案不含單位 id", () => {
     const state = boardOf(
       [
-        squad({ id: "a", side: "attacker", type: "blade", x: 8, y: 4, hp: 80 }),
-        squad({ id: "boss", side: "defender", type: "beast", x: 8, y: 6, range: 2, hp: 400 }),
+        squad({ id: "a", side: "attacker", type: "blade", x: 10, y: 7, hp: 80 }),
+        squad({ id: "boss", side: "defender", type: "beast", x: 11, y: 7, range: 2, hp: 400 }),
       ],
-      "s_qinying",
+      "s_xianyang",
     )
     expect(state.bossId).toBe("boss")
     const mark = bossTelegraph(state)
     expect(mark?.rounds).toBe(1)
     expect(mark?.cells.length).toBeGreaterThan(0)
     expect(mark?.cells.length).toBeLessThanOrEqual(4)
-    expect(mark?.cells).toContainEqual({ x: 8, y: 4 })
+    expect(mark?.cells).toContainEqual({ x: 10, y: 7 })
     expect(mark?.label).toBe("敵將預兆：本回合可及")
     expect(mark?.label).not.toContain("boss")
-    expect(mark?.label).not.toContain("s_qinying")
+    expect(mark?.label).not.toContain("s_xianyang")
   })
 
   test("沒有主將、或主將被既有疑兵混亂時不預兆", () => {
@@ -147,10 +147,10 @@ describe("Phase 2 敵將預兆", () => {
     expect(bossTelegraph(plain)).toBeNull()
     const state = boardOf(
       [
-        squad({ id: "a", side: "attacker", type: "blade", x: 8, y: 4 }),
-        squad({ id: "boss", side: "defender", type: "beast", x: 8, y: 6, range: 2 }),
+        squad({ id: "a", side: "attacker", type: "blade", x: 10, y: 7 }),
+        squad({ id: "boss", side: "defender", type: "beast", x: 11, y: 7, range: 2 }),
       ],
-      "s_qinying",
+      "s_xianyang",
     )
     const boss = state.units.find((unit) => unit.id === "boss") as BoardUnit
     boss.confused = 2
@@ -160,10 +160,10 @@ describe("Phase 2 敵將預兆", () => {
   test("還差一步才進射程時，預兆是兩回合內", () => {
     const state = boardOf(
       [
-        squad({ id: "a", side: "attacker", type: "blade", x: 8, y: 2, hp: 100 }),
-        squad({ id: "boss", side: "defender", type: "blade", x: 8, y: 6, range: 1, move: 3 }),
+        squad({ id: "a", side: "attacker", type: "blade", x: 11, y: 3, hp: 100 }),
+        squad({ id: "boss", side: "defender", type: "blade", x: 11, y: 7, range: 1, move: 3 }),
       ],
-      "s_qinying",
+      "s_xianyang",
     )
     const mark = bossTelegraph(state)
     expect(mark?.rounds).toBe(2)

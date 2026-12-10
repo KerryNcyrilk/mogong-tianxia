@@ -864,7 +864,9 @@ async function main() {
       await wp59bPage.locator('[data-ui-id="stage_go_s_yecun"]').first().click({ timeout: 5000 })
       await wp59bPage.waitForSelector('[data-ui-id="stage_troop_warn"]', { state: "visible", timeout: 6000 })
       const warnText = (await wp59bPage.locator('[data-ui-id="stage_troop_warn"]').innerText()).replace(/\s+/g, "")
-      if (!warnText.includes("不足三成")) throw new Error(`防呆文案未見兵力比例：${warnText.slice(0, 60)}`)
+      // WP-60B：門檻改為「我方總帶兵 < 該關敵軍總兵量」，數字行已移除，只驗勸補兵文案與雙鈕。
+      if (!warnText.includes("兵少則陣虛")) throw new Error(`防呆文案未見勸補兵：${warnText.slice(0, 60)}`)
+      if (warnText.includes("不足三成") || warnText.includes("上限")) throw new Error(`防呆文案仍含舊數字行：${warnText.slice(0, 60)}`)
       await shot(wp59bPage, "15_stage_troop_warn.png", "⑮ 出戰低兵力防呆")
       await wp59bPage.locator('[data-ui-id="stage_troop_go_drill"]').first().click({ timeout: 5000 })
       await wp59bPage.waitForSelector('[data-ui-id="drill_panel"]', { timeout: 8000 })

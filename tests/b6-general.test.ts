@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { stats2009, totalCommandCap } from "../src/config/generals2009.ts"
+import { schoolTotalCap, stats2009 } from "../src/config/generals2009.ts"
 import { applyCommand, createBoard } from "../src/combat/board.ts"
 import type { Side, Squad, UnitType } from "../src/combat/types.ts"
 import { GENERAL_CONFIG, assertGeneralConfig } from "../src/general/config.ts"
@@ -101,9 +101,10 @@ describe("GB6-2 屬性、裝備、被動", () => {
     expect(stats.atk).toBe(10)
     expect(stats.def).toBe(18)
     expect(stats.lead).toBe(14)
-    // 統 8 → 刀／戟／弓／盾 各 480、騎／學 各 160，合計 2240（舊 2508 已由統帥換算唯一準則取代）
-    expect(stats.troopCap).toBe(2240)
-    expect(stats.troopCap).toBe(totalCommandCap(stats2009(roster().generals[0]!, GENERAL_CONFIG).cmd))
+    // WP-60B：改走校場新曲線——統 8、校場 Lv.1（120 基準）→ 步 4 格 120×4＋騎／學各 40 = 560。
+    // 舊 totalCommandCap 的 統×16 倍率（統 8 → 2,240）已廢，開局統 16 更會暴漲到 4,480。
+    expect(stats.troopCap).toBe(schoolTotalCap(stats2009(roster().generals[0]!, GENERAL_CONFIG).cmd))
+    expect(stats.troopCap).toBe(560)
   })
 
   it("升級後每級 +3 攻 / +2 防 / +1 統", () => {
@@ -112,8 +113,8 @@ describe("GB6-2 屬性、裝備、被動", () => {
     expect(stats.atk).toBe(13)
     expect(stats.lead).toBe(15)
     // Lv.2 統 9（BASE 8＋成長 4×？按品階倍率取整）→ 統帥換算隨六維上升
-    expect(stats.troopCap).toBe(totalCommandCap(stats2009(state.generals[0]!, GENERAL_CONFIG).cmd))
-    expect(stats.troopCap).toBeGreaterThan(2240)
+    expect(stats.troopCap).toBe(schoolTotalCap(stats2009(state.generals[0]!, GENERAL_CONFIG).cmd))
+    expect(stats.troopCap).toBeGreaterThan(560)
   })
 
   it("裝備加成：青龍刀 +12 攻、鐵甲 +14 防", () => {
