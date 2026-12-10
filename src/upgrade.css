@@ -1,6 +1,8 @@
 /* 全建築共用升級卷宗：宣紙內頁、青銅銘牌、雙欄收益與底部成本。 */
 .mg-upgrade-dialog {
-  max-height: calc(100vh - 48px);
+  /* WP-58C 熱修：卷宗高度跟隨彈窗框架（CityModal 以 --mg-frame-max-h 傳入），
+     否則 100vh 上限會超出可視區，底部成本列被框架切掉。 */
+  max-height: var(--mg-frame-max-h, calc(100vh - 48px));
   overflow: auto;
   padding: 20px;
   background:

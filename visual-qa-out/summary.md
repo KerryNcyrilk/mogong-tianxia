@@ -1,7 +1,7 @@
 ## Visual QA（Playwright · 1440×810 · Chromium headless）
 
 - 截圖：**19 張**（artifact `visual-qa-screenshots`）
-- 檢查項：**37／38 通過**
+- 檢查項：**39／39 通過**
 - pageerror：**0**；console.error：**0**
 
 | 檢查 | 結果 | 備註 |
@@ -9,7 +9,8 @@
 | ① 天時節氣牌 | ✅ |  |
 | ① 主城全景（左欄／兵力帶／底欄） | ✅ | 01_city_main.png |
 | ② 徵兵營彈窗 | ✅ | 02_recruit_panel.png |
-| ⑩ 升級彈窗寬度與居中對位 | ❌ | Error: 官府 彈窗未對齊可視區中心（875,336 ≠ 875,315） |
+| ⑩ 官府升級彈窗收窄並置中 | ✅ | 08_upgrade_modal.png |
+| ⑩ 升級彈窗寬度與居中對位 | ✅ | 官府 780px · 中心 875,315；農田 780px · 中心 875,315 |
 | ③ 墨城寶庫（珍寶兌換） | ✅ | 03_treasury_panel.png |
 | ④ 武將裝備面板 | ✅ | 04_general_equip_panel.png |
 | ⑤ 出征選關情報 | ✅ | 05_stage_select.png |

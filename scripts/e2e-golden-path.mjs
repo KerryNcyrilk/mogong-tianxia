@@ -68,6 +68,22 @@ async function visible(page, id) {
   return page.locator(`[data-ui-id="${id}"]`).first().isVisible().catch(() => false)
 }
 
+/**
+ * 等幾個候選 UI 其中一個出現（輪詢，非固定 sleep）。
+ * 出征有「整軍出征」過場（進度條 0→100%），CI／慢機比本機慢一倍以上，
+ * 寫死 1.2s／1.5s 會誤判「未入戰棋」。
+ */
+async function waitAny(page, ids, timeout = 12000) {
+  const started = Date.now()
+  while (Date.now() - started < timeout) {
+    for (const id of ids) {
+      if (await visible(page, id)) return id
+    }
+    await sleep(250)
+  }
+  return null
+}
+
 async function shot(page, name) {
   await page.screenshot({ path: `${OUT}/${name}` }).catch(() => {})
 }
@@ -235,15 +251,13 @@ async function flow2RecruitDrillBattle() {
     await tapZone(page, "gate_n")
     await page.waitForSelector('[data-ui-id="stage_map"]', { state: "visible", timeout: 8000 })
     await tap(page, "stage_go_s_yecun")
-    await sleep(1200)
-    const inBattle = await visible(page, "battle_cell_layer")
-    if (!inBattle) {
+    // 出征過場（整軍出征進度條）慢機可長達數秒，等 UI 出現而非固定 sleep。
+    const arrived = await waitAny(page, ["battle_cell_layer", "stage_troop_warn"], 12000)
+    if (arrived !== "battle_cell_layer") {
       // 未編隊時先走「低兵力防呆」分支
-      const warn = await visible(page, "stage_troop_warn")
-      if (!warn) throw new Error("出征未入戰棋，亦未見兵力防呆提示")
+      if (!arrived) throw new Error("出征未入戰棋，亦未見兵力防呆提示")
       await tap(page, "stage_troop_force_go")
-      await sleep(1500)
-      if (!(await visible(page, "battle_cell_layer"))) throw new Error("強行出征後仍未入戰棋")
+      if (!(await waitAny(page, ["battle_cell_layer"], 12000))) throw new Error("強行出征後仍未入戰棋")
     }
 
     // ── 戰棋：MOVE→ACT 兩步制、undoMove、攻擊、撤退二次確認 ──

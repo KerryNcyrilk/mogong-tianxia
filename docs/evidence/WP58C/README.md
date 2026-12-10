@@ -15,3 +15,23 @@
 - **香火獻祭（Lv.4–5）**：Lv.4 造價刀幣 20,000，而開發「高庫存開局」只給刀幣 30,000；Lv.1–Lv.3 已用掉 29,000，故單局內無法同時驗 Lv.4。需另開一局或加開發「資源注入」才可覆蓋。
 - **北門塔 Lv.2 告急事件（E04「北門拒敵」）**：需 `gate_n` Lv.2＋秋／冬賽季，且「強制觸發符合條件奇遇」會在 E03／E04／E05 之間隨機挑選，無法穩定命中 E04，故暫不入 e2e；`gate_n` Lv.2 的門檻本身由 `src/config/cityEvents20.ts` 資料與單測覆蓋。
 - **結算兵力守恆／0 兵鎖再戰**：邏輯層由 `tests/invariants/gameInvariants.spec.ts` 守；e2e 只驗戰報記載損失數。
+
+## 熱修：visual-qa workflow 報紅（2026-12-10 18:18 派單）
+
+派單指 `main@0862219` 後 GitHub Actions `visual-qa / 實機截圖 7 張` 於 2 分 12 秒報紅（2 annotations）。
+經 GitHub API 拉 run 日誌（`48509681286`／`48472789044`／`48513732918` 三次同值），根因與修法：
+
+1. **Gate ⑩ 彈窗置中**：`官府 彈窗未對齊可視區中心（875,336 ≠ 875,315）`。
+   `CityModal` 置中層用隱含 grid 列，卷宗內容 739px 高於框架 606px 時列被內容撐高，
+   置中基準偏移 21px，且 719px 內頁溢出 606px 框架、底部成本列被切。
+   修法：`gridTemplateRows/Columns: minmax(0, 1fr)` 固定單列單欄，並以 `ResizeObserver`
+   量「置中容器自身高度」換算像素上限（不可用 `window.innerHeight`，各彈窗父層高度不同），
+   卷宗改以 `--mg-frame-max-h` 跟隨框架、在自身內部滾動。修後實測中心 875,315（官府與農田皆同）。
+   對照：`06_gate10_before_ci.png`（CI 紅，內容被切、重心偏下）／`06_gate10_after.png`。
+2. **e2e ② 出征過場**：本機／CI 慢機時「整軍出征」進度條未走完，寫死 `sleep(1200)`／`sleep(1500)`
+   會誤判「未入戰棋」。改為 `waitAny(battle_cell_layer | stage_troop_warn)` 輪詢等待（上限 12 秒），
+   不放寬任何斷言。
+
+本機複跑：`visual-qa` 39／39、`e2e` 5／5、`layout-audit` 78／78、`lint`／`vitest`／`city-check`／`v3-check` 全綠。
+（`ui-check` 仍紅，肇因 `RecruitCancelConfirm.tsx`／`V3WorldLayer.tsx`／`ParchmentUpgradeFrame.tsx`
+的裸 hex 色值，屬 WP52／WP53 遺留，與本單無關，且 ci-gates 只在 PR 觸發；已列入待修。）

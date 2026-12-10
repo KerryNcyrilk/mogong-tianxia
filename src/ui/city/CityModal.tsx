@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 
@@ -39,6 +39,25 @@ export function CityModal({
   }, [frame])
   const useFrame = frame ?? autoFrame ?? undefined
 
+  // WP-58C 熱修：以「置中容器自身高度」換算像素上限（不可用 window.innerHeight：
+  // 各彈窗掛在不同高度的父層，席位會算錯）。百分比 max-height 在 grid 內解析不穩，
+  // 曾令 719px 卷宗溢出 606px 框架、底部成本列被切，並令標題列被推出viewport。
+  const centerRef = useRef<HTMLDivElement>(null)
+  const [centerH, setCenterH] = useState(0)
+  useEffect(() => {
+    const el = centerRef.current
+    if (!el) return
+    const read = () => setCenterH(el.clientHeight)
+    read()
+    const observer = new ResizeObserver(read)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const modalMaxH = centerH > 0 ? Math.max(120, Math.round(centerH - 24)) : null
+  const modalStyle = {
+    "--mg-frame-max-h": modalMaxH ? `${Math.max(80, modalMaxH - 20)}px` : undefined,
+  } as CSSProperties
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose()
@@ -59,6 +78,7 @@ export function CityModal({
       }}
     >
       <div
+        ref={centerRef}
         data-ui-id={`${label}_center`}
         style={{
           position: "absolute",
@@ -67,6 +87,11 @@ export function CityModal({
           top: 0,
           bottom: useFrame ? useFrame.bottom : 0,
           display: "grid",
+          // WP-58C 熱修：卷宗內容高於可視區時，隱含列會被內容撐高（739px > 606px），
+          // 置中基準便偏離（實測中心 336 vs 315）。改用 minmax(0,1fr) 固定單列／單欄，
+          // 令 maxHeight:100% 真正封頂在可視區，內容改在卷宗內部滾動。
+          gridTemplateRows: "minmax(0, 1fr)",
+          gridTemplateColumns: "minmax(0, 1fr)",
           placeItems: "center",
           padding: 12,
           boxSizing: "border-box",
@@ -80,8 +105,9 @@ export function CityModal({
           aria-label={label}
           onClick={(event) => event.stopPropagation()}
           style={{
+            ...modalStyle,
             maxWidth: "100%",
-            maxHeight: "100%",
+            maxHeight: modalMaxH ? `${modalMaxH}px` : "100%",
             overflow: "auto",
             pointerEvents: "auto",
             background: STYLE.panel,
