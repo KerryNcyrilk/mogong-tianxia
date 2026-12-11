@@ -27,6 +27,7 @@ import { SEASON_META, SEASONS, getSeasonAt } from "../../config/seasons.ts"
 import { STYLE } from "../city/tokens.ts"
 import { DevBadFilePanel, DevBoard3DPanel, DevSandboxPanel, DevSimPanel } from "./DevLab.tsx"
 import { FacilitiesView } from "./FacilitiesView.tsx"
+import { DevSpriteRigPanel } from "./DevSpriteRigPanel.tsx"
 import { seedStartProfile } from "../../general/startProfile.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import {
@@ -44,7 +45,7 @@ import { toggleParchmentUpgradeUi, useUiSkinFlags } from "../../config/uiSkinFla
 const DevV2B = lazy(() => import("./DevV2B.tsx"))
 
 type V2BTab = "calibrator" | "world" | "qa" | "bundle"
-type Tab = "city" | "balance" | "sandbox" | "board3d" | "sim" | "badfile" | "facilities" | "vfx" | V2BTab
+type Tab = "city" | "balance" | "sandbox" | "board3d" | "sim" | "badfile" | "facilities" | "vfx" | "sprite" | V2BTab
 
 function isV2B(tab: Tab): tab is V2BTab {
   return tab === "calibrator" || tab === "world" || tab === "qa" || tab === "bundle"
@@ -326,6 +327,9 @@ function DevConsole({ onClose }: { onClose: () => void }) {
         <button type="button" data-ui-id="dev_tab_vfx" style={chip(tab === "vfx")} onClick={() => setTab("vfx")}>
           演出特效
         </button>
+        <button type="button" data-ui-id="dev_tab_sprite" style={chip(tab === "sprite")} onClick={() => setTab("sprite")}>
+          兵種序列幀
+        </button>
         <button type="button" style={chip(tab === "calibrator")} onClick={() => setTab("calibrator")}>
           主城校準
         </button>
@@ -390,6 +394,11 @@ function DevConsole({ onClose }: { onClose: () => void }) {
               <span style={{ color: STYLE.textMuted }}>{flag}</span>
             </label>
           ))}
+        </div>
+      ) : null}
+      {tab === "sprite" ? (
+        <div style={{ padding: 12 }}>
+          <DevSpriteRigPanel />
         </div>
       ) : null}
       {tab === "facilities" ? (

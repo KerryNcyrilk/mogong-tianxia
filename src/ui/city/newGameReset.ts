@@ -33,6 +33,7 @@ export const NEW_GAME_KEEP_KEYS: readonly string[] = [
   "mogong.sfx.muted",
   "mogong.uiSkin.v1",
   "mogong.vfx.v1",
+  "mogong.combat.spriteRig.v1",
   "mogong.calibrator.v1",
   "mogong.calibrator.draft.v1",
   "mogong.sect.v1",

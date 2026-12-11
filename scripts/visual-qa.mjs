@@ -412,7 +412,7 @@ async function main() {
       await page
         .locator('[data-ui-id="battle_curtain"]')
         .first()
-        .waitFor({ state: "detached", timeout: 15000 })
+        .waitFor({ state: "detached", timeout: 30000 })
         .catch(() => {})
       await page.waitForSelector('[data-ui-id="battle_cell_layer"]', { timeout: 15000 })
       await sleep(700)
@@ -880,6 +880,12 @@ async function main() {
       await wp59bPage.waitForSelector('[data-ui-id="stage_troop_force_go"]', { state: "visible", timeout: 6000 })
       await wp59bPage.locator('[data-ui-id="stage_troop_force_go"]').first().click({ timeout: 5000 })
       await wp59bPage.waitForSelector('[data-ui-id="battle_objective"]', { timeout: 20000 })
+      // 黑幕要等全部貼圖載完（軟體渲染環境可達 6–8 秒）才揭，未揭前按鈕會被 curtain 遮住。
+      await wp59bPage
+        .locator('[data-ui-id="battle_curtain"]')
+        .first()
+        .waitFor({ state: "detached", timeout: 30000 })
+        .catch(() => {})
       await sleep(700)
       const coach = wp59bPage.locator('[data-ui-id="battle_coach_close"]').first()
       if (await coach.isVisible().catch(() => false)) await coach.click({ force: true }).catch(() => {})

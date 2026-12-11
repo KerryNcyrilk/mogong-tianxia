@@ -142,7 +142,8 @@ async function flow1NewGame() {
     if (!/官府 1 → 2/.test(queue)) throw new Error(`升級未入隊：${queue.slice(0, 40)}`)
     if (!/00:0\d/.test(queue)) throw new Error(`營造未見倒數：${queue.slice(0, 40)}`)
     const after = await text(page, "city_left_panel")
-    if (!/2,150\/4,500/.test(after)) throw new Error("升級未扣 250 刀幣")
+    // 每小時收入會按執行時間微量增加（+1200/時 ≈ 每秒 0.33），不寫死 2,150 以免慢機誤判。
+    if (!/2,1\d{2}\/4,500/.test(after)) throw new Error(`升級未扣 250 刀幣：${after.slice(0, 60)}`)
 
     // reload 續建：倒數與隊列仍在
     await page.reload({ waitUntil: "domcontentloaded" })

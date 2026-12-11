@@ -1,6 +1,16 @@
 import { Application, Assets, Container, Graphics, Sprite, Text, Texture, TilingSprite } from "pixi.js"
 import { addTickerSafe, removeTickerSafe } from "./battle/tickerGuard.ts"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import {
+  MogongSquadSprite,
+  ensureUnitSpriteSet,
+  getSpriteRigEnabled,
+  getUnitSpriteSet,
+  DEFAULT_MOVE_MS,
+  stateDurationMs,
+  subscribeSpriteRig,
+  unitCodeForType,
+} from "../combat/spriteRig/index.ts"
 import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprites, combatSpriteSlots, fieldSprites, foeSprites, FORMATION_SLOT, overlaySprites, terrainSprites, type FieldId } from "../art/manifest.ts"
 import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS, cellKey } from "../combat/grid.ts"
@@ -34,6 +44,7 @@ import {
 } from "./battle/vfx.ts"
 
 const EMPTY_VFX: readonly VfxEvent[] = []
+const EMPTY_SET: ReadonlySet<string> = new Set<string>()
 
 /**
  * P0-CANVAS-BLANK：開 Pixi 之前先試一次 WebGL。
@@ -148,6 +159,36 @@ export function BattleCanvas({
   const actingStartRef = useRef<Map<string, number>>(new Map())
   const deathsRef = useRef<Map<string, { cell: { x: number; y: number }; bornMs: number; side: string }>>(new Map())
   const prevAliveRef = useRef<Set<string>>(new Set())
+  // WP-61A：Sprite Rig 執行期狀態（只在新渲染開啟時使用；關閉時空轉）。
+  const rigEnabled = useSyncExternalStore(subscribeSpriteRig, getSpriteRigEnabled)
+  const rigMapRef = useRef<Map<string, MogongSquadSprite>>(new Map())
+  const rigDeadSpritesRef = useRef<Map<string, MogongSquadSprite>>(new Map())
+  const rigSnapshotRef = useRef<Map<string, { x: number; y: number; type: Squad["type"]; side: Squad["side"] }>>(new Map())
+  const rigDeadRef = useRef<Map<string, { cell: { x: number; y: number }; type: Squad["type"]; side: Squad["side"]; diedMs: number }>>(new Map())
+  const rigActingPrevRef = useRef<Set<string>>(new Set())
+  const rigHitSeenRef = useRef<Set<number>>(new Set())
+  const rigLastTickRef = useRef(0)
+  const rigLoadedRef = useRef(false)
+  const [rigEpoch, setRigEpoch] = useState(0)
+
+  // WP-61A：圖集預載。缺檔回 null，繪製端逐兵種降級；首次有圖時重繪一次。
+  useEffect(() => {
+    if (!rigEnabled) return
+    const codes = new Set<string>()
+    for (const squad of squads ?? []) if (isAlive(squad)) codes.add(unitCodeForType(squad.type, squad.side))
+    if (codes.size === 0) return
+    let cancelled = false
+    void Promise.all([...codes].map((code) => ensureUnitSpriteSet(code))).then(() => {
+      if (cancelled || rigLoadedRef.current) return
+      if ([...codes].some((code) => getUnitSpriteSet(code))) {
+        rigLoadedRef.current = true
+        setRigEpoch((value) => value + 1)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [rigEnabled, squads])
   const terrainCellsRef = useRef<readonly TerrainCell[]>([])
   terrainCellsRef.current = terrain ?? []
   vfxRef.current = vfx ?? EMPTY_VFX
@@ -272,6 +313,24 @@ export function BattleCanvas({
     if (!ready) return
     const app = appRef.current
     if (!app) return
+    const now = performance.now()
+    const aliveNow = (squads ?? []).filter((squad) => isAlive(squad))
+    const aliveIds = new Set(aliveNow.map((squad) => squad.id))
+    if (rigEnabled) {
+      // 由上一幀快照找出剛陣亡者，保留位置與兵種以播放 die。
+      for (const [id, info] of rigSnapshotRef.current) {
+        if (aliveIds.has(id)) continue
+        rigDeadRef.current.set(id, { cell: { x: info.x, y: info.y }, type: info.type, side: info.side, diedMs: now })
+      }
+      const dieLife = stateDurationMs("die") + 420
+      for (const [id, entry] of [...rigDeadRef.current]) {
+        if (aliveIds.has(id) || now - entry.diedMs > dieLife) rigDeadRef.current.delete(id)
+      }
+      rigSnapshotRef.current = new Map(aliveNow.map((squad) => [squad.id, { x: squad.x, y: squad.y, type: squad.type, side: squad.side }]))
+    } else {
+      rigDeadRef.current.clear()
+      rigSnapshotRef.current.clear()
+    }
     ghostsRef.current.clear()
     shadowsRef.current.clear()
     layersRef.current = paint(
@@ -290,8 +349,15 @@ export function BattleCanvas({
       shadowsRef.current,
       arrowZoneMaxX,
       wallBreachMaxX,
+      {
+        enabled: rigEnabled,
+        registry: rigMapRef.current,
+        deadSprites: rigDeadSpritesRef.current,
+        dead: [...rigDeadRef.current.entries()].map(([id, entry]) => ({ id, ...entry })),
+        nowMs: now,
+      },
     )
-  }, [ready, squads, highlightId, moveCells, attackCells, field, acting, terrain, decals, turn, arrowZoneMaxX, wallBreachMaxX])
+  }, [ready, squads, highlightId, moveCells, attackCells, field, acting, terrain, decals, turn, arrowZoneMaxX, wallBreachMaxX, rigEnabled, rigEpoch])
 
   // WP-41A：記低邊支部隊幾時陣亡，旗幟倒下＋化煙用（純視覺，唔影響戰報）。
   useEffect(() => {
@@ -325,6 +391,56 @@ export function BattleCanvas({
 
       // WP-26B-GAME-FEEL 1：命中頓幀——45ms／暴擊 85ms 全畫面凝住，打擊「有重量」。
       if (hitStopActive(events, now)) return
+
+      // WP-61A：序列幀動畫推進（與舊渲染的震動／殘影完全獨立，關閉時整段跳過）。
+      if (getSpriteRigEnabled()) {
+        const dt = rigLastTickRef.current > 0 ? Math.min(120, now - rigLastTickRef.current) : 16
+        rigLastTickRef.current = now
+        const liveIds = new Set(events.map((event) => event.id))
+        const freshHits = new Set<string>()
+        for (const event of events) {
+          if (rigHitSeenRef.current.has(event.id)) continue
+          rigHitSeenRef.current.add(event.id)
+          if (event.kind === "hit" || event.kind === "crit" || event.kind === "skill") freshHits.add(event.unitId)
+        }
+        for (const id of [...rigHitSeenRef.current]) if (!liveIds.has(id)) rigHitSeenRef.current.delete(id)
+        const actingNow = actingRef.current ?? EMPTY_SET
+        const prevActing = rigActingPrevRef.current
+        for (const [id, sprite] of rigMapRef.current) {
+          const unit = squadsRef.current.find((item) => item.id === id)
+          const moving = unit
+            ? events.some(
+                (event) =>
+                  event.kind === "move" &&
+                  !!event.from &&
+                  event.cell.x === unit.x &&
+                  event.cell.y === unit.y,
+              )
+            : false
+          if (sprite.state === "die") {
+            sprite.update(dt)
+            continue
+          }
+          if (actingNow.has(id)) {
+            if (!prevActing.has(id)) sprite.play("attack", { restart: true })
+          } else if (freshHits.has(id)) {
+            sprite.play("hit", { restart: true })
+          } else if (moving) {
+            sprite.play("move", { moveMs: DEFAULT_MOVE_MS })
+          } else if (sprite.state === "move") {
+            sprite.play("idle")
+          } else if (sprite.state !== "attack" && sprite.state !== "hit") {
+            sprite.play("idle")
+          }
+          sprite.update(dt)
+        }
+        for (const sprite of rigDeadSpritesRef.current.values()) sprite.update(dt)
+        rigActingPrevRef.current = new Set(actingNow)
+      } else if (rigLastTickRef.current !== 0) {
+        rigLastTickRef.current = 0
+        rigActingPrevRef.current = new Set()
+        rigHitSeenRef.current.clear()
+      }
 
       // WP-26B-GAME-FEEL 2／3／4：受擊微震＋擊退＋壓扁，同一部隊多事件疊加。
       const units = squadsRef.current
@@ -873,6 +989,22 @@ export function BattleCanvas({
   )
 }
 
+interface RigDeadSquad {
+  id: string
+  cell: { x: number; y: number }
+  type: Squad["type"]
+  side: Squad["side"]
+  diedMs: number
+}
+
+interface RigPaintContext {
+  enabled: boolean
+  registry: Map<string, MogongSquadSprite>
+  deadSprites: Map<string, MogongSquadSprite>
+  dead: readonly RigDeadSquad[]
+  nowMs: number
+}
+
 function paint(
   app: Application,
   textures: Map<string, Texture>,
@@ -889,12 +1021,22 @@ function paint(
   shadowsOut?: Map<string, Graphics>,
   arrowZoneMaxX?: number,
   wallBreachMaxX?: number,
+  rig?: RigPaintContext,
 ): Map<string, Container> {
   const stage = app.stage
   const layers = new Map<string, Container>()
   stage.removeChildren()
   const world = new Container()
   stage.addChild(world)
+  if (!rig?.enabled) {
+    // 關閉時徹底回收新渲染物件，舊路徑完全不受影響。
+    if (rig) {
+      for (const sprite of rig.registry.values()) sprite.destroy()
+      rig.registry.clear()
+      for (const sprite of rig.deadSprites.values()) sprite.destroy()
+      rig.deadSprites.clear()
+    }
+  }
 
   const fieldSlot = fieldSprites[field]
   const fieldTexture = textures.get(fieldSlot.key)
@@ -1137,7 +1279,24 @@ function paint(
     const spriteEntry = squad.side === "attacker" ? allySprites[squad.type][pose] : foeSprites[squad.type]
     const spriteTexture = textures.get(spriteEntry.key)
     const feetY = PAD + (squad.y + 1) * CELL + 4
-    if (spriteTexture) {
+    // WP-61A：該兵種圖集已載入即以序列幀取代單張精靈；否則原路徑完全保留。
+    const rigSet = rig?.enabled ? getUnitSpriteSet(unitCodeForType(squad.type, squad.side)) : null
+    if (rig && rigSet) {
+      const rigHeight = CELL * 1.62
+      let rigSprite = rig.registry.get(squad.id)
+      if (!rigSprite) {
+        rigSprite = new MogongSquadSprite({ set: rigSet, side: squad.side, displayHeight: rigHeight })
+        rig.registry.set(squad.id, rigSprite)
+      }
+      if (rigSprite.container.parent) rigSprite.container.parent.removeChild(rigSprite.container)
+      rigSprite.container.position.set(cx, feetY)
+      rigSprite.setDepth(feetY)
+      const shadow = new Graphics()
+      shadow.ellipse(cx, feetY - 3, CELL * 0.27, CELL * 0.085).fill({ color: 0x1b1712, alpha: 0.45 })
+      body.addChild(shadow)
+      shadowsOut?.set(squad.id, shadow)
+      body.addChild(rigSprite.container)
+    } else if (spriteTexture) {
       const figHeight = CELL * 1.62
       // 槽 1024×768 → 顯示寬 = figHeight × 1024/768 ≈ 138.24px ≈ 2.16 格。相鄰列重疊是已接受殘留。
       const figWidth = figHeight * (FORMATION_SLOT.width / FORMATION_SLOT.height)
@@ -1228,6 +1387,36 @@ function paint(
     if (!cell) break
     drawTerrainCell(cell)
     terrainDrawIndex += 1
+  }
+
+  // WP-61A：陣亡殘留——播完 die 才消失；位置與兵種取自陣亡瞬間快照。
+  if (rig?.enabled) {
+    const keep = new Set<string>()
+    for (const entry of rig.dead) {
+      const set = getUnitSpriteSet(unitCodeForType(entry.type, entry.side))
+      if (!set) continue
+      let sprite = rig.deadSprites.get(entry.id)
+      const isNew = !sprite
+      if (!sprite) {
+        sprite = new MogongSquadSprite({ set, side: entry.side, displayHeight: CELL * 1.62 })
+        sprite.play("die")
+        rig.deadSprites.set(entry.id, sprite)
+      }
+      if (sprite.container.parent) sprite.container.parent.removeChild(sprite.container)
+      const cx = PAD + entry.cell.x * CELL + CELL / 2
+      const feetY = PAD + (entry.cell.y + 1) * CELL + 4
+      sprite.container.position.set(cx, feetY)
+      sprite.setDepth(feetY)
+      // 只在新建立時對齊已流逝時間，之後時間推進交給 ticker，避免重複加速。
+      if (isNew) sprite.update(Math.max(0, rig.nowMs - entry.diedMs))
+      world.addChild(sprite.container)
+      keep.add(entry.id)
+    }
+    for (const [id, sprite] of [...rig.deadSprites]) {
+      if (keep.has(id)) continue
+      sprite.destroy()
+      rig.deadSprites.delete(id)
+    }
   }
 
   return layers
