@@ -1,99 +1,158 @@
-/* 全建築共用升級卷宗：宣紙內頁、青銅銘牌、雙欄收益與底部成本。 */
+/* 全建築共用升級卷宗：STYLE.md 水墨羊皮紙、深木框、青銅包角、墨綠牌匾。
+   色值只准用 tokens.ts 嘅 SKIN／STYLE token（ui-check）。 */
 .mg-upgrade-dialog {
-  /* WP-58C 熱修：卷宗高度跟隨彈窗框架（CityModal 以 --mg-frame-max-h 傳入），
-     否則 100vh 上限會超出可視區，底部成本列被框架切掉。 */
+  position: relative;
+  /* WP-58C：高度跟隨彈窗框架（CityModal 以 --mg-frame-max-h 傳入）。 */
   max-height: var(--mg-frame-max-h, calc(100vh - 48px));
   overflow: auto;
-  padding: 20px;
+  padding: 42px 22px 20px;
+  color: #4A3B2C;
   background:
-    radial-gradient(ellipse at 18% 6%, rgba(255, 255, 255, 0.6), transparent 42%),
-    repeating-linear-gradient(0deg, rgba(93, 66, 35, 0.025) 0 1px, transparent 1px 4px),
-    linear-gradient(135deg, #e2cfaa 0%, #f5ebcf 48%, #e4d0a7 100%);
-  border: 1px solid #8b6d3e;
-  outline: 5px double rgba(91, 66, 32, 0.76);
-  outline-offset: -6px;
-  box-shadow: inset 0 0 28px rgba(105, 73, 32, 0.14);
+    radial-gradient(ellipse at 18% 6%, #F0E4D0 0%, #DDCEBA 46%, transparent 72%),
+    radial-gradient(ellipse at 88% 92%, #D2C1A9 0%, transparent 46%),
+    repeating-linear-gradient(0deg, #D2C1A9 0 1px, transparent 1px 5px),
+    linear-gradient(135deg, #D2C1A9 0%, #DDCEBA 48%, #D2C1A9 100%);
+  border: 10px solid #3E2A20;
+  outline: 1px solid #6B4A35;
+  outline-offset: -13px;
+  box-shadow: inset 0 0 0 2px #6B4A35, inset 0 0 34px #D2C1A9, 0 12px 40px #050403;
+  box-sizing: border-box;
 }
-.mg-upgrade-header { display: flex; align-items: center; gap: 14px; padding: 12px 14px; color: #f0e3c2; background: linear-gradient(180deg, #3a2d1e 0%, #241b12 100%); border: 1px solid #8b6d3e; box-shadow: inset 0 0 0 2px #1a120c; }
-.mg-upgrade-art { width: 66px; height: 66px; object-fit: contain; flex: 0 0 auto; background: #e5d6b4; border: 1px solid #8b6d3e; box-sizing: border-box; }
+/* 青銅包角（SVG，currentColor） */
+.mg-corner { position: absolute; width: 52px; height: 52px; color: #3F3B2E; pointer-events: none; z-index: 3; filter: drop-shadow(1px 1px 0 #8A7F5C); }
+.mg-corner-tl { top: 2px; left: 2px; }
+.mg-corner-tr { top: 2px; right: 2px; transform: scaleX(-1); }
+.mg-corner-bl { bottom: 2px; left: 2px; transform: scaleY(-1); }
+.mg-corner-br { bottom: 2px; right: 2px; transform: scale(-1, -1); }
+/* 墨綠六邊形牌匾，壓喺木框上緣 */
+.mg-upgrade-plaque {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 4;
+  min-width: 190px; padding: 8px 34px; text-align: center; white-space: nowrap;
+  color: #D8C27A; background: linear-gradient(180deg, #505142 0%, #3F3B2E 100%);
+  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 18px 100%, 0 50%);
+  filter: drop-shadow(0 2px 3px #050403);
+}
+.mg-upgrade-plaque h3 {
+  margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 0.18em; white-space: nowrap;
+  text-shadow: 1px 1px 0 #3E2A20, -1px -1px 0 #3E2A20, 0 2px 2px #050403;
+}
+.mg-upgrade-header { display: flex; align-items: center; gap: 14px; padding: 8px 6px 12px; color: #4A3B2C; border-bottom: 1px solid #C9B8A1; }
+.mg-upgrade-art { width: 62px; height: 52px; object-fit: contain; flex: 0 0 auto; }
 .mg-upgrade-heading { min-width: 0; }
-.mg-upgrade-heading h3 { margin: 0; font-size: 27px; font-weight: 600; letter-spacing: 0.12em; }
-.mg-upgrade-eyebrow { display: block; color: #c8a96b; font-size: 10px; letter-spacing: 0.24em; }
-.mg-upgrade-subtitle { display: block; margin-top: 3px; color: #bfae8b; font-size: 11px; }
+.mg-upgrade-eyebrow { display: block; color: #4A3B2C; font-size: 17px; font-weight: 600; letter-spacing: 0.32em; white-space: nowrap; }
+.mg-upgrade-subtitle { display: block; margin-top: 4px; color: #75634F; font-size: 11px; white-space: nowrap; }
 .mg-upgrade-header-meta { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
-.mg-upgrade-duration { padding: 6px 9px; color: #e8d6ab; border: 1px solid #8b6d3e; font-family: "Noto Sans Mono", monospace; font-size: 11px; white-space: nowrap; }
-.mg-upgrade-close { padding: 6px 10px; color: #e8dcc0; background: #3a2a1c; border: 1px solid #8b6d3e; font-family: inherit; cursor: pointer; }
-.mg-upgrade-lock { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 11px; color: #7f3029; background: #e5d3ac; border: 1px solid #a5342a; box-shadow: inset 3px 0 0 #a5342a; }
+.mg-upgrade-duration { padding: 6px 10px; color: #F0E4D0; background: #75634F; border: 1px solid #4A3226; font-size: 11px; white-space: nowrap; }
+.mg-upgrade-close { padding: 6px 12px; color: #D8C27A; background: #4A3226; border: 1px solid #D8C27A; box-shadow: inset 0 0 0 1px #80623A; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.mg-upgrade-lock { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 11px; color: #A63A2E; background: #D2C1A9; border: 1px solid #A63A2E; box-shadow: inset 3px 0 0 #A63A2E; }
 .mg-upgrade-lock img { flex: 0 0 auto; }
 .mg-upgrade-lock strong { display: block; font-size: 12px; font-weight: 600; }
-.mg-upgrade-lock span { display: block; margin-top: 2px; color: #6c5a43; font-size: 10px; }
-.mg-upgrade-stage { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 9px 12px; color: #4b3b29; background: rgba(255, 252, 238, 0.32); border: 1px solid rgba(116, 86, 44, 0.38); font-size: 11px; }
-.mg-stage-current { flex: 0 0 auto; color: #7c5a1e; }
-.mg-stage-line { height: 1px; flex: 1 1 36px; background: #a58a5a; }
-.mg-stage-next { flex: 0 1 auto; color: #55603f; }
-.mg-stage-next small { display: block; margin-top: 2px; color: #6c5a43; font-size: 9px; }
+.mg-upgrade-lock span { display: block; margin-top: 2px; color: #75634F; font-size: 10px; }
+/* 階段軌道：金珠＋暗珠，書籤式標籤 */
+.mg-upgrade-stage { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 12px; color: #4A3B2C; font-size: 11px; }
+.mg-stage-current, .mg-stage-next {
+  flex: 0 1 auto; padding: 4px 12px 5px; background: #C9B8A1; border: 1px solid #8A7F5C;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%, 0 6px);
+}
+.mg-stage-current { color: #3E5641; white-space: nowrap; }
+.mg-stage-next { color: #75634F; }
+.mg-stage-next small { display: block; margin-top: 2px; color: #75634F; font-size: 9px; }
+.mg-stage-line { position: relative; height: 3px; flex: 1 1 48px; min-width: 48px; background: linear-gradient(90deg, #3E5641 0%, #D8C27A 42%, #C9B8A1 58%, #C9B8A1 100%); }
+.mg-stage-node { position: absolute; top: 50%; width: 11px; height: 11px; border-radius: 50%; transform: translate(-50%, -50%); }
+.mg-stage-node.is-gold { left: 30%; background: #D8C27A; border: 2px solid #80623A; }
+.mg-stage-node.is-dark { left: 68%; background: #4A3226; border: 2px solid #8A7F5C; }
 .mg-upgrade-main { display: grid; grid-template-columns: 1.08fr 1fr; gap: 14px; margin-top: 14px; }
 .mg-upgrade-primary, .mg-upgrade-secondary { min-width: 0; }
-.mg-upgrade-card { height: 100%; padding: 14px; background: rgba(255, 252, 238, 0.34); border: 1px solid rgba(116, 86, 44, 0.38); box-sizing: border-box; }
-.mg-card-kicker { display: block; color: #6c5a43; font-size: 10px; letter-spacing: 0.18em; }
+.mg-upgrade-card { height: 100%; padding: 14px; background: linear-gradient(160deg, #F0E4D0 0%, #DDCEBA 55%, #D2C1A9 100%); border: 1px solid #C9B8A1; box-shadow: inset 0 0 0 1px #DDCEBA; box-sizing: border-box; }
+.mg-card-kicker { display: inline-block; padding: 2px 10px; color: #4A3B2C; background: #C9B8A1; font-size: 10px; letter-spacing: 0.18em; white-space: nowrap; }
 .mg-gov-pop { padding: 9px 0 12px; text-align: center; }
-.mg-gov-pop > span { display: block; color: #4b3b29; font-size: 13px; letter-spacing: 0.18em; }
-.mg-gov-pop strong { display: block; margin: 2px 0; color: #7c5a1e; font-family: "Noto Serif TC", serif; font-size: 37px; font-weight: 600; }
-.mg-gov-pop small { color: #6c5a43; font-size: 11px; }
-.mg-gov-cap-grid { display: grid; gap: 5px; }
-.mg-gov-cap-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-.mg-gov-cap-cell { display: flex; justify-content: space-between; gap: 8px; padding: 7px 8px; color: #4b3b29; background: rgba(116, 86, 44, 0.09); font-size: 10px; }
-.mg-gov-cap-cell strong { white-space: nowrap; font-family: "Noto Sans Mono", monospace; font-weight: 500; }
-.mg-gov-cap-cell i { color: #8b6d3e; font-style: normal; }
-.mg-gov-cap-cell b { color: #55603f; font-weight: 600; }
+.mg-gov-pop > span { display: block; color: #4A3B2C; font-size: 13px; letter-spacing: 0.18em; white-space: nowrap; }
+.mg-gov-pop strong { display: block; margin: 2px 0; color: #3E5641; font-size: 37px; font-weight: 700; white-space: nowrap; }
+.mg-gov-pop small { color: #75634F; font-size: 11px; white-space: nowrap; }
+.mg-gov-cap-grid { display: grid; gap: 2px; background: #DDCEBA; }
+.mg-gov-cap-row { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.mg-gov-cap-cell { display: flex; justify-content: space-between; gap: 8px; padding: 7px 8px; color: #4A3B2C; background: #C9B8A1; font-size: 10px; white-space: nowrap; }
+.mg-gov-cap-cell > span { overflow: hidden; text-overflow: ellipsis; }
+.mg-gov-cap-cell strong { white-space: nowrap; font-weight: 500; }
+.mg-gov-cap-cell i { color: #75634F; font-style: normal; }
+.mg-gov-cap-cell b { color: #3E5641; font-weight: 700; }
 .mg-building-visual { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .mg-building-visual > img { width: 138px; height: 138px; object-fit: contain; margin-bottom: 6px; }
-.mg-building-visual > strong { margin-top: 4px; color: #7c5a1e; font-size: 25px; font-weight: 600; }
-.mg-building-visual > p { margin: 8px 0 0; color: #6c5a43; font-size: 10px; line-height: 1.6; }
+.mg-building-visual > strong { margin-top: 4px; color: #3E5641; font-size: 25px; font-weight: 700; white-space: nowrap; }
+.mg-building-visual > p { margin: 8px 0 0; color: #75634F; font-size: 10px; line-height: 1.6; }
 .mg-upgrade-benefits > p { margin: 10px 0 0; }
-.mg-benefit-lead { color: #2d241a; font-size: 14px; line-height: 1.65; }
-.mg-benefit-lead small { display: block; margin-top: 7px; color: #6c5a43; font-size: 10px; }
-.mg-benefit-unlock { color: #55603f; font-size: 12px; line-height: 1.6; }
-.mg-benefit-note { color: #6c5a43; font-size: 10px; line-height: 1.6; }
+.mg-benefit-lead { color: #4A3B2C; font-size: 14px; line-height: 1.65; }
+.mg-benefit-lead small { display: block; margin-top: 7px; color: #75634F; font-size: 10px; }
+.mg-benefit-unlock { color: #3E5641; font-size: 12px; line-height: 1.6; }
+.mg-benefit-note { color: #75634F; font-size: 10px; line-height: 1.6; }
 .mg-generic-gain { padding: 10px 0; text-align: center; }
-.mg-generic-gain span, .mg-generic-gain small { display: block; color: #6c5a43; font-size: 11px; }
-.mg-generic-gain strong { display: block; color: #7c5a1e; font-size: 38px; font-weight: 600; }
-.mg-wall-gains { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-.mg-wall-gains > div { padding: 10px; background: rgba(116, 86, 44, 0.09); text-align: center; }
-.mg-wall-gains span { display: block; color: #6c5a43; font-size: 10px; }
-.mg-wall-gains strong { display: block; margin-top: 5px; color: #55603f; font-size: 15px; font-weight: 600; }
-.mg-house-tax { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; color: #2d241a; font-size: 11px; line-height: 1.6; }
-.mg-house-tax button, .mg-upgrade-salary button { align-self: flex-start; padding: 5px 10px; color: #f0e3c2; background: #55603f; border: 1px solid #8b6d3e; font-family: inherit; cursor: pointer; }
-.mg-house-tax button:disabled { color: #6c5a43; background: #c7b993; cursor: not-allowed; }
-.mg-upgrade-salary { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 8px 11px; color: #4b3b29; background: rgba(116, 86, 44, 0.09); font-size: 11px; }
-.mg-upgrade-salary > span { flex: 1; min-width: 0; }
+.mg-generic-gain span, .mg-generic-gain small { display: block; color: #75634F; font-size: 11px; }
+.mg-generic-gain strong { display: block; color: #3E5641; font-size: 38px; font-weight: 700; }
+.mg-wall-gains { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 10px; background: #DDCEBA; }
+.mg-wall-gains > div { padding: 10px; background: #C9B8A1; text-align: center; white-space: nowrap; }
+.mg-wall-gains span { display: block; color: #75634F; font-size: 10px; }
+.mg-wall-gains strong { display: block; margin-top: 5px; color: #3E5641; font-size: 15px; font-weight: 700; }
+.mg-house-tax { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; color: #4A3B2C; font-size: 11px; line-height: 1.6; }
+/* 水墨掣：深墨啡底、淡金邊、兩端雲紋（俸祿／收稅共用） */
+.mg-house-tax button, .mg-upgrade-salary button {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px; color: #D8C27A; white-space: nowrap;
+  background: linear-gradient(180deg, #6B4A35 0%, #4A3226 55%, #3E2A20 100%);
+  border: 1px solid #D8C27A; box-shadow: inset 0 1px 0 #8A7F5C, inset 0 -2px 0 #2A1C14, 0 2px 4px #75634F;
+  font-family: inherit; letter-spacing: 0.14em; cursor: pointer;
+}
+.mg-cloud { width: 26px; height: 17px; flex: 0 0 auto; color: #8A7F5C; }
+.mg-cloud.is-flipped { transform: scaleX(-1); }
+.mg-house-tax button:disabled { color: #75634F; background: #C9B8A1; border-color: #8A7F5C; box-shadow: none; cursor: not-allowed; }
+.mg-upgrade-salary { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 8px 11px; color: #4A3B2C; font-size: 11px; }
+.mg-upgrade-salary > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mg-upgrade-salary button { flex: 0 0 auto; }
-.mg-upgrade-costs { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(116, 86, 44, 0.42); }
-.mg-cost-heading { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; color: #4b3b29; }
-.mg-cost-heading strong { font-size: 13px; letter-spacing: 0.12em; }
-.mg-cost-heading span { color: #6c5a43; font-size: 9px; }
-.mg-upgrade-cost-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 7px; }
-.mg-cost-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 7px 9px; color: #4b3b29; background: rgba(255, 252, 238, 0.36); border: 1px solid rgba(116, 86, 44, 0.25); font-family: "Noto Sans Mono", monospace; font-size: 10px; }
-.mg-cost-label { grid-column: 1 / -1; color: #6c5a43; font-family: "Noto Serif TC", serif; font-size: 11px; }
-.mg-cost-item > span:last-child { text-align: right; }
-.mg-cost-short { color: #a5342a; border-color: rgba(165, 52, 42, 0.48); }
-.mg-cost-short .mg-cost-label { color: #7f3029; }
-.mg-upgrade-note { margin: 11px 0 0; color: #6c5a43; font-size: 10px; text-align: center; }
-.mg-upgrade-confirm { width: 100%; min-height: 48px; margin-top: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f3e8ca; background: linear-gradient(180deg, #7b8061 0%, #4f5842 100%); border: 1px solid #8f8057; box-shadow: inset 0 0 0 2px rgba(36, 39, 28, 0.72); font-family: inherit; font-size: 16px; letter-spacing: 0.16em; cursor: pointer; }
+/* 成本：一列、豎線分隔、不足朱紅 */
+.mg-upgrade-costs { margin-top: 14px; padding: 10px 12px; background: #D2C1A9; border-top: 1px solid #C9B8A1; }
+.mg-cost-heading { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; color: #4A3B2C; }
+.mg-cost-heading strong { font-size: 13px; letter-spacing: 0.12em; white-space: nowrap; }
+.mg-cost-heading span { color: #75634F; font-size: 9px; white-space: nowrap; }
+.mg-upgrade-cost-grid { display: flex; flex-wrap: wrap; }
+.mg-cost-item {
+  flex: 1 1 120px; min-width: 120px; display: flex; align-items: baseline; gap: 7px;
+  padding: 6px 10px; color: #4A3B2C; border-left: 1px solid #8A7F5C; font-size: 11px; white-space: nowrap;
+}
+.mg-cost-item:first-child { border-left: none; padding-left: 2px; }
+.mg-cost-label { color: #4A3B2C; font-weight: 600; white-space: nowrap; }
+.mg-cost-short { color: #A63A2E; border: 1px solid #A63A2E; }
+.mg-cost-short .mg-cost-label { color: #A63A2E; }
+.mg-upgrade-note { margin: 11px 0 0; color: #75634F; font-size: 10px; text-align: center; }
+/* 主掣：可用金綠、資源不足深棕金字 */
+.mg-upgrade-confirm {
+  width: 100%; min-height: 48px; margin-top: 11px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; color: #D8C27A; white-space: nowrap;
+  background: linear-gradient(180deg, #55603F 0%, #3E5641 100%);
+  border: 1px solid #80623A; box-shadow: inset 0 1px 0 #8A7F5C, inset 0 0 0 2px #3F3B2E;
+  font-family: inherit; font-size: 16px; letter-spacing: 0.16em; cursor: pointer;
+}
 .mg-upgrade-confirm small { margin-top: 2px; font-size: 10px; letter-spacing: 0; }
-.mg-upgrade-confirm.is-disabled { color: #e0d3b8; background: #6b625a; border-color: #8b806e; cursor: not-allowed; letter-spacing: 0.04em; }
-.mg-upgrade-total { margin: 7px 0 0; color: #6c5a43; font-size: 9px; text-align: center; }
+.mg-upgrade-confirm.is-disabled {
+  color: #D8C27A; background: linear-gradient(180deg, #6B4A35 0%, #4A3226 100%);
+  border-color: #80623A; cursor: not-allowed; letter-spacing: 0.16em;
+}
+.mg-upgrade-total { margin: 7px 0 0; color: #75634F; font-size: 9px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 680px) {
-  .mg-upgrade-dialog { max-height: calc(100vh - 24px); padding: 12px; }
-  .mg-upgrade-header { flex-wrap: wrap; gap: 9px; padding: 10px; }
-  .mg-upgrade-art { width: 52px; height: 52px; }
-  .mg-upgrade-heading h3 { font-size: 21px; }
+  .mg-upgrade-dialog { max-height: calc(100vh - 24px); padding: 40px 14px 14px; border-width: 7px; }
+  .mg-corner { width: 38px; height: 38px; }
+  .mg-upgrade-plaque { min-width: 150px; padding: 6px 26px; }
+  .mg-upgrade-plaque h3 { font-size: 19px; }
+  .mg-upgrade-header { flex-wrap: wrap; gap: 9px; }
+  .mg-upgrade-art { width: 48px; height: 42px; }
+  .mg-upgrade-eyebrow { font-size: 15px; }
   .mg-upgrade-header-meta { width: 100%; margin-left: 0; justify-content: space-between; }
-  .mg-upgrade-stage { flex-direction: column; align-items: flex-start; gap: 5px; }
-  .mg-stage-line { width: 100%; flex-basis: 1px; }
+  .mg-upgrade-stage { flex-wrap: wrap; gap: 8px; }
+  .mg-stage-line { flex-basis: 100%; order: 3; }
+  .mg-stage-current { white-space: normal; }
   .mg-upgrade-main { grid-template-columns: 1fr; gap: 10px; }
   .mg-building-visual > img { width: 104px; height: 104px; }
-  .mg-upgrade-cost-grid { grid-template-columns: 1fr 1fr; }
+  .mg-cost-item { flex-basis: 42%; min-width: 132px; border-left: none; }
   .mg-upgrade-salary { align-items: flex-start; flex-direction: column; }
+  .mg-upgrade-salary > span { white-space: normal; }
   .mg-wall-gains { grid-template-columns: 1fr; }
+  .mg-wall-gains > div { white-space: normal; }
 }

@@ -1,4 +1,4 @@
-import { STYLE } from "./tokens.ts"
+import { SKIN, STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 import { buildingArt } from "../../art/buildings.ts"
 import { canPay, duration } from "../../internal/engine.ts"
@@ -35,6 +35,30 @@ const LABEL: Record<ResourceKey, string> = {
   wood: "木材",
   iron: "生鐵",
   stone: "石頭",
+}
+
+/** 青銅包角：L 形卷草紋，currentColor 上色（CSS 定色，TSX 不寫色值）。 */
+function BronzeCorner({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <path d="M4 60 V18 Q4 4 18 4 H60 L52 12 H20 Q12 12 12 20 V52 Z" fill="currentColor" />
+      <path d="M18 44 V24 Q18 18 24 18 H44" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M24 36 q-6 0 -6 -6 q0 -5 5 -5 q4 0 4 4 q0 3 -3 3 M36 24 q0 -6 6 -6 q5 0 5 5 q0 4 -4 4 q-3 0 -3 -3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="17" cy="17" r="2.4" fill="currentColor" />
+      <circle cx="48" cy="10" r="1.8" fill="currentColor" />
+      <circle cx="10" cy="48" r="1.8" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** 俸祿掣兩端淡墨雲紋。 */
+function CloudPattern({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 36 24" aria-hidden="true" focusable="false">
+      <path d="M3 19 q-2 -6 4 -7 q1 -6 8 -6 q6 -3 10 2 q7 -1 8 5 q4 2 1 6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M10 19 q-4 -1 -3 -5 q1 -3 4 -3 q3 0 3 3 q0 2 -2 2 M24 19 q4 -1 3 -5 q-1 -3 -4 -3 q-3 0 -3 3 q0 2 2 2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  )
 }
 
 /** 全建築共用升級卷宗：統一骨架與視覺，各建築保留自己的真實收益、成本與鎖定規則。 */
@@ -126,18 +150,24 @@ export function UpgradeDialog({
         // WP-56B：收窄至緊湊比例，避免寬屏被拉成過長橫條。
         width: Math.round(780 * Math.min(scale, 1)),
         maxWidth: "100%",
-        color: STYLE.text,
+        color: SKIN.ink,
         fontFamily: STYLE.fontTitle,
         boxSizing: "border-box",
       }}
     >
+      <BronzeCorner className="mg-corner mg-corner-tl" />
+      <BronzeCorner className="mg-corner mg-corner-tr" />
+      <BronzeCorner className="mg-corner mg-corner-bl" />
+      <BronzeCorner className="mg-corner mg-corner-br" />
+      <div className="mg-upgrade-plaque">
+        <h3 data-ui-id={facility?.id === "gov" ? "gov_banner" : undefined}>
+          {isGov ? "官府升級" : `${building.label}升級`}
+        </h3>
+      </div>
       <header className="mg-upgrade-header">
         {art ? <img data-ui-id="upgrade_art" className="mg-upgrade-art" src={art} alt="" /> : null}
         <div className="mg-upgrade-heading">
-          <span className="mg-upgrade-eyebrow">墨城營造</span>
-          <h3 data-ui-id={facility?.id === "gov" ? "gov_banner" : undefined}>
-            {isGov ? "官府升級" : `${building.label}升級`}
-          </h3>
+          <span className="mg-upgrade-eyebrow">墨城政務</span>
           <span className="mg-upgrade-subtitle">
             {isGov ? `官府 · ${level}級 → ${next}級` : `${building.label} · ${level}級 → ${next}級`}
           </span>
@@ -163,7 +193,7 @@ export function UpgradeDialog({
       {isGov && progression ? (
         <div data-ui-id="gov_stage_panel" className="mg-upgrade-stage">
           <span className="mg-stage-current">現在：{currentStageLabel(progression)}　（武將位 {unlockedGeneralSlots(progression)} 位）</span>
-          <span className="mg-stage-line" aria-hidden="true" />
+          <span className="mg-stage-line" aria-hidden="true"><span className="mg-stage-node is-gold" /><span className="mg-stage-node is-dark" /></span>
           {nextDef ? (
             <span className="mg-stage-next">
               下一階段 {nextDef.title}：需 {nextDef.requirement}
@@ -317,7 +347,7 @@ export function UpgradeDialog({
       {isGov ? (
         <div data-ui-id="upgrade_gov_salary" className="mg-upgrade-salary">
           <span>{peerage ? `${peerage.name} · 第 ${peerage.rank} 階　今日俸祿 刀幣 ${peerage.coin}　玉石 ${peerage.jade}` : "九階俸祿"}</span>
-          <button type="button" data-ui-id="gov_claim_salary" onClick={(event) => onClaimSalary?.(event.currentTarget)}>領取俸祿</button>
+          <button type="button" data-ui-id="gov_claim_salary" className="mg-salary-claim" onClick={(event) => onClaimSalary?.(event.currentTarget)}><CloudPattern className="mg-cloud" /><span>領取俸祿</span><CloudPattern className="mg-cloud is-flipped" /></button>
         </div>
       ) : null}
 
