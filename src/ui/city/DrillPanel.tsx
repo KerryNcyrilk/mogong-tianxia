@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
 import { NO_TROOPS_HINT, hasAnyTroops, trainLine } from "../../general/drillHints.ts"
+import { orderedTroops } from "../../config/troopOrder.ts"
 import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import { HUD } from "./hudAssets.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
@@ -191,7 +192,7 @@ export function DrillPanel({
             </p>
             {/* 兩欄兵種牌：七個兵種四行排完，不必滾動即可看完全軍 */}
             <div data-ui-id="drill_unit_grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, alignItems: "start" }}>
-            {config.troops.map((row) => {
+            {orderedTroops(config.troops).map((row) => {
               const cap = caps?.[row.id] ?? 0
               const own = Math.floor(mine[row.id] ?? 0)
               const pool = Math.floor(roster.troops[row.id] ?? 0)
