@@ -23,7 +23,7 @@ export const STAGE_FILE: StageFile = {
   ...base,
   stages: [...base.stages, ...extra.stages, ...extraLate.stages].map((stage) => ({
     ...stage,
-    enemy: stage.enemy.map((draft) => ({ ...draft, count: scaleEnemyCount(stage.id, draft.count) })),
+    enemy: stage.enemy.map((draft, index) => ({ ...draft, count: scaleEnemyCount(stage.id, draft.count, index) })),
   })),
 }
 

@@ -8,8 +8,11 @@
 
 import { buildCostFraction, coinCapAt, resourceCapAt } from "../config/economyCurves.ts"
 
-/** 起始刀幣（WP-60C 正式開局 2,400；真正入帳由 `startProfile.ts` 的 FORMAL_START 讀，兩者要一致）。 */
-export const START_COIN = 2400
+/** 起始刀幣（P0 平衡正式開局 800；真正入帳由 `startProfile.ts` 的 FORMAL_START 讀，兩者要一致）。 */
+export const START_COIN = 800
+
+/** P0：勝場戰利品每敵刀幣（紅線 stages.json 原值 2，喺平衡層覆寫，唔改紅線檔）。 */
+export const WIN_COIN_PER_ENEMY = 6
 
 /**
  * WP-60C：七兵每 100 兵造價全面分階拉高（刀幣／糧食／生鐵／木材／石頭／玉石）。

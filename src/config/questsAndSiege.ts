@@ -1,5 +1,5 @@
 /**
- * WP-28C 墨門卷宗（18 步主線）＋北門烽火（AI 秦軍攻城 5 波）。
+ * WP-28C 墨門卷宗（20 步主線）＋北門烽火（AI 秦軍攻城 5 波）。
  * 純邏輯：完成判定由呼叫方傳入 Context；攻城只出「波次強度／判定／懲罰」。
  */
 import { FACILITIES } from "./facilities.ts"
@@ -46,7 +46,7 @@ export interface QuestDef {
   reward: QuestReward
 }
 
-export const QUEST_COUNT = 18
+export const QUEST_COUNT = 20
 
 export const QUESTS: readonly QuestDef[] = [
   { id: "Q01", step: 1, title: "初立官府", brief: "官府升至 Lv.2，方能號令全城。", zone: "gov", goal: { kind: "govLevel", value: 2 }, reward: { coin: 3000, wood: 200 } },
@@ -59,14 +59,16 @@ export const QUESTS: readonly QuestDef[] = [
   { id: "Q08", step: 8, title: "酒館招賢", brief: "麾下至少兩位武將，方可分兵。", zone: "tavern", goal: { kind: "generals", value: 2 }, reward: { coin: 2500, prestige: 10 } },
   { id: "Q09", step: 9, title: "點兵校場", brief: "修校場，方能操演陣法。", zone: "drill", goal: { kind: "facilityLevel", target: "drill", value: 1 }, reward: { troops: 80, coin: 1800 } },
   { id: "Q10", step: 10, title: "再戰山口", brief: "弓騎混合扼守山道，取之練膽。", zone: "gate_n", goal: { kind: "stageClear", target: "s_shankou", value: 1 }, reward: { coin: 4000, shards: 8, prestige: 30 } },
-  { id: "Q11", step: 11, title: "興修工坊", brief: "工坊立，兵器可鍛。", zone: "workshop", goal: { kind: "facilityLevel", target: "workshop", value: 1 }, reward: { iron: 700, coin: 2200 } },
-  { id: "Q12", step: 12, title: "礦脈開採", brief: "鐵礦入庫，鍛造不斷。", zone: "mine", goal: { kind: "facilityLevel", target: "mine", value: 1 }, reward: { iron: 900, shards: 6 } },
-  { id: "Q13", step: 13, title: "學宮初研", brief: "墨家書院研習任一科技。", zone: "academy", goal: { kind: "techAny", value: 1 }, reward: { coin: 3000, shards: 10 } },
-  { id: "Q14", step: 14, title: "三戰秦營", brief: "秦營在前，破之則北門震動。", zone: "gate_n", goal: { kind: "stageClear", target: "s_qinying", value: 1 }, reward: { gear: "E12", shards: 12, prestige: 40 } },
-  { id: "Q15", step: 15, title: "城牆加固", brief: "北門城牆 Lv.2，守土有據。", zone: "gate_n", goal: { kind: "facilityLevel", target: "gate_n", value: 2 }, reward: { stone: 1200, coin: 4000 } },
-  { id: "Q16", step: 16, title: "精鐵試鍛", brief: "將任一件兵器強化至 +2。", zone: "workshop", goal: { kind: "forgeLevel", value: 2 }, reward: { shards: 14, iron: 800 } },
-  { id: "Q17", step: 17, title: "連戰三勝", brief: "累計通關三場，聲望自來。", zone: "gate_n", goal: { kind: "stageCount", value: 3 }, reward: { coin: 6000, prestige: 60 } },
-  { id: "Q18", step: 18, title: "工坊大成", brief: "將任一件兵器強化至 +3，方算入門。", zone: "workshop", goal: { kind: "forgeLevel", value: 3 }, reward: { gear: "E19", shards: 20, prestige: 80 } },
+  { id: "Q19", step: 11, title: "官府晉升", brief: "官府升至 Lv.3，解鎖市集與墨家書院。", zone: "gov", goal: { kind: "govLevel", value: 3 }, reward: { coin: 500, stone: 300 } },
+  { id: "Q20", step: 12, title: "擴軍備戰", brief: "兵力達 160，方能再戰山口之後的硬仗。", zone: "barrack", goal: { kind: "troops", value: 160 }, reward: { coin: 800, food: 400 } },
+  { id: "Q11", step: 13, title: "興修工坊", brief: "工坊立，兵器可鍛。", zone: "workshop", goal: { kind: "facilityLevel", target: "workshop", value: 1 }, reward: { iron: 700, coin: 2200 } },
+  { id: "Q12", step: 14, title: "礦脈開採", brief: "鐵礦入庫，鍛造不斷。", zone: "mine", goal: { kind: "facilityLevel", target: "mine", value: 1 }, reward: { iron: 900, shards: 6 } },
+  { id: "Q13", step: 15, title: "學宮初研", brief: "墨家書院研習任一科技。", zone: "academy", goal: { kind: "techAny", value: 1 }, reward: { coin: 3000, shards: 10 } },
+  { id: "Q14", step: 16, title: "三戰秦營", brief: "秦營在前，破之則北門震動。", zone: "gate_n", goal: { kind: "stageClear", target: "s_qinying", value: 1 }, reward: { gear: "E12", shards: 12, prestige: 40 } },
+  { id: "Q15", step: 17, title: "城牆加固", brief: "北門城牆 Lv.2，守土有據。", zone: "gate_n", goal: { kind: "facilityLevel", target: "gate_n", value: 2 }, reward: { stone: 1200, coin: 4000 } },
+  { id: "Q16", step: 18, title: "精鐵試鍛", brief: "將任一件兵器強化至 +2。", zone: "workshop", goal: { kind: "forgeLevel", value: 2 }, reward: { shards: 14, iron: 800 } },
+  { id: "Q17", step: 19, title: "連戰三勝", brief: "累計通關三場，聲望自來。", zone: "gate_n", goal: { kind: "stageCount", value: 3 }, reward: { coin: 6000, prestige: 60 } },
+  { id: "Q18", step: 20, title: "工坊大成", brief: "將任一件兵器強化至 +3，方算入門。", zone: "workshop", goal: { kind: "forgeLevel", value: 3 }, reward: { gear: "E19", shards: 20, prestige: 80 } },
 ] as const
 
 export interface QuestContext {

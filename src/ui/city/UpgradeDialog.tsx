@@ -11,7 +11,7 @@ import { troopCapFor } from "../../config/troopCaps.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { nextGeneralSlotText } from "../../config/generalSlots.ts"
 import { tutorialBuildSpec } from "../../config/tutorial.ts"
-import { applyBuildSeconds, applyWoodCost } from "../../config/monarch.ts"
+import { applyBuildSeconds, applyWoodCost, loadMonarch, loadMonarchBonus } from "../../config/monarch.ts"
 import {
   PROGRESSION_STAGES,
   currentStageLabel,
@@ -86,7 +86,10 @@ export function UpgradeDialog({
     : null
   // 預覽同 enqueue 實扣同源：含主公加成（公輸般建造 +5%／木材 -3%），
   // 面板顯示工期／木材需求即實際值，資源不足判斷亦以折後價為準。
-  const seconds = applyBuildSeconds(tutorialSpec?.seconds ?? duration(building, next))
+  const rawSeconds = tutorialSpec?.seconds ?? duration(building, next)
+  const seconds = applyBuildSeconds(rawSeconds)
+  const monarchBonus = loadMonarchBonus()
+  const monarchName = loadMonarch()?.name ?? "" 
   const rawCost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next, building.kind, facilityLevel(internal.levels, "gov"))) as Partial<Record<ResourceKey, number>>
   const cost: Partial<Record<ResourceKey, number>> = { ...rawCost }
   if (cost.wood) cost.wood = applyWoodCost(cost.wood)
@@ -150,6 +153,11 @@ export function UpgradeDialog({
         <div className="mg-upgrade-header-meta">
           <span data-ui-id={facility?.id === "gov" ? "gov_duration" : undefined} className="mg-upgrade-duration">
             Lv.{level} → Lv.{next}　工期 {fmt(seconds)}
+            {monarchBonus.buildSpeedMul > 1 && seconds < rawSeconds
+              ? `（主公${monarchName}建造加成 ${fmt(rawSeconds)} → ${fmt(seconds)}）`
+              : monarchBonus.text
+                ? `（主公${monarchName}：${monarchBonus.text}）`
+                : ""}
           </span>
           <button type="button" className="mg-upgrade-close" onClick={onClose}>關閉</button>
         </div>

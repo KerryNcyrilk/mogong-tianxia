@@ -130,3 +130,14 @@ export function stageCompare(
   const theirs = enemyPower(stage)
   return { ours, theirs, verdict: comparePower(ours, theirs), hint: counterHint(stage, unlocked) }
 }
+
+/** P1 推薦兵力：以當前編隊每兵平均戰力推算打平所需人數；未編隊以刀兵戰力估。 */
+export function recommendedTroops(stage: Stage, roster: RosterState | null, config: GeneralConfig | null): number {
+  const theirs = enemyPower(stage)
+  const ours = roster && config ? ourPower(roster, config) : 0
+  const troops = roster
+    ? roster.formation.reduce((sum, slot) => (slot?.generalId ? sum + Math.max(0, slot.count) : sum), 0)
+    : 0
+  const perTroop = ours > 0 && troops > 0 ? ours / troops : cellPower("blade", 1)
+  return Math.max(1, Math.ceil(theirs / Math.max(1, perTroop)))
+}

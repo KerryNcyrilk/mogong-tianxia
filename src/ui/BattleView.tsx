@@ -42,6 +42,8 @@ import { moveEvent, pruneVfx, queueFromLog, type VfxEvent } from "./battle/vfx.t
 import { getAudioSettings, playBattleStrike, playSfx, setAudioMuted, stopBgm, subscribeAudio } from "../audio/audioManager.ts"
 import { adjustBoardHit, stepAutoBoard } from "../dev/boardTune.ts"
 import { PRESET_EVENT, loadPreset, presetToCss, type Board3DPreset } from "../dev/board3dPreset.ts"
+import { TUTORIAL_HEROINE } from "../art/tutorialHeroine.ts"
+import { STYLE } from "./city/tokens.ts"
 
 class CanvasBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -206,6 +208,44 @@ function BattleCoach({ open, onClose }: { open: boolean; onClose: () => void }) 
         <p style={{ margin: "12px 0 0", fontSize: 12, color: "#5C5348" }}>
           附註：按下「託管」後，我方由軍師代為指揮；按下「重開」可重新列陣；無法行動的緣由會於底部指令欄顯示。
         </p>
+      </div>
+    </div>
+  )
+}
+
+const COMBAT_TUTORIAL_KEY = "mogong.battle.heroineTutorial.v1"
+/** P1 女俠戰鬥教學三步：移動 → 普攻 → 技能，按戰報 log 自動推進；只喺第一關首次出現。 */
+function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?: string }) {
+  const [dismissed, setDismissed] = useState(() => {
+    try { return Boolean(window.localStorage.getItem(COMBAT_TUTORIAL_KEY)) } catch { return false }
+  })
+  if (dismissed || stageId !== "s_yecun" || board.over) return null
+  const mine = board.log.filter((entry) => entry.side === "attacker")
+  const step = !mine.some((entry) => entry.kind === "move")
+    ? 0
+    : !mine.some((entry) => entry.kind === "attack")
+      ? 1
+      : !mine.some((entry) => entry.kind === "skill")
+        ? 2
+        : 3
+  if (step >= 3) {
+    try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 私隱模式忽略 */ }
+    return null
+  }
+  const lines = [
+    "第一步・移動：點選我方部隊，再點金框格行軍，逼近流寇。",
+    "第二步・普攻：敵軍入射程後，點敵軍即可開戰；先打人少嗰隊。",
+    "第三步・技能：怒氣／精神足夠時按技能掣，再點敵軍施放。",
+  ]
+  return (
+    <div data-ui-id="heroine_combat_tutorial" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 140, display: "flex", alignItems: "flex-end", gap: 8, pointerEvents: "none", maxWidth: "92vw" }}>
+      <img src={TUTORIAL_HEROINE} alt="墨家女俠青禾" style={{ width: 92, height: 138, objectFit: "contain" }} />
+      <div style={{ background: STYLE.panel, color: STYLE.text, border: `2px solid ${STYLE.gold}`, padding: "10px 12px", fontFamily: STYLE.fontTitle, fontSize: 13, lineHeight: 1.7, maxWidth: 360, pointerEvents: "auto" }}>
+        <b style={{ color: STYLE.gold }}>墨家女俠 · 青禾（戰鬥教學 {step + 1}／3）</b>
+        <div>{lines[step]}</div>
+        <button type="button" data-ui-id="heroine_combat_tutorial_close" onClick={() => { setDismissed(true); try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 忽略 */ } }} style={{ marginTop: 6, background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "2px 10px" }}>
+          知悉
+        </button>
       </div>
     </div>
   )
@@ -1444,6 +1484,7 @@ function ManualBoard({
       ) : null}
 
       <BattleCoach open={coach && !board.over} onClose={closeCoach} />
+      <HeroineCombatTutorial board={board} stageId={stageId} />
     </div>
   )
 }
