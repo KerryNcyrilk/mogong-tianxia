@@ -214,7 +214,7 @@ export function StageMap({
                     zIndex: 2,
                   }}
                 >
-                  首戰
+                  首戰・教學
                 </span>
               ) : null}
               <img

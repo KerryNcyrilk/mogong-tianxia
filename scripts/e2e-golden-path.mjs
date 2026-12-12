@@ -503,7 +503,7 @@ async function flow5TutorialEightSteps() {
     // ⑦ 徵兵營：徵召 50 刀兵（引導期 3 秒工期），完成徵兵隊列即推進
     await tapZone(page, "barrack")
     await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 8000 })
-    await page.locator('[data-ui-id="recruit-input-blade"]').fill("50").catch(() => {})
+    await page.locator('[data-ui-id="recruit-input-blade"]').fill("80").catch(() => {})
     await tap(page, "recruit-confirm-blade")
     await sleep(500)
     await page.evaluate(() => {
