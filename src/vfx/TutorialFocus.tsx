@@ -5,7 +5,7 @@
  * 由 CityScreen 按引導狀態掛載；`vfxFlags.cityAtmosphereVfx` 无关，另受 `tutorialFocusVfx` 開關。
  */
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useId, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 
 interface Box {
@@ -20,23 +20,26 @@ const DIM = "rgba(8, 6, 4, 0.62)"
 const GOLD = "#D8C27A"
 const BRONZE = "#8A6A2E"
 
-/** 量出目標熱區（或任何 selector）的螢幕方框；每 250ms 追一次版面變動。 */
-function useTargetBox(selector: string | null): Box | null {
-  const [box, setBox] = useState<Box | null>(null)
+/** 量出多個目標（熱區／selector）的螢幕方框；每 250ms 追一次版面變動。 */
+function useTargetBoxes(selectors: readonly string[]): (Box | null)[] {
+  const key = selectors.join("\n")
+  const [boxes, setBoxes] = useState<(Box | null)[]>([])
   useEffect(() => {
-    if (!selector) {
-      setBox(null)
+    const list = key ? key.split("\n") : []
+    if (!list.length) {
+      setBoxes([])
       return
     }
     const measure = () => {
-      const el = document.querySelector(selector)
-      if (!el) {
-        setBox(null)
-        return
-      }
-      const rect = el.getBoundingClientRect()
-      if (rect.width <= 0 || rect.height <= 0) return
-      setBox({ x: rect.x - PAD, y: rect.y - PAD, w: rect.width + PAD * 2, h: rect.height + PAD * 2 })
+      setBoxes(
+        list.map((selector) => {
+          const el = document.querySelector(selector)
+          if (!el) return null
+          const rect = el.getBoundingClientRect()
+          if (rect.width <= 0 || rect.height <= 0) return null
+          return { x: rect.x - PAD, y: rect.y - PAD, w: rect.width + PAD * 2, h: rect.height + PAD * 2 }
+        }),
+      )
     }
     measure()
     const timer = window.setInterval(measure, 250)
@@ -45,69 +48,96 @@ function useTargetBox(selector: string | null): Box | null {
       window.clearInterval(timer)
       window.removeEventListener("resize", measure)
     }
-  }, [selector])
-  return box
+  }, [key])
+  return boxes
 }
 
 /**
- * 聚光燈：四塊暗幕圍住目標，只留目標可點；金框＋浮動提示。
- * 目標本身唔加任何覆蓋層，所以玩家點落去仍然係原本熱區。
+ * Focus 聚光燈金框：暗幕只畫一層（SVG mask 挖洞，多目標唔會疊暗），
+ * 每個目標一個金框＋提示。成層 pointerEvents:none，拉條／確認掣照常操作，
+ * 女俠對話框 zIndex 80 在暗幕之上保持明亮。
+ * 向後相容：舊呼叫 targetId（建築熱區）＋hint 照用；
+ * 新呼叫可用 selector（單個或多個）＋hints 逐框提示。
  */
-export function TutorialSpotlight({ targetId, hint }: { targetId: string | null; hint: string }) {
-  const box = useTargetBox(targetId ? `[data-zone-id="${targetId}"]` : null)
-  if (!box) return null
-  const top = Math.max(0, box.y)
-  const left = Math.max(0, box.x)
-  const panels = [
-    { left: 0, top: 0, width: "100%", height: `${top}px` },
-    { left: 0, top: `${top + box.h}px`, width: "100%", bottom: 0 },
-    { left: 0, top: `${top}px`, width: `${left}px`, height: `${box.h}px` },
-    { left: `${left + box.w}px`, top: `${top}px`, right: 0, height: `${box.h}px` },
-  ]
+export function TutorialSpotlight({
+  targetId,
+  selector,
+  hint,
+  hints,
+}: {
+  targetId?: string | null
+  selector?: string | readonly string[]
+  hint: string
+  hints?: readonly string[]
+}) {
+  const selectors = useMemo(() => {
+    const list: string[] = []
+    if (targetId) list.push(`[data-zone-id="${targetId}"]`)
+    if (selector) list.push(...(typeof selector === "string" ? [selector] : selector))
+    return list
+  }, [targetId, selector])
+  const boxes = useTargetBoxes(selectors)
+  const maskId = useId().replace(/[^a-zA-Z0-9]/g, "")
+  const visible = boxes
+    .map((box, index) => (box ? { box, label: hints?.[index] ?? (index === 0 ? hint : "") } : null))
+    .filter((item): item is { box: Box; label: string } => item !== null)
+  if (!visible.length) return null
   return createPortal(
     <div data-ui-id="tutorial_spotlight" style={{ position: "fixed", inset: 0, zIndex: 72, pointerEvents: "none" }}>
-      {panels.map((panel, index) => (
-        <div
-          key={index}
-          style={{
-            position: "absolute",
-            background: DIM,
-            // 只做視覺壓暗：保留底部引導條「跳過／前往目標」可點，唔會困死玩家。
-            pointerEvents: "none",
-            ...panel,
-          }}
-        />
-      ))}
-      <div
-        style={{
-          position: "absolute",
-          left,
-          top,
-          width: box.w,
-          height: box.h,
-          border: `2px solid ${GOLD}`,
-          boxShadow: `0 0 18px ${BRONZE}, inset 0 0 22px ${BRONZE}`,
-        }}
-      />
-      <div
-        className="mg-spotlight-arrow"
-        style={{
-          position: "absolute",
-          left: left + box.w / 2 - 60,
-          top: Math.max(6, top - 42),
-          width: 120,
-          textAlign: "center",
-          color: "#F6E3A6",
-          background: "#241A12",
-          border: `1px solid ${GOLD}`,
-          fontFamily: "var(--mg-font-title, serif)",
-          fontSize: 13,
-          letterSpacing: 1,
-          padding: "3px 0",
-        }}
-      >
-        {hint} ▼
-      </div>
+      <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, pointerEvents: "none" }} aria-hidden="true">
+        <defs>
+          <mask id={maskId}>
+            <rect x="0" y="0" width="100%" height="100%" fill="white" />
+            {visible.map(({ box }, index) => (
+              <rect key={index} x={box.x} y={box.y} width={box.w} height={box.h} fill="black" />
+            ))}
+          </mask>
+        </defs>
+        <rect x="0" y="0" width="100%" height="100%" fill={DIM} mask={`url(#${maskId})`} />
+      </svg>
+      {visible.map(({ box, label }, index) => {
+        const top = Math.max(0, box.y)
+        const left = Math.max(0, box.x)
+        const labelTop = top >= 42 ? top - 42 : top + box.h + 8
+        return (
+          <div key={index}>
+            <div
+              style={{
+                position: "absolute",
+                left,
+                top,
+                width: box.w,
+                height: box.h,
+                border: `2px solid ${GOLD}`,
+                boxShadow: `0 0 18px ${BRONZE}, inset 0 0 22px ${BRONZE}`,
+                pointerEvents: "none",
+              }}
+            />
+            {label ? (
+              <div
+                className="mg-spotlight-arrow"
+                style={{
+                  position: "absolute",
+                  left: Math.max(6, left + box.w / 2 - 80),
+                  top: labelTop,
+                  width: 160,
+                  textAlign: "center",
+                  color: "#F6E3A6",
+                  background: "#241A12",
+                  border: `1px solid ${GOLD}`,
+                  fontFamily: "var(--mg-font-title, serif)",
+                  fontSize: 13,
+                  letterSpacing: 1,
+                  padding: "3px 0",
+                  pointerEvents: "none",
+                }}
+              >
+                {label} {top >= 42 ? "▼" : "▲"}
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
     </div>,
     document.body,
   )

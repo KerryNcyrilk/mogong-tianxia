@@ -3,7 +3,7 @@
  *
  * 次序（WP-53C 拍板）：① 官府 → ② 農田 → ③ 森林 → ④ 石窟 → ⑤ 礦山 → ⑥ 民居 → ⑦ 徵兵營 → ⑧ 點兵校場。
  * 由 `src/general/startProfile.ts` 初始化 `tutorial`，`CityScreen` 每步自動偵測條件、
- * 發放賞賜並推進；`src/ui/city/MoDiTutorialBar.tsx` 只負責顯示與「前往目標／跳過引導」。
+ * 發放賞賜並推進；`src/ui/city/MoDiTutorialBar.tsx` 只負責女俠對話顯示與「前往目標」（不設跳過，玩家須完成八步）。
  *
  * 設計原則：
  * - 起手資源極精簡（刀幣 300／木 250／糧 250），每一步都先「剛好夠造」再「賞回更多」，
@@ -32,6 +32,8 @@ export interface TutorialStepDef {
   targets: readonly string[]
   /** 操作提示。 */
   hint: string
+  /** 女俠青禾對白：解說建築用途／解鎖與確切操作。 */
+  dialogue: string
   reward: TutorialReward
 }
 
@@ -42,6 +44,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     goal: "先將官府升至 Lv.2，解鎖後續營造與礦山、石窟",
     targets: ["gov"],
     hint: "點官府熱區 → 開啟升級彈窗 → 確認營造（新手特惠：刀幣 250、木材 200，免石頭）",
+    dialogue: "主公，我係青禾。先將官府升至 Lv.2——官府係全城中樞，升級後先解鎖礦山、石窟同後續營造。點發光嘅官府，開升級彈窗再撳「確認升級」就得，新手特惠只需刀幣 250、木材 200。",
     reward: { coin: 600, wood: 300 },
   },
   {
@@ -50,6 +53,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     goal: "將農田升至 Lv.2，糧食開始自給",
     targets: ["farm"],
     hint: "農田升至 Lv.2 只需刀幣 150、木材 100；營造隊列完成後自動入級",
+    dialogue: "呢度係農田，產糧養民又養兵。將農田升至 Lv.2，糧食就可以開始自給。點農田開升級彈窗，撳「確認升級」，只需刀幣 150、木材 100，等營造隊列完成就自動入級。",
     reward: { coin: 300, food: 200, wood: 150 },
   },
   {
@@ -58,6 +62,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     goal: "將森林升至 Lv.2，木材產出提速",
     targets: ["forest"],
     hint: "森林升至 Lv.2 只需刀幣 150、木材 100",
+    dialogue: "森林係木材來源，起屋、造械都靠佢。將森林升至 Lv.2，木材產出就會提速。點森林開升級彈窗，撳「確認升級」，只需刀幣 150、木材 100。",
     reward: { coin: 300, wood: 300 },
   },
   {
@@ -66,6 +71,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     goal: "將石窟升至 Lv.2，打通石頭來源",
     targets: ["quarry"],
     hint: "石窟升至 Lv.2 需刀幣 200、木材 150（免石頭）",
+    dialogue: "石窟出石頭，係起城牆同高級建築嘅根基。將石窟升至 Lv.2，打通石頭來源。點石窟開升級彈窗，撳「確認升級」，需刀幣 200、木材 150，免石頭。",
     reward: { coin: 350, stone: 200 },
   },
   {
@@ -74,6 +80,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     goal: "將礦山升至 Lv.2，打通生鐵來源",
     targets: ["mine"],
     hint: "礦山升至 Lv.2 需刀幣 200、木材 150（免石頭）",
+    dialogue: "礦山出產生鐵，打造兵器甲冑全靠佢。將礦山升至 Lv.2，打通生鐵來源。點礦山開升級彈窗，撳「確認升級」，需刀幣 200、木材 150，免石頭。",
     reward: { coin: 350, iron: 200 },
   },
   {
@@ -82,6 +89,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     goal: "將民居升至 Lv.2，人口上限由 80 提升至 160",
     targets: ["house"],
     hint: "民居升至 Lv.2 需刀幣 150、木材 100；人口上限翻倍後再擴軍",
+    dialogue: "民居安民收稅，人口多先徵得到兵。將民居升至 Lv.2，人口上限由 80 提升至 160。點民居開升級彈窗，撳「確認升級」，只需刀幣 150、木材 100。",
     reward: { coin: 350, food: 150, wood: 250 },
   },
   {
@@ -90,6 +98,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     goal: "於徵兵營徵召首批刀兵（50–100）",
     targets: ["barrack"],
     hint: "點徵兵營 → 徵召刀兵，引導期間工期壓縮至 3 秒",
+    dialogue: "到徵兵喇。點徵兵營開徵召介面，按住士兵條上面嘅金色圓鈕向右拉——拉得越長徵召越多，拉到盡就係補滿上限。拉好再撳「確認徵召」掣。如果數字變紅，即係資源或者人口唔夠，要將條拉返短少少先確認到。引導期間工期只係 3 秒。",
     reward: { coin: 500, food: 250, wood: 200 },
   },
   {
@@ -98,6 +107,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     goal: "到點兵校場把首批刀兵編入墨翟麾下",
     targets: ["drill"],
     hint: "點兵校場按「一鍵補滿」編入麾下",
+    dialogue: "最後到點兵校場。徵召返嚟嘅刀兵要編入將領麾下先出得戰。點校場，撳「一鍵補滿」就會自動將刀兵補滿編隊，唔使逐個拉。完成呢步，引導就結束，主公可以出征喇。",
     reward: { coin: 800, food: 400, wood: 300, iron: 150, stone: 150, prestige: 30 },
   },
 ] as const
