@@ -91,12 +91,28 @@ export function GameStartPanel({
         ...(portraitNarrow
           ? { flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 14 }
           : { placeItems: "center" }),
-        background: STYLE.border,
+        backgroundColor: STYLE.border,
         fontFamily: STYLE.fontTitle,
         color: STYLE.text,
         overflow: "hidden",
       }}
     >
+      {/* 寬螢幕（16:9 等）下舞台按底圖 3:2 收放，左右本會留黑邊；
+          此層以同一張底圖 cover + 虛化壓暗補滿四周，舞台再壓內陰影過渡，不再出現硬黑條。 */}
+      <div
+        aria-hidden
+        data-ui-id="game_start_backdrop_art"
+        style={{
+          position: "absolute",
+          inset: 0,
+          backgroundImage: `url(${GAME_START_ART})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          backgroundRepeat: "no-repeat",
+          filter: "blur(22px) brightness(0.88)",
+          zIndex: 0,
+        }}
+      />
       <div
         data-ui-id="game_start_stage"
         style={{
@@ -108,6 +124,8 @@ export function GameStartPanel({
           backgroundImage: `url(${GAME_START_ART})`,
           backgroundSize: "100% 100%",
           backgroundRepeat: "no-repeat",
+          zIndex: 1,
+          boxShadow: `0 0 ${Math.round(20)}px 0 ${STYLE.border}`,
         }}
       >
         {/* 標題已在底圖（開局立號雙龍金字）；保留 plaque id 供檢查定位 */}
@@ -388,6 +406,8 @@ export function GameStartPanel({
         <div
           data-ui-id="game_start_mobile_panel"
           style={{
+            position: "relative",
+            zIndex: 2,
             width: "100%",
             padding: "0 18px 8px",
             boxSizing: "border-box",
