@@ -78,11 +78,11 @@ describe("WP-53E 七兵種多元消耗", () => {
 })
 
 describe("WP-53E S1–S10 敵軍規模上調", () => {
-  it("S1 落在 40–60 敵兵，往後逐步遞增", () => {
+  it("S1 總兵力 80（P0 平衡下調），往後逐步遞增", () => {
     const total = (id: string) => STAGE_FILE.stages.find((stage) => stage.id === id)!.enemy.reduce((sum, draft) => sum + draft.count, 0)
     const s1 = total("s_yecun")
-    // WP-59D：S1 總兵力 120
-    expect(s1).toBe(120)
+    // P0 平衡：S1 由 120（40+80）下調至 80（30+50），低於引導後刀兵上限 100。
+    expect(s1).toBe(80)
     const order = ["s_yecun", "s_shankou", "s_qinying", "s_hangu", "s_xianyang", "s_linzi", "s_chuishui", "s_queu", "s_julu", "s_moshou"]
     for (let index = 1; index < order.length; index += 1) {
       expect(total(order[index]), order[index]).toBeGreaterThan(total(order[index - 1]))

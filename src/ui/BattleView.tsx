@@ -234,7 +234,7 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
   }
   const lines = [
     "第一步・移動：點選我方部隊，再點金框格行軍，逼近流寇。",
-    "第二步・普攻：敵軍入射程後，點敵軍即可開戰；先打人少嗰隊。",
+    "第二步・普攻：敵軍入射程後，點敵軍即可開戰；先以人數較少的一隊為優先目標。",
     "第三步・技能：怒氣／精神足夠時按技能掣，再點敵軍施放。",
   ]
   return (

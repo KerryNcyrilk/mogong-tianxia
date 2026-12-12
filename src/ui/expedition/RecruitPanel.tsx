@@ -75,10 +75,12 @@ export function RecruitPanel({
   onUpgradeBarrack?: () => void
   /** WP-56A：進度條右側「取消」——交回兩步確認與按時比例退款流程。 */
   onCancelJob?: (id: string) => void
-  /** P0：引導第 7 步滑桿預設拉滿 100，唔使新手自己拉，㩒確認就得。 */
+  /** P0：引導第 7 步滑桿預設拉滿 100，無需新手自行拖動，按確認即可。 */
   tutorialStep7?: boolean
 }) {
-  const [picks, setPicks] = useState<Record<string, number>>(() => (tutorialStep7 ? { blade: 100 } : {}))
+  const [picks, setPicks] = useState<Record<string, number>>(
+    () => (tutorialStep7 ? { blade: 100 } : ({} as Record<string, number>)),
+  )
   const monarch = loadMonarch()
   const monarchBonus = loadMonarchBonus(undefined, levels.gov ?? 1)
   const building = jobs.filter((job) => job.seconds > 0)

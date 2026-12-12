@@ -54,6 +54,8 @@ const ALLOWED_UNCLASSIFIED = new Set([
   "mogong.general.v1", // 主存檔（新局由 createRoster 覆寫）
   "mogong.internal.v1", // 內政存檔（新局由 createState 覆寫）
   "mogong.calibrator.probe", // 校準器探針（純設定）
+  "mogong.battle.heroineTutorial.v1", // 女俠戰鬥教學三步是否已看過（跨局一次性旗標）
+  "mogong.monarchBladeBonus.v1", // 墨翟首批刀兵 +10 是否已領（跨局一次性旗標）
 ])
 
 function walk(dir: string): string[] {

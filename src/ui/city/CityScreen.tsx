@@ -1496,7 +1496,7 @@ export function CityScreen() {
     const next = { ...internal, resources: { ...internal.resources, coin: Math.min(cap, internal.resources.coin + picked.coin) } }
     applySettlement({ roster, internal: next })
     playSfx("city_coin")
-    // WP-44 ④：由撳落去嗰粒「立即收稅」起飛；搵唔到按鈕才退回房屋熱區。
+    // WP-44 ④：由點擊「立即收稅」按鈕起飛；找不到按鈕時退回房屋熱區。
     emitJuice({ kind: "coin", amount: picked.coin, from: centerOfNode(origin) ?? centerOf('[data-zone-id="house"]') ?? undefined })
     notify(`收城稅 ${picked.coin} 刀幣（${picked.batches} 筆）`)
   }

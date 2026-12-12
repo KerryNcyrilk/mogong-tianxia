@@ -232,19 +232,25 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     expect(plain.cost?.iron).toBe(0)
 
     updateOverrides({ unitCost: { blade: 2, shield: 1 } })
-    const doubled = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100)
-    expect(doubled.internal.resources.coin).toBe(internal.resources.coin - 1400)
-    expect(doubled.internal.resources.food).toBe(internal.resources.food - 900)
+    // P0 平衡：開局刀幣只有 800，加倍後 100 兵需 1,400 刀；先補足資源再驗倍率，
+    // 否則會因資源不足而根本沒扣款（回傳原 state）。
+    const funded = { ...internal, resources: { ...internal.resources, coin: 1e6, food: 1e6 } }
+    const doubled = recruitTroops(roster, funded, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100)
+    if (!doubled.ok) throw new Error(`recruit denied: ${doubled.reason ?? "?"}`)
+    expect(doubled.ok).toBe(true)
+    expect(doubled.internal.resources.coin).toBe(funded.resources.coin - 1400)
+    expect(doubled.internal.resources.food).toBe(funded.resources.food - 900)
     expect(doubled.cost?.pop).toBe(1)
-    expect(doubled.internal.resources.iron).toBe(internal.resources.iron)
+    expect(doubled.internal.resources.iron).toBe(funded.resources.iron)
 
     updateOverrides({ iron: { on: true, ratio: 0.5 }, unitCost: { blade: 1 } })
     // WP-60C：每 100 兵騎鐵 750、盾鐵 280，半價即 375／140。
     expect(priceRecruit("cavalry", 1).iron).toBe(375)
     expect(priceRecruit("shield", 1).iron).toBe(140)
     expect(priceRecruit("blade", 1).iron).toBe(0)
-    // WP-60C 騎兵每 100 需刀 2,400／糧 1,400，正式開局不足，故先補足再驗倍率。
-    const richInternal = { ...internal, resources: { ...internal.resources, coin: 1e6, food: 1e6 } }
+    // WP-60C 騎兵每 100 需刀 2,400／糧 1,400；P0 開局資源下調後鐵亦不足（200 < 375），
+    // 故先把刀／糧／鐵一併補足，只驗倍率與鐵開關本身。
+    const richInternal = { ...internal, resources: { ...internal.resources, coin: 1e6, food: 1e6, iron: 1e6 } }
     const cavalry = recruitTroops(roster, richInternal, GENERAL_CONFIG, INTERNAL_CONFIG, "cavalry", 100, 3)
     expect(cavalry.ok).toBe(true)
     expect(cavalry.internal.resources.iron).toBe(richInternal.resources.iron - 375)
@@ -282,10 +288,10 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
       file: STAGE_FILE,
       deployed: built.deployed,
     }
-    // WP-59D：S1 敵軍 120 → 480 總經驗，按 1 名出陣武將結算。
-    expect(settleBattle(input).report.expPerGeneral).toBe(480)
+    // P0 平衡：S1 敵軍 120 → 80（30+50），經驗 80 × 4 = 320。
+    expect(settleBattle(input).report.expPerGeneral).toBe(320)
     updateOverrides({ winExpMultiplier: 2 })
-    expect(settleBattle(input).report.expPerGeneral).toBe(960)
+    expect(settleBattle(input).report.expPerGeneral).toBe(640)
   })
 
   it("人數權重已停用（固定 1）、士氣門檻仍可放寬", () => {
