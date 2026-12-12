@@ -156,7 +156,7 @@ async function flow1NewGame() {
 
     // WP-60C 正式開局資源：刀幣 2,400／4,500、糧食 1,200／2,000（四資源倉容 2,000）
     const res = await text(page, "city_left_panel")
-    for (const expect of ["2,400/4,500", "1,200/2,000"]) {
+    for (const expect of ["800/4,500", "500/2,000"]) {
       if (!res.includes(expect)) throw new Error(`開局資源未見 ${expect}`)
     }
 

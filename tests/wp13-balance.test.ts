@@ -36,9 +36,9 @@ function unit(partial: Partial<BoardUnit> & { type: BoardUnit["type"]; atk: numb
 }
 
 describe("WP-13 平衡層", () => {
-  it("起始刀幣收緊至 2,400，平衡層與真源一致", () => {
+  it("起始刀幣收緊至 800，平衡層與真源一致", () => {
     expect(INTERNAL_CONFIG.start.coin).toBe(START_COIN)
-    expect(createState(INTERNAL_CONFIG, 1).resources.coin).toBe(2400)
+    expect(createState(INTERNAL_CONFIG, 1).resources.coin).toBe(800)
   })
 
   it("七兵造價分階拉高（WP-60C）：神獸最貴、盾戟騎食生鐵", () => {

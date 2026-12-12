@@ -111,7 +111,7 @@ function contentIssues() {
   const issues = []
   const names = ["人口", "玉石", "刀幣", "糧食", "木材", "生鐵", "石頭"]
   // WP-60C：正式開局資源與 Lv.1 倉容（四資源 2,000、刀幣 4,500）同步至 mock。
-  const values = ["20/80", "0", "2400", "1200/2000", "1100/2000", "600/2000", "800/2000"]
+  const values = ["20/80", "0", "800", "500/2000", "600/2000", "200/2000", "300/2000"]
   const formats = ["cap", "int", "int", "pair", "pair", "pair", "pair"]
   if (MOCK_RESOURCES.length !== 7) issues.push("resource count")
   MOCK_RESOURCES.forEach((resource, index) => {

@@ -20,10 +20,10 @@ import {
 const emptyCtx: QuestContext = { govLevel: 1, levels: {}, clearedStages: [], troops: 0, generals: 1, techTotal: 0, forgeMax: 0 }
 
 describe("WP-28C 墨門卷宗", () => {
-  it("18 步，Q01→Q18 首尾正確", () => {
+  it("20 步，Q01→Q18 首尾正確（Q19/Q20 併入第 11/12 步）", () => {
     expect(QUESTS.length).toBe(QUEST_COUNT)
     expect(QUESTS[0].id).toBe("Q01")
-    expect(QUESTS[17].id).toBe("Q18")
+    expect(QUESTS[19].id).toBe("Q18")
     expect(QUESTS.every((quest, index) => quest.step === index + 1)).toBe(true)
   })
 
@@ -32,8 +32,8 @@ describe("WP-28C 墨門卷宗", () => {
     expect(questDone(QUESTS[0], { ...emptyCtx, govLevel: 2 })).toBe(true)
     expect(questDone(QUESTS[1], { ...emptyCtx, levels: { farm: 1 } })).toBe(true)
     expect(questDone(QUESTS[5], { ...emptyCtx, clearedStages: ["s_yecun"] })).toBe(true)
-    expect(questDone(QUESTS[16], { ...emptyCtx, clearedStages: ["a", "b", "c"] })).toBe(true)
-    expect(questDone(QUESTS[17], { ...emptyCtx, forgeMax: 3 })).toBe(true)
+    expect(questDone(QUESTS[18], { ...emptyCtx, clearedStages: ["a", "b", "c"] })).toBe(true)
+    expect(questDone(QUESTS[19], { ...emptyCtx, forgeMax: 3 })).toBe(true)
   })
 
   it("currentQuest 取第一個未完成；領取後不再列", () => {

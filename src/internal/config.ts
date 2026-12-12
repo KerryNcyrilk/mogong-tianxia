@@ -14,7 +14,7 @@ export const INTERNAL_CONFIG: InternalConfig = {
   ...BASE_CONFIG,
   buildings: [...BASE_CONFIG.buildings, ...EXTRA_BUILDINGS],
   // WP-60C：正式開局資源收緊（data/internal.json 保持紅線零改，於程式層覆寫）。
-  start: { ...BASE_CONFIG.start, pop: 20, jade: 0, coin: 2400, food: 1200, wood: 1100, iron: 600, stone: 800 },
+  start: { ...BASE_CONFIG.start, pop: 20, jade: 0, coin: 800, food: 500, wood: 600, iron: 200, stone: 300 },
 }
 
 export function assertConfig(config: InternalConfig): void {
