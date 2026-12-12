@@ -560,7 +560,7 @@ async function flow5TutorialEightSteps() {
     await shot(page, "05_tutorial_complete.png")
 
     // ⑨ 收尾接首關：八步做完不丟死文字，青禾留最後一段並把玩家帶去出征地圖
-    await page.waitForSelector('[data-ui-id="modi_epilogue_bar"]', { state: "visible", timeout: 8000 })
+    await page.waitForSelector('[data-ui-id="modi_outbound_bar"]', { state: "visible", timeout: 8000 })
     // 收合開發控制台，讓終章卡片與出征按鈕完整入鏡
     await page.evaluate(() => {
       const target = [...document.querySelectorAll("button")].find((node) => node.textContent?.trim() === "收合")
@@ -568,7 +568,7 @@ async function flow5TutorialEightSteps() {
     })
     await sleep(300)
     await shot(page, "05b_epilogue_card.png")
-    const epilogueText = await text(page, "modi_epilogue_bar")
+    const epilogueText = await text(page, "modi_outbound_bar")
     if (!epilogueText.includes("出征野村")) throw new Error(`終章卡文案缺出征引導：${epilogueText.slice(0, 30)}`)
     await tap(page, "epilogue_go")
     await page.waitForSelector('[data-ui-id="stage_map"]', { state: "visible", timeout: 8000 })
@@ -582,8 +582,29 @@ async function flow5TutorialEightSteps() {
       await tap(page, "stage_troop_force_go")
     }
     await page.waitForSelector('[data-ui-id="stage_map"]', { state: "hidden", timeout: 10000 })
-    await sleep(6000)
+    await sleep(4000)
     await shot(page, "05d_first_battle_entry.png")
+    // 戰鬥教學：野村首戰要看到青禾三步卡，關掉兵法指南後方可操作
+    await page.locator('[data-ui-id="battle_coach_close"]').click().catch(() => {})
+    await sleep(600)
+    await shot(page, "05e_battle_tutorial.png")
+    await page.locator('[data-ui-id="battle_speed_toggle"]').click().catch(() => {})
+    await tap(page, "battle_toggle_auto")
+    // 託管打完 → 戰後結算面版 → 按「回城」
+    await page.waitForSelector('[data-ui-id="settle-back"]', { state: "visible", timeout: 240000 })
+    await sleep(800)
+    await shot(page, "05f0_first_battle_settle.png")
+    const settleText = await page.locator('[data-ui-id="settle-back"]').innerText().catch(() => "")
+    await tap(page, "settle-back")
+    await page.waitForSelector('[data-ui-id="modi_epilogue_bar"]', { state: "visible", timeout: 20000 })
+    await sleep(800)
+    await shot(page, "05f_epilogue_after_first_battle.png")
+    const epilogueAfter = await text(page, "modi_epilogue_bar")
+    if (!/開啟墨門宗卷/.test(epilogueAfter)) throw new Error(`終章未在首戰後出現：${epilogueAfter.slice(0, 40)}`)
+    await tap(page, "epilogue_go")
+    await page.waitForSelector('[data-ui-id="sect_panel"]', { state: "visible", timeout: 8000 })
+    await sleep(600)
+    await shot(page, "05g_sect_opened.png")
   } finally {
     await context.close()
   }

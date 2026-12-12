@@ -116,7 +116,7 @@ export function MoDiTutorialBar({
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
           <span style={{ color: SKIN.valueInk, fontSize, fontWeight: 700, letterSpacing: 1 }}>
-            {final ? `終章｜${title}` : `第 ${current}／${total} 步｜${title}`}
+            {final ? title : `第 ${current}／${total} 步｜${title}`}
           </span>
           {final ? null : (
           <span style={{ display: "flex", gap: 4, flex: "0 0 auto" }}>

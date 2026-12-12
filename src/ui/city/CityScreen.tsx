@@ -1196,19 +1196,27 @@ export function CityScreen() {
   // 卷宗若同時展開會與對話框搶位（桌面左上角亦被壓住）。引導一完成即自動展開；
   // 本機曾手動關閉過卷宗者維持關閉，尊重玩家選擇。
   /**
-   * 引導收尾「接住」：八步做完不丟下一句死文字，改由青禾留最後一段，
-   * 直接把玩家帶去出征地圖打第一關（野村）。出征過一次即視為已接住，
-   * 之後不再出現（重開局由 newGameReset 清旗標）。
+   * 引導收尾「接住」分兩拍：
+   * ① 出城：八步做完先請玩家打第一戰（野村），不丟死文字；
+   * ② 終章：打完野村回城才播終章一拍（青禾收圖卷、交印），按鈕開墨門宗卷。
+   * 兩個旗標重開局由 newGameReset 清掉。
    */
+  const OUTBOUND_KEY = "mogong.tutorial.outbound.v1"
   const EPILOGUE_KEY = "mogong.epilogue.v1"
+  const [outboundOpen, setOutboundOpen] = useState(false)
   const [epilogueOpen, setEpilogueOpen] = useState(false)
   /** 收尾按鈕按下後，出征地圖仍保留「首戰」金標，直到玩家真的出征。 */
   const [firstFightHint, setFirstFightHint] = useState(false)
+  const yecunCleared = Boolean(roster.clearedStages?.includes("s_yecun"))
   useEffect(() => {
     if (tutorialActive || !tutorial?.completed) return
-    if (localStorage.getItem(EPILOGUE_KEY) === "seen") return
-    setEpilogueOpen(true)
-  }, [tutorialActive, tutorial?.completed])
+    if (!yecunCleared) {
+      if (localStorage.getItem(OUTBOUND_KEY) !== "seen") setOutboundOpen(true)
+      return
+    }
+    setOutboundOpen(false)
+    if (localStorage.getItem(EPILOGUE_KEY) !== "seen") setEpilogueOpen(true)
+  }, [tutorialActive, tutorial?.completed, yecunCleared])
   const sectDismissedRef = useRef(localStorage.getItem("mogong.sect.v1") === "closed")
   useEffect(() => {
     if (tutorialActive) {
@@ -1217,12 +1225,12 @@ export function CityScreen() {
     }
     // 終章卡片先接住玩家出征第一關；卷宗待出征歸來、終章收起後才展開，
     // 免得卷宗與終章對話框同時搶左下視線。
-    if (epilogueOpen) {
+    if (outboundOpen || epilogueOpen) {
       setSectOpen(false)
       return
     }
     if (!sectDismissedRef.current) setSectOpen(true)
-  }, [tutorialActive, epilogueOpen])
+  }, [tutorialActive, outboundOpen, epilogueOpen])
 
   useEffect(() => {
     const row = rosterRef.current
@@ -1335,7 +1343,7 @@ export function CityScreen() {
     prevTutorialRef.current = { step: tutorial.step, completed: Boolean(tutorial.completed) }
     if (!prev) return
     if (tutorial.step > prev.step) setBurstKey((key) => key + 1)
-    if (tutorial.completed && !prev.completed) setSealKey((key) => key + 1)
+    // 紅印留到打完第一戰、終章按下「開啟墨門宗卷」時才蓋——那才是引導真正圓滿的一刻。
   }, [tutorial?.step, tutorial?.completed])
 
   // 墨氏·青禾對話框已逐步解說，引導期書面解說卡全面停用（唔再彈出擋女俠／Focus 金框）；
@@ -2627,28 +2635,49 @@ export function CityScreen() {
                 dialogue={tutorialDialogue}
               />
             ) : null}
-            {!tutorialActive && epilogueOpen && tutorial?.completed && !inBattle && !startOpen && !anyModalOpen ? (
+            {!tutorialActive && outboundOpen && tutorial?.completed && !yecunCleared && !inBattle && !startOpen && !anyModalOpen ? (
               <MoDiTutorialBar
                 final
                 step={8}
-                title="城已立"
+                title="出城"
                 goal="出征野村"
                 hint=""
                 rewardText=""
                 progressText={TUTORIAL_NEXT_GOAL}
                 scale={scale}
-                dataUiId="modi_epilogue_bar"
+                dataUiId="modi_outbound_bar"
                 ctaLabel="出征野村"
-                dialogue={"八件事都做完了。老師的圖，我收好了——城，交給主公。\n只是城外不太平：野村的糧道上，有一支散兵在搶糧。第一仗不必大勝，只要讓城裡的人看見——這座城，能打。"}
+                dialogue={"八件事都做完了，城也算立住了。只是還有一件事沒交代——野村的糧道上，有一支散兵在搶糧。\n跟我走一趟。打完這第一仗，我才好把老師留下的圖卷交給你。"}
                 onGo={() => {
-                  localStorage.setItem(EPILOGUE_KEY, "seen")
-                  setEpilogueOpen(false)
+                  localStorage.setItem(OUTBOUND_KEY, "seen")
+                  setOutboundOpen(false)
                   setFirstFightHint(true)
                   setMapOpen(true)
                 }}
               />
             ) : null}
-          {!inBattle && !anyModalOpen && !tutorialActive && tutorial?.completed && !epilogueOpen ? (
+            {!tutorialActive && epilogueOpen && tutorial?.completed && yecunCleared && !inBattle && !startOpen && !anyModalOpen ? (
+              <MoDiTutorialBar
+                final
+                step={8}
+                title="終章・城已立"
+                goal="開啟墨門宗卷"
+                hint=""
+                rewardText=""
+                progressText=""
+                scale={scale}
+                dataUiId="modi_epilogue_bar"
+                ctaLabel="開啟墨門宗卷"
+                dialogue={"野村打完了。第一仗贏得不漂亮，但夠了——今晚城裡的人，能睡得著。\n老師的圖，我收好了。往後的路，主公自己走；這一卷，該由你來翻。"}
+                onGo={() => {
+                  localStorage.setItem(EPILOGUE_KEY, "seen")
+                  setEpilogueOpen(false)
+                  setSectOpen(true)
+                  setSealKey((key) => key + 1)
+                }}
+              />
+            ) : null}
+          {!inBattle && !anyModalOpen && !tutorialActive && tutorial?.completed && !outboundOpen && !epilogueOpen ? (
             <div
               data-ui-id="production_panel"
               style={{ position: "absolute", left: 10, bottom: 10, zIndex: 46, maxWidth: "92vw", background: STYLE.panel, color: STYLE.textMuted, border: `2px solid ${STYLE.border}`, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, fontFamily: STYLE.fontTitle, fontSize: 12, padding: 10, lineHeight: 1.7 }}
