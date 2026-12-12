@@ -1276,7 +1276,9 @@ export function CityScreen() {
     // P1 引導減負：完成一步只關掉舊面板，女俠對話框隨即彈回並提示下一步；
     // 下一步的目標面板改由玩家按「前往目標」或自行點建築開啟——若在此自動開窗，
     // 新規則下對話框會立即因「升級中讓位」而收起，玩家反而看不到獎賞與說明。
-    window.setTimeout(() => closeModals(), 350)
+    // 只收本步的升級彈窗；不可用 closeModals()——它會連玩家剛打開的徵兵營／點兵校場一併關掉，
+    // 令「按關閉才算完成」的下一步面板在 350 毫秒後自我消失。
+    window.setTimeout(() => setUpgradeKind(null), 350)
     notify(
       state.step >= TUTORIAL_LAST_STEP
         ? `第 8 步「${def.title}」完成：${tutorialRewardText(def.reward)}`

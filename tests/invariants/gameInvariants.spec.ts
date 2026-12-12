@@ -211,10 +211,10 @@ describe("WP-58A ③ 經濟與成長曲線契約", () => {
     }
   })
 
-  it("酒館解鎖不晚於第 2 武將欄（官府 Lv.2）", () => {
+  it("酒館（官府 Lv.3）與第 2 武將欄同級，且第 2 位要酒館建成", () => {
     const tavernGov = BUILDINGS.find((row) => row.id === "tavern")?.unlockGov ?? 99
     expect(tavernGov).toBeLessThanOrEqual(GENERAL_SLOT_GOV[2])
-    expect(GENERAL_SLOT_GOV[2]).toBe(2)
+    expect(GENERAL_SLOT_GOV[2]).toBe(3)
     expect(FACILITY_GOV.barrack).toBe(1)
   })
 })

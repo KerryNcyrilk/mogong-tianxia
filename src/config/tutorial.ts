@@ -206,4 +206,4 @@ export function tutorialRewardText(reward: TutorialReward): string {
 
 /** 引導完成後的中期目標提示。 */
 export const TUTORIAL_NEXT_GOAL =
-  "中期目標：出征第 1 關積累戰功；將官府升至 Lv.3，解鎖市集與墨家書院。"
+  "中期目標：出征第 1 關積累戰功；再將官府升至 Lv.3 建成酒館，起用第二位武將；墨家書院待官府 Lv.5 解鎖。"

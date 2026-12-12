@@ -278,16 +278,23 @@ async function flow2RecruitDrillBattle() {
     await sleep(300)
 
     // ── 校場：0 兵單兵種一鍵補滿 ──
-    await tapZone(page, "drill")
-    const drillOpen = await page
-      .waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 6000 })
-      .then(() => true)
-      .catch(() => false)
+    // 校場熱區偶爾在步驟剛推進時被資源／roster 競態擋住：最多重試三次，最後退回卡片「前往目標」
+    let drillOpen = false
+    for (let attempt = 0; attempt < 3 && !drillOpen; attempt += 1) {
+      await tapZone(page, "drill").catch(() => {})
+      drillOpen = await page
+        .waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 3000 })
+        .then(() => true)
+        .catch(() => false)
+      if (!drillOpen) await sleep(700)
+    }
     if (!drillOpen) {
-      // 熱區一時被擋（步驟剛推進、roster 未穩）時，退回卡片「前往目標」的校場分支
       await tap(page, "tutorial_go")
       await page.waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 8000 })
     }
+    await page
+      .waitForSelector('[data-ui-id="drill_fill"]', { state: "visible", timeout: 6000 })
+      .catch(() => sleep(1200))
     await tap(page, "drill_fill")
     await sleep(700)
     const active = await text(page, "drill_active_line")
@@ -529,7 +536,7 @@ async function flow5TutorialEightSteps() {
     if (!drillOpened) throw new Error("六次重試仍開不到點兵校場")
     await page
       .waitForSelector('[data-ui-id="drill_fill"]', { state: "visible", timeout: 6000 })
-      .catch(() => sleep(1500))
+      .catch(() => sleep(1000))
     await tap(page, "drill_fill")
     await sleep(900)
     // 校場也要教「關閉」：達標後不即時推進，關掉面板才收引導
