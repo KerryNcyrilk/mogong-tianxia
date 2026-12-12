@@ -1249,19 +1249,10 @@ export function CityScreen() {
     markSaved()
     if (def.reward.prestige) addPrestige(def.reward.prestige)
     playSfx("quest_complete")
-    // P1 引導減負：完成一步自動關面板並跳去下一步目標，省每步 1–2 次點擊。
-    if (!nextCompleted) {
-      const nextDef = TUTORIAL_STEPS[nextStep - 1]
-      const target = nextDef?.targets[0]
-      window.setTimeout(() => {
-        closeModals()
-        if (target === "barrack") setBarrackOpen(true)
-        else if (target === "drill") setDrillOpen(true)
-        else if (target) openUpgrade(target)
-      }, 350)
-    } else {
-      window.setTimeout(() => closeModals(), 350)
-    }
+    // P1 引導減負：完成一步只關掉舊面板，女俠對話框隨即彈回並提示下一步；
+    // 下一步的目標面板改由玩家按「前往目標」或自行點建築開啟——若在此自動開窗，
+    // 新規則下對話框會立即因「升級中讓位」而收起，玩家反而看不到獎賞與說明。
+    window.setTimeout(() => closeModals(), 350)
     notify(
       state.step >= TUTORIAL_LAST_STEP
         ? `第 8 步「${def.title}」完成：${tutorialRewardText(def.reward)}。${TUTORIAL_NEXT_GOAL}`
@@ -1321,7 +1312,7 @@ export function CityScreen() {
     if (tutorial.completed && !prev.completed) setSealKey((key) => key + 1)
   }, [tutorial?.step, tutorial?.completed])
 
-  // 女俠青禾對話框已逐步解說，引導期書面解說卡全面停用（唔再彈出擋女俠／Focus 金框）；
+  // 墨氏·青禾對話框已逐步解說，引導期書面解說卡全面停用（唔再彈出擋女俠／Focus 金框）；
   // 新建築／新兵種解說卡（buildingGuide／unitGuide）引導後照常。
 
   useEffect(() => {
@@ -2290,6 +2281,9 @@ export function CityScreen() {
   // 任何彈窗開住時，入口掣一律讓位（唔好浮在彈窗上面擋住左上角）。
   const anyModalOpen =
     drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || startOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen
+  //  wp65 引導讓位：有任何營造工程施工中，女俠對話框暫時收起，待工程完成才彈回，
+  //  避免對話框壓住升級彈窗下方的成本列與「確認升級」按鈕。
+  const buildInProgress = internal.slots.some((slot) => slot.kind !== "" && slot.remaining > 0)
   /**
    * HUD 內層永遠用 1280 座標再靠 transform:scale 放大。
    * 之前 vh>950 揀 1920 檔（本身已 ×1.5），落入 276×720 的縮放框就變 2.25 倍，
@@ -2573,7 +2567,7 @@ export function CityScreen() {
             ) : null}
             <TutorialUnlockBurst trigger={burstKey} />
             <TutorialCompleteSeal trigger={sealKey} />
-            {tutorialActive && tutorialDef && !inBattle && (!anyModalOpen || barrackOpen || drillOpen || upgradeKind !== null) ? (
+            {tutorialActive && tutorialDef && !inBattle && !buildInProgress && (!anyModalOpen || barrackOpen || drillOpen) ? (
               <MoDiTutorialBar
                 step={tutorialStep}
                 title={tutorialDef.title}
@@ -3152,7 +3146,7 @@ export function CityScreen() {
                 onConfirm={(picked) => {
                   const next = saveMonarch(picked)
                   setMonarch(next)
-                  // 選角完成直接連入女俠青禾新手引導第一步：
+                  // 選角完成直接連入墨氏·青禾新手引導第一步：
                   // 清走離線收益彈窗、墨門卷宗保持收起，不設中間彈窗。
                   setOffline(null)
                   setSectOpen(false)

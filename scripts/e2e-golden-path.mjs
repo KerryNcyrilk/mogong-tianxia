@@ -181,6 +181,14 @@ async function flow1NewGame() {
       throw new Error(`reload 後營造隊列被清空：${queueAfter.slice(0, 40)}`)
     }
     // 引導跨 reload 續存（第 1／8 步不因重整被清）
+    // 新手引導 P1：營造施工期間女俠對話框讓位，完工後才彈回，故改為等它重新出現。
+    const barVisible = await page
+      .locator('[data-ui-id="modi_tutorial_bar"]')
+      .first()
+      .waitFor({ state: "visible", timeout: 15000 })
+      .then(() => true)
+      .catch(() => false)
+    if (!barVisible) throw new Error("營造完工後引導條未彈回")
     const tutAfter = await text(page, "modi_tutorial_bar")
     if (!/第 \d／8 步/.test(tutAfter)) throw new Error(`reload 後引導條消失：${tutAfter.slice(0, 24)}`)
     await shot(page, "01_new_game_persist.png")
@@ -499,8 +507,8 @@ async function flow5TutorialEightSteps() {
     await sleep(400)
     await expectStep(page, 8)
 
-    // ⑧ 點兵校場：一鍵補滿編入麾下 → 八步全清，引導條收起
-    await tapZone(page, "drill")
+    // ⑧ 點兵校場：按女俠卡「前往目標」開啟校場面板（引導不再自動跳開下一步面板，避免卡片被讓位收起）
+    await tap(page, "tutorial_go")
     await page.waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 8000 })
     await tap(page, "drill_fill")
     await sleep(900)

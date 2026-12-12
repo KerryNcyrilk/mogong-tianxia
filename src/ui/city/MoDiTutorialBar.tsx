@@ -2,7 +2,7 @@ import { SKIN, STYLE } from "./tokens.ts"
 import { TUTORIAL_HEROINE } from "../../art/tutorialHeroine.ts"
 
 /**
- * 八步新手引導：墨家女俠青禾人像＋羊皮紙對話框
+ * 八步新手引導：墨氏·青禾人像＋羊皮紙對話框
  * （次序：官府→農田→森林→石窟→礦山→民居→徵兵營→點兵校場）。
  *
  * 女俠逐步解說建築用途、解鎖與確切操作；徵兵步教拉士兵條補滿與確認，
@@ -59,7 +59,7 @@ export function MoDiTutorialBar({
     >
       <img
         src={TUTORIAL_HEROINE}
-        alt="墨家女俠青禾"
+        alt="墨氏·青禾"
         style={{
           width: "auto",
           height: portraitH,
@@ -103,7 +103,7 @@ export function MoDiTutorialBar({
             whiteSpace: "nowrap",
           }}
         >
-          墨家女俠 · 青禾
+          墨氏·青禾
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
           <span style={{ color: SKIN.valueInk, fontSize, fontWeight: 700, letterSpacing: 1 }}>

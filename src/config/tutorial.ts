@@ -32,7 +32,7 @@ export interface TutorialStepDef {
   targets: readonly string[]
   /** 操作提示。 */
   hint: string
-  /** 女俠青禾對白：解說建築用途／解鎖與確切操作。 */
+  /** 墨氏·青禾對白：解說建築用途／解鎖與確切操作。 */
   dialogue: string
   reward: TutorialReward
 }
@@ -44,7 +44,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     goal: "先將官府升至 Lv.2，解鎖後續營造與礦山、石窟",
     targets: ["gov"],
     hint: "點官府熱區 → 開啟升級彈窗 → 確認營造（新手特惠：刀幣 250、木材 200，免石頭）",
-    dialogue: "主公，我是青禾。先將官府升至 Lv.2——官府是全城中樞，升級後才會解鎖礦山、石窟與後續營造。點發光的官府，開啟升級彈窗再按「確認升級」即可，新手特惠只需刀幣 250、木材 200。",
+    dialogue: "主公，我是青禾，墨氏一族留於城中的人。先將官府升至 Lv.2——官府是全城中樞，升級後才會解鎖礦山、石窟與後續營造。點發光的官府，開啟升級彈窗再按「確認升級」即可，新手特惠只需刀幣 250、木材 200。",
     reward: { coin: 600, wood: 300 },
   },
   {

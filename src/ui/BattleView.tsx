@@ -239,9 +239,9 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
   ]
   return (
     <div data-ui-id="heroine_combat_tutorial" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 140, display: "flex", alignItems: "flex-end", gap: 8, pointerEvents: "none", maxWidth: "92vw" }}>
-      <img src={TUTORIAL_HEROINE} alt="墨家女俠青禾" style={{ width: 92, height: 138, objectFit: "contain" }} />
+      <img src={TUTORIAL_HEROINE} alt="墨氏·青禾" style={{ width: 92, height: 138, objectFit: "contain" }} />
       <div style={{ background: STYLE.panel, color: STYLE.text, border: `2px solid ${STYLE.gold}`, padding: "10px 12px", fontFamily: STYLE.fontTitle, fontSize: 13, lineHeight: 1.7, maxWidth: 360, pointerEvents: "auto" }}>
-        <b style={{ color: STYLE.gold }}>墨家女俠 · 青禾（戰鬥教學 {step + 1}／3）</b>
+        <b style={{ color: STYLE.gold }}>墨氏·青禾（戰鬥教學 {step + 1}／3）</b>
         <div>{lines[step]}</div>
         <button type="button" data-ui-id="heroine_combat_tutorial_close" onClick={() => { setDismissed(true); try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 忽略 */ } }} style={{ marginTop: 6, background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "2px 10px" }}>
           知悉
