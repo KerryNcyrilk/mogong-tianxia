@@ -42,6 +42,13 @@ describe("WP-62E-2 回城由青禾接住", () => {
   })
 })
 
+describe("WP-62E-2b 戰敗保護比例入冊", () => {
+  it("結算頁顯示返還比例與折損", () => {
+    expect(expedition).toContain('data-ui-id="settle_defeat_guard"')
+    expect(expedition).toContain("Math.round(report.guardPct * 100)")
+  })
+})
+
 describe("WP-62E-3 引導條支援多按鈕", () => {
   it("actions 參數可取代單一 CTA", () => {
     expect(bar).toContain("actions?: { id: string; label: string")

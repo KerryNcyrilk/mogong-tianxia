@@ -63,6 +63,8 @@ export interface SettleReport {
   lootCoin: number
   returned: number
   lost: number
+  /** 戰敗保護生效時的返還比例（0.9／0.7／0.5）；未生效為 undefined。 */
+  guardPct?: number
   moraleFrom: number
   moraleTo: number
 }

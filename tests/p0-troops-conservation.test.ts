@@ -23,8 +23,8 @@ function rosterWithOne(count = 480): RosterState {
   return result.state
 }
 
-function setup(roster: RosterState) {
-  const stage = stageById("s_shankou")!
+function setup(roster: RosterState, stageId = "s_shankou") {
+  const stage = stageById(stageId)!
   const internal = createState(INTERNAL_CONFIG, 1700000000000)
   const built = buildSquads(roster, GENERAL_CONFIG, stage, STAGE_FILE)
   if (!built.ok) throw new Error(built.reason)
@@ -128,7 +128,7 @@ describe("P0 兵力守恆全鏈路", () => {
     expect(fieldTroopsOf(settled2.roster)).toBe(120)
   })
 
-  it("全軍覆沒：第一關首敗保護保留 90%", () => {
+  it("全軍覆沒：第二關戰敗保護保留 70%", () => {
     const roster = rosterWithOne(480)
     const { stage, internal, built, board } = setup(roster)
     const attacker = board.units.find((unit) => unit.side === "attacker")!
@@ -146,9 +146,53 @@ describe("P0 兵力守恆全鏈路", () => {
       deployed: built.deployed,
     })
     expect(settled.report.outcome).toBe("lose")
-    expect(settled.report.returned).toBe(432)
-    expect(settled.report.lost).toBe(48)
-    expect(fieldTroopsOf(settled.roster)).toBe(432)
+    expect(settled.report.returned).toBe(336)
+    expect(settled.report.lost).toBe(144)
+    expect(settled.report.guardPct).toBe(0.7)
+    expect(fieldTroopsOf(settled.roster)).toBe(336)
+  })
+
+  it("全軍覆沒：第三關戰敗保護保留 50%", () => {
+    const roster = rosterWithOne(480)
+    const { stage, internal, built, board } = setup(roster, "s_qinying")
+    const attacker = board.units.find((unit) => unit.side === "attacker")!
+    applyHpDamage(attacker, attacker.hp)
+    board.over = "defender"
+    const settled = settleBattle({
+      board,
+      roster,
+      internal,
+      config: GENERAL_CONFIG,
+      internalConfig: INTERNAL_CONFIG,
+      stage,
+      file: STAGE_FILE,
+      deployed: built.deployed,
+    })
+    expect(settled.report.outcome).toBe("lose")
+    expect(settled.report.returned).toBe(240)
+    expect(settled.report.lost).toBe(240)
+    expect(settled.report.guardPct).toBe(0.5)
+  })
+
+  it("已通關再敗：不再吃戰敗保護，按真實存活結算", () => {
+    const roster = { ...rosterWithOne(480), clearedStages: ["s_shankou"] }
+    const { stage, internal, built, board } = setup(roster)
+    const attacker = board.units.find((unit) => unit.side === "attacker")!
+    applyHpDamage(attacker, attacker.hp)
+    board.over = "defender"
+    const settled = settleBattle({
+      board,
+      roster,
+      internal,
+      config: GENERAL_CONFIG,
+      internalConfig: INTERNAL_CONFIG,
+      stage,
+      file: STAGE_FILE,
+      deployed: built.deployed,
+    })
+    expect(settled.report.returned).toBe(0)
+    expect(settled.report.lost).toBe(480)
+    expect(settled.report.guardPct).toBeUndefined()
   })
 
   it("撤退：第一關未通關首敗保護保留 100%", () => {

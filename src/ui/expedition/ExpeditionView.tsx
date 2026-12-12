@@ -802,6 +802,12 @@ function SettlementPanel({
           </div>
         ))}
       </div>
+      {report.guardPct ? (
+        <p data-ui-id="settle_defeat_guard" style={{ margin: "5px 8px 0", color: "#7C5A1E", fontSize: 12, lineHeight: 1.6 }}>
+          戰敗保護　返還 {Math.round(report.guardPct * 100)}% 兵力：折損 {formatReward(report.lost)} 人，{formatReward(report.returned)} 人歸營
+          <span style={{ color: "#6C5A43", fontSize: 11 }}>（此關未通關方有保護，通關後按真實戰損結算）</span>
+        </p>
+      ) : null}
       <p style={{ margin: "7px 8px 0", color: "#6C5A43", fontSize: 11, lineHeight: 1.6 }}>
         殲敵 {formatReward(report.enemyKilled)} / {formatReward(report.enemyDeployed)}　·　民心 {Math.round(report.moraleFrom)} → {Math.round(report.moraleTo)}　·　刀幣 {formatReward(before.coin)} → {formatReward(coinAfter)}
       </p>

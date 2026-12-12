@@ -13,6 +13,15 @@ import type { Stage } from "./types.ts"
  * 存活數＝hp／每兵 hp，向上取整後夾在 0..出戰數。
  * 與戰鬥中的 `aliveTroops` 同一口徑：血池仍有殘血就至少有 1 兵，不能四捨五入吞掉。
  */
+/**
+ * 戰敗保護（僅未通關生效）：返還比例＝戰後存活至少保留多少兵力。
+ * 第一關 90%（教學）、第二關 70%、第三關 50%；第四關起無保護。
+ */
+export const DEFEAT_GUARD: Record<string, number> = { s_yecun: 0.9, s_shankou: 0.7, s_qinying: 0.5 }
+
+/** 撤退保護：只有第一、二關未通關時全員歸營。 */
+const RETREAT_GUARD_STAGES = new Set(["s_yecun", "s_shankou"])
+
 export function survivorsOf(unit: BoardUnit, deployed: readonly DeployedSlot[], hpPer: number): number {
   const slot = deployed.find((entry) => entry.squadId === unit.id)
   const cap = slot ? slot.count : Math.max(1, Math.round(unit.maxHp / Math.max(1, hpPer)))
@@ -91,18 +100,19 @@ export function settleBattle(input: {
   const formation = (nextRoster.formation ?? []).map((cell) => ({ ...cell }))
   let returned = 0
   let lost = 0
+  // P1 戰敗保護（未通關才生效，通關後回復真實存活，不容無限刷）：
+  // 第一關 90%、第二關 70%、第三關 50%；第一、二關撤退仍全員歸營，第三關起撤退只帶回存活者。
+  const guardActive = !(roster.clearedStages ?? []).includes(stage.id)
+  const guardedLoss = DEFEAT_GUARD[stage.id] ?? 0
   for (const slot of deployed) {
     const unit = board.units.find((item) => item.id === slot.squadId)
     const survivors = unit ? survivorsOf(unit, deployed, slot.hpPer) : 0
-    // P1 首敗保護：第一、二關未通關前，敗退傷兵上限 10%（保留 ≥90%）、撤退保留 100%；
-    // 通關後回復真實存活結算，唔可以無限刷保護。
-    const firstDefeatProtected =
-      (stage.id === "s_yecun" || stage.id === "s_shankou") && !(roster.clearedStages ?? []).includes(stage.id)
-    const protectedBack =
-      firstDefeatProtected && outcome === "retreat"
-        ? slot.count
-        : firstDefeatProtected && outcome === "lose"
-          ? Math.ceil(slot.count * 0.9)
+    const protectedBack = !guardActive
+      ? 0
+      : outcome === "retreat"
+        ? (RETREAT_GUARD_STAGES.has(stage.id) ? slot.count : 0)
+        : outcome === "lose"
+          ? (guardedLoss > 0 ? Math.ceil(slot.count * guardedLoss) : 0)
           : 0
     const back = Math.min(slot.count, Math.max(0, survivors, protectedBack))
     const cell = formation[slot.slotIndex]
@@ -165,6 +175,7 @@ export function settleBattle(input: {
       lootCoin,
       returned,
       lost,
+      guardPct: outcome === "lose" && guardActive && (DEFEAT_GUARD[stage.id] ?? 0) > 0 ? DEFEAT_GUARD[stage.id] : undefined,
       moraleFrom,
       moraleTo,
     },
