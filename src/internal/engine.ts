@@ -8,7 +8,7 @@ import type {
   TaxRate,
 } from "./types.ts"
 import { buildCostForLevel } from "../balance/wp13.ts"
-import { loadMonarchBonus } from "../config/monarch.ts"
+import { applyBuildSeconds, applyWoodCost, loadMonarchBonus } from "../config/monarch.ts"
 import { FACILITIES, capForKind, facilityLevel, isUnlocked, popCapacity, productionPerHour } from "../config/facilities.ts"
 import { ALTAR, ALTAR_MAX_LEVEL, altarLevelOf, altarLockNotice, altarUnlocked, altarUpgradeSpec, syncAltarSeasonCache } from "../config/altar.ts"
 import { facilityUnlockInfo, type ProgressionInput } from "../config/progression.ts"
@@ -338,14 +338,14 @@ export function enqueue(
     : (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, level + 1, building.kind, gov))) as Partial<Record<ResourceKey, number>>
   // 主公加成（公輸般）：木材消耗 -3%。
   const cost: Partial<Record<ResourceKey, number>> = { ...rawCost }
-  if (cost.wood) cost.wood = Math.max(0, Math.floor(cost.wood * monarchBonus.woodCostMul))
+  if (cost.wood) cost.wood = applyWoodCost(cost.wood, monarchBonus)
   if (!canPay(next, cost)) return { state, ok: false, reason: "not-enough-resource" }
 
   for (const [key, amount] of Object.entries(cost)) {
     next.resources[key as ResourceKey] -= amount ?? 0
   }
   // 主公加成（公輸般）：建造速度 +5%。
-  const seconds = Math.max(1, Math.round((isAltar ? (altarSpec?.seconds ?? ALTAR.seconds) : (tutorialSpec?.seconds ?? duration(building, level + 1))) / monarchBonus.buildSpeedMul))
+  const seconds = applyBuildSeconds(isAltar ? (altarSpec?.seconds ?? ALTAR.seconds) : (tutorialSpec?.seconds ?? duration(building, level + 1)), monarchBonus)
   // WP-39C：已有工程數未達佇列上限即時動工，否則排隊。
   const buildCap = Math.max(1, Math.floor(next.buildQueueCap ?? 1))
   const builders = next.slots.filter((slot) => slot.status === "building").length

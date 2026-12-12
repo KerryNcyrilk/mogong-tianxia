@@ -11,6 +11,7 @@ import { troopCapFor } from "../../config/troopCaps.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { nextGeneralSlotText } from "../../config/generalSlots.ts"
 import { tutorialBuildSpec } from "../../config/tutorial.ts"
+import { applyBuildSeconds, applyWoodCost } from "../../config/monarch.ts"
 import {
   PROGRESSION_STAGES,
   currentStageLabel,
@@ -83,8 +84,12 @@ export function UpgradeDialog({
   const tutorialSpec = progression
     ? tutorialBuildSpec(facility?.id ?? building.kind, next, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
     : null
-  const seconds = tutorialSpec?.seconds ?? duration(building, next)
-  const cost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next, building.kind, facilityLevel(internal.levels, "gov"))) as Partial<Record<ResourceKey, number>>
+  // 預覽同 enqueue 實扣同源：含主公加成（公輸般建造 +5%／木材 -3%），
+  // 面板顯示工期／木材需求即實際值，資源不足判斷亦以折後價為準。
+  const seconds = applyBuildSeconds(tutorialSpec?.seconds ?? duration(building, next))
+  const rawCost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next, building.kind, facilityLevel(internal.levels, "gov"))) as Partial<Record<ResourceKey, number>>
+  const cost: Partial<Record<ResourceKey, number>> = { ...rawCost }
+  if (cost.wood) cost.wood = applyWoodCost(cost.wood)
   const affordable = canPay(internal, cost)
   const building2 = internal.slots.some((slot) => slot.kind === building.kind && slot.status !== "queued")
   const queueFull = !internal.slots.some((slot) => slot.kind === "" || slot.status === "queued")

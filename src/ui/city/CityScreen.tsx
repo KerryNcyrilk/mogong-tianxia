@@ -69,7 +69,7 @@ import { StageMap } from "../expedition/StageMap.tsx"
 import { weatherEffectsActive } from "../../config/godAltar.ts"
 import { syncSeasonBoost } from "../../config/seasons.ts"
 import { AltarPanel } from "./AltarPanel.tsx"
-import { cardForStep, nextBuildingGuide, nextUnitGuide, type BuildingGuide } from "../../config/tutorialGuides.ts"
+import { nextBuildingGuide, nextUnitGuide, type BuildingGuide } from "../../config/tutorialGuides.ts"
 import { TutorialCompleteSeal, TutorialGuideCard, TutorialSpotlight, TutorialUnlockBurst } from "../../vfx/TutorialFocus.tsx"
 import { STYLE } from "./tokens.ts"
 import { ACADEMY_NAME, isAcademyZone } from "./zoneName.ts"
@@ -119,7 +119,7 @@ import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxSt
 import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits, withRecruitSeason } from "../../config/recruitQueue.ts"
 import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, type MarketKey } from "../../config/market.ts"
 import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
-import { loadMonarch, resolveMonarch, saveMonarch, type Monarch } from "../../config/monarch.ts"
+import { applyWoodCost, loadMonarch, resolveMonarch, saveMonarch, type Monarch } from "../../config/monarch.ts"
 import { GameStartPanel } from "./GameStartPanel.tsx"
 import { RosterPanel } from "./RosterPanel.tsx"
 import { SkillPanel } from "./SkillPanel.tsx"
@@ -1180,7 +1180,6 @@ export function CityScreen() {
   const tutorialDef = tutorialActive ? TUTORIAL_STEPS[tutorialStep - 1] ?? null : null
   const tutorialTargets: readonly string[] = tutorialDef ? tutorialDef.targets : []
   // WP-53C：引導期間，世界層只亮出已輪到的建築（完成過的步驟保持亮）。
-  const [guideCardDismissed, setGuideCardDismissed] = useState<readonly string[]>([])
   const [burstKey, setBurstKey] = useState(0)
   const [sealKey, setSealKey] = useState(0)
   const [buildingGuide, setBuildingGuide] = useState<BuildingGuide | null>(null)
@@ -1308,10 +1307,8 @@ export function CityScreen() {
     if (tutorial.completed && !prev.completed) setSealKey((key) => key + 1)
   }, [tutorial?.step, tutorial?.completed])
 
-  // 女俠青禾對話框已逐步解說，書面解說卡在引導期不再彈出，
-  // 免得選角確認後第一眼被解說卡擋住女俠與 Focus 金框。
-  const guideCard: ReturnType<typeof cardForStep> = null
-  const showGuideCard = Boolean(guideCard && !guideCardDismissed.includes(guideCard.id))
+  // 女俠青禾對話框已逐步解說，引導期書面解說卡全面停用（唔再彈出擋女俠／Focus 金框）；
+  // 新建築／新兵種解說卡（buildingGuide／unitGuide）引導後照常。
 
   useEffect(() => {
     const unlocked = progression
@@ -2302,11 +2299,14 @@ export function CityScreen() {
   // WP-57B：神壇可由 Lv.1 逐級升至 Lv.5；造價按等級查表。
   const altarLevel = altarLevelOf(internal)
   const altarNext = altarUpgradeSpec(Math.min(ALTAR_MAX_LEVEL, altarLevel + 1))
+  // 資源判斷同 enqueue 實扣同源（含公輸般木材 -3%）。
+  const altarCost = { ...(altarNext.cost as Record<string, number>) }
+  if (altarCost.wood) altarCost.wood = applyWoodCost(altarCost.wood)
   const altarReason = internal.slots.some((slot) => slot.kind === "altar")
     ? "起神壇已在營造"
     : altarLevel >= ALTAR_MAX_LEVEL
       ? "神壇已達最高等級"
-      : !canPay(internal, altarNext.cost as Record<string, number>)
+      : !canPay(internal, altarCost)
         ? "資源不足"
         : null
 
@@ -2314,7 +2314,7 @@ export function CityScreen() {
 
   // Focus 聚光燈金框：無面板框建築；面板內框操作掣（升級確認／徵兵拉條+確認／一鍵補滿）。
   const tutorialFocus =
-    !tutorialActive || !tutorialDef || startOpen || inBattle || showGuideCard
+    !tutorialActive || !tutorialDef || startOpen || inBattle
       ? null
       : barrackOpen && tutorialStep === 7
         ? {
@@ -2548,13 +2548,6 @@ export function CityScreen() {
               weather={weatherEffectsActive(internal)}
             />
             {tutorialFocus ? <TutorialSpotlight {...tutorialFocus} /> : null}
-            {showGuideCard && guideCard ? (
-              <TutorialGuideCard
-                title={guideCard.title}
-                lines={guideCard.lines}
-                onClose={() => setGuideCardDismissed((ids) => [...ids, guideCard.id])}
-              />
-            ) : null}
             {buildingGuide && !startOpen && !inBattle && !anyModalOpen ? (
               <TutorialSpotlight targetId={buildingGuide.id} hint="新解鎖建築" />
             ) : null}

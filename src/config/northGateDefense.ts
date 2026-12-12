@@ -11,7 +11,7 @@ import { facilityUnlockInfo, type ProgressionInput } from "./progression.ts"
 import { stats2009 } from "./generals2009.ts"
 import { getSeasonModifiers, isSeason, type Season } from "./seasons.ts"
 import { wallReduction } from "./economy.ts"
-import { loadMonarchBonus } from "./monarch.ts"
+import { loadMonarchBonus, type MonarchBonus } from "./monarch.ts"
 import { SIEGE_WALL_REDUCE_CAP } from "./northGateSiege.ts"
 
 /** 北門動態警戒冷卻時間：120 分鐘（毫秒）。 */
@@ -510,17 +510,19 @@ export function calcGarrisonPower(
   return Math.max(0, Math.round((generalPower + troopPower + lv * 35) * wallMult))
 }
 
-/** 北門即時守城城牆最大耐久：`1000 + 北門塔Lv × 350`，疊加 WP-50 冬季與 WP-48 奇遇加成。 */
+/** 北門即時守城城牆最大耐久：`1000 + 北門塔Lv × 350`，疊加 WP-50 冬季、WP-48 奇遇
+ * 與主公加成（墨翟城牆耐久 +8%，同 wallDurability 同口徑）。bonus 可注入供測試隔離。 */
 export function realtimeWallMaxHp(
   gateLevel: number,
   season?: Season | null,
   eventDefenseBonus = 0,
+  bonus: MonarchBonus = loadMonarchBonus(),
 ): number {
   const lv = Math.max(1, Math.round(gateLevel))
   const base = 1000 + lv * 350
   const seasonBonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
   const eventBonus = Number.isFinite(eventDefenseBonus) ? Math.max(0, eventDefenseBonus) : 0
-  return Math.round(base * (1 + seasonBonus + eventBonus))
+  return Math.round(base * (1 + seasonBonus + eventBonus) * bonus.wallDurabilityMul)
 }
 
 /** 避戰結算（於戰前告急彈窗選擇避戰不迎擊）：不耗兵力，扣除有上限之輕量刀幣與糧草（非負防 NaN）。 */

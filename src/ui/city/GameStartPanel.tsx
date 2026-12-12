@@ -42,10 +42,12 @@ export function GameStartPanel({
   const [name, setName] = useState(DEFAULT_MONARCH.name)
   // 未選定主公唔俾過：初始無選中、無金框金冠，確認掣停用直至揀咗一位。
   const [avatarId, setAvatarId] = useState<string | null>(null)
-  const [promptKey, setPromptKey] = useState(0)
+  const [prompt, setPrompt] = useState<{ key: number; text: string }>({ key: 0, text: "" })
   const picked = avatarId ? MONARCH_AVATARS.find((item) => item.avatarId === avatarId) ?? null : null
-  const ready = Boolean(picked) && clampMonarchName(name).length >= 1
-  const nudgeSelect = () => { if (!picked) setPromptKey((key) => key + 1) }
+  const nameReady = clampMonarchName(name).length >= 1
+  const ready = Boolean(picked) && nameReady
+  const nudgeSelect = () => { if (!picked) setPrompt((p) => ({ key: p.key + 1, text: "選擇一位主公，方可立號開局" })) }
+  const nudgeName = () => setPrompt((p) => ({ key: p.key + 1, text: "請輸入名號" }))
 
   return (
     <div
@@ -78,9 +80,9 @@ export function GameStartPanel({
         <span data-ui-id="game_start_header" style={{ position: "absolute", left: "28%", top: "1%", width: "44%", height: "13%" }} />
 
         <style>{`@keyframes gameStartShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
-        {!picked && promptKey > 0 ? (
+        {prompt.key > 0 && prompt.text ? (
           <div
-            key={promptKey}
+            key={prompt.key}
             data-ui-id="game_start_select_prompt"
             role="alert"
             style={{
@@ -90,7 +92,7 @@ export function GameStartPanel({
               fontSize: "clamp(12px, 1.6vw, 18px)", letterSpacing: "0.18em", whiteSpace: "nowrap", zIndex: 5,
             }}
           >
-            選擇一位主公，方可立號開局
+            {prompt.text}
           </div>
         ) : null}
         <div data-ui-id="game_start_avatars">
@@ -104,7 +106,7 @@ export function GameStartPanel({
                 data-ui-id={`game_start_avatar_${row.avatarId}`}
                 data-picked={active ? "1" : "0"}
                 aria-label={`選擇君主形貌：${row.name}`}
-                onClick={() => setAvatarId(row.avatarId)}
+                onClick={() => { setAvatarId(row.avatarId); setPrompt((p) => ({ ...p, text: "" })) }}
                 style={{
                   position: "absolute",
                   left: lord.left,
@@ -118,7 +120,7 @@ export function GameStartPanel({
                     : "none",
                   cursor: "pointer",
                   padding: 0,
-                  animation: !picked && promptKey > 0 ? "gameStartShake 0.3s ease 2" : undefined,
+                  animation: !picked && prompt.key > 0 ? "gameStartShake 0.3s ease 2" : undefined,
                 }}
               >
                 {active ? (
@@ -174,11 +176,15 @@ export function GameStartPanel({
                     background: SKIN.card,
                     color: active ? SKIN.skinGold : STYLE.textMuted,
                     border: `1px solid ${active ? SKIN.skinGold : STYLE.border}`,
-                    padding: "2px 10px",
+                    padding: "2px 8px",
                     fontFamily: STYLE.fontTitle,
-                    fontSize: "clamp(10px, 1.4vw, 15px)",
-                    letterSpacing: "0.18em",
-                    whiteSpace: "nowrap",
+                    fontSize: "clamp(9px, 1.4vw, 15px)",
+                    letterSpacing: "0.12em",
+                    whiteSpace: "normal",
+                    maxWidth: "92%",
+                    boxSizing: "border-box",
+                    textAlign: "center",
+                    lineHeight: 1.35,
                   }}
                 >
                   {row.name} · {monarchBonusFor(row.avatarId).title}
@@ -196,7 +202,7 @@ export function GameStartPanel({
           data-ui-id="game_start_name_input"
           value={name}
           maxLength={MONARCH_NAME_MAX}
-          onChange={(event) => setName(clampMonarchName(event.target.value))}
+          onChange={(event) => { const v = clampMonarchName(event.target.value); setName(v); if (v) setPrompt((p) => ({ ...p, text: "" })) }}
           onClick={nudgeSelect}
           placeholder="1–8 字"
           aria-label="君主名號"
@@ -227,7 +233,7 @@ export function GameStartPanel({
             left: "58.5%",
             top: "88.2%",
             width: "7%",
-            minWidth: 52,
+            minWidth: "clamp(40px, 7%, 64px)",
             height: "4.2%",
             background: STYLE.panelRaise,
             color: STYLE.text,
@@ -261,14 +267,15 @@ export function GameStartPanel({
           aria-disabled={!ready}
           onClick={() => {
             if (!picked) { nudgeSelect(); return }
-            if (ready) onConfirm({ name: clampMonarchName(name), avatarId: picked.avatarId, system: picked.system })
+            if (!nameReady) { nudgeName(); return }
+            onConfirm({ name: clampMonarchName(name), avatarId: picked.avatarId, system: picked.system })
           }}
           style={{
             position: "absolute",
             left: "40%",
             top: "93.2%",
             width: "20%",
-            minWidth: 120,
+            minWidth: "clamp(96px, 20%, 180px)",
             height: "5.2%",
             background: ready ? SKIN.buttonOn : STYLE.queued,
             color: ready ? SKIN.insetLight : STYLE.textMuted,
@@ -281,7 +288,7 @@ export function GameStartPanel({
             padding: 0,
           }}
         >
-          {picked ? "立號開局" : "請先選擇主公"}
+          {!picked ? "請先選擇主公" : !nameReady ? "請輸入名號" : "立號開局"}
         </button>
         {dev ? (
           <button
