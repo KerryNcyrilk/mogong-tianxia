@@ -2,7 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from "react"
 import { asset } from "../../lib/asset.ts"
 import { SKIN, STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
-import { V3_LAYOUT, type V3Zone } from "../../demo/cityV3.ts"
+import { V3_LAYOUT, spriteFor, type V3Zone } from "../../demo/cityV3.ts"
 import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibrator.ts"
 import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
 import type { InternalState } from "../../internal/types.ts"
@@ -11,6 +11,9 @@ import { facilityUnlockInfo, facilityLockNotice, type ProgressionInput } from ".
 import { zoneDisplayName } from "./zoneName.ts"
 import { ALTAR_HOTSPOT } from "../../config/altar.ts"
 import { WIDE_WORLD } from "./rects.ts"
+
+/** WP-64A：hover 鏡頭推近倍率（太大會令周邊位移明顯，1.02–1.03 取手感）。 */
+const HOVER_ZOOM = 1.025
 
 /** 階段中文序數（鎖定名牌用）。 */
 const STAGE_CN: Record<number, string> = { 1: "一", 2: "二", 3: "三", 4: "四" }
@@ -115,24 +118,43 @@ export function V3WorldLayer({
         background: "transparent",
       }}
     >
+      <div
+        data-ui-id="v3_hover_zoom"
+        style={{
+          position: "absolute",
+          inset: 0,
+          // WP-64A（P1）：hover 用「鏡頭輕推」代替局部貼圖放大——
+          // 整層 1.025 倍、原點落在該棟中心，無接縫無雙影；名牌與熱區同步移動，命中範圍不變。
+          transform: hovered ? `scale(${HOVER_ZOOM})` : "none",
+          transformOrigin: hovered
+            ? `${((hovered.polygon.reduce((a, p) => a + p[0], 0) / hovered.polygon.length + ox) / W) * 100}% ${
+                ((hovered.polygon.reduce((a, p) => a + p[1], 0) / hovered.polygon.length + oy) / H) * 100
+              }%`
+            : "center",
+          transition: "transform 200ms ease-out",
+        }}
+      >
       {/* 底圖統一由 CityScreen 的 v3_world_wide（4096×2000 pano）提供：
           pano 一定覆蓋核心框（同 k、左右各多 800），再鋪一層核心圖只會多一條色差接線。 */}
       {zones.map((zone) => {
         const locked = lockOf(zone.id)
-        return zone.sprite ? (
+        const sp = spriteFor(zone)
+        return sp ? (
           <img
             key={`sprite_${zone.id}`}
             data-sprite-id={zone.id}
-            src={asset(zone.sprite.src)}
+            src={asset(sp.src)}
             alt=""
             draggable={false}
             style={{
               position: "absolute",
-              left: pctL(zone.sprite.x),
-              top: pctT(zone.sprite.y),
-              width: `${(zone.sprite.w / W) * 100}%`,
+              left: pctL(sp.x),
+              top: pctT(sp.y),
+              width: `${(sp.w / W) * 100}%`,
               pointerEvents: "none",
-              filter: locked && !isTarget(zone.id) ? "grayscale(0.85) brightness(0.65)" : `drop-shadow(0 3px 4px ${STYLE.border})`,
+              // 常駐不加深陰影（舊 sprite 常駐 drop-shadow 會令每棟都像浮起）；
+              // 只有未解鎖要壓暗。
+              filter: locked && !isTarget(zone.id) ? "grayscale(0.85) brightness(0.65)" : "none",
             }}
           />
         ) : null
@@ -344,6 +366,7 @@ export function V3WorldLayer({
           </div>
         )
       })}
+      </div>
     </div>
   )
 }
