@@ -28,6 +28,7 @@ import { UpgradeDialog } from "./UpgradeDialog.tsx"
 import { ParchmentAcademyPanel } from "./skins/parchment/ParchmentAcademyPanel.tsx"
 import { ParchmentNorthGatePanel } from "./skins/parchment/ParchmentNorthGatePanel.tsx"
 import { ParchmentPagodaPanel } from "./skins/parchment/ParchmentPagodaPanel.tsx"
+import { SanguoGovUpgradePanel } from "./skins/parchment/SanguoGovUpgradePanel.tsx"
 import { useUiSkinFlags } from "../../config/uiSkinFlags.ts"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { RealtimeSiegeView } from "../battle/RealtimeSiegeView.tsx"
@@ -3979,6 +3980,23 @@ export function CityScreen() {
                 forceReason={upgradeForce}
                 season={effectSeason}
                 onConfirm={() => confirmUpgrade()}
+                onClose={() => {
+                  setUpgradeKind(null)
+                  setUpgradePreview(null)
+                  setUpgradeForce(null)
+                }}
+              />
+            ) : upgradeBuilding.kind === "gov" && uiSkin.parchmentUpgradeUi ? (
+              <SanguoGovUpgradePanel
+                building={upgradeBuilding}
+                internal={upgradePreview ?? internal}
+                scale={scale}
+                progression={progression}
+                forceReason={upgradeForce}
+                onConfirm={() => confirmUpgrade()}
+                onClaimSalary={claimDailySalary}
+                peerage={peerageOf(prestige)}
+                prestige={prestige}
                 onClose={() => {
                   setUpgradeKind(null)
                   setUpgradePreview(null)

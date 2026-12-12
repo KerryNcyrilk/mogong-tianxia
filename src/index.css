@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./upgrade.css";
+@import "./sanguoGovUpgrade.css";
 
 @theme inline {
   --font-serif: "Songti TC", "Noto Serif TC", "WenQuanYi Micro Hei", serif;
