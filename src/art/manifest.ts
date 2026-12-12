@@ -120,8 +120,8 @@ export const allySprites = Object.fromEntries(
   UNIT_KEYS.map((type) => [
     type,
     {
-      idle: sprite(`sprite.ally.${type}.idle`, `/art/sprites/ally_${type}_idle.png`, FORMATION_SLOT.width, FORMATION_SLOT.height, "png", `${type}·待機`),
-      attack: sprite(`sprite.ally.${type}.attack`, `/art/sprites/ally_${type}_attack.png`, FORMATION_SLOT.width, FORMATION_SLOT.height, "png", `${type}·攻擊`),
+      idle: sprite(`sprite.ally.${type}.idle`, `/art/sprites/ally_${type}_idle_2x.webp`, FORMATION_SLOT.width, FORMATION_SLOT.height, "webp", `${type}·待機`),
+      attack: sprite(`sprite.ally.${type}.attack`, `/art/sprites/ally_${type}_attack_2x.webp`, FORMATION_SLOT.width, FORMATION_SLOT.height, "webp", `${type}·攻擊`),
     },
   ]),
 ) as Record<UnitType, Record<Pose, ArtSprite>>
@@ -130,7 +130,7 @@ export const allySprites = Object.fromEntries(
 export const foeSprites = Object.fromEntries(
   UNIT_KEYS.map((type) => [
     type,
-    sprite(`sprite.foe.${type}`, `/art/sprites/foe_${type}.png`, FORMATION_SLOT.width, FORMATION_SLOT.height, "png", `${type}·敵`),
+    sprite(`sprite.foe.${type}`, `/art/sprites/foe_${type}_2x.webp`, FORMATION_SLOT.width, FORMATION_SLOT.height, "webp", `${type}·敵`),
   ]),
 ) as Record<UnitType, ArtSprite>
 
@@ -142,19 +142,19 @@ export type FieldId = "yecun" | "shankou" | "qinying" | "hangu" | "xianyang" | "
  * 十關共用這一張；格線由程式疊（`grid_tile.png` ＋ 12×8 Graphics）。
  * 不要改用含格線母圖，否則格線會疊兩次。舊十張 `*_bg.jpg` 留在庫內，不作為現場底圖。
  */
-const SAND_FIELD_SRC = "/art/fields/sand_field_1536x1024.png"
+const SAND_FIELD_SRC = "/art/fields/sand_field_1536x1024.webp"
 
 export const fieldSprites: Record<FieldId, ArtSprite> = {
-  yecun: sprite("field.yecun", SAND_FIELD_SRC, 1536, 1024, "png", "野村"),
-  shankou: sprite("field.shankou", SAND_FIELD_SRC, 1536, 1024, "png", "山口"),
-  qinying: sprite("field.qinying", SAND_FIELD_SRC, 1536, 1024, "png", "秦營"),
-  hangu: sprite("field.hangu", SAND_FIELD_SRC, 1536, 1024, "png", "函谷關隘"),
-  xianyang: sprite("field.xianyang", SAND_FIELD_SRC, 1536, 1024, "png", "咸陽宮庭"),
-  linzi: sprite("field.linzi", SAND_FIELD_SRC, 1536, 1024, "png", "臨淄書院"),
-  chuishui: sprite("field.chuishui", SAND_FIELD_SRC, 1536, 1024, "png", "垂沙水寨"),
-  queu: sprite("field.queu", SAND_FIELD_SRC, 1536, 1024, "png", "閼與奇襲"),
-  julu: sprite("field.julu", SAND_FIELD_SRC, 1536, 1024, "png", "巨鹿堅城"),
-  moshou: sprite("field.moshou", SAND_FIELD_SRC, 1536, 1024, "png", "墨守咸陽"),
+  yecun: sprite("field.yecun", SAND_FIELD_SRC, 1536, 1024, "webp", "野村"),
+  shankou: sprite("field.shankou", SAND_FIELD_SRC, 1536, 1024, "webp", "山口"),
+  qinying: sprite("field.qinying", SAND_FIELD_SRC, 1536, 1024, "webp", "秦營"),
+  hangu: sprite("field.hangu", SAND_FIELD_SRC, 1536, 1024, "webp", "函谷關隘"),
+  xianyang: sprite("field.xianyang", SAND_FIELD_SRC, 1536, 1024, "webp", "咸陽宮庭"),
+  linzi: sprite("field.linzi", SAND_FIELD_SRC, 1536, 1024, "webp", "臨淄書院"),
+  chuishui: sprite("field.chuishui", SAND_FIELD_SRC, 1536, 1024, "webp", "垂沙水寨"),
+  queu: sprite("field.queu", SAND_FIELD_SRC, 1536, 1024, "webp", "閼與奇襲"),
+  julu: sprite("field.julu", SAND_FIELD_SRC, 1536, 1024, "webp", "巨鹿堅城"),
+  moshou: sprite("field.moshou", SAND_FIELD_SRC, 1536, 1024, "webp", "墨守咸陽"),
 }
 
 /**

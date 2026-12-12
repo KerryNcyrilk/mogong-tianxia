@@ -16,14 +16,14 @@ import type { UnitType } from "../src/combat/types.ts"
 const UNITS: UnitType[] = ["blade", "halberd", "bow", "shield", "cavalry", "scholar", "beast"]
 
 describe("WP-22A／B1 精靈接入", () => {
-  test("我方七兵種各有待機與攻擊姿態，尺寸 1024×768 PNG", () => {
+  test("我方七兵種各有待機與攻擊姿態，尺寸 1024×768 WebP", () => {
     for (const type of UNITS) {
       const pair = allySprites[type]
-      expect(pair.idle.src).toContain(`/art/sprites/ally_${type}_idle.png`)
-      expect(pair.attack.src).toContain(`/art/sprites/ally_${type}_attack.png`)
+      expect(pair.idle.src).toContain(`/art/sprites/ally_${type}_idle_2x.webp`)
+      expect(pair.attack.src).toContain(`/art/sprites/ally_${type}_attack_2x.webp`)
       for (const pose of [pair.idle, pair.attack]) {
         expect(`${pose.width}x${pose.height}`).toBe("1024x768")
-        expect(pose.format).toBe("png")
+        expect(pose.format).toBe("webp")
       }
       // key 唯一，避免紋理快取互相覆蓋
       expect(pair.idle.key).not.toBe(pair.attack.key)
@@ -34,20 +34,20 @@ describe("WP-22A／B1 精靈接入", () => {
     const allyKeys = new Set(UNITS.flatMap((type) => [allySprites[type].idle.key, allySprites[type].attack.key]))
     for (const type of UNITS) {
       const foe = foeSprites[type]
-      expect(foe.src).toContain(`/art/sprites/foe_${type}.png`)
+      expect(foe.src).toContain(`/art/sprites/foe_${type}_2x.webp`)
       expect(foe.width).toBe(1024)
       expect(foe.height).toBe(768)
-      expect(foe.format).toBe("png")
+      expect(foe.format).toBe("webp")
       expect(allyKeys.has(foe.key)).toBe(false)
     }
   })
 
-  test("Phase 1 三關地貌改指共用無格線沙場 1536×1024 PNG", () => {
+  test("Phase 1 三關地貌改指共用無格線沙場 1536×1024 WebP", () => {
     for (const field of ["yecun", "shankou", "qinying"] as const) {
       const slot = fieldSprites[field]
-      expect(slot.src).toContain("/art/fields/sand_field_1536x1024.png")
+      expect(slot.src).toContain("/art/fields/sand_field_1536x1024.webp")
       expect(`${slot.width}x${slot.height}`).toBe("1536x1024")
-      expect(slot.format).toBe("png")
+      expect(slot.format).toBe("webp")
     }
   })
 

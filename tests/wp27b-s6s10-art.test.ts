@@ -28,8 +28,8 @@ function jpegSize(path: string): { width: number; height: number } {
 describe("WP-27B S6–S10 地貌與敵將立繪", () => {
   test("Phase 1 戰場改指共用沙場；五張舊 JPEG 仍留在庫且為 1536×1024", () => {
     for (const id of LATE) {
-      expect(fieldSprites[id].src, id).toBe("/art/fields/sand_field_1536x1024.png")
-      expect(fieldSprites[id].format, id).toBe("png")
+      expect(fieldSprites[id].src, id).toBe("/art/fields/sand_field_1536x1024.webp")
+      expect(fieldSprites[id].format, id).toBe("webp")
       const historical = join(ROOT, "public", "art", "fields", `${id}_bg.jpg`)
       expect(existsSync(historical), historical).toBe(true)
       const size = jpegSize(historical)
@@ -60,7 +60,7 @@ describe("WP-27B S6–S10 地貌與敵將立繪", () => {
     expect(bosses).toHaveLength(10)
     const fields = Object.values(fieldSprites).map((slot) => slot.src)
     expect(new Set(fields).size).toBe(1)
-    expect(fields[0]).toBe("/art/fields/sand_field_1536x1024.png")
+    expect(fields[0]).toBe("/art/fields/sand_field_1536x1024.webp")
     for (const id of ["yecun", "shankou", "qinying", "hangu", "xianyang", ...LATE]) {
       expect(existsSync(join(ROOT, "public", "art", "fields", `${id}_bg.jpg`)), id).toBe(true)
     }
