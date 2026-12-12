@@ -195,7 +195,7 @@ export function TutorialCompleteSeal({ trigger }: { trigger: number }) {
   useEffect(() => {
     if (!trigger) return
     setOn(true)
-    const timer = window.setTimeout(() => setOn(false), 2400)
+    const timer = window.setTimeout(() => setOn(false), 2000)
     return () => window.clearTimeout(timer)
   }, [trigger])
   if (!on) return null
