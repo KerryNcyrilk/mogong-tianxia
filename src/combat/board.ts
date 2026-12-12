@@ -8,6 +8,7 @@ import { modifierOf, terrainAt, terrainBlocks, terrainBoostsRanged, type StageMo
 import { isUnitSkillUnlocked } from "../config/skillUnlock.ts"
 import { ARROW_TOWER_MAX_X, WALL_BREACH_MAX_X, siegeGateBreachDamage } from "../config/northGateSiege.ts"
 import type { General, Side, SkillRef, Squad, UnitType } from "./types.ts"
+import { loadMonarchBonus } from "../config/monarch.ts"
 
 /** B2 手動棋盤戰棋（12×8）。規則真源：data/boardMove.json。 */
 
@@ -851,6 +852,13 @@ function defenseNow(unit: BoardUnit): number {
   return def
 }
 
+/** 主公加成（禽滑釐部隊攻擊 +3%）：玩家永遠係 attacker 方（出征與北門守城皆然，
+ * 敵軍為 defender），故只乘 attacker 方出手，敵軍出手絕不沾光。普攻預覽
+ * （computeStrike）與實際扣血、物理技能（hitDamage）同源套用。 */
+function monarchAttackMul(attacker: BoardUnit): number {
+  return attacker.side === "attacker" ? loadMonarchBonus().troopAttackMul : 1
+}
+
 function snapshotOf(state: BoardState, unit: BoardUnit) {
   return { id: unit.type, atk: unit.atk, def: defenseNow(unit), spd: unit.spd, range: effectiveRange(state, unit), hp: unit.hp, side: unit.side }
 }
@@ -889,6 +897,7 @@ function hitDamage(state: BoardState, attacker: BoardUnit, defender: BoardUnit, 
     morale: moraleFor(state, attacker.side),
     attackerAtk: attacker.generalAtk,
     defenderDef: 0,
+    attackerBonusMul: monarchAttackMul(attacker),
   })
   let damage = Math.max(1, Math.round(raw * coef * (attacker.skillBoost ?? 1) * attackerMul(state, attacker) * guard))
   if (critRoll(state, attacker, defender)) damage = Math.round(damage * 1.5)
@@ -956,6 +965,7 @@ function computeStrike(state: BoardState, attacker: BoardUnit, target: BoardUnit
       morale: moraleFor(state, attacker.side),
       attackerAtk: attacker.generalAtk,
       defenderDef: target.generalDef,
+      attackerBonusMul: monarchAttackMul(attacker),
     },
   )
   if (traitMul !== 1) damage = Math.round(damage * traitMul)

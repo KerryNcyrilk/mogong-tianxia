@@ -126,6 +126,13 @@ async function main() {
 
     // ── 0. 開主城（?dev=1），必要時先套高庫存 dev 開局（七兵種齊、建築跳級）──
     await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+    // WP-63C：開局先出「立號選主公」全屏面板（蓋住世界層），dev 模式先按「略過（測試）」以墨翟入局。
+    await page.waitForSelector('[data-ui-id="game_start_panel"], [data-zone-id="gov"]', { timeout: 30000 }).catch(() => {})
+    const startSkip = page.locator('[data-ui-id="game_start_skip"]').first()
+    if (await startSkip.isVisible().catch(() => false)) {
+      await startSkip.click({ timeout: 5000 }).catch(() => {})
+      await sleep(600)
+    }
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
     const seed = page.locator('[data-ui-id="dev_seed_high_stock"]')
     if (await seed.count()) {
@@ -238,6 +245,8 @@ async function main() {
       await wp56bPage.waitForSelector('[data-ui-id="game_start_name_input"], [data-zone-id="gov"]', { timeout: 20000 })
       if (await wp56bPage.locator('[data-ui-id="game_start_name_input"]').count()) {
         await wp56bPage.fill('[data-ui-id="game_start_name_input"]', "彈窗驗收")
+        await wp56bPage.locator('[data-ui-id="game_start_avatar_g75_03"]').first()
+          .evaluate((n) => n.dispatchEvent(new MouseEvent("click", { bubbles: true })))
         await wp56bPage.click('[data-ui-id="game_start_confirm"]', { force: true })
       }
       await wp56bPage.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
@@ -530,6 +539,12 @@ async function main() {
           }
         })
         await wp57Page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+        await wp57Page.waitForSelector('[data-ui-id="game_start_panel"], [data-zone-id="gov"]', { timeout: 30000 }).catch(() => {})
+        const p57skip = wp57Page.locator('[data-ui-id="game_start_skip"]').first()
+        if (await p57skip.isVisible().catch(() => false)) {
+          await p57skip.click({ timeout: 5000 }).catch(() => {})
+          await sleep(600)
+        }
         await wp57Page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
         const seed = wp57Page.locator('[data-ui-id="dev_seed_high_stock"]')
         if (await seed.count()) {
@@ -568,6 +583,9 @@ async function main() {
       await wp57bPage.waitForSelector('[data-ui-id="game_start_name_input"], [data-zone-id="gov"]', { timeout: 20000 })
       if (await wp57bPage.locator('[data-ui-id="game_start_name_input"]').count()) {
         await wp57bPage.fill('[data-ui-id="game_start_name_input"]', "倉容驗收")
+        // WP-63C：選角面板未選主公時立號掣為 disabled，須先點一位（與 ① 一致用公輸般）。
+        await wp57bPage.locator('[data-ui-id="game_start_avatar_g75_03"]').first()
+          .evaluate((n) => n.dispatchEvent(new MouseEvent("click", { bubbles: true })))
         await wp57bPage.click('[data-ui-id="game_start_confirm"]', { force: true })
       }
       await wp57bPage.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })

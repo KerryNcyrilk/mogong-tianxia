@@ -88,8 +88,27 @@ async function shot(page, name) {
   await page.screenshot({ path: `${OUT}/${name}` }).catch(() => {})
 }
 
+/**
+ * WP-63C：開局先出「開局立號」全屏選主公，須先清掉才見主城。
+ * dev 模式有「略過（測試）」直接以墨翟立號（無加成，對 ②③④ 的數值斷言影響最小）；
+ * 非 dev（例如 ① 的新局流程）由呼叫方自行 pickLord + 立號。
+ */
+async function clearStartPanel(page) {
+  await page.waitForSelector('[data-ui-id="game_start_panel"], [data-zone-id="gov"]', { timeout: 30000 }).catch(() => {})
+  if (!(await visible(page, "game_start_panel"))) return
+  const skip = page.locator('[data-ui-id="game_start_skip"]').first()
+  if (await skip.isVisible().catch(() => false)) {
+    await skip.click({ timeout: 5000 }).catch(() => {})
+  } else {
+    await pickLord(page)
+    await tap(page, "game_start_confirm")
+  }
+  await sleep(500)
+}
+
 async function bootDev(page) {
   await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+  await clearStartPanel(page)
   await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
   await page.locator('[data-ui-id="dev_seed_high_stock"]').click().catch(() => {})
   await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
@@ -112,6 +131,13 @@ async function flow(name, run) {
   }
 }
 
+async function pickLord(page) {
+  // WP-63C：選角面板要求先選主公才准立號（預設未選），統一挑公輸般 g75_03（.97 木材與 1.05 建造速度對現有斷言影響最小）。
+  const avatar = page.locator('[data-ui-id="game_start_avatar_g75_03"]').first()
+  await avatar.evaluate((n) => n.dispatchEvent(new MouseEvent("click", { bubbles: true })))
+  await sleep(150)
+}
+
 async function flow1NewGame() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1 })
   const page = await context.newPage()
@@ -119,6 +145,7 @@ async function flow1NewGame() {
     await page.goto(BASE, { waitUntil: "domcontentloaded" })
     await page.waitForSelector('[data-ui-id="game_start_name_input"]', { timeout: 20000 })
     await page.fill('[data-ui-id="game_start_name_input"]', "驗收甲")
+    await pickLord(page)
     await page.click('[data-ui-id="game_start_confirm"]', { force: true })
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
     await sleep(400)
@@ -346,6 +373,7 @@ async function flow3AltarLateGame() {
   try {
     // 本條鏈路要留開發控制台（「完成建造隊列」按鈕在面板內），故自行開局不折疊
     await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+    await clearStartPanel(page)
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
     await page.locator('[data-ui-id="dev_seed_high_stock"]').click().catch(() => {})
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
@@ -430,6 +458,7 @@ async function flow5TutorialEightSteps() {
     await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
     await page.waitForSelector('[data-ui-id="game_start_name_input"]', { timeout: 20000 })
     await page.fill('[data-ui-id="game_start_name_input"]', "驗收乙")
+    await pickLord(page)
     await page.click('[data-ui-id="game_start_confirm"]', { force: true })
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
     await sleep(600)
@@ -490,6 +519,7 @@ async function flow4WideCalibrator() {
   const page = await context.newPage()
   try {
     await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+    await clearStartPanel(page)
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
     await page.locator('[data-ui-id="dev_seed_high_stock"]').click().catch(() => {})
     await page.waitForSelector('[data-zone-id="pond"]', { timeout: 30000 })
