@@ -12,6 +12,8 @@ import {
   reachable,
   retreat,
   hasAttackTarget,
+  frontlinePendingId,
+  isFrontlineUnit,
   settleSides,
   type BoardState,
   type BoardUnit,
@@ -112,6 +114,7 @@ const REASON_TEXT: Record<string, string> = {
   "no-mp": "精神力不足，先等回合回復。",
   "no-rage": "怒氣未滿，還不能施放怒氣技。",
   "skill-locked": "此技能尚未解鎖，需提升主將等級。",
+  "frontline-first": "先動前排：刀兵／盾兵仍有部隊未行動，前排動完才到後排。",
 }
 
 const COACH_KEY = "mogong.battle.coach.v1"
@@ -373,7 +376,9 @@ function ManualBoard({
   const pendingUnit = pendingOwn ? board.units.find((unit) => unit.id === pendingOwn.unitId) : undefined
   const pendingStayed = Boolean(pendingOwn && pendingUnit && pendingUnit.x === pendingOwn.x && pendingUnit.y === pendingOwn.y)
   const moveCells = useMemo(() => {
-    if (!mine || board.auto || board.pendingMove) return new Set<string>()
+    // WP-61C：已行動（attacked／skill／wait）的部隊不再亮可行格——否則選中狀態殘留會
+    // 讓玩家以為「射完仍然可以再走」，實際提交只會被 acted 守衛擋回。
+    if (!mine || board.auto || board.pendingMove || board.acted.includes(mine.id)) return new Set<string>()
     const set = new Set<string>()
     for (const key of reachable(board, mine.id).keys()) {
       if (key === cellKey(mine.x, mine.y)) continue
@@ -382,7 +387,7 @@ function ManualBoard({
     return set
   }, [board, mine])
   const attackCells = useMemo(() => {
-    if (!mine || board.auto) return new Set<string>()
+    if (!mine || board.auto || board.acted.includes(mine.id)) return new Set<string>()
     const set = new Set<string>()
     for (const unit of board.units) {
       if (unit.hp <= 0 || unit.side === mine.side) continue
@@ -454,6 +459,10 @@ function ManualBoard({
       flashActing(command.unitId)
     }
     if (result.state.over) playSfx("unit_down")
+    // WP-61C：出手／待機後該部隊已入 acted，清掉選中，避免青藍格與紅底殘留成「可以再動」的假象。
+    if ((command.type === "attack" || command.type === "skill" || command.type === "wait") && result.state.acted.includes(command.unitId)) {
+      setSelected(null)
+    }
     setHoverCell(null)
     setAttackHint(false)
     setNotice("")
@@ -475,6 +484,13 @@ function ManualBoard({
     if (ally) {
       if (board.acted.includes(ally.id)) {
         setNotice("呢支部隊本回合已行動，換第二支。")
+        return
+      }
+      // WP-61C：前排優先——前線仍有未行動部隊時，後排點選直接提示，不讓玩家白試。
+      const front = frontlinePendingId(board)
+      if (front && front !== ally.id && !isFrontlineUnit(ally)) {
+        const frontUnit = board.units.find((unit) => unit.id === front)
+        setNotice(`先動前排：${frontUnit ? UNIT_LABEL[frontUnit.type] ?? "刀兵／盾兵" : "刀兵／盾兵"} 尚未行動，前排動完才到後排。`)
         return
       }
       // WP-53F：同一支部隊再點一次＝原地進入 ACT 相（原地開火），不取消選取。
