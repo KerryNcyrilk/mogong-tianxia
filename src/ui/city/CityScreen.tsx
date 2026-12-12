@@ -2354,6 +2354,31 @@ export function CityScreen() {
 
   const inBattle = stageId !== null || siegeRun !== null
 
+  // 戰敗整軍指引：結算頁按下「回城整軍」時寫入 pending，回城由青禾接住。
+  // 只引路一次（關卡即記 seen），勝／撤退不觸發。
+  const [defeatGuideOpen, setDefeatGuideOpen] = useState(false)
+  useEffect(() => {
+    if (startOpen || inBattle || anyModalOpen || defeatGuideOpen) return
+    try {
+      if (window.localStorage.getItem("mogong.defeatGuide.v1") !== "pending") return
+    } catch {
+      return
+    }
+    // 先標 shown，避免關掉別的面板又重彈。
+    try {
+      window.localStorage.setItem("mogong.defeatGuide.v1", "shown")
+    } catch { /* 忽略 */ }
+    setDefeatGuideOpen(true)
+  }, [startOpen, inBattle, anyModalOpen, defeatGuideOpen])
+
+  const closeDefeatGuide = () => {
+    setDefeatGuideOpen(false)
+    try {
+      window.localStorage.setItem("mogong.defeatGuide.v1", "seen")
+    } catch { /* 忽略 */ }
+  }
+
+
   // 新手引導 P1：第 7 步徵兵、第 8 步編隊達標後，女俠改為指著「關閉」，
   // 玩家收起面板才推進——把「看完結果、按關閉回城」也教一遍。
   const tutorialRecruited = tutorialStep === 7 && Object.values(roster.troops ?? {}).some((count) => (count ?? 0) > 0)
@@ -2675,6 +2700,27 @@ export function CityScreen() {
                   setSectOpen(true)
                   setSealKey((key) => key + 1)
                 }}
+              />
+            ) : null}
+            {defeatGuideOpen && !inBattle && !startOpen && !anyModalOpen && !tutorialActive ? (
+              <MoDiTutorialBar
+                final
+                step={8}
+                title="惜敗・整軍"
+                goal="升資源、開兵種"
+                hint=""
+                rewardText=""
+                footerNote="整軍一事，主公自決"
+                progressText={`農田 Lv.${facilityLevel(internal.levels, "farm")} · 徵兵營 Lv.${facilityLevel(internal.levels, "barrack")}`}
+                scale={scale}
+                dataUiId="modi_defeat_bar"
+                dialogue={"輸得不冤——糧只夠養兩輪兵，兵種又只有刀兵一種。\n先把農田升一級，木場、礦山跟著補；再把徵兵營往上推：Lv.2 出盾兵，Lv.3 出弓兵。\n下次再來，對面就不是這個打法了。"}
+                actions={[
+                  { id: "defeat_guide_farm", label: "先升農田", onClick: () => { closeDefeatGuide(); setUpgradeKind("farm") } },
+                  { id: "defeat_guide_barrack", label: "升徵兵營", onClick: () => { closeDefeatGuide(); setUpgradeKind("barrack") } },
+                  { id: "defeat_guide_close", label: "知道了", muted: true, onClick: closeDefeatGuide },
+                ]}
+                onGo={closeDefeatGuide}
               />
             ) : null}
           {!inBattle && !anyModalOpen && !tutorialActive && tutorial?.completed && !outboundOpen && !epilogueOpen ? (

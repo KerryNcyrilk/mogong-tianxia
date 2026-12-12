@@ -22,6 +22,8 @@ export function MoDiTutorialBar({
   final = false,
   ctaLabel,
   dataUiId = "modi_tutorial_bar",
+  actions,
+  footerNote,
 }: {
   step: number
   title: string
@@ -40,6 +42,13 @@ export function MoDiTutorialBar({
   ctaLabel?: string
   /** 對外測試掛鉤；終章獨立於八步引導條，避免既有斷言誤判。 */
   dataUiId?: string
+  /**
+   * 可選：多按鈕列（戰敗整軍等非步進卡片用）。
+   * 提供時取代單一 CTA；每項自帶 data-ui-id 供測試掛鉤。
+   */
+  actions?: { id: string; label: string; onClick: () => void; muted?: boolean }[]
+  /** 底欄左側小字；final 模式預設「八步已畢…」，整軍等卡片可覆寫。 */
+  footerNote?: string
   /** 已廢棄：不設跳過引導，保留型別相容舊呼叫，永不渲染、永不呼叫。 */
   onSkip?: () => void
 }) {
@@ -141,28 +150,56 @@ export function MoDiTutorialBar({
         ) : null}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
           <span style={{ fontSize: Math.max(11, fontSize - 1), color: SKIN.timer }}>
-            {final ? "八步已畢，城中事由主公自決" : `完成賞賜：${rewardText}`}
+            {final ? footerNote ?? "八步已畢，城中事由主公自決" : `完成賞賜：${rewardText}`}
           </span>
-          <button
-            type="button"
-            data-ui-id={final ? "epilogue_go" : "tutorial_go"}
-            onClick={onGo}
-            style={{
-              minHeight: Math.max(30, Math.round(34 * scale)),
-              padding: `0 ${Math.round(22 * scale)}px`,
-              background: SKIN.plaque,
-              color: SKIN.skinGold,
-              border: `1px solid ${SKIN.skinGold}`,
-              fontFamily: STYLE.fontTitle,
-              fontSize,
-              fontWeight: 700,
-              letterSpacing: 2,
-              cursor: "pointer",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {ctaLabel ?? "前往目標"}
-          </button>
+          <span style={{ display: "flex", gap: Math.round(8 * scale), flexWrap: "wrap" }}>
+            {actions && actions.length > 0 ? (
+              actions.map((action) => (
+                <button
+                  key={action.id}
+                  type="button"
+                  data-ui-id={action.id}
+                  onClick={action.onClick}
+                  style={{
+                    minHeight: Math.max(30, Math.round(34 * scale)),
+                    padding: `0 ${Math.round(action.muted ? 12 : 18 * scale)}px`,
+                    background: action.muted ? SKIN.statCell : SKIN.plaque,
+                    color: action.muted ? SKIN.ink : SKIN.skinGold,
+                    border: `1px solid ${action.muted ? SKIN.bronzeEdge : SKIN.skinGold}`,
+                    fontFamily: STYLE.fontTitle,
+                    fontSize,
+                    fontWeight: 700,
+                    letterSpacing: 1,
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {action.label}
+                </button>
+              ))
+            ) : (
+            <button
+              type="button"
+              data-ui-id={final ? "epilogue_go" : "tutorial_go"}
+              onClick={onGo}
+              style={{
+                minHeight: Math.max(30, Math.round(34 * scale)),
+                padding: `0 ${Math.round(22 * scale)}px`,
+                background: SKIN.plaque,
+                color: SKIN.skinGold,
+                border: `1px solid ${SKIN.skinGold}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize,
+                fontWeight: 700,
+                letterSpacing: 2,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {ctaLabel ?? "前往目標"}
+            </button>
+            )}
+          </span>
         </div>
       </div>
     </div>
