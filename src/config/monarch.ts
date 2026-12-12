@@ -23,6 +23,31 @@ export const MONARCH_AVATARS: readonly Monarch[] = [
   { name: "相里勤", avatarId: "g75_06", system: "strategist" },
 ]
 
+/** 主公加成（開局選角）：細加成，按 avatarId 生效；舊存檔 g75_04–06 無加成。 */
+export interface MonarchBonus {
+  title: string
+  text: string
+  buildSpeedMul: number
+  woodCostMul: number
+  wallDurabilityMul: number
+  popCapacityMul: number
+  recruitSpeedMul: number
+  troopAttackMul: number
+}
+const NO_BONUS: MonarchBonus = { title: "", text: "", buildSpeedMul: 1, woodCostMul: 1, wallDurabilityMul: 1, popCapacityMul: 1, recruitSpeedMul: 1, troopAttackMul: 1 }
+export const MONARCH_BONUSES: Readonly<Record<string, MonarchBonus>> = {
+  g75_03: { ...NO_BONUS, title: "機關", text: "建造速度 +5% · 木材消耗 -3%", buildSpeedMul: 1.05, woodCostMul: 0.97 },
+  g75_01: { ...NO_BONUS, title: "守城", text: "城牆耐久 +8% · 徵兵速度 +5%", wallDurabilityMul: 1.08, recruitSpeedMul: 1.05 },
+  g75_02: { ...NO_BONUS, title: "征戰", text: "人口上限 +5% · 部隊攻擊 +3%", popCapacityMul: 1.05, troopAttackMul: 1.03 },
+}
+export function monarchBonusFor(avatarId: string | null | undefined): MonarchBonus {
+  return (avatarId && MONARCH_BONUSES[avatarId]) || NO_BONUS
+}
+/** 讀已存主公加成（無存檔／舊主公回無加成，唔影響舊存檔）。 */
+export function loadMonarchBonus(storage?: MonarchStorage): MonarchBonus {
+  return monarchBonusFor(loadMonarch(storage)?.avatarId)
+}
+
 export const MONARCH_NAME_POOL = ["墨翟", "禽滑釐", "公輸般", "田鳩", "腹䵍", "相里勤", "隨巢子", "胡非子"] as const
 
 /** 名號清洗：去頭尾空白、壓連續空白、截 1–8 字（按字符，不切斷代理對）。 */

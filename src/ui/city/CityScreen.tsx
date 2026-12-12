@@ -1308,7 +1308,9 @@ export function CityScreen() {
     if (tutorial.completed && !prev.completed) setSealKey((key) => key + 1)
   }, [tutorial?.step, tutorial?.completed])
 
-  const guideCard = tutorialActive && !startOpen ? cardForStep(tutorialStep) : null
+  // 女俠青禾對話框已逐步解說，書面解說卡在引導期不再彈出，
+  // 免得選角確認後第一眼被解說卡擋住女俠與 Focus 金框。
+  const guideCard: ReturnType<typeof cardForStep> = null
   const showGuideCard = Boolean(guideCard && !guideCardDismissed.includes(guideCard.id))
 
   useEffect(() => {
@@ -3109,20 +3111,24 @@ export function CityScreen() {
           {startOpen ? (
             <div
               data-ui-id="game_start_backdrop"
-              style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: STYLE.border, zIndex: 20 }}
+              style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: STYLE.border, zIndex: 60 }}
             >
               <GameStartPanel
                 dev={devOn}
                 onConfirm={(picked) => {
                   const next = saveMonarch(picked)
                   setMonarch(next)
+                  // 選角完成直接連入女俠青禾新手引導第一步：
+                  // 清走離線收益彈窗、墨門卷宗保持收起，不設中間彈窗。
+                  setOffline(null)
+                  setSectOpen(false)
                   setStartOpen(false)
                   notify(`已立號：${next.name}`)
                 }}
               />
             </div>
           ) : null}
-          {offline ? (
+          {offline && !tutorialActive && !startOpen ? (
             <div
               data-ui-id="offline_report"
               style={{

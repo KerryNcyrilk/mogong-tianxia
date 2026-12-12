@@ -11,6 +11,7 @@ import { facilityUnlockInfo, type ProgressionInput } from "./progression.ts"
 import { stats2009 } from "./generals2009.ts"
 import { getSeasonModifiers, isSeason, type Season } from "./seasons.ts"
 import { wallReduction } from "./economy.ts"
+import { loadMonarchBonus } from "./monarch.ts"
 import { SIEGE_WALL_REDUCE_CAP } from "./northGateSiege.ts"
 
 /** 北門動態警戒冷卻時間：120 分鐘（毫秒）。 */
@@ -501,7 +502,7 @@ export function calcGarrisonPower(
     : null
   const six = general ? stats2009(general, config) : null
   const generalPower = six ? Math.round(six.atk * 1.4 + six.def * 1.4 + six.cmd * 2.5) : 0
-  const troopPower = troopsTotal * 4
+  const troopPower = troopsTotal * 4 * loadMonarchBonus().troopAttackMul // 主公加成（禽滑釐）：部隊攻擊 +3%
   const lv = Math.max(1, Math.round(wallLevel))
   const seasonBonus = isSeason(season) ? getSeasonModifiers(season).siegeDefenseBonus : 0
   const eventBonus = Number.isFinite(eventDefenseBonus) ? Math.max(0, eventDefenseBonus) : 0

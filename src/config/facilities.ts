@@ -12,6 +12,7 @@ import {
   type ProgressionInput,
 } from "./progression.ts"
 import { resourceRateAt } from "./economyCurves.ts"
+import { loadMonarchBonus } from "./monarch.ts"
 
 export type FacilityGroup = "gov" | "resource" | "population" | "military" | "special"
 
@@ -125,7 +126,8 @@ export function facilityLevel(levels: Record<string, number>, id: string): numbe
 export function popCapacity(govLevel: number, houseLevel: number): number {
   const g = Math.max(1, Math.round(govLevel))
   const h = Math.max(1, Math.round(houseLevel))
-  return 80 + (g - 1) * 60 + (h - 1) * 80
+  // 主公加成（禽滑釐）：人口上限 +5%。
+  return Math.floor((80 + (g - 1) * 60 + (h - 1) * 80) * loadMonarchBonus().popCapacityMul)
 }
 
 /** 升級聲望：每次升級 4 × 目標等級（Lv.2→8 … Lv.15→60）。 */

@@ -4,6 +4,7 @@
  */
 
 import { recruitSeconds } from "./economy.ts"
+import { loadMonarchBonus } from "./monarch.ts"
 import type { Season } from "./seasons.ts"
 
 export interface RecruitCost {
@@ -145,7 +146,8 @@ export function pushRecruitQueue(
   // P0：人口純增量 → 每 500 人口縮短 5%，封頂 -40%，但總工期保底不低於原本 35%。
   const base = recruitSeconds(unit, men, drillLevel, barrackLevel, season, eventRecruitTimeMult)
   const cut = Math.min(0.4, Math.max(0, popReduction))
-  const scaled = Math.max(Math.ceil(base * 0.35), Math.round(base * (1 - cut)))
+  // 主公加成（墨翟）：徵兵速度 +5%。
+  const scaled = Math.max(Math.ceil(base * 0.35), Math.round(base * (1 - cut) / loadMonarchBonus().recruitSpeedMul))
   const cap = maxSeconds !== undefined && Number.isFinite(maxSeconds) && maxSeconds > 0
     ? Math.floor(maxSeconds)
     : Number.POSITIVE_INFINITY

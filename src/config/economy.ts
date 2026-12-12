@@ -5,6 +5,7 @@
  * 全部係純函數 + 兩個 localStorage 時間戳，唔改任何紅線檔。
  */
 import { facilityLevel } from "./facilities.ts"
+import { loadMonarchBonus } from "./monarch.ts"
 import { barrackSpeedMul, RECRUIT_BATCH_CAP_SECONDS } from "./troopCaps.ts"
 import { getSeasonModifiers, isSeason, type Season } from "./seasons.ts"
 import { coinCapAt, resourceCapAt } from "./economyCurves.ts"
@@ -113,7 +114,8 @@ export function barrackCapFor(level: number): number {
 
 /** 北門城牆耐久：1,000 × Lv^1.45（取整）。 */
 export function wallDurability(level: number): number {
-  return Math.round(1000 * Math.pow(Math.max(1, Math.round(level)), 1.45))
+  // 主公加成（墨翟）：城牆耐久 +8%。
+  return Math.round(1000 * Math.pow(Math.max(1, Math.round(level)), 1.45) * loadMonarchBonus().wallDurabilityMul)
 }
 
 /** 守城減傷：每級 +2.5%，封頂 50%（Lv.20）。 */

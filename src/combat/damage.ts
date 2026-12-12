@@ -44,11 +44,11 @@ function auraFactor(stat: number | undefined): number {
 export function boardDamage(
   a: UnitSnapshot,
   d: UnitSnapshot,
-  opts: { count?: number; morale?: number; attackerAtk?: number; defenderDef?: number } = {},
+  opts: { count?: number; morale?: number; attackerAtk?: number; defenderDef?: number; attackerBonusMul?: number } = {},
 ): number {
   const count = Math.max(1, Math.floor(opts.count ?? 1))
   const morale = opts.morale ?? catalog.formula.defaultMorale
-  const atk = a.atk * auraFactor(opts.attackerAtk)
+  const atk = a.atk * auraFactor(opts.attackerAtk) * (opts.attackerBonusMul ?? 1)
   if (atk <= 0) return 0
   const def = d.def * auraFactor(opts.defenderDef)
   const advantage = counterMultiplier(a.id, d.id)
