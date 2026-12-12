@@ -40,13 +40,16 @@ export function GameStartPanel({
   dev?: boolean
 }) {
   const [name, setName] = useState(DEFAULT_MONARCH.name)
+  // WP-63C：玩家未自行改過名號時，選主公即跟隨該主公本名（公輸般／墨翟／禽滑釐）；
+  // 一旦手動輸入或按隨機古名即視為 override，之後換主公不再覆寫。
+  const [nameEdited, setNameEdited] = useState(false)
   // 未選定主公唔俾過：初始無選中、無金框金冠，確認掣停用直至揀咗一位。
   const [avatarId, setAvatarId] = useState<string | null>(null)
   const [prompt, setPrompt] = useState<{ key: number; text: string }>({ key: 0, text: "" })
   const picked = avatarId ? MONARCH_AVATARS.find((item) => item.avatarId === avatarId) ?? null : null
   const nameReady = clampMonarchName(name).length >= 1
   // WP-63C：直向窄屏（< 760px）舞台只剩 260px 高，三君主木牌與名號欄必然互疊，
-  // 改為「請橫屏」提示＋一鍵以墨翟立號的逃生門，避免玩家卡在直向無法開局。
+  // 故舞台只留人物與選中金框，名號／加成／立號掣改由舞台下方獨立操作區顯示。
   const [portraitNarrow, setPortraitNarrow] = useState(
     () => typeof window !== "undefined" && window.innerWidth < 760 && window.innerHeight > window.innerWidth,
   )
@@ -137,7 +140,11 @@ export function GameStartPanel({
                 data-ui-id={`game_start_avatar_${row.avatarId}`}
                 data-picked={active ? "1" : "0"}
                 aria-label={`選擇君主形貌：${row.name}`}
-                onClick={() => { setAvatarId(row.avatarId); setPrompt((p) => ({ ...p, text: "" })) }}
+                onClick={() => {
+                  setAvatarId(row.avatarId)
+                  if (!nameEdited) setName(row.name)
+                  setPrompt((p) => ({ ...p, text: "" }))
+                }}
                 style={{
                   position: "absolute",
                   left: lord.left,
@@ -236,7 +243,7 @@ export function GameStartPanel({
           data-ui-id="game_start_name_input"
           value={name}
           maxLength={MONARCH_NAME_MAX}
-          onChange={(event) => { const v = clampMonarchName(event.target.value); setName(v); if (v) setPrompt((p) => ({ ...p, text: "" })) }}
+          onChange={(event) => { const v = clampMonarchName(event.target.value); setName(v); setNameEdited(Boolean(v)); if (v) setPrompt((p) => ({ ...p, text: "" })) }}
           onClick={nudgeSelect}
           placeholder="1–8 字"
           aria-label="君主名號"
@@ -262,7 +269,7 @@ export function GameStartPanel({
         <button
           type="button"
           data-ui-id="game_start_name_random"
-          onClick={() => setName(rollMonarchName())}
+          onClick={() => { setName(rollMonarchName()); setNameEdited(true) }}
           style={{
             position: "absolute",
             display: portraitNarrow ? "none" : "block",
@@ -334,7 +341,7 @@ export function GameStartPanel({
           <button
             type="button"
             data-ui-id="game_start_skip"
-            onClick={() => onConfirm({ ...DEFAULT_MONARCH })}
+            onClick={() => onConfirm({ ...DEFAULT_MONARCH, name: clampMonarchName(name) || DEFAULT_MONARCH.name })}
             style={{
               position: "absolute",
               right: "2%",
@@ -378,7 +385,7 @@ export function GameStartPanel({
               data-ui-id="game_start_name_input_mobile"
               value={name}
               maxLength={MONARCH_NAME_MAX}
-              onChange={(event) => { const v = clampMonarchName(event.target.value); setName(v); if (v) setPrompt((p) => ({ ...p, text: "" })) }}
+              onChange={(event) => { const v = clampMonarchName(event.target.value); setName(v); setNameEdited(Boolean(v)); if (v) setPrompt((p) => ({ ...p, text: "" })) }}
               onClick={nudgeSelect}
               placeholder="1–8 字"
               aria-label="君主名號"
@@ -400,7 +407,7 @@ export function GameStartPanel({
             <button
               type="button"
               data-ui-id="game_start_name_random_mobile"
-              onClick={() => setName(rollMonarchName())}
+              onClick={() => { setName(rollMonarchName()); setNameEdited(true) }}
               style={{
                 height: 40,
                 padding: "0 12px",
