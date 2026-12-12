@@ -21,7 +21,7 @@ import {
  * 三位視覺君主對應既有 MONARCH_AVATARS（不新增存檔欄位）：
  * 左藍衣謀士 = 公輸般 g75_03（strategist）、中金甲君主 = 墨翟 g75_01
  * （commander，預設）、右黑甲猛將 = 禽滑釐 g75_02（commander）。
- * 確認後由 CityScreen 關閉本面板，隨即顯示女俠青禾新手引導第一步。
+ * 確認後由 CityScreen 關閉本面板，隨即顯示墨氏·青禾新手引導第一步。
  */
 // 金框按每位君主實際身高大細逐個量度（頭頂至腳底，底圖百分比），不統一高度：
 // 左藍衣頭飾 y27.0%–腳 85.1%（高 58.1%）、中金甲紅纓 y24.0%–85.6%（高 61.6%，最高）、
@@ -45,6 +45,7 @@ export function GameStartPanel({
   const [nameEdited, setNameEdited] = useState(false)
   // 未選定主公唔俾過：初始無選中、無金框金冠，確認掣停用直至揀咗一位。
   const [avatarId, setAvatarId] = useState<string | null>(null)
+  const [hoverId, setHoverId] = useState<string | null>(null)
   const [prompt, setPrompt] = useState<{ key: number; text: string }>({ key: 0, text: "" })
   const picked = avatarId ? MONARCH_AVATARS.find((item) => item.avatarId === avatarId) ?? null : null
   const nameReady = clampMonarchName(name).length >= 1
@@ -113,7 +114,7 @@ export function GameStartPanel({
         <span data-ui-id="game_start_plaque" style={{ position: "absolute", left: "38%", top: "2%", width: "24%", height: "10%" }} />
         <span data-ui-id="game_start_header" style={{ position: "absolute", left: "28%", top: "1%", width: "44%", height: "13%" }} />
 
-        <style>{`@keyframes gameStartShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
+        <style>{`@keyframes gameStartShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}@keyframes gameStartCrownFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}@keyframes gameStartRingPulse{0%,100%{transform:translateX(-50%) scaleX(1)}50%{transform:translateX(-50%) scaleX(1.06)}}`}</style>
         {prompt.key > 0 && prompt.text ? (
           <div
             key={prompt.key}
@@ -133,6 +134,10 @@ export function GameStartPanel({
           {STAGE_LORDS.map((lord) => {
             const row = MONARCH_AVATARS.find((item) => item.avatarId === lord.avatarId) ?? MONARCH_AVATARS[0]!
             const active = row.avatarId === avatarId
+            const hovered = row.avatarId === hoverId && !active
+            const focusId = hoverId ?? avatarId
+            const dimmed = Boolean(focusId) && focusId !== row.avatarId
+            const lit = active || hovered
             return (
               <button
                 key={row.avatarId}
@@ -142,9 +147,15 @@ export function GameStartPanel({
                 aria-label={`選擇君主形貌：${row.name}`}
                 onClick={() => {
                   setAvatarId(row.avatarId)
+                  setHoverId(null)
                   if (!nameEdited) setName(row.name)
                   setPrompt((p) => ({ ...p, text: "" }))
                 }}
+                onMouseEnter={() => setHoverId(row.avatarId)}
+                onMouseLeave={() => setHoverId(null)}
+                onFocus={() => setHoverId(row.avatarId)}
+                onBlur={() => setHoverId(null)}
+                onTouchStart={() => setHoverId(row.avatarId)}
                 style={{
                   position: "absolute",
                   left: lord.left,
@@ -152,15 +163,25 @@ export function GameStartPanel({
                   width: lord.width,
                   height: lord.height,
                   background: "transparent",
-                  border: active ? `2px solid ${SKIN.skinGold}` : "2px solid transparent",
-                  boxShadow: active
-                    ? `0 0 18px ${STYLE.complete}, inset 0 0 0 1px ${STYLE.gold}`
-                    : "none",
+                  border: "none",
+                  outline: "none",
+                  boxShadow: "none",
+                  transition: "all 0.25s ease",
                   cursor: "pointer",
                   padding: 0,
                   animation: !picked && prompt.key > 0 ? "gameStartShake 0.3s ease 2" : undefined,
                 }}
               >
+                {/* 暖光暈：選中／hover 時人物背後透光，唔用生硬全框 */}
+                <span aria-hidden="true" style={{ position: "absolute", left: "-18%", right: "-18%", top: "-4%", bottom: "2%", pointerEvents: "none", transition: "all 0.25s ease", background: lit ? `radial-gradient(ellipse at 50% 42%, color-mix(in srgb, ${STYLE.complete} ${active ? 34 : 22}%, transparent) 0%, transparent 68%)` : "transparent" }} />
+                {/* 非焦點人物壓暗，突出選擇感；唔遮標題同名號 UI */}
+                <span aria-hidden="true" style={{ position: "absolute", inset: "-2% -6%", pointerEvents: "none", transition: "all 0.25s ease", background: dimmed ? `radial-gradient(ellipse at 50% 46%, color-mix(in srgb, ${STYLE.border} 46%, transparent) 0%, color-mix(in srgb, ${STYLE.border} 28%, transparent) 58%, transparent 78%)` : "transparent" }} />
+                {/* 四角金括號：取代完整矩形框，hover 縮入、選中定位 */}
+                {([["0","0","Top","Left"],["0","auto","Top","Right"],["auto","0","Bottom","Left"],["auto","auto","Bottom","Right"]] as const).map(([t,l,v,h],i) => (
+                  <span key={i} aria-hidden="true" style={{ position: "absolute", top: t === "0" ? 0 : undefined, bottom: t === "auto" ? 0 : undefined, left: l === "0" ? 0 : undefined, right: l === "auto" ? 0 : undefined, width: active ? 34 : 26, height: active ? 34 : 26, pointerEvents: "none", transition: "all 0.25s ease", transform: lit ? "translate(0,0)" : `translate(${h === "Left" ? -8 : 8}px, ${v === "Top" ? -8 : 8}px)`, borderTop: v === "Top" ? `3px solid ${lit ? SKIN.skinGold : "transparent"}` : undefined, borderBottom: v === "Bottom" ? `3px solid ${lit ? SKIN.skinGold : "transparent"}` : undefined, borderLeft: h === "Left" ? `3px solid ${lit ? SKIN.skinGold : "transparent"}` : undefined, borderRight: h === "Right" ? `3px solid ${lit ? SKIN.skinGold : "transparent"}` : undefined, filter: lit ? `drop-shadow(0 0 5px ${STYLE.complete})` : undefined }} />
+                ))}
+                {/* 腳下金光環 */}
+                <span aria-hidden="true" style={{ position: "absolute", left: "50%", bottom: "8.5%", width: active ? "112%" : "96%", height: "6%", borderRadius: "50%", pointerEvents: "none", transition: "all 0.25s ease", transform: "translateX(-50%)", border: `3px solid ${lit ? SKIN.skinGold : "transparent"}`, background: lit ? `radial-gradient(ellipse at center, color-mix(in srgb, ${STYLE.complete} ${active ? 42 : 26}%, transparent) 0%, transparent 72%)` : "transparent", boxShadow: lit ? `0 0 18px ${STYLE.complete}` : "none", animation: active ? "gameStartRingPulse 2.2s ease-in-out infinite" : undefined }} />
                 {active ? (
                   <span
                     data-ui-id="game_start_crown"
@@ -175,6 +196,7 @@ export function GameStartPanel({
                       alignItems: "center",
                       gap: 2,
                       pointerEvents: "none",
+                      animation: "gameStartCrownFloat 2.4s ease-in-out infinite",
                     }}
                   >
                     <img
@@ -210,11 +232,13 @@ export function GameStartPanel({
                     position: "absolute",
                     left: "50%",
                     bottom: "1%",
-                    transform: "translateX(-50%)",
+                    transform: `translateX(-50%) translateY(${lit ? -4 : 0}px)`,
+                    transition: "all 0.25s ease",
                     display: portraitNarrow ? "none" : "block",
                     background: SKIN.card,
-                    color: active ? SKIN.skinGold : STYLE.textMuted,
-                    border: `1px solid ${active ? SKIN.skinGold : STYLE.border}`,
+                    color: lit ? SKIN.skinGold : STYLE.textMuted,
+                    border: `1px solid ${lit ? SKIN.skinGold : STYLE.border}`,
+                    boxShadow: lit ? `0 4px 14px ${STYLE.border}, 0 0 10px ${STYLE.complete}` : "none",
                     padding: compact ? "1px 3px" : "2px 8px",
                     fontFamily: STYLE.fontTitle,
                     fontSize: compact ? "10px" : "clamp(9px, 1.4vw, 15px)",
@@ -229,7 +253,7 @@ export function GameStartPanel({
                   <span style={{ display: "block", whiteSpace: "nowrap" }}>
                     {row.name} · {monarchBonusFor(row.avatarId).title}
                   </span>
-                  <span style={{ display: "block", fontSize: compact ? "8px" : "clamp(8px, 1vw, 11px)", letterSpacing: compact ? "0.02em" : "0.06em", lineHeight: compact ? 1.25 : 1.35, color: active ? SKIN.skinGold : STYLE.textMuted }}>
+                  <span style={{ display: "block", fontSize: compact ? "8px" : "clamp(8px, 1vw, 11px)", letterSpacing: compact ? "0.02em" : "0.06em", lineHeight: compact ? 1.25 : 1.35, color: lit ? SKIN.skinGold : STYLE.textMuted }}>
                     {monarchBonusFor(row.avatarId).text}
                   </span>
                 </span>

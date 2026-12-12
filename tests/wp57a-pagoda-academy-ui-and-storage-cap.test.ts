@@ -67,7 +67,7 @@ describe("WP-57A ① 寶塔／墨家書院版面", () => {
 
 describe("WP-57A ② 正式開局資源與倉容上限", () => {
   it("正式開局（WP-60C）：刀幣 2,400、糧 1,200、木 1,100、石 800、鐵 600", () => {
-    expect(FORMAL_START.resources).toMatchObject({ coin: 2400, food: 1200, wood: 1100, stone: 800, iron: 600, pop: 20, jade: 0 })
+    expect(FORMAL_START.resources).toMatchObject({ coin: 800, food: 500, wood: 600, stone: 300, iron: 200, pop: 20, jade: 0 })
   })
 
   it("Lv.1 倉容：四項資源 2,000、刀幣 4,500（WP-60C 新曲線）", () => {
@@ -105,7 +105,7 @@ describe("WP-57A ② 正式開局資源與倉容上限", () => {
 
   it("visual-qa 補上開新局初始資源與 Lv.1 上限斷言", () => {
     expect(qa).toContain("⑫ 開新局初始資源與 Lv.1 倉容上限")
-    expect(qa).toContain("coin: 2400")
+    expect(qa).toContain("coin: 800")
     expect(qa).toContain("2,000")
   })
 })

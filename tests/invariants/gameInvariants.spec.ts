@@ -54,6 +54,8 @@ const ALLOWED_UNCLASSIFIED = new Set([
   "mogong.general.v1", // 主存檔（新局由 createRoster 覆寫）
   "mogong.internal.v1", // 內政存檔（新局由 createState 覆寫）
   "mogong.calibrator.probe", // 校準器探針（純設定）
+  "mogong.battle.heroineTutorial.v1", // 女俠戰鬥教學三步是否已看過（跨局一次性旗標）
+  "mogong.monarchBladeBonus.v1", // 墨翟首批刀兵 +10 是否已領（跨局一次性旗標）
 ])
 
 function walk(dir: string): string[] {
@@ -68,7 +70,7 @@ function walk(dir: string): string[] {
 
 describe("WP-58A ① 開局與倉容契約", () => {
   it("正式新局資源精準：刀幣 2,400、糧 1,200、木 1,100、石 800、鐵 600、人口 20", () => {
-    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 2400, food: 1200, wood: 1100, iron: 600, stone: 800 })
+    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 800, food: 500, wood: 600, iron: 200, stone: 300 })
   })
 
   it("正式新局零兵力（不白送兵）", () => {

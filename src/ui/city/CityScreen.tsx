@@ -81,7 +81,7 @@ import { resetNewGameProgress } from "./newGameReset.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
 import { popSpeedReduction } from "../../config/troopCaps.ts"
-import { addPrestige, capFor, FACILITIES, facilityLevel, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
+import { addPrestige, capFor, FACILITIES, facilityLevel, productionPerHour, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
 import {
   ALTAR,
   ALTAR_MAX_LEVEL,
@@ -1195,14 +1195,34 @@ export function CityScreen() {
   // WP-62D：墨門卷宗延後到新手引導結束才彈出——引導期由女俠對話框與金框獨佔視線，
   // 卷宗若同時展開會與對話框搶位（桌面左上角亦被壓住）。引導一完成即自動展開；
   // 本機曾手動關閉過卷宗者維持關閉，尊重玩家選擇。
+  /**
+   * 引導收尾「接住」：八步做完不丟下一句死文字，改由青禾留最後一段，
+   * 直接把玩家帶去出征地圖打第一關（野村）。出征過一次即視為已接住，
+   * 之後不再出現（重開局由 newGameReset 清旗標）。
+   */
+  const EPILOGUE_KEY = "mogong.epilogue.v1"
+  const [epilogueOpen, setEpilogueOpen] = useState(false)
+  /** 收尾按鈕按下後，出征地圖仍保留「首戰」金標，直到玩家真的出征。 */
+  const [firstFightHint, setFirstFightHint] = useState(false)
+  useEffect(() => {
+    if (tutorialActive || !tutorial?.completed) return
+    if (localStorage.getItem(EPILOGUE_KEY) === "seen") return
+    setEpilogueOpen(true)
+  }, [tutorialActive, tutorial?.completed])
   const sectDismissedRef = useRef(localStorage.getItem("mogong.sect.v1") === "closed")
   useEffect(() => {
     if (tutorialActive) {
       setSectOpen(false)
       return
     }
+    // 終章卡片先接住玩家出征第一關；卷宗待出征歸來、終章收起後才展開，
+    // 免得卷宗與終章對話框同時搶左下視線。
+    if (epilogueOpen) {
+      setSectOpen(false)
+      return
+    }
     if (!sectDismissedRef.current) setSectOpen(true)
-  }, [tutorialActive])
+  }, [tutorialActive, epilogueOpen])
 
   useEffect(() => {
     const row = rosterRef.current
@@ -1211,6 +1231,10 @@ export function CityScreen() {
     if (isTestUnlockAll()) return
     if (state.claimedSteps.includes(state.step)) return
     if (!tutorialGoalMet(state.step, internalRef.current.levels, row)) return
+    // 新手引導 P1：第 7、8 步達標後不即時推進，要等玩家按面板「關閉」回城才算完成——
+    // 讓「徵兵 → 關閉」「編隊 → 關閉」成為引導的一部分，避免玩家按完確認就卡在面板裡。
+    if (state.step === 7 && barrackOpen) return
+    if (state.step === 8 && drillOpen) return
     const def = TUTORIAL_STEPS[state.step - 1]
     if (!def) return
     let nextInternal = internalRef.current
@@ -1249,12 +1273,16 @@ export function CityScreen() {
     markSaved()
     if (def.reward.prestige) addPrestige(def.reward.prestige)
     playSfx("quest_complete")
+    // P1 引導減負：完成一步只關掉舊面板，女俠對話框隨即彈回並提示下一步；
+    // 下一步的目標面板改由玩家按「前往目標」或自行點建築開啟——若在此自動開窗，
+    // 新規則下對話框會立即因「升級中讓位」而收起，玩家反而看不到獎賞與說明。
+    window.setTimeout(() => closeModals(), 350)
     notify(
       state.step >= TUTORIAL_LAST_STEP
-        ? `第 8 步「${def.title}」完成：${tutorialRewardText(def.reward)}。${TUTORIAL_NEXT_GOAL}`
+        ? `第 8 步「${def.title}」完成：${tutorialRewardText(def.reward)}`
         : `第 ${state.step} 步「${def.title}」完成：賞賜 ${tutorialRewardText(def.reward)}`,
     )
-  }, [internal, roster])
+  }, [internal, roster, barrackOpen, drillOpen])
 
   /** 引導「前往目標」：直達本步第一個目標（徵兵營則開收兵面板）。 */
   function goTutorialTarget() {
@@ -1308,7 +1336,7 @@ export function CityScreen() {
     if (tutorial.completed && !prev.completed) setSealKey((key) => key + 1)
   }, [tutorial?.step, tutorial?.completed])
 
-  // 女俠青禾對話框已逐步解說，引導期書面解說卡全面停用（唔再彈出擋女俠／Focus 金框）；
+  // 墨氏·青禾對話框已逐步解說，引導期書面解說卡全面停用（唔再彈出擋女俠／Focus 金框）；
   // 新建築／新兵種解說卡（buildingGuide／unitGuide）引導後照常。
 
   useEffect(() => {
@@ -1483,7 +1511,7 @@ export function CityScreen() {
     const next = { ...internal, resources: { ...internal.resources, coin: Math.min(cap, internal.resources.coin + picked.coin) } }
     applySettlement({ roster, internal: next })
     playSfx("city_coin")
-    // WP-44 ④：由撳落去嗰粒「立即收稅」起飛；搵唔到按鈕才退回房屋熱區。
+    // WP-44 ④：由點擊「立即收稅」按鈕起飛；找不到按鈕時退回房屋熱區。
     emitJuice({ kind: "coin", amount: picked.coin, from: centerOfNode(origin) ?? centerOf('[data-zone-id="house"]') ?? undefined })
     notify(`收城稅 ${picked.coin} 刀幣（${picked.batches} 筆）`)
   }
@@ -2277,6 +2305,9 @@ export function CityScreen() {
   // 任何彈窗開住時，入口掣一律讓位（唔好浮在彈窗上面擋住左上角）。
   const anyModalOpen =
     drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || startOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen
+  //  wp65 引導讓位：有任何營造工程施工中，女俠對話框暫時收起，待工程完成才彈回，
+  //  避免對話框壓住升級彈窗下方的成本列與「確認升級」按鈕。
+  const buildInProgress = internal.slots.some((slot) => slot.kind !== "" && slot.remaining > 0)
   /**
    * HUD 內層永遠用 1280 座標再靠 transform:scale 放大。
    * 之前 vh>950 揀 1920 檔（本身已 ×1.5），落入 276×720 的縮放框就變 2.25 倍，
@@ -2313,23 +2344,44 @@ export function CityScreen() {
 
   const inBattle = stageId !== null || siegeRun !== null
 
-  // Focus 聚光燈金框：無面板框建築；面板內框操作掣（升級確認／徵兵拉條+確認／一鍵補滿）。
+  // 新手引導 P1：第 7 步徵兵、第 8 步編隊達標後，女俠改為指著「關閉」，
+  // 玩家收起面板才推進——把「看完結果、按關閉回城」也教一遍。
+  const tutorialRecruited = tutorialStep === 7 && Object.values(roster.troops ?? {}).some((count) => (count ?? 0) > 0)
+  const tutorialAssigned = tutorialStep === 8 && roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
+  const tutorialCloseAsk = (tutorialRecruited && barrackOpen) || (tutorialAssigned && drillOpen)
+
+  // Focus 聚光燈金框：無面板框建築；面板內框操作掣（升級確認／徵兵拉條+確認／點兵校場拉條+補兵／關閉）。
   const tutorialFocus =
     !tutorialActive || !tutorialDef || startOpen || inBattle
       ? null
       : barrackOpen && tutorialStep === 7
-        ? {
-            selector: ['[data-ui-id="recruit-slider-blade"]', '[data-ui-id="recruit-confirm-blade"]'],
-            hint: "向右拉到盡＝補滿",
-            hints: ["向右拉到盡＝補滿", "確認徵召"],
-          }
+        ? tutorialRecruited
+          ? { selector: '[data-ui-id="recruit_close"]', hint: "按「關閉」回城" }
+          : {
+              selector: ['[data-ui-id="recruit-slider-blade"]', '[data-ui-id="recruit-confirm-blade"]'],
+              hint: "向右拉到盡＝補滿",
+              hints: ["向右拉到盡＝補滿", "確認徵召"],
+            }
         : drillOpen && tutorialStep === 8
-          ? { selector: '[data-ui-id="drill_fill"]', hint: "一鍵補滿" }
+          ? tutorialAssigned
+            ? { selector: '[data-ui-id="drill_close"]', hint: "按「關閉」回城" }
+            : {
+                selector: ['[data-ui-id="drill_slider_blade"]', '[data-ui-id="drill_assign_blade"]'],
+                hint: "向右拉到盡＝全撥",
+                hints: ["向右拉到盡＝全撥", "按「補兵」編入"],
+              }
           : upgradeKind !== null && tutorialStep <= 6
             ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認升級" }
             : !anyModalOpen
               ? { targetId: tutorialDef.targets[0] ?? null, hint: "點擊此處" }
               : null
+
+  // 面板內完成後，女俠台詞改為叫他按「關閉」，而不是停留在原本的操作說明。
+  const tutorialDialogue = tutorialCloseAsk
+    ? tutorialRecruited
+      ? "兵已入冊。面板還開著——按右上「關閉」回到城中，這一步才算做完。"
+      : "編隊已成。按面板右上「關閉」回到城中，我還有一句話要說。"
+    : tutorialDef?.dialogue ?? ""
 
   // 回城偵測：戰鬥結束返回主城時標記一次奇遇檢核。
   useEffect(() => {
@@ -2560,7 +2612,7 @@ export function CityScreen() {
             ) : null}
             <TutorialUnlockBurst trigger={burstKey} />
             <TutorialCompleteSeal trigger={sealKey} />
-            {tutorialActive && tutorialDef && !inBattle && (!anyModalOpen || barrackOpen || drillOpen || upgradeKind !== null) ? (
+            {tutorialActive && tutorialDef && !inBattle && !buildInProgress && (!anyModalOpen || barrackOpen || drillOpen) ? (
               <MoDiTutorialBar
                 step={tutorialStep}
                 title={tutorialDef.title}
@@ -2570,9 +2622,43 @@ export function CityScreen() {
                 progressText={tutorialProgressText(tutorialStep)}
                 scale={scale}
                 onGo={goTutorialTarget}
-                dialogue={tutorialDef.dialogue}
+                dialogue={tutorialDialogue}
               />
             ) : null}
+            {!tutorialActive && epilogueOpen && tutorial?.completed && !inBattle && !startOpen && !anyModalOpen ? (
+              <MoDiTutorialBar
+                final
+                step={8}
+                title="城已立"
+                goal="出征野村"
+                hint=""
+                rewardText=""
+                progressText={TUTORIAL_NEXT_GOAL}
+                scale={scale}
+                dataUiId="modi_epilogue_bar"
+                ctaLabel="出征野村"
+                dialogue={"八件事都做完了。老師的圖，我收好了——城，交給主公。\n只是城外不太平：野村的糧道上，有一支散兵在搶糧。第一仗不必大勝，只要讓城裡的人看見——這座城，能打。"}
+                onGo={() => {
+                  localStorage.setItem(EPILOGUE_KEY, "seen")
+                  setEpilogueOpen(false)
+                  setFirstFightHint(true)
+                  setMapOpen(true)
+                }}
+              />
+            ) : null}
+          {!inBattle && !anyModalOpen && !tutorialActive && tutorial?.completed && !epilogueOpen ? (
+            <div
+              data-ui-id="production_panel"
+              style={{ position: "absolute", left: 10, bottom: 10, zIndex: 46, maxWidth: "92vw", background: STYLE.panel, color: STYLE.textMuted, border: `2px solid ${STYLE.border}`, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, fontFamily: STYLE.fontTitle, fontSize: 12, padding: 10, lineHeight: 1.7 }}
+            >
+              <span data-ui-id="production_rate">
+                產出／時：糧 {productionPerHour("farm", facilityLevel(internal.levels, "farm"))} · 木 {productionPerHour("forest", facilityLevel(internal.levels, "forest"))} · 石 {productionPerHour("quarry", facilityLevel(internal.levels, "quarry"))} · 鐵 {productionPerHour("mine", facilityLevel(internal.levels, "mine"))}
+                <button type="button" data-ui-id="production_collect" onClick={collectEverything} style={{ marginLeft: 8, background: STYLE.panelRaise, color: STYLE.gold, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "2px 10px" }}>
+                  一鍵收取
+                </button>
+              </span>
+            </div>
+          ) : null}
           {!inBattle && !sectOpen && !anyModalOpen && !tutorialActive ? (
             <button
               type="button"
@@ -2889,6 +2975,7 @@ export function CityScreen() {
                 </div>
                 {gateTab === "expedition" ? (
                   <StageMap
+                    focusStage={firstFightHint ? "s_yecun" : undefined}
                     unlockedUnits={progression
                       ? GENERAL_CONFIG.troops
                           .map((row) => row.id)
@@ -2901,6 +2988,7 @@ export function CityScreen() {
                     roster={roster}
                     config={GENERAL_CONFIG}
                     onPick={(id) => {
+                      setFirstFightHint(false)
                       setMapOpen(false)
                       setStageSweep(false)
                       setStageNonce((value) => value + 1)
@@ -3066,6 +3154,7 @@ export function CityScreen() {
                 season={effectSeason}
                 eventRecruitTimeMult={activeEventBuffs.recruitTimeMult}
                 notice={recruitNotice}
+                tutorialStep7={tutorialActive && tutorialStep === 7}
                 jobs={recruitJobView}
                 pending={recruitJobView.length}
                 pendingReady={recruitJobView.filter((job) => job.seconds === 0).length}
@@ -3092,11 +3181,21 @@ export function CityScreen() {
                     return
                   }
                   const drill = facilityLevel(internal.levels, "drill")
-                  const job = withRecruitSeason(effectSeason, () => pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined), liveEventBuffs().recruitTimeMult)
+                  // P0 主公可見化：墨翟首批徵兵額外 +10 刀兵（只限引導第 7 步、只派一次，突破上限顯示加成）。
+                  let bonusMen = 0
+                  if (unit === "blade" && tutorialActive && tutorialStep === 7 && loadMonarch()?.avatarId === "g75_01") {
+                    try {
+                      if (!localStorage.getItem("mogong.monarchBladeBonus.v1")) {
+                        bonusMen = 10
+                        localStorage.setItem("mogong.monarchBladeBonus.v1", "1")
+                      }
+                    } catch { bonusMen = 0 }
+                  }
+                  const job = withRecruitSeason(effectSeason, () => pushRecruitQueue(unit, (result.added ?? 0) + bonusMen, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined), liveEventBuffs().recruitTimeMult)
                   applySettlement({ roster, internal: result.internal })
                   playSfx("city_recruit")
                   markSaved()
-                  notify(`徵兵 ${unit} ×${result.added ?? 0} 已入隊列（${job.seconds}s）`)
+                  notify(`徵兵 ${unit} ×${result.added ?? 0}${bonusMen ? ` +${bonusMen}（墨翟加成）` : ""} 已入隊列（${job.seconds}s）`)
                 }}
                 onClose={() => setBarrackOpen(false)}
               />
@@ -3115,7 +3214,7 @@ export function CityScreen() {
                 onConfirm={(picked) => {
                   const next = saveMonarch(picked)
                   setMonarch(next)
-                  // 選角完成直接連入女俠青禾新手引導第一步：
+                  // 選角完成直接連入墨氏·青禾新手引導第一步：
                   // 清走離線收益彈窗、墨門卷宗保持收起，不設中間彈窗。
                   setOffline(null)
                   setSectOpen(false)

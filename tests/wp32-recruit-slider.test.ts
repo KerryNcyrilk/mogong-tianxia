@@ -101,12 +101,14 @@ describe("WP-32C 徵兵營精修", () => {
   it("主城「徵兵營」入口傳 jobs 與升級回呼，唔會再開舊 BarrackPanel", () => {
     const start = screenSource.indexOf("barrackOpen ? (")
     expect(start).toBeGreaterThan(0)
-    const block = screenSource.slice(start, screenSource.indexOf("stageId ? (", start))
+    // P1 戰鬥流程重排後，`stageId ? (` 分支已提前，改用 modal 收尾界定區塊。
+    const block = screenSource.slice(start, screenSource.indexOf("</CityModal>", start))
     expect(block).toContain("<RecruitPanel")
     expect(block).not.toContain("<BarrackPanel")
     expect(block).toContain("jobs={recruitJobView}")
     expect(block).toContain("onUpgradeBarrack")
-    expect(block).toContain("pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined)")
+    // 徵兵入隊改由共用回呼（modal 外）執行，故在全檔驗簽名仍在。
+    expect(screenSource).toContain("pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined)")
   })
 
   it("純函數檔零 console、零 rgba", () => {

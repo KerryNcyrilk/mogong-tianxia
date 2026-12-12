@@ -128,7 +128,7 @@ describe("P0 兵力守恆全鏈路", () => {
     expect(fieldTroopsOf(settled2.roster)).toBe(120)
   })
 
-  it("全軍覆沒：殘兵 0、編隊格清空、fieldTroopsOf 歸零（再戰必須禁用）", () => {
+  it("全軍覆沒：第一關首敗保護保留 90%", () => {
     const roster = rosterWithOne(480)
     const { stage, internal, built, board } = setup(roster)
     const attacker = board.units.find((unit) => unit.side === "attacker")!
@@ -146,13 +146,12 @@ describe("P0 兵力守恆全鏈路", () => {
       deployed: built.deployed,
     })
     expect(settled.report.outcome).toBe("lose")
-    expect(settled.report.returned).toBe(0)
-    expect(settled.report.lost).toBe(480)
-    expect(fieldTroopsOf(settled.roster)).toBe(0)
-    expect(settled.roster.formation[0]!.generalId).toBeNull()
+    expect(settled.report.returned).toBe(432)
+    expect(settled.report.lost).toBe(48)
+    expect(fieldTroopsOf(settled.roster)).toBe(432)
   })
 
-  it("撤退不再按 70% 托底：只保留真實存活", () => {
+  it("撤退：第一關未通關首敗保護保留 100%", () => {
     const roster = rosterWithOne(480)
     const { stage, internal, built, board } = setup(roster)
     const attacker = board.units.find((unit) => unit.side === "attacker")!
@@ -169,8 +168,8 @@ describe("P0 兵力守恆全鏈路", () => {
       deployed: built.deployed,
     })
     expect(settled.report.outcome).toBe("retreat")
-    expect(settled.report.returned).toBe(180)
-    expect(fieldTroopsOf(settled.roster)).toBe(180)
+    expect(settled.report.returned).toBe(480)
+    expect(fieldTroopsOf(settled.roster)).toBe(480)
   })
 
   it("UI 守門：0 兵時再戰按鈕禁用並提示回城補兵，父層接收戰後 roster", () => {

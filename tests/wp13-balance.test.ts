@@ -36,9 +36,9 @@ function unit(partial: Partial<BoardUnit> & { type: BoardUnit["type"]; atk: numb
 }
 
 describe("WP-13 平衡層", () => {
-  it("起始刀幣收緊至 2,400，平衡層與真源一致", () => {
+  it("起始刀幣收緊至 800，平衡層與真源一致", () => {
     expect(INTERNAL_CONFIG.start.coin).toBe(START_COIN)
-    expect(createState(INTERNAL_CONFIG, 1).resources.coin).toBe(2400)
+    expect(createState(INTERNAL_CONFIG, 1).resources.coin).toBe(800)
   })
 
   it("七兵造價分階拉高（WP-60C）：神獸最貴、盾戟騎食生鐵", () => {
@@ -125,8 +125,8 @@ describe("WP-13 平衡層", () => {
     const s1to3 = STAGE_FILE.stages.filter((stage) => ["s_yecun", "s_shankou", "s_qinying"].includes(stage.id))
     const total = s1to3.reduce((sum, stage) => sum + stage.enemy.reduce((n, draft) => n + draft.count, 0) * 4, 0)
     expect(total).toBeGreaterThan(100)
-    // WP-59D：S1–S3 總兵力 120／280／520，合計 920 兵 → 3,680 經驗。
-    expect(total).toBe(3680)
+    // P0 平衡：S1–S3 總兵力 80／170／520（首兩關精確覆寫），合計 770 兵 → 3,080 經驗。
+    expect(total).toBe(3080)
   })
 
   it("校場經驗改成每小時 +12", () => {

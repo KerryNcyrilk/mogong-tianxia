@@ -2,7 +2,7 @@ import { SKIN, STYLE } from "./tokens.ts"
 import { TUTORIAL_HEROINE } from "../../art/tutorialHeroine.ts"
 
 /**
- * 八步新手引導：墨家女俠青禾人像＋羊皮紙對話框
+ * 八步新手引導：墨氏·青禾人像＋羊皮紙對話框
  * （次序：官府→農田→森林→石窟→礦山→民居→徵兵營→點兵校場）。
  *
  * 女俠逐步解說建築用途、解鎖與確切操作；徵兵步教拉士兵條補滿與確認，
@@ -19,6 +19,9 @@ export function MoDiTutorialBar({
   progressText,
   scale = 1,
   onGo,
+  final = false,
+  ctaLabel,
+  dataUiId = "modi_tutorial_bar",
 }: {
   step: number
   title: string
@@ -31,6 +34,12 @@ export function MoDiTutorialBar({
   progressText?: string
   scale?: number
   onGo: () => void
+  /** 終章模式：收尾一拍，不顯示步數與圓點，只留最後一段話與出征按鈕。 */
+  final?: boolean
+  /** 按鈕文字；終章用作「出征野村」等。 */
+  ctaLabel?: string
+  /** 對外測試掛鉤；終章獨立於八步引導條，避免既有斷言誤判。 */
+  dataUiId?: string
   /** 已廢棄：不設跳過引導，保留型別相容舊呼叫，永不渲染、永不呼叫。 */
   onSkip?: () => void
 }) {
@@ -43,7 +52,7 @@ export function MoDiTutorialBar({
   const speech = dialogue && dialogue.trim() ? dialogue : `${goal}。${hint}`
   return (
     <div
-      data-ui-id="modi_tutorial_bar"
+      data-ui-id={dataUiId}
       style={{
         position: "absolute",
         left: Math.round(12 * scale),
@@ -59,7 +68,7 @@ export function MoDiTutorialBar({
     >
       <img
         src={TUTORIAL_HEROINE}
-        alt="墨家女俠青禾"
+        alt="墨氏·青禾"
         style={{
           width: "auto",
           height: portraitH,
@@ -103,12 +112,13 @@ export function MoDiTutorialBar({
             whiteSpace: "nowrap",
           }}
         >
-          墨家女俠 · 青禾
+          墨氏·青禾
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
           <span style={{ color: SKIN.valueInk, fontSize, fontWeight: 700, letterSpacing: 1 }}>
-            第 {current}／{total} 步｜{title}
+            {final ? `終章｜${title}` : `第 ${current}／${total} 步｜${title}`}
           </span>
+          {final ? null : (
           <span style={{ display: "flex", gap: 4, flex: "0 0 auto" }}>
             {Array.from({ length: total }, (_, index) => (
               <span
@@ -123,18 +133,19 @@ export function MoDiTutorialBar({
               />
             ))}
           </span>
+          )}
         </div>
-        <div style={{ fontSize: Math.round(fontSize * 1.15), lineHeight: 1.65, color: SKIN.ink }}>{speech}</div>
+        <div style={{ fontSize: Math.round(fontSize * 1.15), lineHeight: 1.65, color: SKIN.ink, whiteSpace: "pre-line" }}>{speech}</div>
         {progressText ? (
           <div style={{ fontSize, lineHeight: 1.5, color: SKIN.valueInk, marginTop: 4 }}>{progressText}</div>
         ) : null}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
           <span style={{ fontSize: Math.max(11, fontSize - 1), color: SKIN.timer }}>
-            完成賞賜：{rewardText}
+            {final ? "八步已畢，城中事由主公自決" : `完成賞賜：${rewardText}`}
           </span>
           <button
             type="button"
-            data-ui-id="tutorial_go"
+            data-ui-id={final ? "epilogue_go" : "tutorial_go"}
             onClick={onGo}
             style={{
               minHeight: Math.max(30, Math.round(34 * scale)),
@@ -150,7 +161,7 @@ export function MoDiTutorialBar({
               whiteSpace: "nowrap",
             }}
           >
-            前往目標
+            {ctaLabel ?? "前往目標"}
           </button>
         </div>
       </div>

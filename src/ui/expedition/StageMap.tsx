@@ -6,7 +6,7 @@ import { bossSprites, type FieldId } from "../../art/manifest.ts"
 import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
 import type { Stage, StageFile } from "../../demo/types.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
-import { stageCompare } from "../../config/battleCompare.ts"
+import { recommendedTroops, stageCompare } from "../../config/battleCompare.ts"
 import { firstClearPrestigeOf, isStageCleared } from "../../city/prestigeTrack.ts"
 import { STAGE_TIER_CAP, poolFor } from "../../engine/lootTable.ts"
 import { SLOT_LABEL, TIER_LABEL, type GearDef, type GearTier } from "../../config/equipment30.ts"
@@ -39,6 +39,7 @@ export function StageMap({
   onGoDrill,
   onClose,
   unlockedUnits,
+  focusStage,
 }: {
   file: StageFile
   formation: readonly string[]
@@ -55,6 +56,8 @@ export function StageMap({
   onClose: () => void
   /** WP-60B：當前已解鎖兵種（canonical id），克制建議只推可用的兵。 */
   unlockedUnits?: readonly string[]
+  /** 引導收尾帶入的首戰關卡：卡面加「首戰」金標，玩家一眼認得打哪一關。 */
+  focusStage?: string
 }) {
   /** WP-59B 第 5 項：低兵力防呆——確認框留住待出征關卡 id。 */
   const [askStage, setAskStage] = useState<string | null>(null)
@@ -183,6 +186,7 @@ export function StageMap({
               data-stage-id={stage.id}
               data-stage-locked={unlocked ? "0" : "1"}
               style={{
+                position: "relative",
                 background: STYLE.panelRaise,
                 boxShadow: `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${!unlocked ? STYLE.queued : ready ? STYLE.gold : STYLE.queued}`,
                 filter: unlocked ? undefined : "grayscale(0.45)",
@@ -193,6 +197,26 @@ export function StageMap({
                 boxSizing: "border-box",
               }}
             >
+              {focusStage === stage.id ? (
+                <span
+                  data-ui-id={`stage_focus_${stage.id}`}
+                  style={{
+                    position: "absolute",
+                    top: 4,
+                    right: 4,
+                    background: STYLE.panelRaise,
+                    color: STYLE.gold,
+                    border: `1px solid ${STYLE.gold}`,
+                    padding: "2px 8px",
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: 2,
+                    zIndex: 2,
+                  }}
+                >
+                  首戰
+                </span>
+              ) : null}
               <img
                 src={boss.src}
                 width={46}
@@ -235,6 +259,20 @@ export function StageMap({
                 }}
               >
                 我方 {cmp.ours} · 敵軍 {cmp.theirs} · <b>{ready ? cmp.verdict.label : "尚未編隊"}</b>
+                {` · 推薦兵力 ${recommendedTroops(stage, roster ?? null, config ?? null)}（現有 ${army?.total ?? 0}）`}
+              </span>
+              <span
+                data-ui-id={`stage_power_bar_${stage.id}`}
+                style={{ display: "block", height: 6, background: STYLE.panel, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}
+              >
+                <span
+                  style={{
+                    display: "block",
+                    height: "100%",
+                    width: `${Math.min(100, Math.round((cmp.ours / Math.max(1, cmp.ours + cmp.theirs)) * 100))}%`,
+                    background: cmp.verdict.tone === "win" ? STYLE.building : cmp.verdict.tone === "even" ? STYLE.gold : STYLE.cinnabar,
+                  }}
+                />
               </span>
               {cmp.hint ? (
                 <span data-ui-id={`stage_counter_${stage.id}`} style={{ color: STYLE.textMuted, fontSize: 11, lineHeight: 1.5 }}>
@@ -242,7 +280,7 @@ export function StageMap({
                 </span>
               ) : null}
               <span style={{ color: STYLE.complete, fontSize: 11 }}>
-                獎勵經驗 {per * total}（{per}／敵）· 戰利品 {total * 2} 刀幣
+                獎勵經驗 {per * total}（{per}／敵）· 戰利品 {total * 6} 刀幣
               </span>
               {mod ? (
                 <div
@@ -407,7 +445,7 @@ export function StageMap({
         </div>
       ) : null}
       <p style={{ margin: "10px 0 0", color: STYLE.textMuted, fontSize: 11, lineHeight: 1.7 }}>
-        12×8 手動棋盤。勝：經驗＝敵兵×獎勵倍率、戰利品＝敵兵×2 刀幣；敗：傷兵 40% 回池；撤退保留 70%。戰後一鍵回城結算。
+        12×8 手動棋盤。勝：經驗＝敵兵×獎勵倍率、戰利品＝敵兵×6 刀幣；第一、二關首敗保護：敗傷兵不逾 10%、撤退保留 100%（通關後回復一般結算：敗傷兵 40%、撤退保留 70%）。戰後一鍵回城結算。
       </p>
     </div>
   )

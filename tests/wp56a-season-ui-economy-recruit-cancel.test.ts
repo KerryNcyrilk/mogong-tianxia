@@ -28,7 +28,7 @@ describe("WP-56A ① 未建神壇的極簡季節牌", () => {
 
 describe("WP-56A ② 新局資源與 DevConsole 分離", () => {
   it("正式開局 Lv.1 起步量（WP-60C：刀 2,400／糧 1,200／木 1,100／石 800／鐵 600），全部低於 Lv.1 倉容", () => {
-    expect(FORMAL_START.resources).toMatchObject({ coin: 2400, food: 1200, wood: 1100, stone: 800, iron: 600, pop: 20 })
+    expect(FORMAL_START.resources).toMatchObject({ coin: 800, food: 500, wood: 600, stone: 300, iron: 200, pop: 20 })
     expect(FORMAL_START.resources.coin).toBeLessThan(4500)
   })
 
