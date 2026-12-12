@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { SKIN, STYLE } from "./tokens.ts"
 import { GAME_START_ART, GAME_START_CROWN } from "../../art/gameStartArt.ts"
 import {
@@ -40,12 +40,43 @@ export function GameStartPanel({
   dev?: boolean
 }) {
   const [name, setName] = useState(DEFAULT_MONARCH.name)
+  // WP-63C：玩家未自行改過名號時，選主公即跟隨該主公本名（公輸般／墨翟／禽滑釐）；
+  // 一旦手動輸入或按隨機古名即視為 override，之後換主公不再覆寫。
+  const [nameEdited, setNameEdited] = useState(false)
   // 未選定主公唔俾過：初始無選中、無金框金冠，確認掣停用直至揀咗一位。
   const [avatarId, setAvatarId] = useState<string | null>(null)
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [prompt, setPrompt] = useState<{ key: number; text: string }>({ key: 0, text: "" })
   const picked = avatarId ? MONARCH_AVATARS.find((item) => item.avatarId === avatarId) ?? null : null
   const nameReady = clampMonarchName(name).length >= 1
+  // WP-63C：直向窄屏（< 760px）舞台只剩 260px 高，三君主木牌與名號欄必然互疊，
+  // 故舞台只留人物與選中金框，名號／加成／立號掣改由舞台下方獨立操作區顯示。
+  const [portraitNarrow, setPortraitNarrow] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 760 && window.innerHeight > window.innerWidth,
+  )
+  useEffect(() => {
+    const onResize = () => setPortraitNarrow(window.innerWidth < 760 && window.innerHeight > window.innerWidth)
+    window.addEventListener("resize", onResize)
+    window.addEventListener("orientationchange", onResize)
+    return () => {
+      window.removeEventListener("resize", onResize)
+      window.removeEventListener("orientationchange", onResize)
+    }
+  }, [])
+
+  // 低於 900px 寬（手機橫屏、小平板）時舞台僅約 585px 寬，百分比定位的木牌與按鈕
+  // 會被壓成逐字直排；切換 compact 字級與比例，保文字可讀。
+  const [compact, setCompact] = useState(() => typeof window !== "undefined" && window.innerWidth < 900)
+  useEffect(() => {
+    const onResize = () => setCompact(window.innerWidth < 900)
+    window.addEventListener("resize", onResize)
+    window.addEventListener("orientationchange", onResize)
+    return () => {
+      window.removeEventListener("resize", onResize)
+      window.removeEventListener("orientationchange", onResize)
+    }
+  }, [])
+
   const ready = Boolean(picked) && nameReady
   const nudgeSelect = () => { if (!picked) setPrompt((p) => ({ key: p.key + 1, text: "選擇一位主公，方可立號開局" })) }
   const nudgeName = () => setPrompt((p) => ({ key: p.key + 1, text: "請輸入名號" }))
@@ -56,8 +87,10 @@ export function GameStartPanel({
       style={{
         position: "absolute",
         inset: 0,
-        display: "grid",
-        placeItems: "center",
+        display: portraitNarrow ? "flex" : "grid",
+        ...(portraitNarrow
+          ? { flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 14 }
+          : { placeItems: "center" }),
         background: STYLE.border,
         fontFamily: STYLE.fontTitle,
         color: STYLE.text,
@@ -68,9 +101,10 @@ export function GameStartPanel({
         data-ui-id="game_start_stage"
         style={{
           position: "relative",
-          width: "min(100%, calc(100vh * 1.5))",
+          width: portraitNarrow ? "100%" : "min(100%, calc(100vh * 1.5))",
           aspectRatio: "1440 / 960",
-          maxHeight: "100%",
+          maxHeight: portraitNarrow ? "none" : "100%",
+          flexShrink: 0,
           backgroundImage: `url(${GAME_START_ART})`,
           backgroundSize: "100% 100%",
           backgroundRepeat: "no-repeat",
@@ -111,7 +145,12 @@ export function GameStartPanel({
                 data-ui-id={`game_start_avatar_${row.avatarId}`}
                 data-picked={active ? "1" : "0"}
                 aria-label={`選擇君主形貌：${row.name}`}
-                onClick={() => { setAvatarId(row.avatarId); setHoverId(null); setPrompt((p) => ({ ...p, text: "" })) }}
+                onClick={() => {
+                  setAvatarId(row.avatarId)
+                  setHoverId(null)
+                  if (!nameEdited) setName(row.name)
+                  setPrompt((p) => ({ ...p, text: "" }))
+                }}
                 onMouseEnter={() => setHoverId(row.avatarId)}
                 onMouseLeave={() => setHoverId(null)}
                 onFocus={() => setHoverId(row.avatarId)}
@@ -195,23 +234,26 @@ export function GameStartPanel({
                     bottom: "1%",
                     transform: `translateX(-50%) translateY(${lit ? -4 : 0}px)`,
                     transition: "all 0.25s ease",
+                    display: portraitNarrow ? "none" : "block",
                     background: SKIN.card,
                     color: lit ? SKIN.skinGold : STYLE.textMuted,
                     border: `1px solid ${lit ? SKIN.skinGold : STYLE.border}`,
                     boxShadow: lit ? `0 4px 14px ${STYLE.border}, 0 0 10px ${STYLE.complete}` : "none",
-                    padding: "2px 8px",
+                    padding: compact ? "1px 3px" : "2px 8px",
                     fontFamily: STYLE.fontTitle,
-                    fontSize: "clamp(9px, 1.4vw, 15px)",
-                    letterSpacing: "0.12em",
+                    fontSize: compact ? "10px" : "clamp(9px, 1.4vw, 15px)",
+                    letterSpacing: compact ? "0.02em" : "0.12em",
                     whiteSpace: "normal",
-                    maxWidth: "92%",
+                    maxWidth: compact ? "100%" : "92%",
                     boxSizing: "border-box",
                     textAlign: "center",
                     lineHeight: 1.35,
                   }}
                 >
-                  {row.name} · {monarchBonusFor(row.avatarId).title}
-                  <span style={{ display: "block", fontSize: "clamp(8px, 1vw, 11px)", letterSpacing: "0.06em", color: lit ? SKIN.skinGold : STYLE.textMuted }}>
+                  <span style={{ display: "block", whiteSpace: "nowrap" }}>
+                    {row.name} · {monarchBonusFor(row.avatarId).title}
+                  </span>
+                  <span style={{ display: "block", fontSize: compact ? "8px" : "clamp(8px, 1vw, 11px)", letterSpacing: compact ? "0.02em" : "0.06em", lineHeight: compact ? 1.25 : 1.35, color: lit ? SKIN.skinGold : STYLE.textMuted }}>
                     {monarchBonusFor(row.avatarId).text}
                   </span>
                 </span>
@@ -225,15 +267,16 @@ export function GameStartPanel({
           data-ui-id="game_start_name_input"
           value={name}
           maxLength={MONARCH_NAME_MAX}
-          onChange={(event) => { const v = clampMonarchName(event.target.value); setName(v); if (v) setPrompt((p) => ({ ...p, text: "" })) }}
+          onChange={(event) => { const v = clampMonarchName(event.target.value); setName(v); setNameEdited(Boolean(v)); if (v) setPrompt((p) => ({ ...p, text: "" })) }}
           onClick={nudgeSelect}
           placeholder="1–8 字"
           aria-label="君主名號"
           style={{
             position: "absolute",
-            left: "38%",
+            display: portraitNarrow ? "none" : "block",
+            left: compact ? "36%" : "38%",
             top: "88.2%",
-            width: "20%",
+            width: compact ? "24%" : "20%",
             height: "4.2%",
             boxSizing: "border-box",
             background: SKIN.card,
@@ -241,42 +284,46 @@ export function GameStartPanel({
             border: `1px solid ${STYLE.gold}`,
             outline: "none",
             fontFamily: STYLE.fontTitle,
-            fontSize: "clamp(13px, 1.8vw, 22px)",
-            letterSpacing: "0.2em",
+            fontSize: compact ? "13px" : "clamp(13px, 1.8vw, 22px)",
+            letterSpacing: compact ? "0.08em" : "0.2em",
             textAlign: "center",
-            padding: "0 8px",
+            padding: compact ? "0 2px" : "0 8px",
           }}
         />
         <button
           type="button"
           data-ui-id="game_start_name_random"
-          onClick={() => setName(rollMonarchName())}
+          onClick={() => { setName(rollMonarchName()); setNameEdited(true) }}
           style={{
             position: "absolute",
-            left: "58.5%",
+            display: portraitNarrow ? "none" : "block",
+            left: compact ? "61.5%" : "58.5%",
             top: "88.2%",
-            width: "7%",
-            minWidth: "clamp(40px, 7%, 64px)",
+            width: compact ? "14%" : "7%",
+            minWidth: compact ? "0" : "clamp(40px, 7%, 64px)",
             height: "4.2%",
             background: STYLE.panelRaise,
             color: STYLE.text,
             border: `1px solid ${STYLE.gold}`,
             fontFamily: STYLE.fontTitle,
-            fontSize: "clamp(10px, 1.1vw, 13px)",
+            fontSize: compact ? "9px" : "clamp(10px, 1.1vw, 13px)",
+            letterSpacing: compact ? "0" : undefined,
             cursor: "pointer",
             padding: 0,
+            whiteSpace: "nowrap",
           }}
         >
-          隨機古名
+          {compact ? "隨機" : "隨機古名"}
         </button>
         <span
           data-ui-id="game_start_name_count"
           style={{
             position: "absolute",
-            left: "35%",
+            display: portraitNarrow ? "none" : "block",
+            left: compact ? "33%" : "35%",
             top: "89.3%",
             fontFamily: STYLE.fontValue,
-            fontSize: "clamp(9px, 1vw, 12px)",
+            fontSize: compact ? "8px" : "clamp(9px, 1vw, 12px)",
             color: STYLE.textMuted,
           }}
         >
@@ -295,18 +342,19 @@ export function GameStartPanel({
           }}
           style={{
             position: "absolute",
-            left: "40%",
+            display: portraitNarrow ? "none" : "block",
+            left: compact ? "27%" : "40%",
             top: "93.2%",
-            width: "20%",
-            minWidth: "clamp(96px, 20%, 180px)",
+            width: compact ? "46%" : "20%",
+            minWidth: compact ? "0" : "clamp(96px, 20%, 180px)",
             height: "5.2%",
             background: ready ? SKIN.buttonOn : STYLE.queued,
             color: ready ? SKIN.insetLight : STYLE.textMuted,
-            border: `3px solid ${ready ? SKIN.skinGold : STYLE.border}`,
+            border: `2px solid ${ready ? SKIN.skinGold : STYLE.border}`,
             boxShadow: ready ? `0 0 16px ${STYLE.complete}` : "none",
             fontFamily: STYLE.fontTitle,
-            fontSize: "clamp(14px, 2vw, 24px)",
-            letterSpacing: "0.24em",
+            fontSize: compact ? "14px" : "clamp(14px, 2vw, 24px)",
+            letterSpacing: compact ? "0.08em" : "0.24em",
             cursor: ready ? "pointer" : "not-allowed",
             padding: 0,
           }}
@@ -317,7 +365,7 @@ export function GameStartPanel({
           <button
             type="button"
             data-ui-id="game_start_skip"
-            onClick={() => onConfirm({ ...DEFAULT_MONARCH })}
+            onClick={() => onConfirm({ ...DEFAULT_MONARCH, name: clampMonarchName(name) || DEFAULT_MONARCH.name })}
             style={{
               position: "absolute",
               right: "2%",
@@ -336,6 +384,99 @@ export function GameStartPanel({
           </button>
         ) : null}
       </div>
+      {portraitNarrow ? (
+        <div
+          data-ui-id="game_start_mobile_panel"
+          style={{
+            width: "100%",
+            padding: "0 18px 8px",
+            boxSizing: "border-box",
+            textAlign: "center",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <div style={{ fontSize: 13, letterSpacing: 1.5, color: picked ? SKIN.skinGold : STYLE.textMuted }}>
+            {picked ? `${picked.name} · ${monarchBonusFor(picked.avatarId).title}` : "點上方君主以選主公"}
+          </div>
+          <div style={{ fontSize: 11, lineHeight: 1.6, color: picked ? STYLE.text : STYLE.textMuted }}>
+            {picked ? monarchBonusFor(picked.avatarId).text : "三位主公加成不同，選定後即套用至新局"}
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 2 }}>
+            <input
+              data-ui-id="game_start_name_input_mobile"
+              value={name}
+              maxLength={MONARCH_NAME_MAX}
+              onChange={(event) => { const v = clampMonarchName(event.target.value); setName(v); setNameEdited(Boolean(v)); if (v) setPrompt((p) => ({ ...p, text: "" })) }}
+              onClick={nudgeSelect}
+              placeholder="1–8 字"
+              aria-label="君主名號"
+              style={{
+                width: 150,
+                height: 40,
+                boxSizing: "border-box",
+                background: SKIN.card,
+                color: SKIN.skinGold,
+                border: `1px solid ${STYLE.gold}`,
+                outline: "none",
+                fontFamily: STYLE.fontTitle,
+                fontSize: 14,
+                letterSpacing: "0.1em",
+                textAlign: "center",
+                padding: "0 6px",
+              }}
+            />
+            <button
+              type="button"
+              data-ui-id="game_start_name_random_mobile"
+              onClick={() => { setName(rollMonarchName()); setNameEdited(true) }}
+              style={{
+                height: 40,
+                padding: "0 12px",
+                background: STYLE.panelRaise,
+                color: STYLE.text,
+                border: `1px solid ${STYLE.gold}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: 12,
+                cursor: "pointer",
+              }}
+            >
+              隨機古名
+            </button>
+            <span style={{ fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.textMuted }}>
+              {Array.from(clampMonarchName(name)).length}/{MONARCH_NAME_MAX}
+            </span>
+          </div>
+          <button
+            type="button"
+            data-ui-id="game_start_confirm_mobile"
+            aria-disabled={!ready}
+            onClick={() => {
+              if (!picked) { nudgeSelect(); return }
+              if (!nameReady) { nudgeName(); return }
+              onConfirm({ name: clampMonarchName(name), avatarId: picked.avatarId, system: picked.system })
+            }}
+            style={{
+              marginTop: 2,
+              width: "100%",
+              maxWidth: 340,
+              height: 46,
+              background: ready ? SKIN.buttonOn : STYLE.queued,
+              color: ready ? SKIN.insetLight : STYLE.textMuted,
+              border: `2px solid ${ready ? SKIN.skinGold : STYLE.border}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: 15,
+              letterSpacing: "0.1em",
+              cursor: ready ? "pointer" : "not-allowed",
+              padding: 0,
+            }}
+          >
+            {!picked ? "請先選擇主公" : !nameReady ? "請輸入名號" : "立號開局"}
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }

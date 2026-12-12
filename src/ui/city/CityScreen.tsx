@@ -121,6 +121,7 @@ import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, t
 import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
 import { applyWoodCost, loadMonarch, resolveMonarch, saveMonarch, type Monarch } from "../../config/monarch.ts"
 import { GameStartPanel } from "./GameStartPanel.tsx"
+import { createPortal } from "react-dom"
 import { RosterPanel } from "./RosterPanel.tsx"
 import { SkillPanel } from "./SkillPanel.tsx"
 import { EquipPanel } from "./EquipPanel.tsx"
@@ -3139,9 +3140,12 @@ export function CityScreen() {
             </CityModal>
           ) : null}
           {startOpen ? (
+            createPortal(
             <div
               data-ui-id="game_start_backdrop"
-              style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: STYLE.border, zIndex: 60 }}
+              // WP-63C：主城左右欄與底部頻道欄在另一個堆疊層，容器內提升 zIndex 蓋不過；
+              // 改掛 document.body 全屏 fixed（zIndex 9000），選角必在最上，蓋住底欄與開發控制台。
+              style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: STYLE.border, zIndex: 9000 }}
             >
               <GameStartPanel
                 dev={devOn}
@@ -3156,7 +3160,9 @@ export function CityScreen() {
                   notify(`已立號：${next.name}`)
                 }}
               />
-            </div>
+            </div>,
+            document.body,
+            )
           ) : null}
           {offline && !tutorialActive && !startOpen ? (
             <div
