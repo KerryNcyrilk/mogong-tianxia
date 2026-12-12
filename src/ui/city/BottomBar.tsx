@@ -1,6 +1,6 @@
 import type { FormEvent } from "react"
 import { VISIBLE_CHAT_TABS, formatHMS, queueTitle, type MockQueueSlot, type RecruitCard } from "./mock.ts"
-import { STYLE } from "./tokens.ts"
+import { SKIN, STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 import { jadeRushCost } from "../../config/jadeSink.ts"
 
@@ -238,182 +238,307 @@ export function BottomBar({
           boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
         }}
       >
-        <span
+        {/* 左端部名：兩行金字＋佇列位，右緣一條細線收邊 */}
+        <div
           style={{
-            fontFamily: STYLE.fontTitle,
-            fontSize: Math.max(10, Math.round(11 * scale)),
-            color: STYLE.border,
-            writingMode: "vertical-rl",
-            letterSpacing: 2,
-            alignSelf: "center",
             flex: "0 0 auto",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            gap: Math.max(1, Math.round(2 * scale)),
+            paddingRight: Math.max(5, Math.round(9 * scale)),
+            boxShadow: `inset -1px 0 0 ${STYLE.border}`,
           }}
         >
-          工部營造
-        </span>
-        {onCollectAll ? (
-          <button
-            type="button"
-            data-ui-id="works_collect_all"
-            onClick={onCollectAll}
-            title="一次領取城稅、俸祿、駐守產出與已滿修煉經驗"
+          <span
             style={{
-              alignSelf: "center",
-              flex: "0 0 auto",
-              background: STYLE.panelRaise,
-              color: STYLE.text,
-              border: `1px solid ${STYLE.gold}`,
               fontFamily: STYLE.fontTitle,
-              fontSize: Math.max(10, Math.round(10 * scale)),
-              lineHeight: 1.2,
-              padding: `${Math.max(3, Math.round(4 * scale))}px ${Math.max(4, Math.round(6 * scale))}px`,
-              cursor: "pointer",
-            }}
-          >
-            一鍵全收
-          </button>
-        ) : null}
-        {onUnlockQueue && queueCap < 2 ? (
-          <button
-            type="button"
-            data-ui-id="works_queue_unlock"
-            onClick={onUnlockQueue}
-            title="以 100 玉永久增開第 2 條營造佇列，可同時升級兩座建築"
-            style={{
-              alignSelf: "center",
-              flex: "0 0 auto",
-              background: STYLE.panelRaise,
+              fontSize: Math.max(10, Math.round(12 * scale)),
               color: STYLE.gold,
-              border: `1px solid ${STYLE.gold}`,
-              fontFamily: STYLE.fontTitle,
-              fontSize: Math.max(10, Math.round(10 * scale)),
-              lineHeight: 1.2,
-              padding: `${Math.max(3, Math.round(4 * scale))}px ${Math.max(4, Math.round(6 * scale))}px`,
-              cursor: "pointer",
+              letterSpacing: Math.max(1, Math.round(3 * scale)),
               whiteSpace: "nowrap",
             }}
           >
-            增開佇列 100玉
-          </button>
-        ) : null}
-        {onRush ? (
-          <button
-            type="button"
-            data-ui-id="works_rush"
-            onClick={onRush}
-            title="對進行中的營造工程施用一枚急築令（-15 分鐘）"
-            style={{
-              alignSelf: "center",
-              flex: "0 0 auto",
-              background: STYLE.panelRaise,
-              color: rushCount > 0 ? STYLE.complete : STYLE.textMuted,
-              border: `1px solid ${STYLE.gold}`,
-              fontFamily: STYLE.fontTitle,
-              fontSize: Math.max(10, Math.round(10 * scale)),
-              lineHeight: 1.2,
-              padding: `${Math.max(3, Math.round(4 * scale))}px ${Math.max(4, Math.round(6 * scale))}px`,
-              cursor: "pointer",
-            }}
-          >
-            急築 ×{rushCount}
-          </button>
-        ) : null}
-        {jobs.length === 0 && recruits.length === 0 ? (
-          <span style={{ alignSelf: "center", fontFamily: STYLE.fontValue, fontSize: Math.max(10, Math.round(11 * scale)), color: STYLE.text, lineHeight: 1.5 }}>
-            營造與徵兵隊列空閒　·　設施升級／徵兵一經下單即在此倒數
+            工部營造
           </span>
-        ) : null}
-        {jobs.map((job) => (
-          <div
-            key={job.id}
-            data-ui-id={`works_${job.kind ?? job.id}`}
+          <span
             style={{
-              flex: "1 1 0",
-              minWidth: 0,
-              maxWidth: 200 * scale,
-              background: STYLE.panelRaise,
-              boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-              padding: `${Math.max(3, Math.round(4 * scale))}px ${Math.max(5, Math.round(7 * scale))}px`,
-              display: "grid",
-              gridTemplateRows: "auto 1fr auto",
-              gap: Math.max(2, Math.round(3 * scale)),
-              overflow: "hidden",
+              fontFamily: STYLE.fontValue,
+              fontSize: Math.max(10, Math.round(10 * scale)),
+              color: STYLE.textMuted,
+              whiteSpace: "nowrap",
+              fontVariantNumeric: "tabular-nums",
             }}
           >
-            <span style={{ display: "flex", alignItems: "center", gap: Math.max(3, Math.round(4 * scale)), minWidth: 0 }}>
-              <img
-                src={HUD.buildingBadge}
-                alt=""
-                style={{ width: Math.round(16 * scale), height: Math.round(16 * scale), objectFit: "contain", flex: "0 0 auto" }}
-              />
+            {jobs.length + recruits.length > 0 ? `${jobs.length + recruits.length} 項進行` : "隊列空閒"} · {queueCap} 位
+          </span>
+        </div>
+
+        {/* 快捷鍵：直排三鍵，字細鍵短，唔搶隊列視線 */}
+        <div style={{ flex: "0 0 auto", display: "flex", flexDirection: "column", justifyContent: "center", gap: Math.max(2, Math.round(3 * scale)) }}>
+          {onCollectAll ? (
+            <button
+              type="button"
+              data-ui-id="works_collect_all"
+              onClick={onCollectAll}
+              title="一次領取城稅、俸祿、駐守產出與已滿修煉經驗"
+              style={{
+                background: STYLE.panelRaise,
+                color: STYLE.text,
+                border: `1px solid ${SKIN.woodHighlight}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: Math.max(10, Math.round(10 * scale)),
+                lineHeight: 1.1,
+                padding: `${Math.max(2, Math.round(3 * scale))}px ${Math.max(5, Math.round(8 * scale))}px`,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              一鍵全收
+            </button>
+          ) : null}
+          {onUnlockQueue && queueCap < 2 ? (
+            <button
+              type="button"
+              data-ui-id="works_queue_unlock"
+              onClick={onUnlockQueue}
+              title="以 100 玉永久增開第 2 條營造佇列，可同時升級兩座建築"
+              style={{
+                background: STYLE.panelRaise,
+                color: STYLE.gold,
+                border: `1px solid ${SKIN.skinGold}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: Math.max(10, Math.round(10 * scale)),
+                lineHeight: 1.1,
+                padding: `${Math.max(2, Math.round(3 * scale))}px ${Math.max(5, Math.round(8 * scale))}px`,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              增開佇列 100玉
+            </button>
+          ) : null}
+          {onRush ? (
+            <button
+              type="button"
+              data-ui-id="works_rush"
+              onClick={onRush}
+              title="對進行中的營造工程施用一枚急築令（-15 分鐘）"
+              style={{
+                background: STYLE.panelRaise,
+                color: rushCount > 0 ? STYLE.complete : STYLE.textMuted,
+                border: `1px solid ${rushCount > 0 ? SKIN.skinGold : SKIN.woodHighlight}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: Math.max(10, Math.round(10 * scale)),
+                lineHeight: 1.1,
+                padding: `${Math.max(2, Math.round(3 * scale))}px ${Math.max(5, Math.round(8 * scale))}px`,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              急築 ×{rushCount}
+            </button>
+          ) : null}
+        </div>
+
+        {/* 隊列條：一條一項，色條在左、進度在下、時間在右 */}
+        <div style={{ flex: "1 1 0", minWidth: 0, display: "flex", alignItems: "stretch", gap: Math.max(4, Math.round(6 * scale)), overflow: "hidden" }}>
+          {jobs.length === 0 && recruits.length === 0 ? (
+            <span
+              style={{
+                alignSelf: "center",
+                fontFamily: STYLE.fontValue,
+                fontSize: Math.max(10, Math.round(11 * scale)),
+                color: STYLE.textMuted,
+                lineHeight: 1.6,
+              }}
+            >
+              營造與徵兵隊列空閒　·　設施升級／徵兵一經下單即在此倒數
+            </span>
+          ) : null}
+          {jobs.map((job) => (
+            <div
+              key={job.id}
+              data-ui-id={`works_${job.kind ?? job.id}`}
+              style={{
+                flex: "1 1 0",
+                minWidth: 0,
+                maxWidth: Math.round(214 * scale),
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                gap: Math.max(2, Math.round(3 * scale)),
+                padding: `0 ${Math.max(5, Math.round(8 * scale))}px`,
+                boxSizing: "border-box",
+                background: STYLE.panel,
+                borderLeft: `3px solid ${STYLE.building}`,
+                boxShadow: `inset 0 0 0 1px ${SKIN.woodHighlight}`,
+                overflow: "hidden",
+              }}
+            >
+              <span style={{ display: "flex", alignItems: "center", gap: Math.max(3, Math.round(4 * scale)), minWidth: 0 }}>
+                <img
+                  src={HUD.buildingBadge}
+                  alt=""
+                  style={{ width: Math.max(12, Math.round(15 * scale)), height: Math.max(12, Math.round(15 * scale)), objectFit: "contain", flex: "0 0 auto" }}
+                />
+                <span
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    fontFamily: STYLE.fontTitle,
+                    fontSize: Math.max(10, Math.round(11 * scale)),
+                    color: STYLE.text,
+                  }}
+                >
+                  {job.name} {job.from ?? job.level - 1} → {job.level}
+                </span>
+                <span
+                  style={{
+                    flex: "0 0 auto",
+                    fontFamily: STYLE.fontValue,
+                    fontSize: Math.max(9, Math.round(10 * scale)),
+                    color: STYLE.complete,
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {Math.round((job.fraction ?? 0) * 100)}%
+                </span>
+              </span>
               <span
                 style={{
-                  fontFamily: STYLE.fontTitle,
-                  fontSize: Math.max(10, Math.round(11 * scale)),
-                  color: STYLE.text,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  minWidth: 0,
+                  display: "block",
+                  height: Math.max(3, Math.round(4 * scale)),
+                  background: STYLE.queued,
+                  boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+                  flex: "0 0 auto",
                 }}
               >
-                {job.name} {job.from ?? job.level - 1} → {job.level}
+                <span
+                  style={{
+                    display: "block",
+                    width: `${Math.round((job.fraction ?? 0) * 100)}%`,
+                    height: "100%",
+                    background: STYLE.building,
+                    borderRight: `1px solid ${STYLE.complete}`,
+                  }}
+                />
               </span>
-            </span>
-            <span style={{ alignSelf: "center", height: Math.max(5, Math.round(7 * scale)), background: STYLE.queued, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}>
-              <span style={{ display: "block", width: `${Math.round((job.fraction ?? 0) * 100)}%`, height: "100%", background: STYLE.building }} />
-            </span>
-            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: Math.max(2, Math.round(4 * scale)), fontFamily: STYLE.fontValue, fontSize: Math.max(10, Math.round(10 * scale)), color: STYLE.textMuted, fontVariantNumeric: "tabular-nums" }}>
-              <span>{formatHMS(job.seconds)}</span>
-              {onJadeRush && job.seconds > 0 ? (
-                <button
-                  type="button"
-                  data-ui-id={`works_jade_${job.id}`}
-                  title={`玉石速成：按剩餘 ${formatHMS(job.seconds)} 計 ${jadeRushCost(job.seconds)} 玉（每 10 分鐘 2 玉，未滿 10 分鐘仍計 2 玉）`}
-                  disabled={jade < jadeRushCost(job.seconds)}
-                  onClick={() => onJadeRush(job.slotId ?? job.id, job.seconds)}
-                  style={jadeBtn(jade >= jadeRushCost(job.seconds), scale)}
+              <span
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: Math.max(2, Math.round(4 * scale)),
+                  fontFamily: STYLE.fontValue,
+                  fontSize: Math.max(10, Math.round(10 * scale)),
+                  color: STYLE.textMuted,
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                <span>{formatHMS(job.seconds)}</span>
+                <span style={{ flex: 1 }} />
+                {onJadeRush && job.seconds > 0 ? (
+                  <button
+                    type="button"
+                    data-ui-id={`works_jade_${job.id}`}
+                    title={`玉石速成：按剩餘 ${formatHMS(job.seconds)} 計 ${jadeRushCost(job.seconds)} 玉（每 10 分鐘 2 玉，未滿 10 分鐘仍計 2 玉）`}
+                    disabled={jade < jadeRushCost(job.seconds)}
+                    onClick={() => onJadeRush(job.slotId ?? job.id, job.seconds)}
+                    style={jadeBtn(jade >= jadeRushCost(job.seconds), scale)}
+                  >
+                    玉 {jadeRushCost(job.seconds)}
+                  </button>
+                ) : null}
+              </span>
+            </div>
+          ))}
+          {recruits.map((card) => (
+            <div
+              key={card.id}
+              data-ui-id={`recruit_${card.unit}`}
+              style={{
+                flex: "1 1 0",
+                minWidth: 0,
+                maxWidth: Math.round(214 * scale),
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                gap: Math.max(2, Math.round(3 * scale)),
+                padding: `0 ${Math.max(5, Math.round(8 * scale))}px`,
+                boxSizing: "border-box",
+                background: STYLE.panel,
+                borderLeft: `3px solid ${STYLE.cinnabar}`,
+                boxShadow: `inset 0 0 0 1px ${SKIN.woodHighlight}`,
+                overflow: "hidden",
+              }}
+            >
+              <span style={{ display: "flex", alignItems: "center", gap: Math.max(3, Math.round(4 * scale)), minWidth: 0 }}>
+                <img
+                  src={HUD.unit[card.unit]}
+                  alt=""
+                  style={{ width: Math.max(12, Math.round(15 * scale)), height: Math.max(12, Math.round(15 * scale)), objectFit: "contain", flex: "0 0 auto" }}
+                />
+                <span
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    fontFamily: STYLE.fontTitle,
+                    fontSize: Math.max(10, Math.round(11 * scale)),
+                    color: STYLE.text,
+                  }}
                 >
-                  玉速成 {jadeRushCost(job.seconds)}
-                </button>
-              ) : null}
-              <span>{Math.round((job.fraction ?? 0) * 100)}%</span>
-            </span>
-          </div>
-        ))}
-        {recruits.map((card) => (
-          <div
-            key={card.id}
-            data-ui-id={`recruit_${card.unit}`}
-            style={{
-              flex: "1 1 0",
-              minWidth: 0,
-              maxWidth: 200 * scale,
-              background: STYLE.panelRaise,
-              boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-              padding: `${Math.max(3, Math.round(4 * scale))}px ${Math.max(5, Math.round(7 * scale))}px`,
-              display: "grid",
-              gridTemplateRows: "auto 1fr auto",
-              gap: Math.max(2, Math.round(3 * scale)),
-              overflow: "hidden",
-            }}
-          >
-            <span style={{ display: "flex", alignItems: "center", gap: Math.max(3, Math.round(4 * scale)), minWidth: 0 }}>
-              <img
-                src={HUD.unit[card.unit]}
-                alt=""
-                style={{ width: Math.round(16 * scale), height: Math.round(16 * scale), objectFit: "contain", flex: "0 0 auto" }}
-              />
-              <span style={{ fontFamily: STYLE.fontTitle, fontSize: Math.max(10, Math.round(11 * scale)), color: STYLE.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
-                徵兵 · {card.label} ×{card.men}
+                  {card.label} ×{card.men}
+                </span>
+                <span
+                  style={{
+                    flex: "0 0 auto",
+                    fontFamily: STYLE.fontValue,
+                    fontSize: Math.max(9, Math.round(10 * scale)),
+                    color: STYLE.cinnabar,
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {Math.round(card.fraction * 100)}%
+                </span>
               </span>
-            </span>
-            <span style={{ alignSelf: "center", height: Math.max(5, Math.round(7 * scale)), background: STYLE.queued, boxShadow: `inset 0 0 0 1px ${STYLE.border}` }}>
-              <span style={{ display: "block", width: `${Math.round(card.fraction * 100)}%`, height: "100%", background: STYLE.cinnabar }} />
-            </span>
-            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: STYLE.fontValue, fontSize: Math.max(10, Math.round(10 * scale)), color: STYLE.textMuted, fontVariantNumeric: "tabular-nums" }}>
-              <span style={{ display: "flex", alignItems: "center", gap: Math.max(2, Math.round(4 * scale)) }}>
+              <span
+                style={{
+                  display: "block",
+                  height: Math.max(3, Math.round(4 * scale)),
+                  background: STYLE.queued,
+                  boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+                  flex: "0 0 auto",
+                }}
+              >
+                <span
+                  style={{
+                    display: "block",
+                    width: `${Math.round(card.fraction * 100)}%`,
+                    height: "100%",
+                    background: STYLE.cinnabar,
+                    borderRight: `1px solid ${STYLE.gold}`,
+                  }}
+                />
+              </span>
+              <span
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: Math.max(2, Math.round(4 * scale)),
+                  fontFamily: STYLE.fontValue,
+                  fontSize: Math.max(10, Math.round(10 * scale)),
+                  color: STYLE.textMuted,
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
                 <span>{formatHMS(card.seconds)}</span>
+                <span style={{ flex: 1 }} />
                 {onJadeRushRecruit && card.seconds > 0 ? (
                   <button
                     type="button"
@@ -423,22 +548,32 @@ export function BottomBar({
                     onClick={() => onJadeRushRecruit(card.id, card.seconds)}
                     style={jadeBtn(jade >= jadeRushCost(card.seconds), scale)}
                   >
-                    玉速成 {jadeRushCost(card.seconds)}
+                    玉 {jadeRushCost(card.seconds)}
                   </button>
                 ) : null}
+                <button
+                  type="button"
+                  data-ui-id={`recruit_cancel_${card.id}`}
+                  title="取消·按比例退：已得兵力即時入列，未徵部分退還刀幣／糧／鐵"
+                  onClick={() => onCancelRecruit?.(card.id)}
+                  style={{
+                    background: "transparent",
+                    border: 0,
+                    color: STYLE.textMuted,
+                    fontFamily: STYLE.fontTitle,
+                    fontSize: Math.max(10, Math.round(10 * scale)),
+                    cursor: "pointer",
+                    padding: 0,
+                    textDecoration: "underline",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  取消
+                </button>
               </span>
-              <button
-                type="button"
-                data-ui-id={`recruit_cancel_${card.id}`}
-                title="按已徵時間比例：已得兵力即時入列，未徵部分退還刀幣／糧／鐵"
-                onClick={() => onCancelRecruit?.(card.id)}
-                style={{ background: "transparent", border: 0, color: STYLE.border, fontFamily: STYLE.fontTitle, fontSize: Math.max(10, Math.round(10 * scale)), cursor: "pointer", padding: 0, textDecoration: "underline", whiteSpace: "nowrap" }}
-              >
-                取消·按比例退
-              </button>
-            </span>
-          </div>
-        ))}
+            </div>
+          ))}
+        </div>
       </div>
       <div
         data-ui-id="queue_live"
@@ -480,19 +615,17 @@ export function BottomBar({
                 margin: `${Math.max(1, Math.round(1.5 * scale))}px ${Math.max(2, Math.round(3 * scale))}px`,
                 paddingLeft: Math.max(3, Math.round(4 * scale)),
                 paddingRight: Math.max(4, Math.round(6 * scale)),
-                borderRadius: Math.max(2, Math.round(3 * scale)),
                 background: slot.status === "queued" ? STYLE.panel : STYLE.panelRaise,
-                boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+                boxShadow: `inset 0 0 0 1px ${SKIN.woodHighlight}`,
                 overflow: "hidden",
                 minHeight: 0,
               }}
             >
               <span
                 style={{
-                  width: Math.max(3, Math.round(4 * scale)),
+                  width: 3,
                   alignSelf: "stretch",
                   margin: `${Math.max(2, Math.round(3 * scale))}px 0`,
-                  borderRadius: Math.max(1, Math.round(2 * scale)),
                   background: barColor(slot),
                   flex: "0 0 auto",
                 }}
