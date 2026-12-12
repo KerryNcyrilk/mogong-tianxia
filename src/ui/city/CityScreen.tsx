@@ -1195,14 +1195,34 @@ export function CityScreen() {
   // WP-62D：墨門卷宗延後到新手引導結束才彈出——引導期由女俠對話框與金框獨佔視線，
   // 卷宗若同時展開會與對話框搶位（桌面左上角亦被壓住）。引導一完成即自動展開；
   // 本機曾手動關閉過卷宗者維持關閉，尊重玩家選擇。
+  /**
+   * 引導收尾「接住」：八步做完不丟下一句死文字，改由青禾留最後一段，
+   * 直接把玩家帶去出征地圖打第一關（野村）。出征過一次即視為已接住，
+   * 之後不再出現（重開局由 newGameReset 清旗標）。
+   */
+  const EPILOGUE_KEY = "mogong.epilogue.v1"
+  const [epilogueOpen, setEpilogueOpen] = useState(false)
+  /** 收尾按鈕按下後，出征地圖仍保留「首戰」金標，直到玩家真的出征。 */
+  const [firstFightHint, setFirstFightHint] = useState(false)
+  useEffect(() => {
+    if (tutorialActive || !tutorial?.completed) return
+    if (localStorage.getItem(EPILOGUE_KEY) === "seen") return
+    setEpilogueOpen(true)
+  }, [tutorialActive, tutorial?.completed])
   const sectDismissedRef = useRef(localStorage.getItem("mogong.sect.v1") === "closed")
   useEffect(() => {
     if (tutorialActive) {
       setSectOpen(false)
       return
     }
+    // 終章卡片先接住玩家出征第一關；卷宗待出征歸來、終章收起後才展開，
+    // 免得卷宗與終章對話框同時搶左下視線。
+    if (epilogueOpen) {
+      setSectOpen(false)
+      return
+    }
     if (!sectDismissedRef.current) setSectOpen(true)
-  }, [tutorialActive])
+  }, [tutorialActive, epilogueOpen])
 
   useEffect(() => {
     const row = rosterRef.current
@@ -1259,7 +1279,7 @@ export function CityScreen() {
     window.setTimeout(() => closeModals(), 350)
     notify(
       state.step >= TUTORIAL_LAST_STEP
-        ? `第 8 步「${def.title}」完成：${tutorialRewardText(def.reward)}。${TUTORIAL_NEXT_GOAL}`
+        ? `第 8 步「${def.title}」完成：${tutorialRewardText(def.reward)}`
         : `第 ${state.step} 步「${def.title}」完成：賞賜 ${tutorialRewardText(def.reward)}`,
     )
   }, [internal, roster, barrackOpen, drillOpen])
@@ -2605,7 +2625,28 @@ export function CityScreen() {
                 dialogue={tutorialDialogue}
               />
             ) : null}
-          {!inBattle && !anyModalOpen && !tutorialActive && tutorial?.completed ? (
+            {!tutorialActive && epilogueOpen && tutorial?.completed && !inBattle && !startOpen && !anyModalOpen ? (
+              <MoDiTutorialBar
+                final
+                step={8}
+                title="城已立"
+                goal="出征野村"
+                hint=""
+                rewardText=""
+                progressText={TUTORIAL_NEXT_GOAL}
+                scale={scale}
+                dataUiId="modi_epilogue_bar"
+                ctaLabel="出征野村"
+                dialogue={"八件事都做完了。老師的圖，我收好了——城，交給主公。\n只是城外不太平：野村的糧道上，有一支散兵在搶糧。第一仗不必大勝，只要讓城裡的人看見——這座城，能打。"}
+                onGo={() => {
+                  localStorage.setItem(EPILOGUE_KEY, "seen")
+                  setEpilogueOpen(false)
+                  setFirstFightHint(true)
+                  setMapOpen(true)
+                }}
+              />
+            ) : null}
+          {!inBattle && !anyModalOpen && !tutorialActive && tutorial?.completed && !epilogueOpen ? (
             <div
               data-ui-id="production_panel"
               style={{ position: "absolute", left: 10, bottom: 10, zIndex: 46, maxWidth: "92vw", background: STYLE.panel, color: STYLE.textMuted, border: `2px solid ${STYLE.border}`, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, fontFamily: STYLE.fontTitle, fontSize: 12, padding: 10, lineHeight: 1.7 }}
@@ -2934,6 +2975,7 @@ export function CityScreen() {
                 </div>
                 {gateTab === "expedition" ? (
                   <StageMap
+                    focusStage={firstFightHint ? "s_yecun" : undefined}
                     unlockedUnits={progression
                       ? GENERAL_CONFIG.troops
                           .map((row) => row.id)
@@ -2946,6 +2988,7 @@ export function CityScreen() {
                     roster={roster}
                     config={GENERAL_CONFIG}
                     onPick={(id) => {
+                      setFirstFightHint(false)
                       setMapOpen(false)
                       setStageSweep(false)
                       setStageNonce((value) => value + 1)

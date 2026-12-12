@@ -39,6 +39,7 @@ export function StageMap({
   onGoDrill,
   onClose,
   unlockedUnits,
+  focusStage,
 }: {
   file: StageFile
   formation: readonly string[]
@@ -55,6 +56,8 @@ export function StageMap({
   onClose: () => void
   /** WP-60B：當前已解鎖兵種（canonical id），克制建議只推可用的兵。 */
   unlockedUnits?: readonly string[]
+  /** 引導收尾帶入的首戰關卡：卡面加「首戰」金標，玩家一眼認得打哪一關。 */
+  focusStage?: string
 }) {
   /** WP-59B 第 5 項：低兵力防呆——確認框留住待出征關卡 id。 */
   const [askStage, setAskStage] = useState<string | null>(null)
@@ -183,6 +186,7 @@ export function StageMap({
               data-stage-id={stage.id}
               data-stage-locked={unlocked ? "0" : "1"}
               style={{
+                position: "relative",
                 background: STYLE.panelRaise,
                 boxShadow: `inset 0 0 0 1px ${STYLE.border}, inset 0 0 0 2px ${!unlocked ? STYLE.queued : ready ? STYLE.gold : STYLE.queued}`,
                 filter: unlocked ? undefined : "grayscale(0.45)",
@@ -193,6 +197,26 @@ export function StageMap({
                 boxSizing: "border-box",
               }}
             >
+              {focusStage === stage.id ? (
+                <span
+                  data-ui-id={`stage_focus_${stage.id}`}
+                  style={{
+                    position: "absolute",
+                    top: 4,
+                    right: 4,
+                    background: STYLE.panelRaise,
+                    color: STYLE.gold,
+                    border: `1px solid ${STYLE.gold}`,
+                    padding: "2px 8px",
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: 2,
+                    zIndex: 2,
+                  }}
+                >
+                  首戰
+                </span>
+              ) : null}
               <img
                 src={boss.src}
                 width={46}
