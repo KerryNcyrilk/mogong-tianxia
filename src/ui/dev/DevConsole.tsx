@@ -29,6 +29,7 @@ import { DevBadFilePanel, DevBoard3DPanel, DevSandboxPanel, DevSimPanel } from "
 import { FacilitiesView } from "./FacilitiesView.tsx"
 import { DevSpriteRigPanel } from "./DevSpriteRigPanel.tsx"
 import { seedStartProfile } from "../../general/startProfile.ts"
+import { purgeRunProgress } from "../../dev/restart.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import {
   VFX_FLAGS,
@@ -265,6 +266,19 @@ function DevConsole({ onClose }: { onClose: () => void }) {
           }}
         >
           高庫存開局
+        </button>
+        <button
+          type="button"
+          data-ui-id="dev_restart_run"
+          style={chip(false)}
+          title="清走本局進度（存檔、引導、卷宗、已破關卡、城池事件冷卻等）並重載到立號畫面；音量、戰速、特效、校準器、測試全開等偏好保留"
+          onClick={() => {
+            const removed = purgeRunProgress(localStorage)
+            setNote(`已清 ${removed.length} 項本局進度，重開新局……`)
+            window.location.reload()
+          }}
+        >
+          重開新局
         </button>
         <button
           type="button"
