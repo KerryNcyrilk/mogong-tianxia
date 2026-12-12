@@ -170,6 +170,13 @@ async function main() {
         if (m.type() === "error") consoleErrors.push(`${vp.label}: ${m.text().slice(0, 120)}`)
       })
       await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+      // WP-63C：開局先出「立號選主公」全屏面板，dev 模式以「略過（測試）」入局，否則熱區被面板蓋住。
+      await page.waitForSelector('[data-ui-id="game_start_panel"], [data-zone-id="gov"]', { timeout: 30000 }).catch(() => {})
+      const startSkip = page.locator('[data-ui-id="game_start_skip"]').first()
+      if (await startSkip.isVisible().catch(() => false)) {
+        await startSkip.click({ timeout: 5000 }).catch(() => {})
+        await sleep(500)
+      }
       await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
       const seed = page.locator('[data-ui-id="dev_seed_high_stock"]')
       if (await seed.count()) {

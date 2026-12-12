@@ -83,8 +83,10 @@ export function GameStartPanel({
       style={{
         position: "absolute",
         inset: 0,
-        display: "grid",
-        placeItems: "center",
+        display: portraitNarrow ? "flex" : "grid",
+        ...(portraitNarrow
+          ? { flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 14 }
+          : { placeItems: "center" }),
         background: STYLE.border,
         fontFamily: STYLE.fontTitle,
         color: STYLE.text,
@@ -95,9 +97,10 @@ export function GameStartPanel({
         data-ui-id="game_start_stage"
         style={{
           position: "relative",
-          width: "min(100%, calc(100vh * 1.5))",
+          width: portraitNarrow ? "100%" : "min(100%, calc(100vh * 1.5))",
           aspectRatio: "1440 / 960",
-          maxHeight: "100%",
+          maxHeight: portraitNarrow ? "none" : "100%",
+          flexShrink: 0,
           backgroundImage: `url(${GAME_START_ART})`,
           backgroundSize: "100% 100%",
           backgroundRepeat: "no-repeat",
@@ -201,6 +204,7 @@ export function GameStartPanel({
                     left: "50%",
                     bottom: "1%",
                     transform: "translateX(-50%)",
+                    display: portraitNarrow ? "none" : "block",
                     background: SKIN.card,
                     color: active ? SKIN.skinGold : STYLE.textMuted,
                     border: `1px solid ${active ? SKIN.skinGold : STYLE.border}`,
@@ -238,6 +242,7 @@ export function GameStartPanel({
           aria-label="君主名號"
           style={{
             position: "absolute",
+            display: portraitNarrow ? "none" : "block",
             left: compact ? "36%" : "38%",
             top: "88.2%",
             width: compact ? "24%" : "20%",
@@ -260,6 +265,7 @@ export function GameStartPanel({
           onClick={() => setName(rollMonarchName())}
           style={{
             position: "absolute",
+            display: portraitNarrow ? "none" : "block",
             left: compact ? "61.5%" : "58.5%",
             top: "88.2%",
             width: compact ? "14%" : "7%",
@@ -282,6 +288,7 @@ export function GameStartPanel({
           data-ui-id="game_start_name_count"
           style={{
             position: "absolute",
+            display: portraitNarrow ? "none" : "block",
             left: compact ? "33%" : "35%",
             top: "89.3%",
             fontFamily: STYLE.fontValue,
@@ -304,6 +311,7 @@ export function GameStartPanel({
           }}
           style={{
             position: "absolute",
+            display: portraitNarrow ? "none" : "block",
             left: compact ? "27%" : "40%",
             top: "93.2%",
             width: compact ? "46%" : "20%",
@@ -347,49 +355,95 @@ export function GameStartPanel({
       </div>
       {portraitNarrow ? (
         <div
-          data-ui-id="game_start_rotate"
+          data-ui-id="game_start_mobile_panel"
           style={{
-            position: "absolute",
-            inset: 0,
-            zIndex: 3,
-            background: STYLE.border,
-            display: "grid",
-            placeItems: "center",
-            padding: 24,
-            textAlign: "center",
+            width: "100%",
+            padding: "0 18px 8px",
             boxSizing: "border-box",
+            textAlign: "center",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 8,
           }}
         >
-          <div>
-            <div style={{ fontFamily: STYLE.fontTitle, fontSize: 22, letterSpacing: 4, color: SKIN.skinGold }}>
-              請橫屏立號
-            </div>
-            <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.8, color: STYLE.text }}>
-              三位主公同立城牆，需較寬畫面，
-              <br />
-              把裝置轉為橫向即可逐一選擇。
-            </div>
-            <div style={{ marginTop: 8, fontSize: 11, color: STYLE.textMuted }}>已選主公與加成會即時套用至新局</div>
+          <div style={{ fontSize: 13, letterSpacing: 1.5, color: picked ? SKIN.skinGold : STYLE.textMuted }}>
+            {picked ? `${picked.name} · ${monarchBonusFor(picked.avatarId).title}` : "點上方君主以選主公"}
+          </div>
+          <div style={{ fontSize: 11, lineHeight: 1.6, color: picked ? STYLE.text : STYLE.textMuted }}>
+            {picked ? monarchBonusFor(picked.avatarId).text : "三位主公加成不同，選定後即套用至新局"}
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 2 }}>
+            <input
+              data-ui-id="game_start_name_input_mobile"
+              value={name}
+              maxLength={MONARCH_NAME_MAX}
+              onChange={(event) => { const v = clampMonarchName(event.target.value); setName(v); if (v) setPrompt((p) => ({ ...p, text: "" })) }}
+              onClick={nudgeSelect}
+              placeholder="1–8 字"
+              aria-label="君主名號"
+              style={{
+                width: 150,
+                height: 40,
+                boxSizing: "border-box",
+                background: SKIN.card,
+                color: SKIN.skinGold,
+                border: `1px solid ${STYLE.gold}`,
+                outline: "none",
+                fontFamily: STYLE.fontTitle,
+                fontSize: 14,
+                letterSpacing: "0.1em",
+                textAlign: "center",
+                padding: "0 6px",
+              }}
+            />
             <button
               type="button"
-              data-ui-id="game_start_rotate_fallback"
-              onClick={() => onConfirm({ name: clampMonarchName(name) || DEFAULT_MONARCH.name, avatarId: "g75_01", system: "commander" })}
+              data-ui-id="game_start_name_random_mobile"
+              onClick={() => setName(rollMonarchName())}
               style={{
-                marginTop: 20,
-                minWidth: 200,
-                height: 44,
-                background: SKIN.buttonOn,
-                color: SKIN.insetLight,
-                border: `1px solid ${SKIN.skinGold}`,
+                height: 40,
+                padding: "0 12px",
+                background: STYLE.panelRaise,
+                color: STYLE.text,
+                border: `1px solid ${STYLE.gold}`,
                 fontFamily: STYLE.fontTitle,
-                fontSize: 13,
-                letterSpacing: 2,
+                fontSize: 12,
                 cursor: "pointer",
               }}
             >
-              先以墨翟立號（可重開再選）
+              隨機古名
             </button>
+            <span style={{ fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.textMuted }}>
+              {Array.from(clampMonarchName(name)).length}/{MONARCH_NAME_MAX}
+            </span>
           </div>
+          <button
+            type="button"
+            data-ui-id="game_start_confirm_mobile"
+            aria-disabled={!ready}
+            onClick={() => {
+              if (!picked) { nudgeSelect(); return }
+              if (!nameReady) { nudgeName(); return }
+              onConfirm({ name: clampMonarchName(name), avatarId: picked.avatarId, system: picked.system })
+            }}
+            style={{
+              marginTop: 2,
+              width: "100%",
+              maxWidth: 340,
+              height: 46,
+              background: ready ? SKIN.buttonOn : STYLE.queued,
+              color: ready ? SKIN.insetLight : STYLE.textMuted,
+              border: `2px solid ${ready ? SKIN.skinGold : STYLE.border}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: 15,
+              letterSpacing: "0.1em",
+              cursor: ready ? "pointer" : "not-allowed",
+              padding: 0,
+            }}
+          >
+            {!picked ? "請先選擇主公" : !nameReady ? "請輸入名號" : "立號開局"}
+          </button>
         </div>
       ) : null}
     </div>
