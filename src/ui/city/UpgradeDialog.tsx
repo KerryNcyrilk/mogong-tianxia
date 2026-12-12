@@ -1,4 +1,4 @@
-import { STYLE } from "./tokens.ts"
+import { SKIN, STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 import { buildingArt } from "../../art/buildings.ts"
 import { canPay, duration } from "../../internal/engine.ts"
@@ -55,6 +55,7 @@ export function UpgradeDialog({
   prestige = 0,
   season,
   eventCoinTaxMult = 1,
+  guideText,
 }: {
   building: BuildingDef
   internal: InternalState
@@ -70,6 +71,8 @@ export function UpgradeDialog({
   tech?: { farm: number; forest: number; mine: number; tax: number; command: number }
   prestige?: number
   season?: Season | null
+  /** 新手引導期間的用途說明：顯示在彈窗頂部，取代被防遮擋收起的女俠卡。 */
+  guideText?: string
   eventCoinTaxMult?: number
 }) {
   const facility = FACILITIES.find((item) => item.id === building.kind || (building.kind === "gate" && item.id === "gate_n"))
@@ -162,6 +165,26 @@ export function UpgradeDialog({
           <button type="button" className="mg-upgrade-close" onClick={onClose}>關閉</button>
         </div>
       </header>
+
+      {guideText ? (
+        <div
+          data-ui-id="upgrade_guide"
+          style={{
+            marginTop: Math.round(8 * Math.min(scale, 1)),
+            padding: "7px 12px",
+            background: SKIN.insetLight,
+            borderLeft: `3px solid ${SKIN.valueInk}`,
+            boxShadow: `inset 0 0 0 1px ${SKIN.bronzeEdge}`,
+            color: SKIN.ink,
+            fontFamily: STYLE.fontTitle,
+            fontSize: 12,
+            lineHeight: 1.75,
+          }}
+        >
+          <strong style={{ color: SKIN.valueInk, letterSpacing: 1 }}>青禾　</strong>
+          {guideText}
+        </div>
+      ) : null}
 
       {locked ? (
         <div data-ui-id="upgrade_lock_bar" className="mg-upgrade-lock" title={`🔒 ${lockInfo?.reason ?? ""}`}>

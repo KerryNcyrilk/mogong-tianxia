@@ -4163,6 +4163,7 @@ export function CityScreen() {
               />
             ) : (
             <UpgradeDialog
+              guideText={tutorialActive && tutorialStep <= 6 ? tutorialDialogue.split("\n")[0] : undefined}
               building={upgradeBuilding}
               internal={upgradePreview ?? internal}
               scale={scale}

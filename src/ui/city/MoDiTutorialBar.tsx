@@ -10,7 +10,6 @@ import { TUTORIAL_HEROINE } from "../../art/tutorialHeroine.ts"
  * 配色一律取自 STYLE／SKIN 色票，不使用半透明色、不使用透明度屬性。
  */
 export function MoDiTutorialBar({
-  step,
   title,
   goal,
   hint,
@@ -24,8 +23,10 @@ export function MoDiTutorialBar({
   dataUiId = "modi_tutorial_bar",
   actions,
   footerNote,
+  compact = false,
 }: {
-  step: number
+  /** 已不顯示步數；保留參數僅為相容舊呼叫。 */
+  step?: number
   title: string
   goal: string
   hint: string
@@ -49,15 +50,18 @@ export function MoDiTutorialBar({
   actions?: { id: string; label: string; onClick: () => void; muted?: boolean }[]
   /** 底欄左側小字；final 模式預設「八步已畢…」，整軍等卡片可覆寫。 */
   footerNote?: string
+  /**
+   * 防遮擋窄版：建築升級／徵兵／校場面板開啟時，卡片收窄貼左，
+   * 與彈窗並排而不壓住「確認升級」等操作掣。
+   */
+  compact?: boolean
   /** 已廢棄：不設跳過引導，保留型別相容舊呼叫，永不渲染、永不呼叫。 */
   onSkip?: () => void
 }) {
-  const total = 8
-  const current = Math.min(total, Math.max(1, Math.round(step)))
   const fontSize = Math.max(12, Math.round(13 * scale))
   // WP-62D：立繪改以「高度」封頂。此前只設 width:150*scale＋maxWidth:32vw，
   // 手機窄屏時寬度被壓窄、高度仍按原比例撐開，立繪會衝出對話框底邊並貼左被裁。
-  const portraitH = Math.round(214 * scale)
+  const portraitH = Math.round((compact ? 158 : 214) * scale)
   const speech = dialogue && dialogue.trim() ? dialogue : `${goal}。${hint}`
   return (
     <div
@@ -66,8 +70,8 @@ export function MoDiTutorialBar({
         position: "absolute",
         left: Math.round(12 * scale),
         bottom: Math.round(12 * scale),
-        width: Math.round(760 * scale),
-        maxWidth: "94vw",
+        width: Math.round((compact ? 372 : 760) * scale),
+        maxWidth: compact ? "46vw" : "94vw",
         display: "flex",
         alignItems: "flex-end",
         boxSizing: "border-box",
@@ -81,7 +85,7 @@ export function MoDiTutorialBar({
         style={{
           width: "auto",
           height: portraitH,
-          maxWidth: "30vw",
+          maxWidth: compact ? "23vw" : "30vw",
           minWidth: 0,
           objectFit: "contain",
           objectPosition: "bottom center",
@@ -100,7 +104,7 @@ export function MoDiTutorialBar({
           background: SKIN.paper,
           border: `${Math.max(3, Math.round(5 * scale))}px solid ${SKIN.wood}`,
           boxShadow: `inset 0 0 0 1px ${SKIN.bronzeEdge}`,
-          padding: `${Math.round(22 * scale)}px ${Math.round(20 * scale)}px ${Math.round(14 * scale)}px ${Math.round(34 * scale)}px`,
+          padding: `${Math.round((compact ? 16 : 22) * scale)}px ${Math.round(16 * scale)}px ${Math.round(12 * scale)}px ${Math.round((compact ? 24 : 34) * scale)}px`,
           boxSizing: "border-box",
           color: SKIN.ink,
           position: "relative",
@@ -123,26 +127,8 @@ export function MoDiTutorialBar({
         >
           墨氏·青禾
         </div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
-          <span style={{ color: SKIN.valueInk, fontSize, fontWeight: 700, letterSpacing: 1 }}>
-            {final ? title : `第 ${current}／${total} 步｜${title}`}
-          </span>
-          {final ? null : (
-          <span style={{ display: "flex", gap: 4, flex: "0 0 auto" }}>
-            {Array.from({ length: total }, (_, index) => (
-              <span
-                key={index}
-                style={{
-                  width: Math.max(6, Math.round(8 * scale)),
-                  height: Math.max(6, Math.round(8 * scale)),
-                  borderRadius: "50%",
-                  background: index < current ? SKIN.skinGold : SKIN.statCell,
-                  boxShadow: `inset 0 0 0 1px ${SKIN.bronzeEdge}`,
-                }}
-              />
-            ))}
-          </span>
-          )}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+          <span style={{ color: SKIN.valueInk, fontSize, fontWeight: 700, letterSpacing: 1 }}>{title}</span>
         </div>
         <div style={{ fontSize: Math.round(fontSize * 1.15), lineHeight: 1.65, color: SKIN.ink, whiteSpace: "pre-line" }}>{speech}</div>
         {progressText ? (
@@ -150,7 +136,7 @@ export function MoDiTutorialBar({
         ) : null}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
           <span style={{ fontSize: Math.max(11, fontSize - 1), color: SKIN.timer }}>
-            {final ? footerNote ?? "八步已畢，城中事由主公自決" : `完成賞賜：${rewardText}`}
+            {final ? footerNote ?? "八步已畢，城中事由主公自決" : compact ? "" : `完成賞賜：${rewardText}`}
           </span>
           <span style={{ display: "flex", gap: Math.round(8 * scale), flexWrap: "wrap" }}>
             {actions && actions.length > 0 ? (

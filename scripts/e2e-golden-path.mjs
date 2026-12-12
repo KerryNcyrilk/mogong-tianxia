@@ -150,9 +150,9 @@ async function flow1NewGame() {
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
     await sleep(400)
 
-    // 8 步引導第 1 步：晉升官府
+    // 8 步引導第 1 步：晉升官府（已不列步數，改以標題判定）
     const tutorial = await text(page, "modi_tutorial_bar")
-    if (!/第 1／8 步/.test(tutorial)) throw new Error(`引導未從第 1／8 步起：${tutorial.slice(0, 30)}`)
+    if (!/晉升官府/.test(tutorial)) throw new Error(`引導未從第 1 步（晉升官府）起：${tutorial.slice(0, 30)}`)
 
     // WP-60C 正式開局資源：刀幣 2,400／4,500、糧食 1,200／2,000（四資源倉容 2,000）
     const res = await text(page, "city_left_panel")
@@ -191,7 +191,10 @@ async function flow1NewGame() {
       .catch(() => false)
     if (!barVisible) throw new Error("營造完工後引導條未彈回")
     const tutAfter = await text(page, "modi_tutorial_bar")
-    if (!/第 \d／8 步/.test(tutAfter)) throw new Error(`reload 後引導條消失：${tutAfter.slice(0, 24)}`)
+    // reload 時官府已建成，引導多已推進到下一步；只要是八步任一標題即證明條已彈回。
+    if (!/晉升官府|開墾農田|闢建林場|開鑿石窟|開採礦山|安民收稅|開營徵兵|點兵入伍/.test(tutAfter)) {
+      throw new Error(`reload 後引導條消失：${tutAfter.slice(0, 24)}`)
+    }
     await shot(page, "01_new_game_persist.png")
   } finally {
     await context.close()
@@ -464,14 +467,18 @@ async function flow3AltarLateGame() {
     await context.close()
   }
 }
+/** 八步標題（引導條已不列步數，改用標題判定當前步）。 */
+const STEP_TITLES = ["晉升官府", "開墾農田", "闢建林場", "開鑿石窟", "開採礦山", "安民收稅", "開營徵兵", "點兵入伍"]
+
 /** 等引導條推進到第 n 步。 */
 async function expectStep(page, n, timeout = 12000) {
+  const title = STEP_TITLES[n - 1]
   const started = Date.now()
   while (Date.now() - started < timeout) {
-    if (new RegExp(`第 ${n}／8 步`).test(await text(page, "modi_tutorial_bar"))) return true
+    if ((await text(page, "modi_tutorial_bar")).includes(title)) return true
     await sleep(400)
   }
-  throw new Error(`引導未推進到第 ${n} 步：${(await text(page, "modi_tutorial_bar")).slice(0, 24) || "（引導條已隱藏）"}`)
+  throw new Error(`引導未推進到第 ${n} 步（${title}）：${(await text(page, "modi_tutorial_bar")).slice(0, 24) || "（引導條已隱藏）"}`)
 }
 
 async function flow5TutorialEightSteps() {
@@ -557,7 +564,7 @@ async function flow5TutorialEightSteps() {
     const bar = page.locator('[data-ui-id="modi_tutorial_bar"]').first()
     const hidden = !(await bar.isVisible().catch(() => false))
     const barText = hidden ? "" : await text(page, "modi_tutorial_bar")
-    if (!hidden && /第 \d／8 步/.test(barText)) throw new Error(`第 8 步完成後引導條仍在：${barText.slice(0, 24)}`)
+    if (!hidden && /點兵入伍/.test(barText)) throw new Error(`第 8 步完成後引導條仍在：${barText.slice(0, 24)}`)
     await shot(page, "05_tutorial_complete.png")
 
     // ⑨ 收尾接首關：八步做完不丟死文字，青禾留最後一段並把玩家帶去出征地圖
