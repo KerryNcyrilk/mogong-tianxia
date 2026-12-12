@@ -11,7 +11,7 @@ import {
   subscribeSpriteRig,
   unitCodeForType,
 } from "../combat/spriteRig/index.ts"
-import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprites, combatSpriteSlots, fieldSprites, foeSprites, FORMATION_SLOT, overlaySprites, terrainSprites, type FieldId } from "../art/manifest.ts"
+import { allArtSlots, allySprites, artManifest, artTheme, boardTile, chromeSprites, combatSpriteSlots, fieldSprites, foeSprites, FORMATION_SLOT, overlaySprites, terrainSprites, type CombatComposition, type FieldId } from "../art/manifest.ts"
 import { isAlive } from "../combat/battle.ts"
 import { GRID_COLS, GRID_ROWS, cellKey } from "../combat/grid.ts"
 import { TERRAIN, type TerrainCell } from "../config/stageModifiers.ts"
@@ -201,6 +201,11 @@ export function BattleCanvas({
    */
   const [failReason, setFailReason] = useState<string>("")
   const [attempt, setAttempt] = useState(0)
+  // WP-62B：入戰只載場上真正出場的兵種（整備期 squads 已定，入場後唔會換兵種）。
+  const compositionRef = useRef<CombatComposition>({
+    ally: [...new Set(squads.filter((squad) => squad.side === "attacker").map((squad) => squad.type))],
+    foe: [...new Set(squads.filter((squad) => squad.side === "defender").map((squad) => squad.type))],
+  })
 
   useEffect(() => {
     const host = hostRef.current
@@ -245,7 +250,7 @@ export function BattleCanvas({
       })
       .then(async () => {
         const loaded = new Map<string, Texture>()
-        const entries = [...allArtSlots(), ...combatSpriteSlots(field), ...Object.values(terrainSprites), boardTile, ...Object.values(overlaySprites), ...Object.values(chromeSprites)]
+        const entries = [...allArtSlots(), ...combatSpriteSlots(field, compositionRef.current), ...Object.values(terrainSprites), boardTile, ...Object.values(overlaySprites), ...Object.values(chromeSprites)]
         let finished = 0
         onProgress?.(0)
         await Promise.all(

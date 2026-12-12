@@ -78,8 +78,9 @@ describe("Phase 1 戰場 2.5D", () => {
       expect(allySprites[type].idle.width).toBe(1024)
       expect(allySprites[type].idle.height).toBe(768)
       expect(foeSprites[type].width).toBe(1024)
-      expect(existsSync(join(ROOT, "public", "art", "sprites", `ally_${type}_idle.webp`))).toBe(true)
-      expect(existsSync(join(ROOT, "public", "art", "sprites", `foe_${type}.webp`))).toBe(true)
+      // WP-61B：執行路徑改讀 1024×768 的 WebP 瘦身版；舊 512×768 WebP 仍留在庫內。
+      expect(existsSync(join(ROOT, "public", "art", "sprites", `ally_${type}_idle_2x.webp`))).toBe(true)
+      expect(existsSync(join(ROOT, "public", "art", "sprites", `foe_${type}_2x.webp`))).toBe(true)
     }
   })
 
@@ -94,7 +95,7 @@ describe("Phase 1 戰場 2.5D", () => {
   test("十關 fieldSprites 指同一張無格線沙場，舊 jpg 仍在", () => {
     const srcs = Object.values(fieldSprites).map((slot) => slot.src)
     expect(new Set(srcs).size).toBe(1)
-    expect(srcs[0]).toBe("/art/fields/sand_field_1536x1024.png")
+    expect(srcs[0]).toBe("/art/fields/sand_field_1536x1024.webp")
     for (const id of ["yecun", "shankou", "qinying", "hangu", "xianyang", "linzi", "chuishui", "queu", "julu", "moshou"]) {
       expect(existsSync(join(ROOT, "public", "art", "fields", `${id}_bg.jpg`)), id).toBe(true)
     }

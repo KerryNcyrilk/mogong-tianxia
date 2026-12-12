@@ -57,7 +57,17 @@ export interface BoardUnit {
   rage?: number
 }
 
-export type BoardReason = "not-your-turn" | "out-of-range" | "blocked" | "no-skill" | "cooling" | "no-mp" | "no-rage" | "skill-locked"
+export type BoardReason =
+  | "not-your-turn"
+  | "out-of-range"
+  | "blocked"
+  | "no-skill"
+  | "cooling"
+  | "no-mp"
+  | "no-rage"
+  | "skill-locked"
+  /** WP-61C：前線（刀兵／盾兵）尚未全部行動，後排被鎖。 */
+  | "frontline-first"
 
 export type Command =
   | { type: "move"; unitId: string; to: { x: number; y: number } }
@@ -542,7 +552,26 @@ export function initiative(state: BoardState): BoardUnit[] {
   return order(state.side, state.units)
 }
 
+/** WP-61C：前線兵種＝刀兵、盾兵。玩家回合必須先讓前排全部行動，後排才可出手／移動。 */
+export const FRONTLINE_TYPES: readonly UnitType[] = ["blade", "shield"]
+
+export function isFrontlineUnit(unit: Pick<BoardUnit, "side" | "type">): boolean {
+  return unit.side === "attacker" && FRONTLINE_TYPES.includes(unit.type)
+}
+
+/** 仍有前排未行動（存活、未被混亂）時回傳該部隊 id；否則 null。 */
+export function frontlinePendingId(state: BoardState): string | null {
+  if (state.side !== "attacker") return null
+  const pending = initiative(state).find(
+    (unit) => isFrontlineUnit(unit) && !state.acted.includes(unit.id) && (unit.confused ?? 0) <= 0,
+  )
+  return pending ? pending.id : null
+}
+
 export function activeUnitId(state: BoardState): string | null {
+  // WP-61C：預設焦點先給前排（刀兵／盾兵），前排清空後才輪到後排，與命令守衛同一口徑。
+  const front = frontlinePendingId(state)
+  if (front) return front
   const pending = initiative(state).find((unit) => !state.acted.includes(unit.id) && !(unit.confused && unit.confused > 0))
   return pending ? pending.id : null
 }
@@ -958,6 +987,10 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
   if (unit.side !== state.side) return { state, ok: false, reason: "not-your-turn" }
   if (unit.hp <= 0) return { state, ok: false, reason: "blocked" }
   if (state.acted.includes(unit.id)) return { state, ok: false, reason: "blocked" }
+  // WP-61C：前排優先。前排（刀兵／盾兵）仍有部隊未行動時，後排一律不可先動；
+  // 前排全部出手（或混亂／陣亡）後自動放行。
+  const frontId = frontlinePendingId(state)
+  if (frontId && frontId !== unit.id && !isFrontlineUnit(unit)) return { state, ok: false, reason: "frontline-first" }
 
   const next = clone(state)
   const moving = next.units.find((item) => item.id === unit.id)

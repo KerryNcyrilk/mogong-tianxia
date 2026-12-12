@@ -35,22 +35,30 @@ function prog(levels: Record<string, number>, altarLevel = 0): ProgressionInput 
 }
 
 describe("WP-59D ① 七兵種純建築解鎖", () => {
-  it("刀弓＝徵兵營 Lv.1、盾 Lv.2、戟 Lv.4、騎＝馬廄 Lv.1、學者＝書院 Lv.1、神獸＝神壇 Lv.1", () => {
+  it("刀＝徵兵營 Lv.1、盾 Lv.2、弓 Lv.3、戟 Lv.4、騎＝馬廄 Lv.1、學者＝書院 Lv.3、神獸＝神壇 Lv.1", () => {
+    expect(UNIT_BUILDING_UNLOCK.bow).toMatchObject({ building: "barrack", level: 3 });
     expect(UNIT_BUILDING_UNLOCK.shield).toMatchObject({ building: "barrack", level: 2 });
     expect(UNIT_BUILDING_UNLOCK.halberd).toMatchObject({ building: "barrack", level: 4 });
     expect(UNIT_BUILDING_UNLOCK.cavalry).toMatchObject({ building: "stable", level: 1 });
-    expect(UNIT_BUILDING_UNLOCK.scholar).toMatchObject({ building: "academy", level: 1 });
+    expect(UNIT_BUILDING_UNLOCK.scholar).toMatchObject({ building: "academy", level: 3 });
     expect(UNIT_BUILDING_UNLOCK.beast).toMatchObject({ building: "altar", level: 1 });
   });
 
   it("只看建築等級：零烽火／聲望／通關亦可解鎖，不足時文案指明建築", () => {
     const lv1 = prog({ barrack: 1 });
     expect(unitUnlockInfo("blade", lv1).unlocked).toBe(true);
-    expect(unitUnlockInfo("shield", lv1).unlocked).toBe(false);
+    expect(unitUnlockInfo("bow", lv1).unlocked).toBe(false);
+    expect(unitUnlockInfo("bow", lv1).reason).toContain("徵兵營升至 Lv.3");
+    expect(unitUnlockInfo("shield", prog({ barrack: 1 })).unlocked).toBe(false);
+    expect(unitUnlockInfo("shield", prog({ barrack: 2 })).unlocked).toBe(true);
+    expect(unitUnlockInfo("bow", prog({ barrack: 2 })).unlocked).toBe(false);
+    expect(unitUnlockInfo("bow", prog({ barrack: 3 })).unlocked).toBe(true);
     expect(unitUnlockInfo("shield", lv1).reason).toContain("徵兵營升至 Lv.2");
     expect(unitUnlockInfo("halberd", lv1).reason).toContain("徵兵營升至 Lv.4");
     expect(unitUnlockInfo("cavalry", prog({ barrack: 10, stable: 1 })).unlocked).toBe(true);
-    expect(unitUnlockInfo("scholar", prog({ academy: 1 })).unlocked).toBe(true);
+    expect(unitUnlockInfo("scholar", prog({ academy: 2 })).unlocked).toBe(false);
+    expect(unitUnlockInfo("scholar", prog({ academy: 2 })).reason).toContain("墨家書院升至 Lv.3");
+    expect(unitUnlockInfo("scholar", prog({ academy: 3 })).unlocked).toBe(true);
     expect(unitUnlockInfo("beast", prog({ barrack: 10 }, 1)).unlocked).toBe(true);
     expect(unitUnlockInfo("beast", prog({ barrack: 10 }, 0)).unlocked).toBe(false);
     // 純建築：聲望／烽火不再參與

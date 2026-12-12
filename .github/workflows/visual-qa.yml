@@ -38,6 +38,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Drop stale third-party apt repos
+        # 2026-12-12：runner 映像改用 resolute，packages.microsoft.com/ubuntu/26.04 InRelease
+        # 回 403 且不再簽名，apt-get update 一失敗 playwright --with-deps 就整體 exit 100。
+        # 只清外掛源，不動 ubuntu 官方源。
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure* 2>/dev/null || true
+
       - name: Install Playwright（不入 package.json，免拖慢 ci-gates）
         run: |
           npm i --no-save playwright@1.48.2

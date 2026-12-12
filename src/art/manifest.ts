@@ -120,8 +120,8 @@ export const allySprites = Object.fromEntries(
   UNIT_KEYS.map((type) => [
     type,
     {
-      idle: sprite(`sprite.ally.${type}.idle`, `/art/sprites/ally_${type}_idle.png`, FORMATION_SLOT.width, FORMATION_SLOT.height, "png", `${type}·待機`),
-      attack: sprite(`sprite.ally.${type}.attack`, `/art/sprites/ally_${type}_attack.png`, FORMATION_SLOT.width, FORMATION_SLOT.height, "png", `${type}·攻擊`),
+      idle: sprite(`sprite.ally.${type}.idle`, `/art/sprites/ally_${type}_idle_2x.webp`, FORMATION_SLOT.width, FORMATION_SLOT.height, "webp", `${type}·待機`),
+      attack: sprite(`sprite.ally.${type}.attack`, `/art/sprites/ally_${type}_attack_2x.webp`, FORMATION_SLOT.width, FORMATION_SLOT.height, "webp", `${type}·攻擊`),
     },
   ]),
 ) as Record<UnitType, Record<Pose, ArtSprite>>
@@ -130,7 +130,7 @@ export const allySprites = Object.fromEntries(
 export const foeSprites = Object.fromEntries(
   UNIT_KEYS.map((type) => [
     type,
-    sprite(`sprite.foe.${type}`, `/art/sprites/foe_${type}.png`, FORMATION_SLOT.width, FORMATION_SLOT.height, "png", `${type}·敵`),
+    sprite(`sprite.foe.${type}`, `/art/sprites/foe_${type}_2x.webp`, FORMATION_SLOT.width, FORMATION_SLOT.height, "webp", `${type}·敵`),
   ]),
 ) as Record<UnitType, ArtSprite>
 
@@ -142,19 +142,19 @@ export type FieldId = "yecun" | "shankou" | "qinying" | "hangu" | "xianyang" | "
  * 十關共用這一張；格線由程式疊（`grid_tile.png` ＋ 12×8 Graphics）。
  * 不要改用含格線母圖，否則格線會疊兩次。舊十張 `*_bg.jpg` 留在庫內，不作為現場底圖。
  */
-const SAND_FIELD_SRC = "/art/fields/sand_field_1536x1024.png"
+const SAND_FIELD_SRC = "/art/fields/sand_field_1536x1024.webp"
 
 export const fieldSprites: Record<FieldId, ArtSprite> = {
-  yecun: sprite("field.yecun", SAND_FIELD_SRC, 1536, 1024, "png", "野村"),
-  shankou: sprite("field.shankou", SAND_FIELD_SRC, 1536, 1024, "png", "山口"),
-  qinying: sprite("field.qinying", SAND_FIELD_SRC, 1536, 1024, "png", "秦營"),
-  hangu: sprite("field.hangu", SAND_FIELD_SRC, 1536, 1024, "png", "函谷關隘"),
-  xianyang: sprite("field.xianyang", SAND_FIELD_SRC, 1536, 1024, "png", "咸陽宮庭"),
-  linzi: sprite("field.linzi", SAND_FIELD_SRC, 1536, 1024, "png", "臨淄書院"),
-  chuishui: sprite("field.chuishui", SAND_FIELD_SRC, 1536, 1024, "png", "垂沙水寨"),
-  queu: sprite("field.queu", SAND_FIELD_SRC, 1536, 1024, "png", "閼與奇襲"),
-  julu: sprite("field.julu", SAND_FIELD_SRC, 1536, 1024, "png", "巨鹿堅城"),
-  moshou: sprite("field.moshou", SAND_FIELD_SRC, 1536, 1024, "png", "墨守咸陽"),
+  yecun: sprite("field.yecun", SAND_FIELD_SRC, 1536, 1024, "webp", "野村"),
+  shankou: sprite("field.shankou", SAND_FIELD_SRC, 1536, 1024, "webp", "山口"),
+  qinying: sprite("field.qinying", SAND_FIELD_SRC, 1536, 1024, "webp", "秦營"),
+  hangu: sprite("field.hangu", SAND_FIELD_SRC, 1536, 1024, "webp", "函谷關隘"),
+  xianyang: sprite("field.xianyang", SAND_FIELD_SRC, 1536, 1024, "webp", "咸陽宮庭"),
+  linzi: sprite("field.linzi", SAND_FIELD_SRC, 1536, 1024, "webp", "臨淄書院"),
+  chuishui: sprite("field.chuishui", SAND_FIELD_SRC, 1536, 1024, "webp", "垂沙水寨"),
+  queu: sprite("field.queu", SAND_FIELD_SRC, 1536, 1024, "webp", "閼與奇襲"),
+  julu: sprite("field.julu", SAND_FIELD_SRC, 1536, 1024, "webp", "巨鹿堅城"),
+  moshou: sprite("field.moshou", SAND_FIELD_SRC, 1536, 1024, "webp", "墨守咸陽"),
 }
 
 /**
@@ -185,11 +185,31 @@ export const bossSprites: Record<FieldId, ArtSprite> = {
   moshou: sprite("boss.moshou", "/art/sprites/boss_moshou.webp", 768, 1024, "webp", "嬴政親衛"),
 }
 
-/** 棋盤實際要載入的精靈（不預載 Boss，避免首屏多拉 400KB）；只按當前關卡載入該張地貌。 */
-export function combatSpriteSlots(field: FieldId = "yecun"): ArtSprite[] {
+/** 本場出場兵種（WP-62B）：只載場上真正會畫到的精靈，未提供時退回七兵種全量。 */
+export interface CombatComposition {
+  /** 我方出場兵種；空陣列或未提供＝載入全部七種（向下相容）。 */
+  ally?: readonly string[]
+  /** 敵方出場兵種；同上。 */
+  foe?: readonly string[]
+}
+
+function pickTypes(list: readonly string[] | undefined): readonly UnitType[] {
+  if (!list) return UNIT_KEYS
+  const set = new Set(list)
+  const picked = UNIT_KEYS.filter((type) => set.has(type))
+  return picked.length > 0 ? picked : UNIT_KEYS
+}
+
+/**
+ * 棋盤實際要載入的精靈（不預載 Boss，避免首屏多拉 400KB）；只按當前關卡載入該張地貌。
+ * 傳入 `composition` 時只載場上出場的兵種：14 張精靈可降到 2–5 張（約 3.3MB → 0.8MB 級）。
+ */
+export function combatSpriteSlots(field: FieldId = "yecun", composition?: CombatComposition): ArtSprite[] {
+  const ally = composition ? pickTypes(composition.ally) : UNIT_KEYS
+  const foe = composition ? pickTypes(composition.foe) : UNIT_KEYS
   return [
-    ...UNIT_KEYS.flatMap((type) => [allySprites[type].idle, allySprites[type].attack]),
-    ...UNIT_KEYS.map((type) => foeSprites[type]),
+    ...ally.flatMap((type) => [allySprites[type].idle, allySprites[type].attack]),
+    ...foe.map((type) => foeSprites[type]),
     fieldSprites[field],
   ]
 }

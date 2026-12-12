@@ -8,9 +8,9 @@
  * - 基礎建築 8 棟（階段一・立基，新手引導內逐步點亮）：
  *   官府、民居（第 1 步）、農田／森林（第 2 步）、礦山／石窟（官府 Lv.2＋第 4 步）、
  *   徵兵營／點兵校場（第 5 步）。
- * - 階段二・固城（官府 Lv.3–4）：市集、北門塔、墨家書院、池塘；弓兵、盾兵；2 個武將位。
+ * - 階段二・固城（官府 Lv.3–4）：市集、北門塔、墨家書院、池塘；盾兵、弓兵；2 個武將位。
  * - 階段三・強兵（官府 Lv.5–6）：工坊、馬廐、酒館、亭院；戟兵、騎兵；3 個武將位。
- * - 階段四・墨攻（官府 Lv.7+／晉爵）：寶塔、高階寶庫；學者、神獸；4 個武將位。
+ * - 階段四・墨攻（官府 Lv.7+／晉爵）：寶塔、高階寶庫；神獸；4 個武將位。（學者已下放至書院 Lv.3，見 UNIT_BUILDING_UNLOCK。）
  *
  * `testUnlockAll` 為測試／驗收一鍵全開開關（預設關閉，持久化於 localStorage），
  * 訂閱模式參照 `src/config/vfxFlags.ts` 的 `useSyncExternalStore` 寫法。
@@ -449,15 +449,15 @@ export function facilityUnlockInfo(id: string, input: ProgressionInput): UnlockI
 
 /**
  * WP-59D：七兵種「純建築等級解鎖」單一真相（零烽火／聲望／通關附加條件）。
- * 刀弓＝徵兵營 Lv.1；盾＝徵兵營 Lv.2；戟＝徵兵營 Lv.4；騎＝馬廄 Lv.1；學者＝書院 Lv.1；神獸＝起神壇 Lv.1。
+ * 刀＝徵兵營 Lv.1；盾＝Lv.2；弓＝Lv.3；戟＝Lv.4；騎＝馬廄 Lv.1；學者＝書院 Lv.3；神獸＝起神壇 Lv.1。
  */
 export const UNIT_BUILDING_UNLOCK: Readonly<Record<string, { building: string; level: number; label: string }>> = {
   blade: { building: "barrack", level: 1, label: "徵兵營" },
-  bow: { building: "barrack", level: 1, label: "徵兵營" },
+  bow: { building: "barrack", level: 3, label: "徵兵營" },
   shield: { building: "barrack", level: 2, label: "徵兵營" },
   halberd: { building: "barrack", level: 4, label: "徵兵營" },
   cavalry: { building: "stable", level: 1, label: "馬廄" },
-  scholar: { building: "academy", level: 1, label: "墨家書院" },
+  scholar: { building: "academy", level: 3, label: "墨家書院" },
   beast: { building: "altar", level: 1, label: "起神壇" },
 }
 
