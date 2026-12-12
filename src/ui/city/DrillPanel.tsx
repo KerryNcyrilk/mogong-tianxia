@@ -126,7 +126,7 @@ export function DrillPanel({
             >
               點兵校場升級
             </button>
-            <button type="button" onClick={onClose} style={panelBtn}>關閉</button>
+            <button type="button" data-ui-id="drill_close" onClick={onClose} style={panelBtn}>關閉</button>
           </>
         }
       />

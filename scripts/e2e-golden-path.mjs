@@ -507,10 +507,13 @@ async function flow5TutorialEightSteps() {
     await sleep(400)
     await expectStep(page, 8)
 
-    // ⑧ 點兵校場：按女俠卡「前往目標」開啟校場面板（引導不再自動跳開下一步面板，避免卡片被讓位收起）
-    await tap(page, "tutorial_go")
+    // ⑧ 點兵校場：點校場熱區開面板（與玩家自行點熱區同一路徑；「前往目標」亦指向同一面板）
+    await tapZone(page, "drill")
     await page.waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 8000 })
     await tap(page, "drill_fill")
+    await sleep(900)
+    // 校場也要教「關閉」：達標後不即時推進，關掉面板才收引導
+    await tap(page, "drill_close")
     await sleep(900)
     const bar = page.locator('[data-ui-id="modi_tutorial_bar"]').first()
     const hidden = !(await bar.isVisible().catch(() => false))
