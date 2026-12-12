@@ -28,9 +28,9 @@ export interface StartSpec {
 }
 
 export const FORMAL_START: StartSpec = {
-  // WP-60C：正式開局資源收緊（刀 2,400／糧 1,200／木 1,100／石 800／鐵 600），
-  // 佔 Lv.1 倉容（四資源 2,000、刀幣 4,500）約 30–60%，並由 `resetNewGameProgress()` + 本設定接入新局。
-  resources: { pop: 20, jade: 0, coin: 2400, food: 1200, wood: 1100, iron: 600, stone: 800 },
+  // P0 平衡：開局對齊引導經濟「剛好夠造」（刀800／糧500／木600／鐵200／石300）；
+  // 八步獎勵不變，引導完約刀2,550，夠即升官府 Lv.3，唔會呆等，亦唔會全程無紅字壓力。
+  resources: { pop: 20, jade: 0, coin: 800, food: 500, wood: 600, iron: 200, stone: 300 },
   troops: {},
   buildings: { gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 },
 }

@@ -7,6 +7,7 @@ import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { heldOf, recruitLimits, recruitPreview, RECRUIT_BATCH } from "../../demo/recruit.ts"
 import { popCapBonus, popSpeedReduction } from "../../config/troopCaps.ts"
 import { recruitJobSeconds } from "../../config/recruitQueue.ts"
+import { loadMonarch, loadMonarchBonus } from "../../config/monarch.ts"
 import type { Season } from "../../config/seasons.ts"
 import { orderedTroops } from "../../config/troopOrder.ts"
 import { troopCapsOf } from "../../config/troopCaps.ts"
@@ -51,6 +52,7 @@ export function RecruitPanel({
   onCollect,
   onUpgradeBarrack,
   onCancelJob,
+  tutorialStep7 = false,
 }: {
   roster: RosterState
   internal: InternalState
@@ -73,8 +75,12 @@ export function RecruitPanel({
   onUpgradeBarrack?: () => void
   /** WP-56A：進度條右側「取消」——交回兩步確認與按時比例退款流程。 */
   onCancelJob?: (id: string) => void
+  /** P0：引導第 7 步滑桿預設拉滿 100，唔使新手自己拉，㩒確認就得。 */
+  tutorialStep7?: boolean
 }) {
-  const [picks, setPicks] = useState<Record<string, number>>({})
+  const [picks, setPicks] = useState<Record<string, number>>(() => (tutorialStep7 ? { blade: 100 } : {}))
+  const monarch = loadMonarch()
+  const monarchBonus = loadMonarchBonus(undefined, levels.gov ?? 1)
   const building = jobs.filter((job) => job.seconds > 0)
   // WP-36B：單行倒數——只有「正在徵兵的那個兵種」鎖行，其餘兵種照常落單。
   const runningByUnit = new Map(building.map((job) => [job.unit, job]))
@@ -188,6 +194,13 @@ export function RecruitPanel({
         當前人口 {Math.floor(internal.resources.pop).toLocaleString()}（加成：徵兵加速 -{Math.round(popSpeedReduction(internal.resources.pop) * 100)}%・
         基礎兵上限 +{popCapBonus("blade", internal.resources.pop)}・精銳 +{popCapBonus("cavalry", internal.resources.pop)}）
       </p>
+      {monarchBonus.text ? (
+        <p data-ui-id="recruit_monarch_bonus" style={{ margin: "0 0 8px", color: STYLE.gold, fontFamily: STYLE.fontValue, fontSize: 11 }}>
+          主公{monarch?.name ?? ""}加成：{monarchBonus.text}
+          {monarch?.avatarId === "g75_01" && tutorialStep7 ? " · 首批徵兵額外 +10 刀兵（墨翟加成）" : ""}
+          {monarch?.avatarId === "g75_02" ? ` · 當前攻擊倍率 ×${monarchBonus.troopAttackMul.toFixed(2)}` : ""}
+        </p>
+      ) : null}
       {season === "summer" || season === "winter" ? (
         <p
           data-ui-id="recruit_season_note"

@@ -81,7 +81,7 @@ import { resetNewGameProgress } from "./newGameReset.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
 import { popSpeedReduction } from "../../config/troopCaps.ts"
-import { addPrestige, capFor, FACILITIES, facilityLevel, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
+import { addPrestige, capFor, FACILITIES, facilityLevel, productionPerHour, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
 import {
   ALTAR,
   ALTAR_MAX_LEVEL,
@@ -121,7 +121,6 @@ import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, t
 import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
 import { applyWoodCost, loadMonarch, resolveMonarch, saveMonarch, type Monarch } from "../../config/monarch.ts"
 import { GameStartPanel } from "./GameStartPanel.tsx"
-import { createPortal } from "react-dom"
 import { RosterPanel } from "./RosterPanel.tsx"
 import { SkillPanel } from "./SkillPanel.tsx"
 import { EquipPanel } from "./EquipPanel.tsx"
@@ -1249,6 +1248,19 @@ export function CityScreen() {
     markSaved()
     if (def.reward.prestige) addPrestige(def.reward.prestige)
     playSfx("quest_complete")
+    // P1 引導減負：完成一步自動關面板並跳去下一步目標，省每步 1–2 次點擊。
+    if (!nextCompleted) {
+      const nextDef = TUTORIAL_STEPS[nextStep - 1]
+      const target = nextDef?.targets[0]
+      window.setTimeout(() => {
+        closeModals()
+        if (target === "barrack") setBarrackOpen(true)
+        else if (target === "drill") setDrillOpen(true)
+        else if (target) openUpgrade(target)
+      }, 350)
+    } else {
+      window.setTimeout(() => closeModals(), 350)
+    }
     notify(
       state.step >= TUTORIAL_LAST_STEP
         ? `第 8 步「${def.title}」完成：${tutorialRewardText(def.reward)}。${TUTORIAL_NEXT_GOAL}`
@@ -2573,6 +2585,19 @@ export function CityScreen() {
                 dialogue={tutorialDef.dialogue}
               />
             ) : null}
+          {!inBattle && !anyModalOpen && !tutorialActive && tutorial?.completed ? (
+            <div
+              data-ui-id="production_panel"
+              style={{ position: "absolute", left: 10, bottom: 10, zIndex: 46, maxWidth: "92vw", background: STYLE.panel, color: STYLE.textMuted, border: `2px solid ${STYLE.border}`, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, fontFamily: STYLE.fontTitle, fontSize: 12, padding: 10, lineHeight: 1.7 }}
+            >
+              <span data-ui-id="production_rate">
+                產出／時：糧 {productionPerHour("farm", facilityLevel(internal.levels, "farm"))} · 木 {productionPerHour("forest", facilityLevel(internal.levels, "forest"))} · 石 {productionPerHour("quarry", facilityLevel(internal.levels, "quarry"))} · 鐵 {productionPerHour("mine", facilityLevel(internal.levels, "mine"))}
+                <button type="button" data-ui-id="production_collect" onClick={collectEverything} style={{ marginLeft: 8, background: STYLE.panelRaise, color: STYLE.gold, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "2px 10px" }}>
+                  一鍵收取
+                </button>
+              </span>
+            </div>
+          ) : null}
           {!inBattle && !sectOpen && !anyModalOpen && !tutorialActive ? (
             <button
               type="button"
@@ -3066,6 +3091,7 @@ export function CityScreen() {
                 season={effectSeason}
                 eventRecruitTimeMult={activeEventBuffs.recruitTimeMult}
                 notice={recruitNotice}
+                tutorialStep7={tutorialActive && tutorialStep === 7}
                 jobs={recruitJobView}
                 pending={recruitJobView.length}
                 pendingReady={recruitJobView.filter((job) => job.seconds === 0).length}
@@ -3092,23 +3118,30 @@ export function CityScreen() {
                     return
                   }
                   const drill = facilityLevel(internal.levels, "drill")
-                  const job = withRecruitSeason(effectSeason, () => pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined), liveEventBuffs().recruitTimeMult)
+                  // P0 主公可見化：墨翟首批徵兵額外 +10 刀兵（只限引導第 7 步、只派一次，突破上限顯示加成）。
+                  let bonusMen = 0
+                  if (unit === "blade" && tutorialActive && tutorialStep === 7 && loadMonarch()?.avatarId === "g75_01") {
+                    try {
+                      if (!localStorage.getItem("mogong.monarchBladeBonus.v1")) {
+                        bonusMen = 10
+                        localStorage.setItem("mogong.monarchBladeBonus.v1", "1")
+                      }
+                    } catch { bonusMen = 0 }
+                  }
+                  const job = withRecruitSeason(effectSeason, () => pushRecruitQueue(unit, (result.added ?? 0) + bonusMen, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined), liveEventBuffs().recruitTimeMult)
                   applySettlement({ roster, internal: result.internal })
                   playSfx("city_recruit")
                   markSaved()
-                  notify(`徵兵 ${unit} ×${result.added ?? 0} 已入隊列（${job.seconds}s）`)
+                  notify(`徵兵 ${unit} ×${result.added ?? 0}${bonusMen ? ` +${bonusMen}（墨翟加成）` : ""} 已入隊列（${job.seconds}s）`)
                 }}
                 onClose={() => setBarrackOpen(false)}
               />
             </CityModal>
           ) : null}
           {startOpen ? (
-            createPortal(
             <div
               data-ui-id="game_start_backdrop"
-              // WP-63C：主城左右欄與底部頻道欄在另一個堆疊層，容器內提升 zIndex 蓋不過；
-              // 改掛 document.body 全屏 fixed（zIndex 9000），選角必在最上，蓋住底欄與開發控制台。
-              style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: STYLE.border, zIndex: 9000 }}
+              style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: STYLE.border, zIndex: 60 }}
             >
               <GameStartPanel
                 dev={devOn}
@@ -3123,9 +3156,7 @@ export function CityScreen() {
                   notify(`已立號：${next.name}`)
                 }}
               />
-            </div>,
-            document.body,
-            )
+            </div>
           ) : null}
           {offline && !tutorialActive && !startOpen ? (
             <div

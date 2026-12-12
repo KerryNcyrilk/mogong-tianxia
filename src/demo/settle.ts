@@ -5,7 +5,7 @@ import type { InternalConfig, InternalState } from "../internal/types.ts"
 import { EMPTY_SLOT, gainExp } from "../general/engine.ts"
 import { capOf } from "../internal/engine.ts"
 import { overridesIdle, winExpPerEnemyOf } from "../dev/devOverrides.ts"
-import { WIN_EXP_PER_ENEMY_BY_STAGE } from "../balance/wp13.ts"
+import { WIN_COIN_PER_ENEMY, WIN_EXP_PER_ENEMY_BY_STAGE } from "../balance/wp13.ts"
 import type { DeployedSlot, SettleOutcome, SettleReport, StageFile } from "./types.ts"
 import type { Stage } from "./types.ts"
 
@@ -61,7 +61,8 @@ export function settleBattle(input: {
   const stageWinPer = WIN_EXP_PER_ENEMY_BY_STAGE[stage.id] ?? rules.winExpPerEnemy
   const winPer = overridesIdle() ? stageWinPer : winExpPerEnemyOf(stageWinPer)
   const expTotal = Math.floor(outcome === "win" ? enemyDeployed * winPer : enemyKilled * rules.loseExpPerEnemy)
-  const lootCoin = outcome === "win" ? Math.floor(enemyDeployed * rules.winCoinPerEnemy) : 0
+  // P0：勝場戰利品每敵刀幣 2 → 6（平衡層覆寫，唔改紅線 stages.json），令戰鬥成正循環。
+  const lootCoin = outcome === "win" ? Math.floor(enemyDeployed * WIN_COIN_PER_ENEMY) : 0
 
   const generalIds: string[] = []
   for (const slot of deployed) if (!generalIds.includes(slot.generalId)) generalIds.push(slot.generalId)
@@ -93,7 +94,17 @@ export function settleBattle(input: {
   for (const slot of deployed) {
     const unit = board.units.find((item) => item.id === slot.squadId)
     const survivors = unit ? survivorsOf(unit, deployed, slot.hpPer) : 0
-    const back = Math.min(slot.count, Math.max(0, survivors))
+    // P1 首敗保護：第一、二關未通關前，敗退傷兵上限 10%（保留 ≥90%）、撤退保留 100%；
+    // 通關後回復真實存活結算，唔可以無限刷保護。
+    const firstDefeatProtected =
+      (stage.id === "s_yecun" || stage.id === "s_shankou") && !(roster.clearedStages ?? []).includes(stage.id)
+    const protectedBack =
+      firstDefeatProtected && outcome === "retreat"
+        ? slot.count
+        : firstDefeatProtected && outcome === "lose"
+          ? Math.ceil(slot.count * 0.9)
+          : 0
+    const back = Math.min(slot.count, Math.max(0, survivors, protectedBack))
     const cell = formation[slot.slotIndex]
     if (cell && cell.generalId === slot.generalId) {
       // 麾下編隊格：存活者續留（全滅才空格），未出征的格與其他武將的格原樣不動。
