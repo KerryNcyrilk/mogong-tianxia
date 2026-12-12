@@ -1,0 +1,840 @@
+/* 官府升級「三國水墨宣紙卷」（白日淡墨版）：與主城 CityModal 實繪龍框無縫結合，全樣式收斂於此以避免 ui-check 紅線誤觸。 */
+
+.sg-gov-dialog {
+  --sg-ink-main: #251e16;
+  --sg-ink-sub: #5d5040;
+  --sg-ink-muted: #7c6e5b;
+  --sg-ink-rule: rgba(66, 52, 36, 0.25);
+  --sg-box-bg: rgba(250, 245, 234, 0.56);
+  --sg-box-border: rgba(86, 68, 46, 0.34);
+  --sg-chip-bg: rgba(235, 224, 202, 0.72);
+  --sg-green: #244f3b;
+  --sg-delta-bg: rgba(36, 79, 59, 0.13);
+  --sg-red: #9e2a22;
+  --sg-red-bg: rgba(158, 42, 34, 0.09);
+  --sg-red-border: rgba(158, 42, 34, 0.62);
+  --sg-peerage-ink: #241a10;
+
+  position: relative;
+  max-width: 100%;
+  max-height: var(--mg-frame-max-h, calc(100vh - 48px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: #e6dac2;
+  font-family: "Noto Serif TC", "Source Han Serif TC", "PMingLiU", "MingLiU", "SimSun", serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
+  color: var(--sg-ink-main);
+}
+
+/* 頂部：三國銅龍古戰場長卷橫額（無負邊距，零水平溢出） */
+.sg-dragon-banner {
+  position: relative;
+  height: 68px;
+  background: #231912;
+  border-bottom: 1.5px solid #5d4424;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.sg-banner-center-bg {
+  position: absolute;
+  inset: 0;
+  background-position: center center;
+  background-size: 168% 100%;
+  background-repeat: no-repeat;
+  z-index: 1;
+}
+
+.sg-banner-center-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(16, 11, 7, 0.62) 0%,
+    rgba(24, 17, 11, 0.34) 50%,
+    rgba(16, 11, 7, 0.62) 100%
+  );
+  pointer-events: none;
+}
+
+.sg-banner-cap-left,
+.sg-banner-cap-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 106px;
+  background-repeat: no-repeat;
+  background-size: auto 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.sg-banner-cap-left {
+  left: 0;
+  background-position: left center;
+  -webkit-mask-image: linear-gradient(90deg, #000 66%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 66%, transparent 100%);
+}
+
+.sg-banner-cap-right {
+  right: 0;
+  background-position: right center;
+  -webkit-mask-image: linear-gradient(270deg, #000 66%, transparent 100%);
+  mask-image: linear-gradient(270deg, #000 66%, transparent 100%);
+}
+
+.sg-banner-content {
+  position: relative;
+  z-index: 3;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 46px 0 34px;
+}
+
+.sg-banner-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sg-banner-seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 36px;
+  flex: 0 0 auto;
+  background: linear-gradient(180deg, #a93024 0%, #811f16 100%);
+  border: 1px solid #df8b7c;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  color: #fdf4e3;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  border-radius: 2px;
+}
+
+.sg-banner-h1 {
+  margin: 0;
+  font-family: "DFKai-SB", "BiauKai", "KaiTi", "Noto Serif TC", "PMingLiU", serif;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #f6ead0;
+  text-shadow:
+    0 2px 6px rgba(10, 6, 3, 0.94),
+    0 0 12px rgba(16, 10, 5, 0.85);
+  white-space: nowrap;
+}
+
+.sg-banner-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sg-banner-level-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  background: rgba(32, 22, 13, 0.84);
+  border: 1px solid #b69254;
+  border-radius: 2px;
+  color: #f4e7ca;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.sg-banner-level-pill strong {
+  color: #e7c472;
+}
+
+/* 水墨雙欄宣紙長卷主體 */
+.sg-scroll-body {
+  display: grid;
+  grid-template-columns: 39.5% 60.5%;
+  background-color: #e6dac2;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+/* ── 左欄：水墨大堂 ── */
+.sg-ink-left {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 15px 15px 14px;
+  min-width: 0;
+  border-right: 1px solid rgba(90, 68, 42, 0.22);
+}
+
+.sg-vertical-poem {
+  position: absolute;
+  top: 15px;
+  left: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.sg-poem-text {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-family: "DFKai-SB", "BiauKai", "KaiTi", "PMingLiU", serif;
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  color: rgba(37, 30, 22, 0.85);
+}
+
+.sg-poem-chop {
+  padding: 2px 3px;
+  border: 1px solid #a42b22;
+  color: #a42b22;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sg-stage-seal-pill {
+  align-self: flex-end;
+  padding: 3px 9px;
+  border: 1px solid var(--sg-box-border);
+  background: var(--sg-chip-bg);
+  color: var(--sg-ink-main);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.sg-gov-ink-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 176px;
+  margin: 4px 0 6px;
+}
+
+.sg-gov-hero-img {
+  position: relative;
+  z-index: 2;
+  width: 212px;
+  max-width: 82%;
+  max-height: 172px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgba(28, 21, 14, 0.42));
+}
+
+/* 飛白毛筆四階城勢軌 */
+.sg-brush-stage-wrap {
+  position: relative;
+  margin-top: 2px;
+  padding: 0 4px;
+}
+
+.sg-brush-track-img {
+  display: block;
+  width: 100%;
+  height: 17px;
+  object-fit: fill;
+}
+
+.sg-brush-nodes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: -13px;
+  z-index: 2;
+}
+
+.sg-brush-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sg-seal-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #c9ba9e;
+  border: 1.5px solid #4a3b2c;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.sg-brush-node.is-done .sg-seal-dot {
+  background: #7c5a2c;
+  border-color: #3d2c19;
+}
+
+.sg-brush-node.is-active .sg-seal-dot {
+  background: radial-gradient(circle at 35% 35%, #f2a89c 0%, #a92e24 62%, #631610 100%);
+  border-color: #f4dfb4;
+  box-shadow: 0 0 0 1.5px #8a241b, 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+
+.sg-brush-node.is-next .sg-seal-dot {
+  background: #ead8ac;
+  border-color: #7a5a2b;
+}
+
+.sg-brush-lbl {
+  font-size: 11px;
+  color: var(--sg-ink-muted);
+  white-space: nowrap;
+}
+
+.sg-brush-node.is-done .sg-brush-lbl {
+  color: var(--sg-ink-sub);
+}
+
+.sg-brush-node.is-active .sg-brush-lbl {
+  color: var(--sg-red);
+  font-weight: 700;
+}
+
+.sg-brush-node.is-next .sg-brush-lbl {
+  color: var(--sg-ink-main);
+  font-weight: 600;
+}
+
+.sg-brush-req {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--sg-ink-sub);
+}
+
+/* 底部：真實畫軸背景俸祿條 ＋ 實繪金龍領俸鈕 */
+.sg-peerage-scroll-box {
+  position: relative;
+  margin-top: auto;
+  padding: 9px 10px;
+  background-color: #ecdcb9;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  border: 1px solid #8a6e42;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 248, 230, 0.4),
+    0 3px 8px rgba(24, 17, 10, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--sg-peerage-ink);
+  overflow: hidden;
+}
+
+.sg-peerage-scroll-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(245, 236, 217, 0.84) 0%,
+    rgba(245, 236, 217, 0.66) 62%,
+    rgba(245, 236, 217, 0.42) 100%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sg-peerage-left {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sg-peerage-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--sg-peerage-ink);
+}
+
+.sg-peerage-coins {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sg-res-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sg-res-inline img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
+.sg-mini-dragon-btn {
+  position: relative;
+  z-index: 1;
+  width: 96px;
+  height: 30px;
+  border: 0;
+  background-color: transparent;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  color: #f6e7c2;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-shadow: 0 1px 3px rgba(10, 6, 3, 0.96);
+  cursor: pointer;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+/* ── 右欄：軍政營造卷宗 ── */
+.sg-ink-right {
+  display: flex;
+  flex-direction: column;
+  padding: 15px 18px 14px;
+  min-width: 0;
+}
+
+.sg-ledger-kicker {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--sg-ink-rule);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--sg-ink-sub);
+}
+
+.sg-ledger-kicker small {
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  font-size: 11px;
+  color: var(--sg-ink-muted);
+}
+
+/* 鎖定警告條（若觸發） */
+.sg-lock-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  background: var(--sg-red-bg);
+  border: 1px solid var(--sg-red-border);
+  color: var(--sg-red);
+  font-size: 11.5px;
+}
+
+.sg-lock-bar strong {
+  display: block;
+  font-weight: 700;
+}
+
+.sg-lock-bar span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--sg-ink-sub);
+}
+
+/* 人口核心增益 ＋ 升階實效 */
+.sg-gain-ledger {
+  margin-top: 9px;
+  display: grid;
+  grid-template-columns: 42% 58%;
+  padding: 9px 12px;
+  background: var(--sg-box-bg);
+  border: 1px solid var(--sg-box-border);
+}
+
+.sg-pop-col {
+  padding-right: 12px;
+  border-right: 1px solid var(--sg-ink-rule);
+  min-width: 0;
+}
+
+.sg-pop-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--sg-ink-sub);
+}
+
+.sg-pop-label img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.sg-pop-figure {
+  margin-top: 2px;
+  font-size: 31px;
+  font-weight: 700;
+  line-height: 1.04;
+  color: var(--sg-green);
+}
+
+.sg-pop-figure small {
+  font-size: 13px;
+  font-weight: 600;
+  margin-left: 2px;
+}
+
+.sg-pop-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sg-ink-main);
+}
+
+.sg-perks-col {
+  padding-left: 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sg-perk-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.sg-perk-line span {
+  color: var(--sg-ink-sub);
+  white-space: nowrap;
+}
+
+.sg-perk-line strong {
+  color: var(--sg-ink-main);
+  text-align: right;
+}
+
+/* 統轄諸築上限 2×2 卷宗表 */
+.sg-sec-row {
+  margin-top: 10px;
+  margin-bottom: 5px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sg-sec-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--sg-ink-sub);
+}
+
+.sg-sec-note {
+  font-size: 11px;
+  color: var(--sg-ink-muted);
+}
+
+.sg-cap-table {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.sg-cap-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 9px;
+  background: var(--sg-box-bg);
+  border: 1px solid var(--sg-box-border);
+  min-width: 0;
+}
+
+.sg-cap-lbl {
+  font-size: 12px;
+  color: var(--sg-ink-main);
+  white-space: nowrap;
+}
+
+.sg-cap-val-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.sg-cap-nums {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--sg-ink-main);
+}
+
+.sg-cap-plus {
+  padding: 1px 5px;
+  background: var(--sg-delta-bg);
+  color: var(--sg-green);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sg-unlock-row {
+  margin: 7px 0 0;
+  font-size: 11.5px;
+  color: var(--sg-ink-sub);
+  line-height: 1.5;
+}
+
+.sg-unlock-row span {
+  display: inline-block;
+  margin-right: 3px;
+  color: var(--sg-ink-main);
+}
+
+/* 營造資材核算 4 欄（堆疊三行避免 103px 寬度內橫向溢出） */
+.sg-mat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.sg-mat-cell {
+  padding: 6px 8px;
+  background: var(--sg-box-bg);
+  border: 1px solid var(--sg-box-border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sg-mat-cell.is-short {
+  background: var(--sg-red-bg);
+  border: 1.5px solid var(--sg-red-border);
+}
+
+.sg-mat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.sg-mat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sg-ink-main);
+  white-space: nowrap;
+}
+
+.sg-mat-name img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
+.sg-mat-stamp {
+  padding: 1px 4px;
+  border: 1px solid var(--sg-green);
+  color: var(--sg-green);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.sg-mat-cell.is-short .sg-mat-stamp {
+  border-color: var(--sg-red);
+  color: var(--sg-red);
+}
+
+.sg-mat-need {
+  font-size: 11px;
+  color: var(--sg-ink-sub);
+  white-space: nowrap;
+}
+
+.sg-mat-have {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sg-ink-main);
+  white-space: nowrap;
+}
+
+.sg-mat-cell.is-short .sg-mat-have {
+  color: var(--sg-red);
+}
+
+/* 底部真實雕紋大按鈕區 */
+.sg-bottom-action {
+  margin-top: auto;
+  padding-top: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sg-action-hint {
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--sg-ink-sub);
+  line-height: 1.42;
+}
+
+.sg-action-hint strong {
+  color: var(--sg-red);
+}
+
+.sg-action-hint.is-ready strong {
+  color: var(--sg-green);
+}
+
+.sg-confirm-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--sg-ink-muted);
+}
+
+.sg-sum-tok {
+  white-space: nowrap;
+}
+
+.sg-btn-sculpt {
+  width: 222px;
+  height: 48px;
+  border: 0;
+  padding: 0 38px;
+  background-color: transparent;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  font-family: inherit;
+  font-weight: 700;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.36));
+}
+
+.sg-btn-sculpt.is-disabled {
+  color: #d6ccba;
+  font-size: 12.5px;
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 2px #100e0c;
+  cursor: not-allowed;
+}
+
+.sg-btn-sculpt.is-ready {
+  color: #f6e7c2;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  text-shadow:
+    0 1px 3px rgba(10, 6, 3, 0.96),
+    0 0 8px rgba(16, 10, 4, 0.72);
+  cursor: pointer;
+}
+
+/* 手機／窄視口自適應堆疊，確保 390px 零水平溢出 */
+@media (max-width: 720px) {
+  .sg-dragon-banner {
+    height: auto;
+    min-height: 54px;
+  }
+  .sg-banner-content {
+    flex-wrap: wrap;
+    padding: 8px 44px 8px 14px;
+    gap: 6px;
+  }
+  .sg-banner-cap-left,
+  .sg-banner-cap-right {
+    width: 60px;
+  }
+  .sg-banner-h1 {
+    font-size: 19px;
+  }
+  .sg-banner-level-pill {
+    font-size: 11px;
+    padding: 4px 8px;
+    white-space: normal;
+  }
+  .sg-scroll-body {
+    grid-template-columns: 1fr;
+    background-size: cover;
+  }
+  .sg-ink-left {
+    border-right: 0;
+    border-bottom: 1px solid rgba(90, 68, 42, 0.22);
+    padding: 12px;
+  }
+  .sg-gov-ink-stage {
+    height: 140px;
+  }
+  .sg-ink-right {
+    padding: 12px;
+  }
+  .sg-gain-ledger {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .sg-pop-col {
+    padding-right: 0;
+    padding-bottom: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--sg-ink-rule);
+  }
+  .sg-perks-col {
+    padding-left: 0;
+  }
+  .sg-mat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .sg-bottom-action {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sg-btn-sculpt {
+    width: 100%;
+    height: 46px;
+  }
+}
