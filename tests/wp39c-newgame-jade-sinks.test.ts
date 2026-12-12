@@ -89,12 +89,14 @@ describe("WP-39C-A 開局立號（君主名號＋頭像）", () => {
     expect(loaded).toMatchObject({ name: "禽滑釐", avatarId: "g75_03", system: "strategist" })
   })
 
-  it("非法頭像／超長名回退：頭像落第一款、名截 8 字；壞 JSON 回 null", () => {
+  it("非法頭像／超長名回退：名截 8 字、未知頭像原樣保留（不冒認主公加成）；壞 JSON 回 null", () => {
     const store = memStore()
     saveMonarch({ name: "一二三四五六七八九十", avatarId: "不存在", system: "commander" }, store)
     const loaded = loadMonarch(store)!
     expect(loaded.name).toBe("一二三四五六七八")
-    expect(loaded.avatarId).toBe(MONARCH_AVATARS[0]!.avatarId)
+    // WP-63C：未知 avatarId 不再落回第一款（否則壞存檔會白拿第一位主公加成）。
+    expect(loaded.avatarId).toBe("不存在")
+    expect(MONARCH_AVATARS[0]!.avatarId).not.toBe("不存在")
     store.dump[MONARCH_KEY] = "{壞"
     expect(loadMonarch(store)).toBeNull()
   })

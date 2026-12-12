@@ -3,6 +3,7 @@
  * 純邏輯：完成判定由呼叫方傳入 Context；攻城只出「波次強度／判定／懲罰」。
  */
 import { FACILITIES } from "./facilities.ts"
+import { loadMonarchBonus } from "./monarch.ts"
 
 export type QuestGoalKind =
   | "govLevel"
@@ -192,7 +193,8 @@ export function delayCost(governanceLevel: number): number {
 
 /** 守城我方戰力（兵力×1、城牆減傷與科技加成）。 */
 export function defendPower(troops: number, wallLevel: number, wallReduce: number): number {
-  const base = troops * 1.6 + wallLevel * 60
+  // 主公加成（禽滑釐）：部隊攻擊 +3%（只計我方兵力部分）。
+  const base = troops * 1.6 * loadMonarchBonus().troopAttackMul + wallLevel * 60
   return Math.round(base * (1 + wallReduce))
 }
 

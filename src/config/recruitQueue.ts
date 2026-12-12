@@ -4,6 +4,7 @@
  */
 
 import { recruitSeconds } from "./economy.ts"
+import { applyRecruitSeconds } from "./monarch.ts"
 import type { Season } from "./seasons.ts"
 
 export interface RecruitCost {
@@ -111,8 +112,8 @@ export function recruitJobSeconds(
 ): number {
   if (men <= 0) return 0
   const base = recruitSeconds(unit, men, drillLevel, barrackLevel, season, eventRecruitTimeMult)
-  const cut = Math.min(0.4, Math.max(0, popReduction))
-  return Math.max(Math.ceil(base * 0.35), Math.round(base * (1 - cut)))
+  // 預覽同實際入隊同源：含主公加成（墨翟徵兵速度 +5%），面板工期即實扣工期。
+  return applyRecruitSeconds(base, popReduction)
 }
 
 function bump(): void {
@@ -142,10 +143,8 @@ export function pushRecruitQueue(
   eventRecruitTimeMult = activeQueueEventRecruitTimeMult,
 ): RecruitJob {
   seq += 1
-  // P0：人口純增量 → 每 500 人口縮短 5%，封頂 -40%，但總工期保底不低於原本 35%。
-  const base = recruitSeconds(unit, men, drillLevel, barrackLevel, season, eventRecruitTimeMult)
-  const cut = Math.min(0.4, Math.max(0, popReduction))
-  const scaled = Math.max(Math.ceil(base * 0.35), Math.round(base * (1 - cut)))
+  // 同 recruitJobSeconds 預覽同源（含人口加速保底 35% 與墨翟徵兵 +5%）。
+  const scaled = recruitJobSeconds(unit, men, drillLevel, barrackLevel, popReduction, season, eventRecruitTimeMult)
   const cap = maxSeconds !== undefined && Number.isFinite(maxSeconds) && maxSeconds > 0
     ? Math.floor(maxSeconds)
     : Number.POSITIVE_INFINITY
