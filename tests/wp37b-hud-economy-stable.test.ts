@@ -117,9 +117,9 @@ describe("WP-37B-3 七兵種四階段解鎖", () => {
 })
 
 describe("WP-37B-4 雙開局預設", () => {
-  it("正式開局 Lv.1 起步量（P0：刀 800／糧 500／木 600／石 300／鐵 200／人口 20），七兵種全 0", () => {
+  it("正式開局 Lv.1 起步量（P0：刀 800／糧 900／木 600／石 300／鐵 200／人口 20），七兵種全 0", () => {
     expect(FORMAL_START.resources.coin).toBe(800)
-    expect(FORMAL_START.resources.food).toBe(500)
+    expect(FORMAL_START.resources.food).toBe(900)
     expect(FORMAL_START.resources.wood).toBe(600)
     expect(FORMAL_START.resources.stone).toBe(300)
     expect(FORMAL_START.resources.iron).toBe(200)

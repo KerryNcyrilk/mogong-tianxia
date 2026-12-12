@@ -38,8 +38,10 @@ describe("WP-53E 收緊 Lv.1 徵兵上限", () => {
 })
 
 describe("WP-53E 七兵種多元消耗", () => {
-  it("刀兵另扣木、戟兵另扣鐵、弓兵重木、盾兵鐵＋石、學者木＋石、神獸另扣玉", () => {
-    expect(priceForMen("blade", 100).wood).toBe(220)
+  it("刀兵改吃糧不吃木、戟兵另扣鐵、弓兵重木、盾兵鐵＋石、學者木＋石、神獸另扣玉", () => {
+    // P1：前期木荒——刀兵 220 木改為糧（450→700），木材歸零。
+    expect(priceForMen("blade", 100).wood).toBe(0)
+    expect(priceForMen("blade", 100).food).toBe(700)
     expect(priceForMen("blade", 100).iron).toBe(0)
     expect(priceForMen("halberd", 100).iron).toBe(500)
     expect(priceForMen("bow", 100).wood).toBe(400)
@@ -61,14 +63,15 @@ describe("WP-53E 七兵種多元消耗", () => {
     }
     const ok = recruitTroops(roster, rich, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 50)
     expect(ok.ok).toBe(true)
-    expect(ok.internal.resources.wood).toBe(rich.resources.wood - 110)
-    expect(ok.cost?.wood).toBe(110)
+    // P1：刀兵改吃糧不吃木，木材一分不動。
+    expect(ok.internal.resources.wood).toBe(rich.resources.wood)
+    expect(ok.cost?.wood).toBe(0)
 
-    const noWood = { ...rich, resources: { ...rich.resources, wood: 0 } }
-    const denied = recruitTroops(roster, noWood, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 50)
+    const noFood = { ...rich, resources: { ...rich.resources, food: 0 } }
+    const denied = recruitTroops(roster, noFood, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 50)
     expect(denied.ok).toBe(false)
     expect(denied.reason).toBe("no-resource")
-    expect(denied.internal.resources.coin).toBe(noWood.resources.coin)
+    expect(denied.internal.resources.coin).toBe(noFood.resources.coin)
 
     const noJade = { ...rich, resources: { ...rich.resources, jade: 0 } }
     const beastDenied = recruitTroops(roster, noJade, GENERAL_CONFIG, INTERNAL_CONFIG, "beast", 20)

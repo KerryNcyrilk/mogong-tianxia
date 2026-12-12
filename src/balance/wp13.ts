@@ -29,7 +29,8 @@ export interface RecruitPrice {
 }
 
 export const RECRUIT_PRICE: Readonly<Record<string, RecruitPrice>> = {
-  blade: { coin: 700, food: 450, iron: 0, wood: 220 },
+  // P1 前期：刀兵不吃木（前期木材全留給建築），改以糧食計價——糧田產能足，收起木荒。
+  blade: { coin: 700, food: 700, iron: 0, wood: 0 },
   halberd: { coin: 1500, food: 800, iron: 500, wood: 400 },
   bow: { coin: 800, food: 400, iron: 0, wood: 400 },
   shield: { coin: 1100, food: 600, iron: 280, stone: 420 },

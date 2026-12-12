@@ -226,7 +226,7 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     const plain = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100)
     expect(plain.ok).toBe(true)
     expect(plain.internal.resources.coin).toBe(internal.resources.coin - 700)
-    expect(plain.internal.resources.food).toBe(internal.resources.food - 450)
+    expect(plain.internal.resources.food).toBe(internal.resources.food - 700)
     expect(plain.internal.resources.pop).toBe(internal.resources.pop)
     expect(plain.internal.resources.iron).toBe(internal.resources.iron)
     expect(plain.cost?.iron).toBe(0)
@@ -239,7 +239,7 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     if (!doubled.ok) throw new Error(`recruit denied: ${doubled.reason ?? "?"}`)
     expect(doubled.ok).toBe(true)
     expect(doubled.internal.resources.coin).toBe(funded.resources.coin - 1400)
-    expect(doubled.internal.resources.food).toBe(funded.resources.food - 900)
+    expect(doubled.internal.resources.food).toBe(funded.resources.food - 1400)
     expect(doubled.cost?.pop).toBe(1)
     expect(doubled.internal.resources.iron).toBe(funded.resources.iron)
 

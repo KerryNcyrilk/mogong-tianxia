@@ -30,7 +30,7 @@ export interface StartSpec {
 export const FORMAL_START: StartSpec = {
   // P0 平衡：開局對齊引導經濟「剛好夠造」（刀800／糧500／木600／鐵200／石300）；
   // 八步獎勵不變，引導完約刀2,550，夠即升官府 Lv.3，唔會呆等，亦唔會全程無紅字壓力。
-  resources: { pop: 20, jade: 0, coin: 800, food: 500, wood: 600, iron: 200, stone: 300 },
+  resources: { pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 },
   troops: {},
   buildings: { gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 },
 }

@@ -70,7 +70,7 @@ function walk(dir: string): string[] {
 
 describe("WP-58A ① 開局與倉容契約", () => {
   it("正式新局資源精準：刀幣 2,400、糧 1,200、木 1,100、石 800、鐵 600、人口 20", () => {
-    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 800, food: 500, wood: 600, iron: 200, stone: 300 })
+    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 })
   })
 
   it("正式新局零兵力（不白送兵）", () => {

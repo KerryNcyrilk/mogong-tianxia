@@ -145,9 +145,9 @@ describe("P0-3 徵兵不再被人口鎖死", () => {
     expect(r.ok).toBe(true)
     expect(r.internal.resources.pop).toBe(popBefore)
     expect(r.internal.resources.coin).toBe(internal.resources.coin - 700)
-    expect(r.internal.resources.food).toBe(internal.resources.food - 450)
-    // WP-53E：刀兵另扣木材 220／100 兵。
-    expect(r.internal.resources.wood).toBe(internal.resources.wood - 220)
+    expect(r.internal.resources.food).toBe(internal.resources.food - 700)
+    // P1：刀兵不吃木，木材一分不動，全部留給前期建築。
+    expect(r.internal.resources.wood).toBe(internal.resources.wood)
   })
 
   it("人口 0 也能徵兵（不再有 pop-cap 拒絕）", () => {
