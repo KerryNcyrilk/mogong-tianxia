@@ -122,7 +122,8 @@ const TUTORIAL_BUILD: Readonly<Record<string, TutorialBuildSpec>> = {
   house: { cost: { coin: 150, wood: 100 }, seconds: 4 },
   farm: { cost: { coin: 150, wood: 100 }, seconds: 4 },
   forest: { cost: { coin: 150, wood: 100 }, seconds: 4 },
-  // 起手只有刀幣 300，官府首步必須壓到 250 才「剛好夠造」。
+  // 起手刀幣 2,400、木材 1,100（normal 檔），官府首步壓到 250 是為了留住容錯空間，
+  // 不是「剛好夠造」；六步全走完淨餘仍升（每步賞賜自動入帳）。
   gov: { cost: { coin: 250, wood: 200 }, seconds: 6 },
   mine: { cost: { coin: 200, wood: 150 }, seconds: 5 },
   quarry: { cost: { coin: 200, wood: 150 }, seconds: 5 },

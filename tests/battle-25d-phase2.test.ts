@@ -24,7 +24,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 
 const LOCKED: Record<string, string> = {
   "data/units.json": "195a7e0caefb9ff417bfbe3b1839d20a65ebadd49fc45ad3722da7b63bee19d1",
-  "data/stages.json": "fc87e36c7e827963215776bfdd5fa1d791bb6f1f52c157f874e2628f0019112f", // WP-59D [REDLINE-APPROVED]：S1–S10 敵軍重排
+  // WP-59D [REDLINE-APPROVED]：S1–S10 敵軍重排；WP-63B 再經用戶指定把 s_yecun 的 80 弓兵改為刀兵（總兵力 120 不變）
+  "data/stages.json": "e8a19b9585d473a8ca22c864492001f53a834842bd664d076e0cc48b293a5ab6",
   "data/generals.json": "1864b85b5dd529754fd34e03de083d4d8130a0e5b4b6245a833cda248e247248",
   "data/cityLayout.json": "aeb5758e727942b1366ad3ab2ddc9e536471336f81da54c291f22794365dfa5a",
   "data/cityLayoutV3.json": "7007852a6a4ae95f9758a6ce426a96bb5bbd16fa339994b3808a53e670885eb4",
