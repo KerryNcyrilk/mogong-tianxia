@@ -1192,6 +1192,18 @@ export function CityScreen() {
     ? TUTORIAL_STEPS.slice(0, tutorialStep).flatMap((def) => def.targets)
     : null
 
+  // WP-62D：墨門卷宗延後到新手引導結束才彈出——引導期由女俠對話框與金框獨佔視線，
+  // 卷宗若同時展開會與對話框搶位（桌面左上角亦被壓住）。引導一完成即自動展開；
+  // 本機曾手動關閉過卷宗者維持關閉，尊重玩家選擇。
+  const sectDismissedRef = useRef(localStorage.getItem("mogong.sect.v1") === "closed")
+  useEffect(() => {
+    if (tutorialActive) {
+      setSectOpen(false)
+      return
+    }
+    if (!sectDismissedRef.current) setSectOpen(true)
+  }, [tutorialActive])
+
   useEffect(() => {
     const row = rosterRef.current
     const state = row.tutorial
@@ -1270,17 +1282,7 @@ export function CityScreen() {
     openUpgrade(target)
   }
 
-  /** 跳過引導：即刻視為完成，未發放之賞賜不補發；設施恢復四階段解鎖。 */
-  function skipTutorial() {
-    const row = rosterRef.current
-    if (!row.tutorial || row.tutorial.completed) return
-    const next: RosterState = { ...row, tutorial: { ...row.tutorial, completed: true, skipped: true } }
-    setRoster(next)
-    saveRoster(next)
-    markSaved()
-    playSfx("ui_click")
-    notify("已跳過新手引導：設施恢復四階段解鎖，未發放之賞賜不再補發")
-  }
+  // 新手引導不設跳過：玩家須跟足八步完成（女俠對話框無跳過掣）。
 
   function tutorialProgressText(step: number): string {
     const lv = (id: string) => facilityLevel(internal.levels, id)
@@ -2308,6 +2310,24 @@ export function CityScreen() {
 
   const inBattle = stageId !== null || siegeRun !== null
 
+  // Focus 聚光燈金框：無面板框建築；面板內框操作掣（升級確認／徵兵拉條+確認／一鍵補滿）。
+  const tutorialFocus =
+    !tutorialActive || !tutorialDef || startOpen || inBattle || showGuideCard
+      ? null
+      : barrackOpen && tutorialStep === 7
+        ? {
+            selector: ['[data-ui-id="recruit-slider-blade"]', '[data-ui-id="recruit-confirm-blade"]'],
+            hint: "向右拉到盡＝補滿",
+            hints: ["向右拉到盡＝補滿", "確認徵召"],
+          }
+        : drillOpen && tutorialStep === 8
+          ? { selector: '[data-ui-id="drill_fill"]', hint: "一鍵補滿" }
+          : upgradeKind !== null && tutorialStep <= 6
+            ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認升級" }
+            : !anyModalOpen
+              ? { targetId: tutorialDef.targets[0] ?? null, hint: "點擊此處" }
+              : null
+
   // 回城偵測：戰鬥結束返回主城時標記一次奇遇檢核。
   useEffect(() => {
     if (prevInBattleRef.current && !inBattle) {
@@ -2525,9 +2545,7 @@ export function CityScreen() {
               season={activeSeason}
               weather={weatherEffectsActive(internal)}
             />
-            {tutorialActive && tutorialDef && !startOpen && !inBattle && !anyModalOpen && !showGuideCard ? (
-              <TutorialSpotlight targetId={tutorialDef.targets[0] ?? null} hint="點擊此處" />
-            ) : null}
+            {tutorialFocus ? <TutorialSpotlight {...tutorialFocus} /> : null}
             {showGuideCard && guideCard ? (
               <TutorialGuideCard
                 title={guideCard.title}
@@ -2546,7 +2564,7 @@ export function CityScreen() {
             ) : null}
             <TutorialUnlockBurst trigger={burstKey} />
             <TutorialCompleteSeal trigger={sealKey} />
-            {tutorialActive && tutorialDef && !inBattle && !anyModalOpen ? (
+            {tutorialActive && tutorialDef && !inBattle && (!anyModalOpen || barrackOpen || drillOpen || upgradeKind !== null) ? (
               <MoDiTutorialBar
                 step={tutorialStep}
                 title={tutorialDef.title}
@@ -2556,10 +2574,10 @@ export function CityScreen() {
                 progressText={tutorialProgressText(tutorialStep)}
                 scale={scale}
                 onGo={goTutorialTarget}
-                onSkip={skipTutorial}
+                dialogue={tutorialDef.dialogue}
               />
             ) : null}
-          {!inBattle && !sectOpen && !anyModalOpen ? (
+          {!inBattle && !sectOpen && !anyModalOpen && !tutorialActive ? (
             <button
               type="button"
               data-ui-id="sect_dock"
@@ -2603,6 +2621,7 @@ export function CityScreen() {
               onClaim={claimQuest}
               onGo={goZone}
               onClose={() => {
+                sectDismissedRef.current = true
                 setSectOpen(false)
                 localStorage.setItem("mogong.sect.v1", "closed")
               }}
