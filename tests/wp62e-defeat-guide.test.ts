@@ -49,6 +49,17 @@ describe("WP-62E-2b 戰敗保護比例入冊", () => {
   })
 })
 
+describe("WP-62E-4 引導聚焦時鎖定點擊", () => {
+  it("聚光燈外攔截，目標熱區與面板操作放行", () => {
+    expect(screen).toContain('window.addEventListener("click", block, true)')
+    expect(screen).toContain('window.addEventListener("pointerdown", block, true)')
+    expect(screen).toContain('"game_start_"')
+    expect(screen).toContain("ALLOW_PREFIX")
+    expect(screen).toContain('data-zone-id="${id}"')
+    expect(screen).toContain("先跟著青禾：只可點她指的地方")
+  })
+})
+
 describe("WP-62E-3 引導條支援多按鈕", () => {
   it("actions 參數可取代單一 CTA", () => {
     expect(bar).toContain("actions?: { id: string; label: string")

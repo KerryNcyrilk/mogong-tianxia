@@ -2354,6 +2354,53 @@ export function CityScreen() {
 
   const inBattle = stageId !== null || siegeRun !== null
 
+  // 引導聚焦時鎖定互動：聚光燈外一律攔下點擊，免得玩家亂點打斷引導或誤開其他面板。
+  // 放行：當前步驟目標熱區、開局選角面板、引導卡、升級／徵兵／點兵校場／音量／開發台等面板內操作。
+  const lastBlockedAtRef = useRef(0)
+  useEffect(() => {
+    if (!tutorialActive || inBattle) return
+    const zones = tutorialTargets.map((id) => `[data-zone-id="${id}"]`)
+    const ALLOW_PREFIX = [
+      "game_start_",
+      "upgrade",
+      "recruit",
+      "drill",
+      "audio",
+      "ring_sound",
+      "dev",
+      "tutorial_",
+      "epilogue_",
+      "modi_",
+      "works_",
+      "queue_live",
+      "bottom_chat",
+      "chat_",
+    ]
+
+    const allowed = (element: HTMLElement) => {
+      if (zones.some((selector) => element.closest(selector))) return true
+      const node = element.closest("[data-ui-id]") as HTMLElement | null
+      const id = node?.dataset.uiId ?? ""
+      return id !== "" && ALLOW_PREFIX.some((prefix) => id.startsWith(prefix))
+    }
+    const block = (event: Event) => {
+      const element = event.target as HTMLElement | null
+      if (!element || allowed(element)) return
+      event.stopPropagation()
+      const now = Date.now()
+      if (now - lastBlockedAtRef.current > 3000) {
+        lastBlockedAtRef.current = now
+        notify("先跟著青禾：只可點她指的地方")
+      }
+    }
+    window.addEventListener("click", block, true)
+    window.addEventListener("pointerdown", block, true)
+    return () => {
+      window.removeEventListener("click", block, true)
+      window.removeEventListener("pointerdown", block, true)
+    }
+  }, [tutorialActive, tutorialTargets, inBattle])
+
   // 戰敗整軍指引：結算頁按下「回城整軍」時寫入 pending，回城由青禾接住。
   // 只引路一次（關卡即記 seen），勝／撤退不觸發。
   const [defeatGuideOpen, setDefeatGuideOpen] = useState(false)

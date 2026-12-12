@@ -79,7 +79,7 @@
 .mg-cost-short { color: #a5342a; border-color: rgba(165, 52, 42, 0.48); }
 .mg-cost-short .mg-cost-label { color: #7f3029; }
 .mg-upgrade-note { margin: 11px 0 0; color: #6c5a43; font-size: 10px; text-align: center; }
-.mg-upgrade-confirm { width: 100%; min-height: 48px; margin-top: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f3e8ca; background: linear-gradient(180deg, #7b8061 0%, #4f5842 100%); border: 1px solid #8f8057; box-shadow: inset 0 0 0 2px rgba(36, 39, 28, 0.72); font-family: inherit; font-size: 16px; letter-spacing: 0.16em; cursor: pointer; }
+.mg-upgrade-confirm { position: sticky; bottom: 0; z-index: 3; width: 100%; min-height: 48px; margin-top: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f3e8ca; background: linear-gradient(180deg, #7b8061 0%, #4f5842 100%); border: 1px solid #8f8057; box-shadow: inset 0 0 0 2px rgba(36, 39, 28, 0.72); font-family: inherit; font-size: 16px; letter-spacing: 0.16em; cursor: pointer; }
 .mg-upgrade-confirm small { margin-top: 2px; font-size: 10px; letter-spacing: 0; }
 .mg-upgrade-confirm.is-disabled { color: #e0d3b8; background: #6b625a; border-color: #8b806e; cursor: not-allowed; letter-spacing: 0.04em; }
 .mg-upgrade-total { margin: 7px 0 0; color: #6c5a43; font-size: 9px; text-align: center; }
