@@ -185,11 +185,31 @@ export const bossSprites: Record<FieldId, ArtSprite> = {
   moshou: sprite("boss.moshou", "/art/sprites/boss_moshou.webp", 768, 1024, "webp", "嬴政親衛"),
 }
 
-/** 棋盤實際要載入的精靈（不預載 Boss，避免首屏多拉 400KB）；只按當前關卡載入該張地貌。 */
-export function combatSpriteSlots(field: FieldId = "yecun"): ArtSprite[] {
+/** 本場出場兵種（WP-62B）：只載場上真正會畫到的精靈，未提供時退回七兵種全量。 */
+export interface CombatComposition {
+  /** 我方出場兵種；空陣列或未提供＝載入全部七種（向下相容）。 */
+  ally?: readonly string[]
+  /** 敵方出場兵種；同上。 */
+  foe?: readonly string[]
+}
+
+function pickTypes(list: readonly string[] | undefined): readonly UnitType[] {
+  if (!list) return UNIT_KEYS
+  const set = new Set(list)
+  const picked = UNIT_KEYS.filter((type) => set.has(type))
+  return picked.length > 0 ? picked : UNIT_KEYS
+}
+
+/**
+ * 棋盤實際要載入的精靈（不預載 Boss，避免首屏多拉 400KB）；只按當前關卡載入該張地貌。
+ * 傳入 `composition` 時只載場上出場的兵種：14 張精靈可降到 2–5 張（約 3.3MB → 0.8MB 級）。
+ */
+export function combatSpriteSlots(field: FieldId = "yecun", composition?: CombatComposition): ArtSprite[] {
+  const ally = composition ? pickTypes(composition.ally) : UNIT_KEYS
+  const foe = composition ? pickTypes(composition.foe) : UNIT_KEYS
   return [
-    ...UNIT_KEYS.flatMap((type) => [allySprites[type].idle, allySprites[type].attack]),
-    ...UNIT_KEYS.map((type) => foeSprites[type]),
+    ...ally.flatMap((type) => [allySprites[type].idle, allySprites[type].attack]),
+    ...foe.map((type) => foeSprites[type]),
     fieldSprites[field],
   ]
 }
