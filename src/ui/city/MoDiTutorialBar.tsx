@@ -37,7 +37,9 @@ export function MoDiTutorialBar({
   const total = 8
   const current = Math.min(total, Math.max(1, Math.round(step)))
   const fontSize = Math.max(12, Math.round(13 * scale))
-  const portraitW = Math.round(150 * scale)
+  // WP-62D：立繪改以「高度」封頂。此前只設 width:150*scale＋maxWidth:32vw，
+  // 手機窄屏時寬度被壓窄、高度仍按原比例撐開，立繪會衝出對話框底邊並貼左被裁。
+  const portraitH = Math.round(214 * scale)
   const speech = dialogue && dialogue.trim() ? dialogue : `${goal}。${hint}`
   return (
     <div
@@ -59,9 +61,13 @@ export function MoDiTutorialBar({
         src={TUTORIAL_HEROINE}
         alt="墨家女俠青禾"
         style={{
-          width: portraitW,
-          maxWidth: "32vw",
-          height: "auto",
+          width: "auto",
+          height: portraitH,
+          maxWidth: "30vw",
+          minWidth: 0,
+          objectFit: "contain",
+          objectPosition: "bottom center",
+          alignSelf: "flex-end",
           display: "block",
           flex: "0 0 auto",
           marginRight: Math.round(-18 * scale),

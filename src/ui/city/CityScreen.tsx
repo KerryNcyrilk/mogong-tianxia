@@ -1192,6 +1192,18 @@ export function CityScreen() {
     ? TUTORIAL_STEPS.slice(0, tutorialStep).flatMap((def) => def.targets)
     : null
 
+  // WP-62D：墨門卷宗延後到新手引導結束才彈出——引導期由女俠對話框與金框獨佔視線，
+  // 卷宗若同時展開會與對話框搶位（桌面左上角亦被壓住）。引導一完成即自動展開；
+  // 本機曾手動關閉過卷宗者維持關閉，尊重玩家選擇。
+  const sectDismissedRef = useRef(localStorage.getItem("mogong.sect.v1") === "closed")
+  useEffect(() => {
+    if (tutorialActive) {
+      setSectOpen(false)
+      return
+    }
+    if (!sectDismissedRef.current) setSectOpen(true)
+  }, [tutorialActive])
+
   useEffect(() => {
     const row = rosterRef.current
     const state = row.tutorial
@@ -2565,7 +2577,7 @@ export function CityScreen() {
                 dialogue={tutorialDef.dialogue}
               />
             ) : null}
-          {!inBattle && !sectOpen && !anyModalOpen ? (
+          {!inBattle && !sectOpen && !anyModalOpen && !tutorialActive ? (
             <button
               type="button"
               data-ui-id="sect_dock"
@@ -2609,6 +2621,7 @@ export function CityScreen() {
               onClaim={claimQuest}
               onGo={goZone}
               onClose={() => {
+                sectDismissedRef.current = true
                 setSectOpen(false)
                 localStorage.setItem("mogong.sect.v1", "closed")
               }}
