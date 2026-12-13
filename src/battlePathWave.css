@@ -1,0 +1,50 @@
+/* 戰鬥移動路徑的水波流光：主線向終點流、副線反向流，終點另有一圈脈衝。 */
+
+@keyframes battlePathFlow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -28px;
+  }
+}
+
+@keyframes battlePathPulse {
+  0% {
+    transform: scale(0.72);
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes battlePathBreath {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
+.battle-path-wave {
+  animation-name: battlePathFlow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.battle-path-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: battlePathPulse 1.15s ease-out infinite;
+}
+
+.battle-path-glow {
+  animation: battlePathBreath 1.8s ease-in-out infinite;
+}

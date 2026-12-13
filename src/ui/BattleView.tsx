@@ -850,6 +850,7 @@ function ManualBoard({
                 moveCells={moveCells}
                 attackCells={attackCells}
                 previewPath={previewPath}
+                previewType={mine?.type ?? null}
                 onCellHover={(cell) => setHoverCell(cell)}
                 attackHint={attackHint}
                 damagePreview={damagePreview}
