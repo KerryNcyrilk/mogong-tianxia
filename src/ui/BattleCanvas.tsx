@@ -25,7 +25,9 @@ import { TIER_STYLE } from "../vfx/damageTier.ts"
 import { decalAlpha, type Decal } from "../vfx/decals.ts"
 import { AMBIENT_COUNT, bannerWave, emberAt, smokeAt, terrainFx, warFrameAlpha } from "../vfx/atmosphere.ts"
 import { flagAlive, flagPose } from "../vfx/flag.ts"
-import type { Squad } from "../combat/types.ts"
+import type { Squad, UnitType } from "../combat/types.ts"
+import "../battlePathWave.css"
+import { PATH_WAVE_STYLE, pathEnds, wavePathD } from "./battle/pathWave.ts"
 import { formatDamage } from "../sandbox/format.ts"
 import {
   VFX_TIMING,
@@ -77,6 +79,8 @@ interface BattleCanvasProps {
   attackCells?: ReadonlySet<string>
   /** WP-26A2：hover 可達格時的最短路徑預覽（含起終點），null 即唔畫。 */
   previewPath?: readonly { x: number; y: number }[] | null
+  /** 路徑所屬兵種：決定波紋的顏色、波幅與流速（缺省按刀兵）。 */
+  previewType?: UnitType | null
   /** WP-26A2：滑入／離開格，父層據此更新路徑預覽。 */
   onCellHover?: (cell: { x: number; y: number } | null) => void
   /** WP-26A2：按了「攻擊」鈕，射程內敵格要強力高亮。 */
@@ -119,6 +123,7 @@ export function BattleCanvas({
   moveCells,
   attackCells,
   previewPath,
+  previewType = null,
   onCellHover,
   attackHint = false,
   damagePreview = null,
@@ -909,28 +914,85 @@ export function BattleCanvas({
           )
         }),
       )}
-      {previewPath && previewPath.length > 1 ? (
-        <svg
-          data-ui-id="battle_path_preview"
-          viewBox={`0 0 ${GRID_COLS} ${GRID_ROWS}`}
-          preserveAspectRatio="none"
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}
-        >
-          <polyline
-            points={previewPath.map((cell) => `${cell.x + 0.5},${cell.y + 0.5}`).join(" ")}
-            fill="none"
-            stroke="#C9A227"
-            strokeWidth={2.5}
-            strokeDasharray="6 4"
-            vectorEffect="non-scaling-stroke"
-          />
-          {(() => {
-            const head = previewPath[previewPath.length - 1]
-            if (!head) return null
-            return <circle cx={head.x + 0.5} cy={head.y + 0.5} r={0.34} fill="none" stroke="#E8DCC0" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-          })()}
-        </svg>
-      ) : null}
+      {previewPath && previewPath.length > 1
+        ? (() => {
+            const style = PATH_WAVE_STYLE[previewType ?? "blade"]
+            const d = wavePathD(previewPath, style.amp)
+            const ends = pathEnds(previewPath)
+            if (!d || !ends) return null
+            return (
+              <svg
+                data-ui-id="battle_path_preview"
+                viewBox={`0 0 ${GRID_COLS} ${GRID_ROWS}`}
+                preserveAspectRatio="none"
+                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}
+              >
+                <path
+                  className="battle-path-glow"
+                  d={d}
+                  fill="none"
+                  stroke={style.color}
+                  strokeWidth={15}
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="#120E09"
+                  strokeWidth={7.4}
+                  strokeLinecap="round"
+                  strokeOpacity={0.86}
+                  vectorEffect="non-scaling-stroke"
+                />
+                <path
+                  className="battle-path-wave"
+                  d={d}
+                  fill="none"
+                  stroke={style.color}
+                  strokeWidth={5.2}
+                  strokeLinecap="round"
+                  strokeDasharray={`${style.dash[0]} ${style.dash[1]}`}
+                  vectorEffect="non-scaling-stroke"
+                  style={{ animationDuration: `${style.speed}s` }}
+                />
+                <path
+                  className="battle-path-wave"
+                  d={d}
+                  fill="none"
+                  stroke="#FFF3D2"
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                  strokeDasharray="3 9"
+                  strokeOpacity={0.72}
+                  vectorEffect="non-scaling-stroke"
+                  style={{ animationDuration: `${style.speed * style.innerSpeed}s`, animationDirection: "reverse" }}
+                />
+                <circle cx={ends.tail.x} cy={ends.tail.y} r={0.12} fill={style.color} />
+                <circle
+                  className="battle-path-pulse"
+                  cx={ends.head.x}
+                  cy={ends.head.y}
+                  r={0.34}
+                  fill="none"
+                  stroke={style.color}
+                  strokeWidth={3}
+                  vectorEffect="non-scaling-stroke"
+                />
+                <circle cx={ends.head.x} cy={ends.head.y} r={0.2} fill={style.color} />
+                <circle
+                  cx={ends.head.x}
+                  cy={ends.head.y}
+                  r={0.3}
+                  fill="none"
+                  stroke="#E8DCC0"
+                  strokeWidth={1.6}
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            )
+          })()
+        : null}
     </div>
   ) : null
 

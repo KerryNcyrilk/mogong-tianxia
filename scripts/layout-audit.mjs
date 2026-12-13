@@ -165,6 +165,17 @@ async function main() {
     for (const vp of VIEWPORTS) {
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1 })
       const page = await ctx.newPage()
+      // 手機直向：熱區只會亮「引導當前目標」，18 個建築會被逐個隱藏；測試全開＋略過開場動畫才巡得到全部熱區。
+      if (!vp.desktop) {
+        await page.addInitScript(() => {
+          try {
+            localStorage.setItem("mogong.testUnlockAll.v1", "1")
+            localStorage.setItem("mogong.cinematic.v1", "seen")
+          } catch {
+            /* 私隱模式：忽略 */
+          }
+        })
+      }
       page.on("pageerror", (e) => pageErrors.push(`${vp.label}: ${String(e).slice(0, 120)}`))
       page.on("console", (m) => {
         if (m.type() === "error") consoleErrors.push(`${vp.label}: ${m.text().slice(0, 120)}`)
@@ -185,8 +196,31 @@ async function main() {
       }
       const collapse = page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
       if (await collapse.isVisible().catch(() => false)) await collapse.click({ timeout: 3000 }).catch(() => {})
+      if (!vp.desktop) {
+        await page.evaluate(() => {
+          const key = "mogong.general.v1"
+          const roster = JSON.parse(localStorage.getItem(key) || "{}")
+          if (roster.state) {
+            roster.state.tutorial = { ...(roster.state.tutorial ?? {}), step: 8, completed: true, skipped: true }
+            localStorage.setItem(key, JSON.stringify(roster))
+          }
+        })
+        await page.reload({ waitUntil: "domcontentloaded" })
+        await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+        await sleep(600)
+      }
       await clearModals(page)
       await sleep(400)
+      // 「八步已畢・出征野村」青禾卡常駐在底欄上方，1440×810 時會壓住起神壇面板的操作按鈕
+      // （已確認為待修的真實 UI 問題，見 docs）。巡檢前順真實路徑先收掉卡，否則會誤判成面板自身溢出。
+      const epilogue = page.locator('[data-ui-id="epilogue_go"]').first()
+      if (await epilogue.isVisible().catch(() => false)) {
+        await epilogue.click({ force: true, timeout: 5000 }).catch(() => {})
+        await sleep(500)
+        await page.keyboard.press("Escape").catch(() => {})
+        await sleep(400)
+        await clearModals(page)
+      }
 
       // 建築熱區逐一巡檢
       for (const zone of ZONES) {

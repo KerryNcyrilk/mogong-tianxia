@@ -3,7 +3,7 @@ import { GAME_START_ART } from "../../art/gameStartArt.ts"
 import "../../gameStartCinematic.css"
 
 /**
- * 選主公前的 2.6 秒電影前奏：遠景推近 → 軍旗自右掃左 → 三位主公逆光剪影 →
+ * 選主公前的 5.6 秒電影前奏：遠景推近 → 軍旗自右掃左 → 三位主公逆光剪影 →
  * 帶火羽箭由右下射至左上並燒開畫面。點擊可略過。
  *
  * 三人剪影不另繪：直接沿用 GAME_START_ART，壓暗成影，故身形與主頁選擇畫面
@@ -16,9 +16,9 @@ export function GameStartCinematic({ onDone, hold = false }: { onDone: () => voi
   const doneRef = useRef(onDone)
   doneRef.current = onDone
   useEffect(() => {
-    // hold 只給開發預覽定格抽幀用（?dev=1&cinehold=1），正式流程一律 2.6 秒自動收。
+    // hold 只給開發預覽定格抽幀用（?dev=1&cinehold=1），正式流程一律 5.6 秒自動收。
     if (hold) return
-    const timer = window.setTimeout(() => doneRef.current(), 2600)
+    const timer = window.setTimeout(() => doneRef.current(), 5600)
     return () => window.clearTimeout(timer)
   }, [hold])
 
