@@ -2,6 +2,7 @@
 @import "./upgrade.css";
 @import "./sanguoGovUpgrade.css";
 @import "./sanguoMarket.css";
+@import "./sanguoGateExpedition.css";
 
 @theme inline {
   --font-serif: "Songti TC", "Noto Serif TC", "WenQuanYi Micro Hei", serif;
