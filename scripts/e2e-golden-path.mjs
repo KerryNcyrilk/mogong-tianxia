@@ -603,8 +603,7 @@ async function flow5TutorialEightSteps() {
     await page.waitForSelector('[data-ui-id="stage_map"]', { state: "hidden", timeout: 10000 })
     await sleep(4000)
     await shot(page, "05d_first_battle_entry.png")
-    // 戰鬥教學：野村首戰要看到青禾三步卡，關掉兵法指南後方可操作
-    await page.locator('[data-ui-id="battle_coach_close"]').click().catch(() => {})
+    // 戰鬥教學：野村首戰要看到青禾三步卡（WP-72 起不再有兵法指南擋著）
     await sleep(600)
     await shot(page, "05e_battle_tutorial.png")
     await page.locator('[data-ui-id="battle_speed_toggle"]').click().catch(() => {})

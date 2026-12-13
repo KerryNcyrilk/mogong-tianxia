@@ -111,28 +111,33 @@ describe("WP-26 第 4 項：底部技能／指令欄", () => {
   })
 })
 
-describe("WP-26 第 6 項：教學彈窗與書面語", () => {
-  const coach = VIEW.slice(VIEW.indexOf("function BattleCoach"), VIEW.indexOf("function ManualBoard"))
-
-  test("改為 Modal：《戰場兵法指南》＋ aria-modal", () => {
-    expect(coach).toContain("battle_coach_modal")
-    expect(coach).toContain("aria-modal")
-    expect(coach).toContain("《戰場兵法指南》")
-    expect(coach).toContain("battle_coach_close")
+describe("WP-72：兵法指南移除、青禾戰鬥卡放大", () => {
+  test("兵法指南整套撤走（元件／彈窗／教學按鈕）", () => {
+    expect(VIEW).not.toContain("BattleCoach")
+    expect(VIEW).not.toContain("battle_coach")
+    expect(VIEW).not.toContain("《戰場兵法指南》")
   })
 
-  test("內文無粵語口語字（唔／嘅／揀／咗／郁／睇／佢／冇／啲／嘢）", () => {
+  test("青禾戰鬥教學內文無粵語口語字（唔／嘅／揀／咗／郁／睇／佢／冇／啲／嘢）", () => {
+    const card = VIEW.slice(VIEW.indexOf("function HeroineCombatTutorial"), VIEW.indexOf("function ManualBoard"))
     const banned = ["唔", "嘅", "揀", "咗", "郁", "睇", "佢", "冇", "啲", "嘢", "畀", "嗰"]
-    for (const word of banned) expect(coach.includes(word), word).toBe(false)
-    // 常駐舊說明句已移除（不再在棋盤下方佔位）
-    expect(VIEW).not.toContain("點自己一支部隊（青藍光圈）")
+    for (const word of banned) expect(card.includes(word), word).toBe(false)
+  })
+
+  test("青禾卡放大：立繪與內文字級都用 clamp，跟隨視口", () => {
+    const card = VIEW.slice(VIEW.indexOf("function HeroineCombatTutorial"), VIEW.indexOf("function ManualBoard"))
+    expect(card).toContain('width: "clamp(104px, 9vw, 148px)"')
+    expect(card).toContain('fontSize: "clamp(14px, 1.5vw, 17px)"')
+    expect(card).toContain('maxWidth: "clamp(360px, 34vw, 470px)"')
+    // 卡要浮在底部操作列之上，不得蓋住技能／攻擊／待機
+    expect(card).toContain('bottom: "clamp(64px, 9vh, 104px)"')
   })
 })
 
 describe("WP-26 第 7／8 項：右上工具列與右下角卡", () => {
-  test("右上工具列四鈕：託管／待機／教學／撤退", () => {
+  test("右上工具列三鈕：託管／待機／撤退（教學已撤）", () => {
     expect(VIEW).toContain('data-ui-id="battle_toolbar"')
-    for (const id of ["battle_toggle_auto", "battle_end_turn", "battle_coach_open", "board-retreat"]) {
+    for (const id of ["battle_toggle_auto", "battle_end_turn", "board-retreat"]) {
       expect(VIEW).toContain(`id="${id}"`)
     }
     // ToolButton 統一渲染成 data-ui-id，四鈕共用同一組尺寸／間距
