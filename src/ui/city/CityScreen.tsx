@@ -1205,16 +1205,20 @@ export function CityScreen() {
   const EPILOGUE_KEY = "mogong.epilogue.v1"
   const [outboundOpen, setOutboundOpen] = useState(false)
   const [epilogueOpen, setEpilogueOpen] = useState(false)
-  /** 收尾按鈕按下後，出征地圖仍保留「首戰」金標，直到玩家真的出征。 */
-  const [firstFightHint, setFirstFightHint] = useState(false)
+  /** 已按「出征野村」但未通關：城中保留小條提醒＋出征地圖「首戰」金標，重載後仍在。 */
+  const [outboundArmed, setOutboundArmed] = useState(() => localStorage.getItem(OUTBOUND_KEY) === "armed")
   const yecunCleared = Boolean(roster.clearedStages?.includes("s_yecun"))
+  const firstFightHint = outboundArmed && !yecunCleared
   useEffect(() => {
     if (tutorialActive || !tutorial?.completed) return
     if (!yecunCleared) {
-      if (localStorage.getItem(OUTBOUND_KEY) !== "seen") setOutboundOpen(true)
+      // 首次用整卡；已按過「出征野村」改由城中常駐小條接住，避免關掉地圖後引導斷鏈。
+      if (localStorage.getItem(OUTBOUND_KEY) !== "armed") setOutboundOpen(true)
       return
     }
     setOutboundOpen(false)
+    setOutboundArmed(false)
+    localStorage.setItem(OUTBOUND_KEY, "done")
     if (localStorage.getItem(EPILOGUE_KEY) !== "seen") setEpilogueOpen(true)
   }, [tutorialActive, tutorial?.completed, yecunCleared])
   const sectDismissedRef = useRef(localStorage.getItem("mogong.sect.v1") === "closed")
@@ -1225,12 +1229,12 @@ export function CityScreen() {
     }
     // 終章卡片先接住玩家出征第一關；卷宗待出征歸來、終章收起後才展開，
     // 免得卷宗與終章對話框同時搶左下視線。
-    if (outboundOpen || epilogueOpen) {
+    if (outboundOpen || epilogueOpen || outboundArmed) {
       setSectOpen(false)
       return
     }
     if (!sectDismissedRef.current) setSectOpen(true)
-  }, [tutorialActive, outboundOpen, epilogueOpen])
+  }, [tutorialActive, outboundOpen, epilogueOpen, outboundArmed])
 
   useEffect(() => {
     const row = rosterRef.current
@@ -2721,9 +2725,9 @@ export function CityScreen() {
                 ctaLabel="出征野村"
                 dialogue={"八件事都做完了，城也算立住了。只是還有一件事沒交代——野村的糧道上，有一支散兵在搶糧。\n跟我走一趟。打完這第一仗，我才好把老師留下的圖卷交給你。"}
                 onGo={() => {
-                  localStorage.setItem(OUTBOUND_KEY, "seen")
+                  localStorage.setItem(OUTBOUND_KEY, "armed")
                   setOutboundOpen(false)
-                  setFirstFightHint(true)
+                  setOutboundArmed(true)
                   setMapOpen(true)
                 }}
               />
@@ -3112,7 +3116,7 @@ export function CityScreen() {
                     roster={roster}
                     config={GENERAL_CONFIG}
                     onPick={(id) => {
-                      setFirstFightHint(false)
+                      // 金標由 outboundArmed 推導：野村未通關就一直亮，輸了回城再打仍認得路。
                       setMapOpen(false)
                       setStageSweep(false)
                       setStageNonce((value) => value + 1)
@@ -3440,6 +3444,73 @@ export function CityScreen() {
         </div>
       {inBattle ? null : (
       <div data-ui-id="city_bottom_bar" style={{ position: "absolute", left: leftW, bottom: 0, width: mapW, height: barH }}>
+        {!tutorialActive && outboundArmed && tutorial?.completed && !yecunCleared && !inBattle && !startOpen && !anyModalOpen ? (
+          <div
+            data-ui-id="modi_outbound_hint"
+            style={{
+              position: "absolute",
+              left: Math.round(12 * scale),
+              bottom: "100%",
+              marginBottom: Math.round(8 * scale),
+              width: Math.min(Math.round(680 * scale), mapW - 24),
+              display: "flex",
+              alignItems: "center",
+              gap: Math.round(10 * scale),
+              padding: `${Math.round(8 * scale)}px ${Math.round(10 * scale)}px`,
+              background: STYLE.panelRaise,
+              border: `${Math.max(2, Math.round(3 * scale))}px solid ${STYLE.border}`,
+              boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+              boxSizing: "border-box",
+              fontFamily: STYLE.fontTitle,
+              color: STYLE.text,
+              zIndex: 80,
+            }}
+          >
+            <span
+              style={{
+                flex: "0 0 auto",
+                padding: `${Math.round(2 * scale)}px ${Math.round(8 * scale)}px`,
+                background: STYLE.border,
+                color: STYLE.gold,
+                boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                fontSize: Math.max(11, Math.round(12 * scale)),
+                fontWeight: 700,
+                letterSpacing: 2,
+              }}
+            >
+              首戰
+            </span>
+            <div style={{ flex: "1 1 auto", minWidth: 0 }}>
+              <div style={{ fontSize: Math.max(12, Math.round(13 * scale)), fontWeight: 700, letterSpacing: 1 }}>
+                野村糧道未通
+              </div>
+              <div style={{ fontSize: Math.max(11, Math.round(12 * scale)), lineHeight: 1.4, color: STYLE.textMuted }}>
+                按「前往野村」打完這第一仗，回城才收得到老師的圖卷。
+              </div>
+            </div>
+            <button
+              type="button"
+              data-ui-id="outbound_hint_go"
+              onClick={() => setMapOpen(true)}
+              style={{
+                flex: "0 0 auto",
+                minHeight: Math.max(30, Math.round(34 * scale)),
+                padding: `0 ${Math.round(18 * scale)}px`,
+                background: STYLE.border,
+                color: STYLE.gold,
+                border: `1px solid ${STYLE.gold}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: Math.max(12, Math.round(13 * scale)),
+                fontWeight: 700,
+                letterSpacing: 2,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              前往野村
+            </button>
+          </div>
+        ) : null}
         {compact ? (
           <CompactBar
             onAction={(message) => {

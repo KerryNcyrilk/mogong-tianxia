@@ -60,6 +60,18 @@ describe("WP-62E-4 引導聚焦時鎖定點擊", () => {
   })
 })
 
+describe("WP-62E-5 首戰引導不斷鏈", () => {
+  it("按出征野村後城中保留小條，金標由狀態推導可存活重載", () => {
+    expect(screen).toContain('localStorage.getItem(OUTBOUND_KEY) === "armed"')
+    expect(screen).toContain('localStorage.setItem(OUTBOUND_KEY, "armed")')
+    expect(screen).toContain('localStorage.setItem(OUTBOUND_KEY, "done")')
+    expect(screen).toContain('const firstFightHint = outboundArmed && !yecunCleared')
+    expect(screen).toContain('data-ui-id="modi_outbound_hint"')
+    expect(screen).toContain('data-ui-id="outbound_hint_go"')
+    expect(screen).toContain("野村糧道未通")
+  })
+})
+
 describe("WP-62E-3 引導條支援多按鈕", () => {
   it("actions 參數可取代單一 CTA", () => {
     expect(bar).toContain("actions?: { id: string; label: string")
