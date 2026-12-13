@@ -232,7 +232,9 @@ async function main() {
             continue
           }
           await target.click({ force: true, timeout: 4000 })
-          await sleep(420)
+          // 等彈窗進場轉場（位移＋縮放）走完再量，否則會量到動畫中的過界 bbox，變成隨機紅。
+          await sleep(700)
+          await page.waitForTimeout(150)
           const { problems, warnings, panels } = await measure(page, vp.desktop)
           if (warnings.length) console.log(`WARN  ${label} — ${warnings.slice(0, 2).join("；")}`)
           if (!panels.length) {

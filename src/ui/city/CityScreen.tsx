@@ -2318,7 +2318,7 @@ export function CityScreen() {
   const { compact, scale, leftW, barH, mapW, mapH, drawerScale } = cityFrame(vw, vh)
   // 任何彈窗開住時，入口掣一律讓位（唔好浮在彈窗上面擋住左上角）。
   const anyModalOpen =
-    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || startOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen
+    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || startOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen || altarOpen
   //  wp65 引導讓位：有任何營造工程施工中，女俠對話框暫時收起，待工程完成才彈回，
   //  避免對話框壓住升級彈窗下方的成本列與「確認升級」按鈕。
   const buildInProgress = internal.slots.some((slot) => slot.kind !== "" && slot.remaining > 0)
@@ -2408,6 +2408,11 @@ export function CityScreen() {
   // 戰敗整軍指引：結算頁按下「回城整軍」時寫入 pending，回城由青禾接住。
   // 只引路一次（關卡即記 seen），勝／撤退不觸發。
   const [defeatGuideOpen, setDefeatGuideOpen] = useState(false)
+
+  // 青禾對話卡是否正顯示：卡在講話時，世界層不再「只亮當前目標」，
+  // 因為卡與背景高亮同時搶視線會令玩家不知看哪裡；改為背景全亮，只留點擊鎖定與卡上的「前往目標」。
+  const tutorialBarShown =
+    tutorialActive && tutorialDef !== null && !inBattle && !buildInProgress && (!anyModalOpen || barrackOpen || drillOpen)
   useEffect(() => {
     if (startOpen || inBattle || anyModalOpen || defeatGuideOpen) return
     try {
@@ -2458,7 +2463,7 @@ export function CityScreen() {
               }
           : upgradeKind !== null && tutorialStep <= 6
             ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認升級" }
-            : !anyModalOpen
+            : !anyModalOpen && !tutorialBarShown
               ? { targetId: tutorialDef.targets[0] ?? null, hint: "點擊此處" }
               : null
 
@@ -2663,7 +2668,7 @@ export function CityScreen() {
               progression={progression}
               onLockedNotice={(text) => notify(text)}
               tutorialTargets={tutorialTargets}
-              revealedIds={tutorialRevealed}
+              revealedIds={tutorialBarShown ? null : tutorialRevealed}
               wide={{ frame: v3WideFrame, margin: WIDE_WORLD.margin, padTop: WIDE_WORLD.padTop, w: WIDE_WORLD.w, h: WIDE_WORLD.h }}
               altar={{
                 visible: altarUnlocked(progression, internal.levels.gov ?? 1),
@@ -2687,18 +2692,18 @@ export function CityScreen() {
               weather={weatherEffectsActive(internal)}
             />
             {tutorialFocus ? <TutorialSpotlight {...tutorialFocus} /> : null}
-            {buildingGuide && !startOpen && !inBattle && !anyModalOpen ? (
+            {buildingGuide && !startOpen && !inBattle && !anyModalOpen && !tutorialBarShown ? (
               <TutorialSpotlight targetId={buildingGuide.id} hint="新解鎖建築" />
             ) : null}
-            {buildingGuide && !startOpen && !inBattle && !anyModalOpen ? (
+            {buildingGuide && !startOpen && !inBattle && !anyModalOpen && !tutorialBarShown ? (
               <TutorialGuideCard title={buildingGuide.title} lines={[buildingGuide.body]} onClose={dismissBuildingGuide} />
             ) : null}
-            {unitGuide && !startOpen && !inBattle && !anyModalOpen ? (
+            {unitGuide && !startOpen && !inBattle && !anyModalOpen && !tutorialBarShown ? (
               <TutorialGuideCard title={unitGuide.title} lines={[unitGuide.body]} onClose={() => setUnitGuide(null)} />
             ) : null}
             <TutorialUnlockBurst trigger={burstKey} />
             <TutorialCompleteSeal trigger={sealKey} />
-            {tutorialActive && tutorialDef && !inBattle && !buildInProgress && (!anyModalOpen || barrackOpen || drillOpen) ? (
+            {tutorialBarShown ? (
               <MoDiTutorialBar
                 step={tutorialStep}
                 title={tutorialDef.title}
@@ -2845,7 +2850,7 @@ export function CityScreen() {
           )}
           {!inBattle ? (
             <>
-              {!anyModalOpen ? (
+              {!anyModalOpen || altarOpen ? (
                 <SeasonBadge
                   season={activeSeason}
                   nowMs={now + (Number(internal.altarSeasonShift) || 0) * SEASON_DURATION_MS}
