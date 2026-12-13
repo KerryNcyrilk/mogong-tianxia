@@ -29,6 +29,7 @@ import { ParchmentAcademyPanel } from "./skins/parchment/ParchmentAcademyPanel.t
 import { ParchmentNorthGatePanel } from "./skins/parchment/ParchmentNorthGatePanel.tsx"
 import { ParchmentPagodaPanel } from "./skins/parchment/ParchmentPagodaPanel.tsx"
 import { SanguoGovUpgradePanel } from "./skins/parchment/SanguoGovUpgradePanel.tsx"
+import { SanguoMarketPanel } from "./skins/parchment/SanguoMarketPanel.tsx"
 import { useUiSkinFlags } from "../../config/uiSkinFlags.ts"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { RealtimeSiegeView } from "../battle/RealtimeSiegeView.tsx"
@@ -4329,7 +4330,30 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {marketOpen ? (
-          <CityModal label="market" onClose={() => setMarketOpen(false)}>
+          <CityModal label="market" frame={{ left: leftW, bottom: barH }} onClose={() => setMarketOpen(false)}>
+            {uiSkin.parchmentUpgradeUi ? (
+              <SanguoMarketPanel
+                levels={internal.levels}
+                resources={internal.resources}
+                now={now}
+                nonce={marketNonceState}
+                dev={devOn}
+                locked={!facilityUnlockInfo("market", progression).unlocked}
+                lockReason={facilityUnlockInfo("market", progression).reason}
+                season={effectSeason}
+                eventMarketRateMult={activeEventBuffs.marketRateMult}
+                scale={scale}
+                progression={progression}
+                onTrade={tradeMarket}
+                onUpgrade={() => openUpgrade("market")}
+                onRefreshQuotes={() => {
+                  const next = bumpMarketNonce()
+                  setMarketNonceState(next)
+                  notify("市集行情已重擲")
+                }}
+                onClose={() => setMarketOpen(false)}
+              />
+            ) : (
             <MarketPanel
               levels={internal.levels}
               resources={internal.resources}
@@ -4349,6 +4373,7 @@ export function CityScreen() {
               }}
               onClose={() => setMarketOpen(false)}
             />
+            )}
           </CityModal>
           ) : null}
           {treasuryOpen ? (
