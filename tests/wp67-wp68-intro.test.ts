@@ -155,3 +155,13 @@ describe("WP-70 施工中不再引導點建築", () => {
     expect(city).toContain("anyModalOpen || buildInProgress ||")
   })
 })
+
+describe("WP-71 出城引導要有聚光燈", () => {
+  it("第九步『出城』卡在與 armed 小條都指北門，聚光燈不得斷鏈", () => {
+    const city = read("src/ui/city/CityScreen.tsx")
+    expect(city).toContain('<TutorialSpotlight targetId="gate_n" hint="按此城門出征" />')
+    expect(city).toContain("(outboundOpen || outboundArmed)")
+    // 出征入口仍是北門熱區：點 gate_n 開地圖，金標沿用 firstFightHint
+    expect(city).toContain('focusStage={firstFightHint ? "s_yecun" : undefined}')
+  })
+})

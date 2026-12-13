@@ -2717,6 +2717,17 @@ export function CityScreen() {
               weather={weatherEffectsActive(internal)}
             />
             {tutorialFocus ? <TutorialSpotlight {...tutorialFocus} /> : null}
+            {/* WP-71：第 9 步「出城」只有對話卡，前八步那種金框在此斷了鏈——北門熱區補一圈聚光燈；
+                卡在與「已按出征、未通關」小條兩種形態都指同一個出口，玩家不必自己找北門。 */}
+            {!tutorialActive &&
+            tutorial?.completed &&
+            !yecunCleared &&
+            !inBattle &&
+            !startOpen &&
+            !anyModalOpen &&
+            (outboundOpen || outboundArmed) ? (
+              <TutorialSpotlight targetId="gate_n" hint="按此城門出征" />
+            ) : null}
             {buildingGuide && !startOpen && !inBattle && !anyModalOpen && !tutorialBarShown ? (
               <TutorialSpotlight targetId={buildingGuide.id} hint="新解鎖建築" />
             ) : null}
