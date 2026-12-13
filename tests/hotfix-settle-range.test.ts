@@ -32,18 +32,22 @@ describe("HOTFIX 結算白屏 ＋ 移動範圍可讀性", () => {
     expect(expeditionSource).toContain("zIndex: 180")
   })
 
-  it("可走範圍改為實色青藍＋翡翠邊＋格心點，並整體呼吸（WP-59B 分色）", () => {
+  it("可走範圍實色青藍＋翡翠邊＋格心點，逐格鋪波紋並呼吸（WP-59B／WP-62A）", () => {
     expect(canvasSource).toContain('RANGE_LAYER_LABEL')
-    expect(canvasSource).toMatch(/fallback\.fill\(\{ color: 0x2C7C86, alpha: 0\.42 \}\)/)
+    expect(canvasSource).toMatch(/base\.fill\(\{ color: 0x2C7C86, alpha: 0\.42 \}\)/)
     expect(canvasSource).toMatch(/stroke\(\{ width: 2\.5, color: 0x62C6B4 \}\)/)
-    expect(canvasSource).toMatch(/Math\.sin\(now \/ 340\)/)
+    expect(canvasSource).toMatch(/Math\.sin\(now \/ 470\)/)
     // 原生 overlay 貼圖降為底紋，不再靠它做主要辨識。
     expect(canvasSource).toMatch(/node\.alpha = 0\.4\n/)
+    // WP-62A：每格另有程序生成的無縫波紋層。
+    expect(canvasSource).toContain("rangeWaveTexture")
+    expect(canvasSource).toContain("rangeLift(age, cell.distance)")
   })
 
-  it("攻擊範圍用朱紅實底＋赤金描邊，與可走範圍分得開（WP-59B 分色）", () => {
+  it("攻擊範圍朱紅實底＋赤金描邊，一樣鋪波紋，與可走範圍分得開（WP-59B／WP-62A）", () => {
     expect(canvasSource).toMatch(/fill\(\{ color: 0xB0362A, alpha: 0\.44 \}\)/)
     expect(canvasSource).toMatch(/stroke\(\{ width: 2\.5, color: 0xD9A441 \}\)/)
+    expect(canvasSource).toContain("RANGE_WAVE_COLOR.attack")
   })
 
   it("點兵即有文字圖例：青藍＝可行 N 格；朱紅＝可打", () => {

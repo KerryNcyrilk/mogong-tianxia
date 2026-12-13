@@ -1,4 +1,4 @@
-import { Application, Assets, Container, Graphics, Sprite, Text, Texture, TilingSprite } from "pixi.js"
+import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Texture, TilingSprite } from "pixi.js"
 import { addTickerSafe, removeTickerSafe } from "./battle/tickerGuard.ts"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import {
@@ -28,6 +28,7 @@ import { flagAlive, flagPose } from "../vfx/flag.ts"
 import type { Squad, UnitType } from "../combat/types.ts"
 import "../battlePathWave.css"
 import { PATH_WAVE_STYLE, pathEnds, wavePathD } from "./battle/pathWave.ts"
+import { RANGE_WAVE, RANGE_WAVE_COLOR, rangeDrift, rangeLift, rangeWaveCells } from "./battle/rangeWave.ts"
 import { formatDamage } from "../sandbox/format.ts"
 import {
   VFX_TIMING,
@@ -69,6 +70,53 @@ const CELL = 64
 const PAD = 36
 const WIDTH = PAD * 2 + CELL * GRID_COLS
 const HEIGHT = PAD * 2 + CELL * GRID_ROWS
+
+/**
+ * WP-62A：範圍波紋的觸發狀態。
+ * 只在「換到另一支部隊」時重設起波時間，令同一支選中期間重繪不會反覆重播浮起。
+ */
+const rangeWaveState: { unitId: string | null; startMs: number } = { unitId: null, startMs: 0 }
+const rangeWaveTextureCache = new Map<number, Texture>()
+
+interface RangeCellMeta {
+  kind: "range-cell"
+  distance: number
+  phase: number
+  wave?: TilingSprite
+}
+
+/** Pixi v8 的 Container 不再帶 userData，改用 WeakMap 掛回圈資料，隨物件回收自動釋放。 */
+const rangeCellMetaOf = new WeakMap<Container, RangeCellMeta>()
+const rangeLayerMetaOf = new WeakMap<Container, { startMs: number }>()
+
+/** 程序生成一格無縫波紋貼圖（64×64、三條正弦線），按顏色快取，避免每次重繪都新建 GPU 紋理。 */
+function rangeWaveTexture(app: Application, color: number): Texture | null {
+  const cached = rangeWaveTextureCache.get(color)
+  if (cached && !cached.destroyed) return cached
+  try {
+    const tile = new Graphics()
+    for (let row = 0; row < 3; row += 1) {
+      const baseY = 14 + row * 18
+      for (let x = 0; x <= CELL; x += 2) {
+        const y = baseY + Math.sin((x / CELL) * Math.PI * 2 + row * 1.1) * 5
+        if (x === 0) tile.moveTo(x, y)
+        else tile.lineTo(x, y)
+      }
+      tile.stroke({ width: 2, color, alpha: 0.95 })
+    }
+    const texture = app.renderer.generateTexture({
+      target: tile,
+      frame: new Rectangle(0, 0, CELL, CELL),
+      resolution: 2,
+    })
+    tile.destroy()
+    rangeWaveTextureCache.set(color, texture)
+    return texture
+  } catch {
+    // 生成失敗就退回原本的淨色格，不影響玩法（此檔禁 console，故靜默降級）。
+    return null
+  }
+}
 
 interface BattleCanvasProps {
   squads: readonly Squad[]
@@ -538,8 +586,25 @@ export function BattleCanvas({
       }
 
       // HOTFIX-RANGE-CLEAR：範圍層呼吸，令「邊行得、邊打得到」一眼分得出。
+      // WP-62A：呼吸放輕，主戲交給「換到該兵種時浮起一波」＋之後的緩流。
       const rangeLayer = app.stage.children.find((child) => child.label === RANGE_LAYER_LABEL)
-      if (rangeLayer) rangeLayer.alpha = 0.66 + 0.34 * (0.5 + 0.5 * Math.sin(now / 340))
+      if (rangeLayer) {
+        const meta = rangeLayerMetaOf.get(rangeLayer)
+        const age = now - (meta?.startMs ?? now)
+        rangeLayer.alpha = 0.72 + 0.16 * (0.5 + 0.5 * Math.sin(now / 470))
+        for (const child of rangeLayer.children) {
+          const cell = rangeCellMetaOf.get(child)
+          if (cell?.kind !== "range-cell") continue
+          const lift = rangeLift(age, cell.distance)
+          child.scale.set(1 + RANGE_WAVE.liftScale * lift)
+          if (cell.wave) {
+            cell.wave.tilePosition.x = -rangeDrift(now, cell.phase)
+            cell.wave.alpha = RANGE_WAVE.driftAlpha + RANGE_WAVE.liftAlpha * lift
+            // 浮起時整層波紋微向上抬，配合格子的放大，做出「水面鼓起」的實感。
+            cell.wave.y = -4 * lift
+          }
+        }
+      }
 
       // 2) 特效圖層（閃光底層 + 飄字）掛在 stage 最上，重畫後自動重建。
       let fx = fxLayerRef.current
@@ -1254,52 +1319,69 @@ function paint(
 
   // HOTFIX-RANGE-CLEAR：可走範圍原本只鋪一張 0.92 的原地貌 overlay 貼圖，
   // 在深綠地貌上幾乎睇唔出（玩家體感＝「唔知兵可以行去邊」）。
-  // 改為貼圖只留 0.40 作底紋，另用實色青綠底＋2.5px 金邊＋格心亮點，逐格畫死，
-  // 並由 ticker 統一呼吸（alpha 0.66→1.0），任何地貌都一眼睇得到。
+  // 改為貼圖只留 0.40 作底紋，另用實色青綠底＋2.5px 金邊＋格心亮點，逐格畫死。
+  // WP-62A：每格再鋪一層無縫正弦波紋，換到該兵種時由部隊所在格向外浮起一波，之後轉極慢緩流。
   if (moveCells || attackCells) {
     const layer = new Container()
     layer.label = RANGE_LAYER_LABEL
-    const fallback = new Graphics()
+    const nowMs = performance.now()
+    if (rangeWaveState.unitId !== highlightId) {
+      rangeWaveState.unitId = highlightId
+      rangeWaveState.startMs = nowMs
+    }
+    rangeLayerMetaOf.set(layer, { startMs: rangeWaveState.startMs })
+
+    const actor = highlightId ? squads.find((squad) => squad.id === highlightId) : undefined
+    const origin = actor ? { x: actor.x, y: actor.y } : null
+    const kindOf = new Map<string, "move" | "attack">()
+    for (const key of moveCells ?? []) kindOf.set(key, "move")
+    for (const key of attackCells ?? []) kindOf.set(key, "attack")
+
     const moveTexture = textures.get(overlaySprites.rangeMove.key)
-    for (const key of moveCells ?? []) {
-      const [mx, my] = key.split(",").map(Number)
-      if (mx == null || my == null) continue
-      const x0 = PAD + mx * CELL
-      const y0 = PAD + my * CELL
-      if (moveTexture) {
-        const node = new Sprite(moveTexture)
-        node.x = x0
-        node.y = y0
-        node.width = CELL
-        node.height = CELL
-        node.alpha = 0.4
-        layer.addChild(node)
-      }
-      // WP-59B：可行格＝青藍／翡翠，與攻擊格（朱紅／赤金）一眼分得開。
-      fallback.fill({ color: 0x2C7C86, alpha: 0.42 }).rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4)
-      fallback.rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4).stroke({ width: 2.5, color: 0x62C6B4 })
-      fallback.circle(x0 + CELL / 2, y0 + CELL / 2, 3.2).fill({ color: 0xCFF3E8, alpha: 0.85 })
-    }
     const attackTexture = textures.get(overlaySprites.rangeAttack.key)
-    for (const key of attackCells ?? []) {
-      const [ax, ay] = key.split(",").map(Number)
-      if (ax == null || ay == null) continue
-      const x0 = PAD + ax * CELL
-      const y0 = PAD + ay * CELL
-      if (attackTexture) {
-        const node = new Sprite(attackTexture)
-        node.x = x0
-        node.y = y0
+    for (const cell of rangeWaveCells(kindOf.keys(), origin)) {
+      const [cx, cy] = cell.key.split(",").map(Number)
+      if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue
+      const isMove = kindOf.get(cell.key) === "move"
+      const wrap = new Container()
+      wrap.pivot.set(CELL / 2, CELL / 2)
+      wrap.position.set(PAD + cx * CELL + CELL / 2, PAD + cy * CELL + CELL / 2)
+      const meta: RangeCellMeta = { kind: "range-cell", distance: cell.distance, phase: cell.phase }
+      rangeCellMetaOf.set(wrap, meta)
+
+      const overlay = isMove ? moveTexture : attackTexture
+      if (overlay) {
+        const node = new Sprite(overlay)
         node.width = CELL
         node.height = CELL
         node.alpha = 0.4
-        layer.addChild(node)
+        wrap.addChild(node)
       }
-      // WP-59B：可打格＝朱紅底＋赤金描邊。
-      fallback.fill({ color: 0xB0362A, alpha: 0.44 }).rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4)
-      fallback.rect(x0 + 2, y0 + 2, CELL - 4, CELL - 4).stroke({ width: 2.5, color: 0xD9A441 })
+      // WP-59B：可行格＝青藍／翡翠，可打格＝朱紅／赤金，一眼分得開。
+      const base = new Graphics()
+      if (isMove) {
+        base.fill({ color: 0x2C7C86, alpha: 0.42 }).rect(2, 2, CELL - 4, CELL - 4)
+        base.rect(2, 2, CELL - 4, CELL - 4).stroke({ width: 2.5, color: 0x62C6B4 })
+        base.circle(CELL / 2, CELL / 2, 3.2).fill({ color: 0xCFF3E8, alpha: 0.85 })
+      } else {
+        base.fill({ color: 0xB0362A, alpha: 0.44 }).rect(2, 2, CELL - 4, CELL - 4)
+        base.rect(2, 2, CELL - 4, CELL - 4).stroke({ width: 2.5, color: 0xD9A441 })
+      }
+      wrap.addChild(base)
+
+      // 波紋鋪滿格內，用圓角留邊的遮罩裁掉，不壓住 2.5px 描邊。
+      const waveTexture = rangeWaveTexture(app, isMove ? RANGE_WAVE_COLOR.move : RANGE_WAVE_COLOR.attack)
+      if (waveTexture) {
+        const wave = new TilingSprite({ texture: waveTexture, width: CELL, height: CELL })
+        wave.alpha = RANGE_WAVE.driftAlpha
+        const clip = new Graphics().rect(4, 4, CELL - 8, CELL - 8).fill({ color: 0xffffff })
+        wrap.addChild(wave)
+        wrap.addChild(clip)
+        wave.mask = clip
+        meta.wave = wave
+      }
+      layer.addChild(wrap)
     }
-    layer.addChildAt(fallback, 0)
     world.addChild(layer)
   }
 
