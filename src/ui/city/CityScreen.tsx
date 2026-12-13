@@ -68,6 +68,7 @@ import {
 import { aggregateTech } from "../../config/techTree.ts"
 import { RecruitPanel } from "../expedition/RecruitPanel.tsx"
 import { StageMap } from "../expedition/StageMap.tsx"
+import { SanguoStageMap } from "../expedition/SanguoStageMap.tsx"
 import { weatherEffectsActive } from "../../config/godAltar.ts"
 import { syncSeasonBoost } from "../../config/seasons.ts"
 import { AltarPanel } from "./AltarPanel.tsx"
@@ -3070,213 +3071,306 @@ export function CityScreen() {
               })()}
             </CityModal>
           ) : null}
-          {mapOpen ? (
-            <CityModal label="expedition" onClose={() => setMapOpen(false)}>
-              <div data-ui-id="gate_modal" style={{ width: "100%", maxWidth: 760, maxHeight: "min(64vh, 560px)", overflow: "auto", background: STYLE.panel, padding: 10, boxSizing: "border-box" }}>
-                <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-                  {[
-                    { id: "expedition" as const, label: "出征選關（S1–S3）" },
-                    { id: "garrison" as const, label: "城防駐守" },
-                    { id: "wall" as const, label: "城牆防禦升級" },
-                    { id: "world" as const, label: "天下圖（40×40）" },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      data-ui-id={`gate_tab_${tab.id}`}
-                      onClick={() => {
-                        // 北門塔城防駐守／強化頁籤嚴格受守衛：未解鎖只提示，不切入。
-                        if (tab.id === "wall" && facilityDenied("gate_n")) return
-                        if (tab.id === "garrison" && facilityDenied("gate_n")) return
-                        setGateTab(tab.id)
-                      }}
-                      style={{
-                        flex: 1,
-                        minHeight: Math.round(30 * scale),
-                        background: gateTab === tab.id ? STYLE.gold : STYLE.panelRaise,
-                        backgroundImage: `url(${gateTab === tab.id ? HUD.btnPrimary : HUD.btnDisabled})`,
-                        backgroundSize: "100% 100%",
-                        color: gateTab === tab.id ? STYLE.border : STYLE.textMuted,
-                        border: 0,
-                        boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
-                        fontFamily: STYLE.fontTitle,
-                        fontSize: Math.round(13 * scale),
-                        cursor: "pointer",
-                      }}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-                {gateTab === "expedition" ? (
-                  <StageMap
-                    focusStage={firstFightHint ? "s_yecun" : undefined}
-                    unlockedUnits={progression
-                      ? GENERAL_CONFIG.troops
-                          .map((row) => row.id)
-                          .filter((unit) => unitUnlockInfo(unit, progression).unlocked)
-                      : undefined}
-                    file={STAGE_FILE}
-                    formation={formationSummary(roster, GENERAL_CONFIG)}
-                    ready={slotsToDeploy(roster.formation, STAGE_FILE.attacker.positions.length).length > 0}
-                    blocker={formationBlocker(roster, GENERAL_CONFIG)}
-                    roster={roster}
-                    config={GENERAL_CONFIG}
-                    onPick={(id) => {
-                      // 金標由 outboundArmed 推導：野村未通關就一直亮，輸了回城再打仍認得路。
-                      setMapOpen(false)
-                      setStageSweep(false)
-                      setStageNonce((value) => value + 1)
-                      setStageId(id)
-                    }}
-                    onSweep={(id) => {
-                      setMapOpen(false)
-                      setStageSweep(true)
-                      setStageNonce((value) => value + 1)
-                      setStageId(id)
-                      notify("一鍵掃蕩：大軍出城，戰報即回")
-                    }}
-                    onGoDrill={() => {
-                      if (facilityDenied("drill")) return
-                      setMapOpen(false)
-                      setDrillOpen(true)
-                      notify("前往點兵校場：揀武將 → 揀兵種 → 按「一鍵自動編隊」")
-                    }}
-                    onClose={() => setMapOpen(false)}
-                  />
-                ) : gateTab === "garrison" ? (
-                  <NorthGateGarrisonPanel
-                    roster={roster}
-                    config={GENERAL_CONFIG}
-                    prestige={prestige}
-                    progression={progression}
-                    wallLevel={facilityLevel(internal.levels, "gate_n")}
-                    season={effectSeason}
-                    eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
-                    nowMs={now}
-                    onAssignGeneral={(generalId) => {
-                      const res = assignGarrisonGeneral(rosterRef.current, generalId, prestige, liveProgression())
-                      if (!res.ok) {
-                        playSfx("ui_denied")
-                        notify(
-                          res.reason === "in-expedition"
-                            ? "該將已佔用左下出征格，嚴禁重疊兼駐"
-                            : res.reason === "in-training"
-                              ? "修煉中之武將不可派駐北門"
-                              : "指派駐防武將失敗",
-                        )
-                        return
-                      }
-                      setRoster(res.state)
-                      saveRoster(res.state)
-                      markSaved()
-                      playSfx("ui_click")
-                      const gName = res.state.generals.find((g) => g.id === generalId)?.name ?? "武將"
-                      notify(`已指派【${gName}】駐守北門`)
-                    }}
-                    onWithdrawGeneral={() => {
-                      const res = withdrawGarrisonGeneral(rosterRef.current, false)
-                      if (!res.ok) return
-                      setRoster(res.state)
-                      saveRoster(res.state)
-                      markSaved()
-                      playSfx("ui_click")
-                      notify("已撤回北門駐防武將")
-                    }}
-                    onAdjustTroop={(unit, delta) => {
-                      const res = adjustGarrisonTroop(rosterRef.current, unit, delta)
-                      if (!res.ok) {
-                        playSfx("ui_denied")
-                        notify(res.reason === "not-enough-troops" ? "徵兵營可用庫存不足" : "調整駐軍失敗")
-                        return
-                      }
-                      setRoster(res.state)
-                      saveRoster(res.state)
-                      markSaved()
-                      playSfx("city_recruit")
-                      notify(res.delta > 0 ? `已調撥 ${res.delta} 兵至北門駐防` : `已無損撤回 ${Math.abs(res.delta)} 兵回徵兵營`)
-                    }}
-                    onRecallAllTroops={() => {
-                      const res = recallAllGarrisonTroops(rosterRef.current)
-                      setRoster(res.state)
-                      saveRoster(res.state)
-                      markSaved()
-                      playSfx("city_recruit")
-                      notify(`已全數撤回 ${res.returned} 名駐軍回徵兵營`)
-                    }}
-                    onGoMoshouForge={openMoshouForge}
-                    onOpenRoster={() => {
-                      closeModals()
-                      setRosterOpen(true)
-                    }}
-                    onOpenTavern={() => {
-                      if (facilityDenied("tavern")) return
-                      closeModals()
-                      setTavernOpen(true)
-                    }}
-                  />
-                ) : gateTab === "world" ? (
-                  <WorldMapPanel
-                    world={world}
-                    claims={roster.claims ?? {}}
-                    govLevel={facilityLevel(internal.levels, "gov")}
-                    supplyFactor={aggregateTech(roster.tech).marchFactor * (1 - stableAura(facilityLevel(internal.levels, "stable")).marchCut)}
-                    now={now}
-                    onClaim={doClaim}
-                    onCollect={doCollect}
-                    onAbandon={doAbandon}
-                    onClose={() => setMapOpen(false)}
-                  />
-                ) : (
-                  <div data-ui-id="wall_defence_panel" style={{ color: STYLE.text, fontFamily: STYLE.fontTitle }}>
-                    {(() => {
-                      const level = facilityLevel(internal.levels, "gate_n")
-                      const next = level + 1
-                      const cap = capFor("gate_n", facilityLevel(internal.levels, "gov"))
-                      const wallBuilding = INTERNAL_CONFIG.buildings.find((item) => item.kind === "gate_n")
-                      const blocked = level >= cap ? `已達目前上限 Lv.${cap}（需升官府）` : ""
-                      return (
-                        <>
-                          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontFamily: STYLE.fontValue, fontSize: Math.round(13 * scale), padding: "6px 4px" }}>
-                            <span>北門城牆 Lv.{level} → Lv.{next}</span>
-                            <span>耐久 {wallDurability(level).toLocaleString()} → {wallDurability(next).toLocaleString()}</span>
-                            <span>守城減傷 {(wallReduction(level) * 100).toFixed(1)}% → {(wallReduction(next) * 100).toFixed(1)}%</span>
-                          </div>
-                          <p style={{ margin: "4px 0 10px", color: STYLE.textMuted, fontSize: Math.round(12 * scale) }}>
-                            耐久公式 1,000×Lv^1.45；減傷每級 +2.5%（Lv.20 封頂 50%）。升級走同一條營造隊列，完成後自動生效。
-                          </p>
-                          <button
-                            type="button"
-                            data-ui-id="wall_upgrade_button"
-                            disabled={Boolean(blocked) || !wallBuilding}
-                            onClick={() => {
-                              if (blocked || !wallBuilding) return
-                              setMapOpen(false)
-                              openUpgrade("gate_n")
-                            }}
-                            style={{
-                              width: "100%",
-                              minHeight: Math.round(36 * scale),
-                              background: blocked ? STYLE.queued : STYLE.gold,
-                              backgroundImage: `url(${blocked ? HUD.btnDisabled : HUD.btnPrimary})`,
-                              backgroundSize: "100% 100%",
-                              color: blocked ? STYLE.textMuted : STYLE.border,
-                              border: 0,
-                              fontFamily: STYLE.fontTitle,
-                              fontSize: Math.round(14 * scale),
-                              cursor: blocked ? "not-allowed" : "pointer",
-                            }}
-                          >
-                            {blocked || "前往升級（查看費用與工期）"}
-                          </button>
-                        </>
+          {mapOpen ? (() => {
+            const unlockedUnits = progression
+              ? GENERAL_CONFIG.troops
+                  .map((row) => row.id)
+                  .filter((unit) => unitUnlockInfo(unit, progression).unlocked)
+              : undefined
+            const handleStagePick = (id: string) => {
+              // 金標由 outboundArmed 推導：野村未通關就一直亮，輸了回城再打仍認得路。
+              setMapOpen(false)
+              setStageSweep(false)
+              setStageNonce((value) => value + 1)
+              setStageId(id)
+            }
+            const handleStageSweep = (id: string) => {
+              setMapOpen(false)
+              setStageSweep(true)
+              setStageNonce((value) => value + 1)
+              setStageId(id)
+              notify("一鍵掃蕩：大軍出城，戰報即回")
+            }
+            const handleStageGoDrill = () => {
+              if (facilityDenied("drill")) return
+              setMapOpen(false)
+              setDrillOpen(true)
+              notify("前往點兵校場：揀武將 → 揀兵種 → 按「一鍵自動編隊」")
+            }
+            const expeditionReady = slotsToDeploy(roster.formation, STAGE_FILE.attacker.positions.length).length > 0
+            const expeditionFormation = formationSummary(roster, GENERAL_CONFIG)
+            const expeditionBlocker = formationBlocker(roster, GENERAL_CONFIG)
+            const subPanel =
+              gateTab === "garrison" ? (
+                <NorthGateGarrisonPanel
+                  roster={roster}
+                  config={GENERAL_CONFIG}
+                  prestige={prestige}
+                  progression={progression}
+                  wallLevel={facilityLevel(internal.levels, "gate_n")}
+                  season={effectSeason}
+                  eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
+                  nowMs={now}
+                  onAssignGeneral={(generalId) => {
+                    const res = assignGarrisonGeneral(rosterRef.current, generalId, prestige, liveProgression())
+                    if (!res.ok) {
+                      playSfx("ui_denied")
+                      notify(
+                        res.reason === "in-expedition"
+                          ? "該將已佔用左下出征格，嚴禁重疊兼駐"
+                          : res.reason === "in-training"
+                            ? "修煉中之武將不可派駐北門"
+                            : "指派駐防武將失敗",
                       )
-                    })()}
+                      return
+                    }
+                    setRoster(res.state)
+                    saveRoster(res.state)
+                    markSaved()
+                    playSfx("ui_click")
+                    const gName = res.state.generals.find((g) => g.id === generalId)?.name ?? "武將"
+                    notify(`已指派【${gName}】駐守北門`)
+                  }}
+                  onWithdrawGeneral={() => {
+                    const res = withdrawGarrisonGeneral(rosterRef.current, false)
+                    if (!res.ok) return
+                    setRoster(res.state)
+                    saveRoster(res.state)
+                    markSaved()
+                    playSfx("ui_click")
+                    notify("已撤回北門駐防武將")
+                  }}
+                  onAdjustTroop={(unit, delta) => {
+                    const res = adjustGarrisonTroop(rosterRef.current, unit, delta)
+                    if (!res.ok) {
+                      playSfx("ui_denied")
+                      notify(res.reason === "not-enough-troops" ? "徵兵營可用庫存不足" : "調整駐軍失敗")
+                      return
+                    }
+                    setRoster(res.state)
+                    saveRoster(res.state)
+                    markSaved()
+                    playSfx("city_recruit")
+                    notify(res.delta > 0 ? `已調撥 ${res.delta} 兵至北門駐防` : `已無損撤回 ${Math.abs(res.delta)} 兵回徵兵營`)
+                  }}
+                  onRecallAllTroops={() => {
+                    const res = recallAllGarrisonTroops(rosterRef.current)
+                    setRoster(res.state)
+                    saveRoster(res.state)
+                    markSaved()
+                    playSfx("city_recruit")
+                    notify(`已全數撤回 ${res.returned} 名駐軍回徵兵營`)
+                  }}
+                  onGoMoshouForge={openMoshouForge}
+                  onOpenRoster={() => {
+                    closeModals()
+                    setRosterOpen(true)
+                  }}
+                  onOpenTavern={() => {
+                    if (facilityDenied("tavern")) return
+                    closeModals()
+                    setTavernOpen(true)
+                  }}
+                />
+              ) : gateTab === "world" ? (
+                <WorldMapPanel
+                  world={world}
+                  claims={roster.claims ?? {}}
+                  govLevel={facilityLevel(internal.levels, "gov")}
+                  supplyFactor={aggregateTech(roster.tech).marchFactor * (1 - stableAura(facilityLevel(internal.levels, "stable")).marchCut)}
+                  now={now}
+                  onClaim={doClaim}
+                  onCollect={doCollect}
+                  onAbandon={doAbandon}
+                  onClose={() => setMapOpen(false)}
+                />
+              ) : (
+                <div data-ui-id="wall_defence_panel" style={{ color: STYLE.text, fontFamily: STYLE.fontTitle }}>
+                  {(() => {
+                    const level = facilityLevel(internal.levels, "gate_n")
+                    const next = level + 1
+                    const cap = capFor("gate_n", facilityLevel(internal.levels, "gov"))
+                    const wallBuilding = INTERNAL_CONFIG.buildings.find((item) => item.kind === "gate_n")
+                    const blocked = level >= cap ? `已達目前上限 Lv.${cap}（需升官府）` : ""
+                    return (
+                      <>
+                        <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontFamily: STYLE.fontValue, fontSize: Math.round(13 * scale), padding: "6px 4px" }}>
+                          <span>北門城牆 Lv.{level} → Lv.{next}</span>
+                          <span>耐久 {wallDurability(level).toLocaleString()} → {wallDurability(next).toLocaleString()}</span>
+                          <span>守城減傷 {(wallReduction(level) * 100).toFixed(1)}% → {(wallReduction(next) * 100).toFixed(1)}%</span>
+                        </div>
+                        <p style={{ margin: "4px 0 10px", color: STYLE.textMuted, fontSize: Math.round(12 * scale) }}>
+                          耐久公式 1,000×Lv^1.45；減傷每級 +2.5%（Lv.20 封頂 50%）。升級走同一條營造隊列，完成後自動生效。
+                        </p>
+                        <button
+                          type="button"
+                          data-ui-id="wall_upgrade_button"
+                          disabled={Boolean(blocked) || !wallBuilding}
+                          onClick={() => {
+                            if (blocked || !wallBuilding) return
+                            setMapOpen(false)
+                            openUpgrade("gate_n")
+                          }}
+                          style={{
+                            width: "100%",
+                            minHeight: Math.round(36 * scale),
+                            background: blocked ? STYLE.queued : STYLE.gold,
+                            backgroundImage: `url(${blocked ? HUD.btnDisabled : HUD.btnPrimary})`,
+                            backgroundSize: "100% 100%",
+                            color: blocked ? STYLE.textMuted : STYLE.border,
+                            border: 0,
+                            fontFamily: STYLE.fontTitle,
+                            fontSize: Math.round(14 * scale),
+                            cursor: blocked ? "not-allowed" : "pointer",
+                          }}
+                        >
+                          {blocked || "前往升級（查看費用與工期）"}
+                        </button>
+                      </>
+                    )
+                  })()}
+                </div>
+              )
+            return (
+              <CityModal label="expedition" frame={{ left: leftW, bottom: barH }} onClose={() => setMapOpen(false)}>
+                {uiSkin.parchmentUpgradeUi ? (
+                  <div
+                    data-ui-id="gate_modal"
+                    data-skin="sanguo-ink"
+                    className="sg-gate-modal"
+                    style={{
+                      width: Math.round(780 * Math.min(scale, 1)),
+                      maxWidth: "100%",
+                      boxSizing: "border-box",
+                    }}
+                  >
+                    <header className="sg-gate-banner">
+                      <div
+                        className="sg-gate-banner-center-bg"
+                        style={HUD.stageBanner ? { backgroundImage: `url(${HUD.stageBanner})` } : undefined}
+                        aria-hidden="true"
+                      />
+                      <div
+                        className="sg-gate-banner-cap-left"
+                        style={HUD.stageBanner ? { backgroundImage: `url(${HUD.stageBanner})` } : undefined}
+                        aria-hidden="true"
+                      />
+                      <div
+                        className="sg-gate-banner-cap-right"
+                        style={HUD.stageBanner ? { backgroundImage: `url(${HUD.stageBanner})` } : undefined}
+                        aria-hidden="true"
+                      />
+                      <div className="sg-gate-banner-content">
+                        <div className="sg-gate-banner-title-wrap">
+                          <div className="sg-gate-banner-seal" aria-hidden="true">
+                            <span>北</span>
+                            <span>門</span>
+                          </div>
+                          <h3 className="sg-gate-banner-h1">北門出征</h3>
+                        </div>
+                        <nav className="sg-gate-banner-nav" aria-label="北門功能分頁">
+                          {[
+                            { id: "expedition" as const, label: "出征選關" },
+                            { id: "garrison" as const, label: "城防駐守" },
+                            { id: "wall" as const, label: "城牆升級" },
+                            { id: "world" as const, label: "天下圖" },
+                          ].map((tab) => (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              data-ui-id={`gate_tab_${tab.id}`}
+                              className={gateTab === tab.id ? "sg-gate-tab-pill is-active" : "sg-gate-tab-pill"}
+                              onClick={() => {
+                                // 北門塔城防駐守／強化頁籤嚴格受守衛：未解鎖只提示，不切入。
+                                if (tab.id === "wall" && facilityDenied("gate_n")) return
+                                if (tab.id === "garrison" && facilityDenied("gate_n")) return
+                                setGateTab(tab.id)
+                              }}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </nav>
+                      </div>
+                    </header>
+                    {gateTab === "expedition" ? (
+                      <SanguoStageMap
+                        focusStage={firstFightHint ? "s_yecun" : undefined}
+                        unlockedUnits={unlockedUnits}
+                        file={STAGE_FILE}
+                        formation={expeditionFormation}
+                        ready={expeditionReady}
+                        blocker={expeditionBlocker}
+                        roster={roster}
+                        config={GENERAL_CONFIG}
+                        onPick={handleStagePick}
+                        onSweep={handleStageSweep}
+                        onGoDrill={handleStageGoDrill}
+                        onClose={() => setMapOpen(false)}
+                        scale={scale}
+                      />
+                    ) : (
+                      <div className="sg-gate-subpanel">{subPanel}</div>
+                    )}
+                  </div>
+                ) : (
+                  <div data-ui-id="gate_modal" style={{ width: "100%", maxWidth: 760, maxHeight: "min(64vh, 560px)", overflow: "auto", background: STYLE.panel, padding: 10, boxSizing: "border-box" }}>
+                    <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+                      {[
+                        { id: "expedition" as const, label: "出征選關（S1–S3）" },
+                        { id: "garrison" as const, label: "城防駐守" },
+                        { id: "wall" as const, label: "城牆防禦升級" },
+                        { id: "world" as const, label: "天下圖（40×40）" },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          data-ui-id={`gate_tab_${tab.id}`}
+                          onClick={() => {
+                            // 北門塔城防駐守／強化頁籤嚴格受守衛：未解鎖只提示，不切入。
+                            if (tab.id === "wall" && facilityDenied("gate_n")) return
+                            if (tab.id === "garrison" && facilityDenied("gate_n")) return
+                            setGateTab(tab.id)
+                          }}
+                          style={{
+                            flex: 1,
+                            minHeight: Math.round(30 * scale),
+                            background: gateTab === tab.id ? STYLE.gold : STYLE.panelRaise,
+                            backgroundImage: `url(${gateTab === tab.id ? HUD.btnPrimary : HUD.btnDisabled})`,
+                            backgroundSize: "100% 100%",
+                            color: gateTab === tab.id ? STYLE.border : STYLE.textMuted,
+                            border: 0,
+                            boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                            fontFamily: STYLE.fontTitle,
+                            fontSize: Math.round(13 * scale),
+                            cursor: "pointer",
+                          }}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                    {gateTab === "expedition" ? (
+                      <StageMap
+                        focusStage={firstFightHint ? "s_yecun" : undefined}
+                        unlockedUnits={unlockedUnits}
+                        file={STAGE_FILE}
+                        formation={expeditionFormation}
+                        ready={expeditionReady}
+                        blocker={expeditionBlocker}
+                        roster={roster}
+                        config={GENERAL_CONFIG}
+                        onPick={handleStagePick}
+                        onSweep={handleStageSweep}
+                        onGoDrill={handleStageGoDrill}
+                        onClose={() => setMapOpen(false)}
+                      />
+                    ) : subPanel}
                   </div>
                 )}
-              </div>
-            </CityModal>
-          ) : null}
+              </CityModal>
+            )
+          })() : null}
           {barrackOpen ? (
             <CityModal label="barrack" onClose={() => setBarrackOpen(false)}>
               <RecruitPanel
