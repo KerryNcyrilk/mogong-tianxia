@@ -42,14 +42,17 @@ describe("WP-53C 引導八步重排＋未解鎖隱藏", () => {
     void serialize
   })
 
-  it("世界層未解鎖／未輪到一律隱藏名牌與熱區，引導期間只亮已輪到", () => {
+  it("世界層未解鎖一律隱藏；青禾卡顯示時不再只亮目標，免卡與背景高亮同時搶視線", () => {
     const layer = src("src/ui/city/V3WorldLayer.tsx")
     expect(layer).toContain("revealedIds")
     expect(layer).toContain("function isShown(")
     expect(layer).toContain("shownZones")
+    expect(layer).toContain("if (lockOf(id) !== null) return false")
     const city = src("src/ui/city/CityScreen.tsx")
     expect(city).toContain("tutorialRevealed")
-    expect(city).toContain("revealedIds={tutorialRevealed}")
+    expect(city).toContain("revealedIds={tutorialBarShown ? null : tutorialRevealed}")
+    // 卡顯示時連背景聚光燈也要收，只留卡上的「前往目標」。
+    expect(city).toContain("!anyModalOpen && !tutorialBarShown")
   })
 
   it("引導條不列步數與圓點（只講用途與操作），面板開啟時轉窄版防遮擋", () => {
