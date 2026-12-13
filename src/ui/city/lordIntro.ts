@@ -57,3 +57,18 @@ export function shouldFallback(input: {
   if (!input.videoReady && input.waitedMs >= 5000) return true
   return false
 }
+
+/** 重開新局用的網址：帶上 `?intro=1` 強制重播開場（保留原有其他查詢參數）。 */
+export function introReplayHref(href: string): string {
+  const url = new URL(href)
+  url.searchParams.set("intro", "1")
+  return url.toString()
+}
+
+/** 立號完成後清走 `intro`／`prologue` 調參參數，免得每次刷新都重播前奏。 */
+export function clearIntroParams(href: string): string {
+  const url = new URL(href)
+  url.searchParams.delete("intro")
+  url.searchParams.delete("prologue")
+  return `${url.pathname}${url.search}${url.hash}`
+}

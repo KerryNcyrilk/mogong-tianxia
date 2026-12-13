@@ -48,9 +48,12 @@ function cinematicSeen(): boolean {
 export function GameStartPanel({
   onConfirm,
   dev = false,
+  replayIntro = false,
 }: {
   onConfirm: (monarch: Monarch) => void
   dev?: boolean
+  /** WP-69：主城「重開新局」後要再播一次開場；不靠網址參數也能強制重播。 */
+  replayIntro?: boolean
 }) {
   const [name, setName] = useState(DEFAULT_MONARCH.name)
   // WP-63C：玩家未自行改過名號時，選主公即跟隨該主公本名（公輸般／墨翟／禽滑釐）；
@@ -60,7 +63,8 @@ export function GameStartPanel({
   const [avatarId, setAvatarId] = useState<string | null>(null)
   // WP-67 開場燃燒轉場：正式首次進場自動播一次；dev 下不自動播（免得擋 e2e）。
   // `?intro=1` 可強制重播方便調參；素材缺失／超時會自行降級，直接進選角。
-  const forceIntro = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("intro")
+  const urlIntro = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("intro")
+  const forceIntro = urlIntro || replayIntro
   const [burn, setBurn] = useState(() => (dev ? forceIntro : shouldPlayIntro(cinematicSeen(), forceIntro)))
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [prompt, setPrompt] = useState<{ key: number; text: string }>({ key: 0, text: "" })

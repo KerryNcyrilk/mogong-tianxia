@@ -30,6 +30,7 @@ import { FacilitiesView } from "./FacilitiesView.tsx"
 import { DevSpriteRigPanel } from "./DevSpriteRigPanel.tsx"
 import { seedStartProfile } from "../../general/startProfile.ts"
 import { purgeRunProgress } from "../../dev/restart.ts"
+import { introReplayHref } from "../city/lordIntro.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import {
   VFX_FLAGS,
@@ -275,7 +276,8 @@ function DevConsole({ onClose }: { onClose: () => void }) {
           onClick={() => {
             const removed = purgeRunProgress(localStorage)
             setNote(`已清 ${removed.length} 項本局進度，重開新局……`)
-            window.location.reload()
+            // WP-69：重開局要重播開場燃燒轉場；帶 `?intro=1` 繞過 dev 不自動播的保護。
+            window.location.assign(introReplayHref(window.location.href))
           }}
         >
           重開新局
