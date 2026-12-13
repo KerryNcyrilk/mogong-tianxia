@@ -2483,7 +2483,9 @@ export function CityScreen() {
               }
           : upgradeKind !== null && tutorialStep <= 6
             ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認升級" }
-            : !anyModalOpen && !tutorialBarShown
+            // WP-70：有營造工程施工中就不再用聚光燈催點建築——此刻點下去只有升級面板，
+            // 同一棟亦不能再入隊；等工程完成、卡彈回再接下一步，玩家視線才不會被亂帶。
+            : !anyModalOpen && !tutorialBarShown && !buildInProgress
               ? { targetId: tutorialDef.targets[0] ?? null, hint: "按此建築開升級" }
               : null
 
@@ -2689,7 +2691,8 @@ export function CityScreen() {
               onLockedNotice={(text) => notify(text)}
               // 卡在時由世界層金框（tutorial_zone_*）指目標；卡退後改由聚光燈 targetId 指，
               // 此時世界層金框收起，免得兩層框疊在同一棟；面板開時一律不畫世界層框。
-              tutorialTargets={anyModalOpen || (tutorialFocus !== null && "targetId" in tutorialFocus) ? [] : tutorialTargets}
+              // WP-70：施工中連世界層「★ 指引」金框一併收起，否則聚光燈退了，框還在催玩家點。
+              tutorialTargets={anyModalOpen || buildInProgress || (tutorialFocus !== null && "targetId" in tutorialFocus) ? [] : tutorialTargets}
               revealedIds={tutorialBarShown ? null : tutorialRevealed}
               wide={{ frame: v3WideFrame, margin: WIDE_WORLD.margin, padTop: WIDE_WORLD.padTop, w: WIDE_WORLD.w, h: WIDE_WORLD.h }}
               altar={{

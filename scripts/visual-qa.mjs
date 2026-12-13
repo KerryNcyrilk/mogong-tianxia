@@ -1156,6 +1156,15 @@ async function main() {
       if (panelZone !== 0) throw new Error(`升級面板開着時世界層金框仍殘留 ${panelZone} 個`)
       await shot(wp62Page, "21b_panel_no_world_frame.png", "⑱ 升級面板開着：世界層建築金框收起，只留面板內「確認升級」框")
       await wp62Page.locator('[data-ui-id="upgrade_confirm"]').first().click({ force: true, timeout: 6000 })
+      // WP-70：工程進行中，聚光燈不得再催玩家點建築（等完工卡彈回才繼續）。
+      const buildingSpot = await wp62Page.locator('[data-ui-id="tutorial_spotlight"]').count()
+      if (buildingSpot !== 0) throw new Error(`施工中仍有 ${buildingSpot} 層聚光燈催點建築`)
+      const buildingZone = await wp62Page.locator('[data-ui-id^="tutorial_zone_"]').count()
+      if (buildingZone !== 0) throw new Error(`施工中世界層仍有 ${buildingZone} 個「★ 指引」金框`)
+      // 先把游標移離官府，免得 hover 高亮被誤讀成「仍在引導」。
+      await wp62Page.mouse.move(8, 8)
+      await sleep(300)
+      await shot(wp62Page, "21c_building_no_guide.png", "⑱ 施工中：聚光燈與提示標籤收起，不再催玩家點建築")
       await wp62Page.waitForSelector('[data-ui-id="modi_tutorial_bar"]', { state: "visible", timeout: 12000 })
       await sleep(1200)
       if (await wp62Page.locator('[data-ui-id="tutorial_spotlight"]').count()) throw new Error("第 2 步仍見背景聚光燈")
@@ -1165,7 +1174,7 @@ async function main() {
       // 官府 Lv.2 之後已解鎖多棟：若有人把 revealedIds 改回「只亮當前目標」，這裡只會剩 1 個。
       if (step2Zones.length < 3) throw new Error(`第 2 步熱區只剩 ${step2Zones.length} 個（疑似只亮當前目標）：${step2Zones.join("/")}`)
       await shot(wp62Page, "21_tutorial_step2_all_unlocked.png", "⑱ 第 2 步：卡在、熱區仍全亮、零聚光燈")
-      record("⑱ 引導期背景不引導", true, `第 1 步熱區 ${zoneIds.join("／")}；聚光燈 0；金框 ${guided}；第 2 步熱區 ${step2Zones.length} 個仍全亮`)
+      record("⑱ 引導期背景不引導", true, `第 1 步熱區 ${zoneIds.join("／")}；聚光燈 0；金框 ${guided}；施工中聚光燈 0；第 2 步熱區 ${step2Zones.length} 個仍全亮`)
     } catch (error) {
       record("⑱ 引導期背景不引導", false, String(error).slice(0, 200))
     } finally {
