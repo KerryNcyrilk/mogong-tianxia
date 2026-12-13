@@ -1,0 +1,930 @@
+/* 市集面板「三國寫實水墨宣紙卷」（白日淡墨版）：延續官府升級視覺語彙，所有顏色、漸層、半透明與響應式規則皆收斂於此。 */
+
+.sg-mkt-panel {
+  --sg-mkt-ink-main: #251e16;
+  --sg-mkt-ink-sub: #5d5040;
+  --sg-mkt-ink-muted: #7c6e5b;
+  --sg-mkt-ink-rule: rgba(66, 52, 36, 0.25);
+  --sg-mkt-box-bg: rgba(250, 245, 234, 0.62);
+  --sg-mkt-box-border: rgba(86, 68, 46, 0.34);
+  --sg-mkt-chip-bg: rgba(235, 224, 202, 0.78);
+  --sg-mkt-green: #244f3b;
+  --sg-mkt-green-bg: rgba(36, 79, 59, 0.12);
+  --sg-mkt-red: #9e2a22;
+  --sg-mkt-red-bg: rgba(158, 42, 34, 0.09);
+  --sg-mkt-red-border: rgba(158, 42, 34, 0.58);
+  --sg-mkt-amber: #8a5612;
+  --sg-mkt-amber-bg: rgba(182, 128, 42, 0.16);
+
+  position: relative;
+  max-width: 100%;
+  max-height: var(--mg-frame-max-h, calc(100vh - 48px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: #e6dac2;
+  font-family: "Noto Serif TC", "Source Han Serif TC", "PMingLiU", "MingLiU", "SimSun", serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
+  color: var(--sg-mkt-ink-main);
+}
+
+/* 頂部：三國銅龍古戰場長卷橫額（零負水平邊距，右側保留安全區避讓 CityModal 關閉鈕） */
+.sg-mkt-banner {
+  position: relative;
+  height: 68px;
+  background: #231912;
+  border-bottom: 1.5px solid #5d4424;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.sg-mkt-banner-center-bg {
+  position: absolute;
+  inset: 0;
+  background-position: center center;
+  background-size: 168% 100%;
+  background-repeat: no-repeat;
+  z-index: 1;
+}
+
+.sg-mkt-banner-center-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(16, 11, 7, 0.62) 0%,
+    rgba(24, 17, 11, 0.34) 50%,
+    rgba(16, 11, 7, 0.62) 100%
+  );
+  pointer-events: none;
+}
+
+.sg-mkt-banner-cap-left,
+.sg-mkt-banner-cap-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 104px;
+  background-repeat: no-repeat;
+  background-size: auto 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.sg-mkt-banner-cap-left {
+  left: 0;
+  background-position: left center;
+  -webkit-mask-image: linear-gradient(90deg, #000 66%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 66%, transparent 100%);
+}
+
+.sg-mkt-banner-cap-right {
+  right: 0;
+  background-position: right center;
+  -webkit-mask-image: linear-gradient(270deg, #000 66%, transparent 100%);
+  mask-image: linear-gradient(270deg, #000 66%, transparent 100%);
+}
+
+.sg-mkt-banner-content {
+  position: relative;
+  z-index: 3;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 46px 0 32px;
+}
+
+.sg-mkt-banner-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sg-mkt-banner-seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 36px;
+  flex: 0 0 auto;
+  background: linear-gradient(180deg, #a93024 0%, #811f16 100%);
+  border: 1px solid #df8b7c;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  color: #fdf4e3;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  border-radius: 2px;
+}
+
+.sg-mkt-banner-h1 {
+  margin: 0;
+  font-family: "DFKai-SB", "BiauKai", "KaiTi", "Noto Serif TC", "PMingLiU", serif;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #f6ead0;
+  text-shadow:
+    0 2px 6px rgba(10, 6, 3, 0.94),
+    0 0 12px rgba(16, 10, 5, 0.85);
+  white-space: nowrap;
+}
+
+.sg-mkt-banner-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.sg-mkt-level-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 10px;
+  background: rgba(32, 22, 13, 0.86);
+  border: 1px solid #b69254;
+  border-radius: 2px;
+  color: #f4e7ca;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.sg-mkt-level-pill strong {
+  color: #e7c472;
+}
+
+.sg-mkt-upg-btn {
+  padding: 5px 12px;
+  min-height: 28px;
+  background-color: transparent;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  border: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.sg-mkt-upg-btn.is-ready {
+  color: #f6e7c2;
+  text-shadow: 0 1px 3px rgba(10, 6, 3, 0.96);
+  cursor: pointer;
+}
+
+.sg-mkt-upg-btn.is-disabled {
+  color: #d6ccba;
+  text-shadow: 0 1px 2px #100e0c;
+  cursor: not-allowed;
+}
+
+/* 水墨宣紙雙欄長卷主體 */
+.sg-mkt-scroll-wrap {
+  background-color: #e6dac2;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.sg-mkt-scroll-body {
+  display: grid;
+  grid-template-columns: 44.5% 55.5%;
+}
+
+/* ── 左欄：水墨牙行・行情快報 ── */
+.sg-mkt-ink-left {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 13px 15px 12px;
+  border-right: 1px solid rgba(90, 68, 42, 0.22);
+  min-width: 0;
+}
+
+.sg-mkt-vertical-poem {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.sg-mkt-poem-text {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-family: "DFKai-SB", "BiauKai", "KaiTi", "PMingLiU", serif;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  color: rgba(37, 30, 22, 0.85);
+}
+
+.sg-mkt-poem-chop {
+  padding: 2px 3px;
+  border: 1px solid #a42b22;
+  color: #a42b22;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sg-mkt-left-top-pills {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 4px;
+  padding-left: 26px;
+}
+
+.sg-mkt-stage-seal-pill {
+  padding: 3px 9px;
+  border: 1px solid var(--sg-mkt-box-border);
+  background: var(--sg-mkt-chip-bg);
+  color: var(--sg-mkt-ink-main);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.sg-mkt-season-pill {
+  padding: 3px 8px;
+  border: 1px solid #b68432;
+  background: var(--sg-mkt-amber-bg);
+  color: var(--sg-mkt-amber);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sg-mkt-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 112px;
+  margin: 2px 0 7px;
+}
+
+.sg-mkt-hero-img {
+  width: 154px;
+  max-width: 72%;
+  max-height: 108px;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 10px rgba(28, 21, 14, 0.38));
+}
+
+/* 焦點傳聞紅印卷條 */
+.sg-mkt-rumor-box {
+  padding: 7px 10px;
+  background: rgba(250, 245, 234, 0.72);
+  border: 1px solid #8a6e42;
+  border-left: 3px solid #9e2a22;
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--sg-mkt-ink-main);
+}
+
+.sg-mkt-rumor-box strong {
+  color: #7d1f18;
+}
+
+.sg-mkt-brush-divider {
+  display: block;
+  width: 100%;
+  height: 12px;
+  object-fit: fill;
+  margin: 7px 0 6px;
+  opacity: 0.72;
+}
+
+.sg-mkt-sub-kicker {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--sg-mkt-ink-sub);
+}
+
+.sg-mkt-sub-kicker small {
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--sg-mkt-ink-muted);
+}
+
+/* 五宗大市行情表 */
+.sg-mkt-quote-table {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--sg-mkt-box-border);
+  background: var(--sg-mkt-box-bg);
+}
+
+.sg-mkt-quote-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-bottom: 1px solid rgba(86, 68, 46, 0.16);
+  font-size: 12px;
+}
+
+.sg-mkt-quote-row:last-child {
+  border-bottom: 0;
+}
+
+.sg-mkt-quote-row.is-hot {
+  background: rgba(242, 231, 206, 0.78);
+}
+
+.sg-mkt-q-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--sg-mkt-ink-main);
+  white-space: nowrap;
+}
+
+.sg-mkt-quote-row.is-hot .sg-mkt-q-res {
+  font-weight: 700;
+}
+
+.sg-mkt-q-res img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.sg-mkt-q-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--sg-mkt-ink-sub);
+}
+
+.sg-mkt-q-desc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sg-mkt-stamp {
+  padding: 1px 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  border: 1px solid currentColor;
+  line-height: 1.15;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.sg-mkt-stamp.is-buy,
+.sg-mkt-q-rate.is-buy {
+  color: var(--sg-mkt-green);
+}
+
+.sg-mkt-stamp.is-sell,
+.sg-mkt-q-rate.is-sell {
+  color: var(--sg-mkt-red);
+}
+
+.sg-mkt-stamp.is-hold,
+.sg-mkt-q-rate.is-hold {
+  color: var(--sg-mkt-ink-muted);
+}
+
+.sg-mkt-q-rate {
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sg-mkt-quote-row.is-hot .sg-mkt-q-rate {
+  font-weight: 700;
+}
+
+.sg-mkt-left-foot-note {
+  margin: 6px 0 0;
+  font-size: 10.5px;
+  color: var(--sg-mkt-ink-muted);
+  line-height: 1.4;
+}
+
+.sg-mkt-refresh-btn {
+  margin-top: 7px;
+  align-self: flex-start;
+  padding: 5px 10px;
+  border: 1px solid #8a6e42;
+  background: var(--sg-mkt-chip-bg);
+  color: var(--sg-mkt-ink-main);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sg-mkt-refresh-btn:hover {
+  background: #e3d2b0;
+}
+
+/* ── 右欄：平準兌換帳房 ── */
+.sg-mkt-ink-right {
+  display: flex;
+  flex-direction: column;
+  padding: 13px 18px 12px;
+  min-width: 0;
+}
+
+.sg-mkt-ledger-kicker {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--sg-mkt-ink-rule);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--sg-mkt-ink-sub);
+}
+
+.sg-mkt-ledger-kicker small {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--sg-mkt-ink-muted);
+}
+
+.sg-mkt-lock-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  padding: 7px 10px;
+  background: var(--sg-mkt-red-bg);
+  border: 1px solid var(--sg-mkt-red-border);
+  color: var(--sg-mkt-red);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.sg-mkt-lock-bar strong {
+  display: block;
+}
+
+.sg-mkt-lock-bar span {
+  display: block;
+  color: var(--sg-mkt-ink-sub);
+  font-size: 10.5px;
+}
+
+/* 付出 ⇄ 換取目標選擇卡 */
+.sg-mkt-pair-row {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.sg-mkt-pair-box {
+  padding: 7px 9px;
+  background: var(--sg-mkt-box-bg);
+  border: 1px solid var(--sg-mkt-box-border);
+  min-width: 0;
+}
+
+.sg-mkt-pair-lbl {
+  display: block;
+  font-size: 10.5px;
+  color: var(--sg-mkt-ink-muted);
+  margin-bottom: 3px;
+}
+
+.sg-mkt-pair-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sg-mkt-pair-icon {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.sg-mkt-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  padding: 1px 2px;
+  background: transparent;
+  border: 0;
+  color: var(--sg-mkt-ink-main);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.sg-mkt-select:focus-visible {
+  outline: 1px solid #8a6e42;
+}
+
+.sg-mkt-select option {
+  background: #f6efe0;
+  color: #251e16;
+}
+
+.sg-mkt-pair-sub {
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: var(--sg-mkt-ink-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sg-mkt-swap-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #8a6e42;
+  background: linear-gradient(180deg, #efe2c4 0%, #d8c394 100%);
+  color: #362514;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
+  flex: 0 0 auto;
+}
+
+.sg-mkt-swap-btn:hover {
+  background: linear-gradient(180deg, #f6ebd1 0%, #e0cca0 100%);
+}
+
+/* 快捷數額籌碼 */
+.sg-mkt-quick-row {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sg-mkt-quick-chip {
+  padding: 6px 4px;
+  background: var(--sg-mkt-box-bg);
+  border: 1px solid var(--sg-mkt-box-border);
+  color: var(--sg-mkt-ink-main);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sg-mkt-quick-chip:hover {
+  background: rgba(235, 224, 202, 0.92);
+}
+
+.sg-mkt-quick-chip.is-active {
+  background: #8e271e;
+  border-color: #c86452;
+  color: #fbf0da;
+  font-weight: 700;
+}
+
+/* 自訂兌換量 */
+.sg-mkt-custom-row {
+  margin-top: 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--sg-mkt-box-bg);
+  border: 1px solid var(--sg-mkt-box-border);
+}
+
+.sg-mkt-custom-row label {
+  font-size: 12px;
+  color: var(--sg-mkt-ink-sub);
+  white-space: nowrap;
+}
+
+.sg-mkt-custom-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  padding: 4px 9px;
+  background: #fdf9f0;
+  border: 1px solid #9e8357;
+  text-align: right;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sg-mkt-ink-main);
+  box-sizing: border-box;
+}
+
+.sg-mkt-custom-input:focus-visible {
+  outline: 1px solid #8a5612;
+}
+
+.sg-mkt-custom-cap {
+  font-size: 11px;
+  color: var(--sg-mkt-ink-muted);
+  white-space: nowrap;
+}
+
+/* 平準核算預覽盒 */
+.sg-mkt-preview {
+  margin-top: 10px;
+  padding: 11px 13px;
+  background: rgba(252, 248, 238, 0.78);
+  border: 1px solid #8a6e42;
+  box-shadow: inset 0 0 18px rgba(130, 102, 58, 0.1);
+  text-align: center;
+}
+
+.sg-mkt-preview-holding {
+  font-size: 11.5px;
+  color: var(--sg-mkt-ink-sub);
+}
+
+.sg-mkt-preview-equation {
+  margin-top: 5px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--sg-mkt-ink-main);
+}
+
+.sg-mkt-preview-equation strong {
+  font-size: 22px;
+  color: var(--sg-mkt-green);
+}
+
+.sg-mkt-preview-spend {
+  font-weight: 700;
+  color: var(--sg-mkt-ink-main);
+}
+
+.sg-mkt-preview-meta {
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--sg-mkt-ink-sub);
+}
+
+.sg-mkt-preview-prestige {
+  padding: 1px 6px;
+  background: var(--sg-mkt-green-bg);
+  color: var(--sg-mkt-green);
+  font-weight: 700;
+}
+
+.sg-mkt-preview-season-tag {
+  padding: 1px 6px;
+  background: var(--sg-mkt-amber-bg);
+  color: var(--sg-mkt-amber);
+  font-weight: 700;
+}
+
+/* 底部雕龍主按鈕區 */
+.sg-mkt-action-area {
+  margin-top: auto;
+  padding-top: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.sg-mkt-trade-btn {
+  width: 100%;
+  max-width: 300px;
+  height: 48px;
+  border: 0;
+  padding: 0 38px;
+  background-color: transparent;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  font-family: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.36));
+}
+
+.sg-mkt-trade-btn.is-ready {
+  color: #f6e7c2;
+  font-size: 14px;
+  letter-spacing: 0.18em;
+  text-shadow:
+    0 1px 3px rgba(10, 6, 3, 0.96),
+    0 0 8px rgba(16, 10, 4, 0.72);
+  cursor: pointer;
+}
+
+.sg-mkt-trade-btn.is-disabled {
+  color: #d6ccba;
+  font-size: 13.5px;
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 2px #100e0c;
+  cursor: not-allowed;
+}
+
+.sg-mkt-action-note {
+  font-size: 11px;
+  color: var(--sg-mkt-ink-sub);
+  text-align: center;
+}
+
+/* ── 底部通欄：現時倉廩持倉畫軸 ── */
+.sg-mkt-holdings-strip {
+  position: relative;
+  padding: 8px 16px;
+  border-top: 1px solid rgba(90, 68, 42, 0.32);
+  background-color: #ecdcb9;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  overflow: hidden;
+}
+
+.sg-mkt-holdings-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(245, 236, 217, 0.8);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sg-mkt-holdings-label {
+  position: relative;
+  z-index: 1;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #362514;
+}
+
+.sg-mkt-holdings-items {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.sg-mkt-hold-tok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #241a10;
+  white-space: nowrap;
+}
+
+.sg-mkt-hold-tok img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
+/* 手機／窄視口自適應堆疊，確保 390px 零水平溢出 */
+@media (max-width: 720px) {
+  .sg-mkt-banner {
+    height: auto;
+    min-height: 54px;
+  }
+  .sg-mkt-banner-content {
+    flex-wrap: wrap;
+    padding: 8px 46px 8px 14px;
+    gap: 6px;
+  }
+  .sg-mkt-banner-cap-left,
+  .sg-mkt-banner-cap-right {
+    width: 58px;
+  }
+  .sg-mkt-banner-h1 {
+    font-size: 19px;
+    letter-spacing: 0.14em;
+  }
+  .sg-mkt-banner-meta {
+    justify-content: flex-start;
+  }
+  .sg-mkt-level-pill {
+    font-size: 11px;
+    padding: 4px 8px;
+    white-space: normal;
+  }
+  .sg-mkt-upg-btn {
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+  .sg-mkt-scroll-wrap {
+    background-size: cover;
+  }
+  .sg-mkt-scroll-body {
+    grid-template-columns: 1fr;
+  }
+  .sg-mkt-ink-left {
+    border-right: 0;
+    border-bottom: 1px solid rgba(90, 68, 42, 0.22);
+    padding: 12px;
+  }
+  .sg-mkt-stage {
+    height: 100px;
+  }
+  .sg-mkt-quote-row {
+    grid-template-columns: 68px minmax(0, 1fr) 62px;
+    padding: 5px 7px;
+  }
+  .sg-mkt-ink-right {
+    padding: 12px;
+  }
+  .sg-mkt-pair-row {
+    gap: 6px;
+  }
+  .sg-mkt-pair-box {
+    padding: 6px 7px;
+  }
+  .sg-mkt-quick-row {
+    gap: 4px;
+  }
+  .sg-mkt-quick-chip {
+    font-size: 11px;
+    padding: 6px 2px;
+  }
+  .sg-mkt-custom-row {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .sg-mkt-custom-input {
+    width: 92px;
+  }
+  .sg-mkt-trade-btn {
+    max-width: 100%;
+    height: 46px;
+    padding: 0 24px;
+  }
+  .sg-mkt-holdings-strip {
+    padding: 8px 12px;
+    gap: 6px 10px;
+  }
+  .sg-mkt-holdings-items {
+    gap: 5px 10px;
+  }
+}
