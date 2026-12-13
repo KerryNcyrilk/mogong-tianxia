@@ -1105,6 +1105,49 @@ async function main() {
       if (wp59dPage) await wp59dPage.context().close().catch(() => {})
     }
 
+    // ── ⑱ 引導期背景不引導：卡在時零聚光燈、只亮已解鎖熱區（回歸守衛）──
+    let wp62Page
+    try {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1 })
+      wp62Page = await ctx.newPage()
+      await enterFormalCity(wp62Page, "驗收引導")
+      if (!(await wp62Page.locator('[data-ui-id="modi_tutorial_bar"]').isVisible().catch(() => false))) {
+        throw new Error("第 1 步青禾卡未顯示，無法驗引導期背景")
+      }
+      const spotlights = await wp62Page.locator('[data-ui-id="tutorial_spotlight"]').count()
+      if (spotlights !== 0) throw new Error(`卡顯示時仍有 ${spotlights} 層背景聚光燈`)
+      const zoneIds = await wp62Page.evaluate(() =>
+        [...document.querySelectorAll("[data-zone-id]")].map((el) => el.getAttribute("data-zone-id")),
+      )
+      const shouldBeLocked = ["market", "drill", "academy", "stable", "altar", "shrine", "tavern", "workshop"]
+      const leaked = shouldBeLocked.filter((id) => zoneIds.includes(id))
+      if (leaked.length) throw new Error(`官府 Lv.1 時熱區漏出未解鎖建築：${leaked.join("、")}`)
+      // 官府 Lv.1 應同時見到官府與民居：若日後有人把 revealedIds 改回「只亮當前目標」，這裡會紅。
+      if (!zoneIds.includes("gov") || !zoneIds.includes("house")) throw new Error(`熱區缺官府／民居（疑似只亮當前目標）：${zoneIds.join("/")}`)
+      const guided = await wp62Page.locator('[data-ui-id^="tutorial_zone_"]').count()
+      if (guided !== 1) throw new Error(`引導金框應只標 1 個目標，實得 ${guided}`)
+      await shot(wp62Page, "20_tutorial_no_spotlight.png", "⑱ 引導卡在時：背景零聚光燈、只亮已解鎖熱區")
+
+      // 第 2 步反向守衛：升完官府就換步，此時卡仍應收起聚光燈、熱區仍全亮（不是只亮當前目標）。
+      await wp62Page.locator('[data-zone-id="gov"]').first().dispatchEvent("click", {}, { timeout: 6000 })
+      await wp62Page.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 })
+      await wp62Page.locator('[data-ui-id="upgrade_confirm"]').first().click({ force: true, timeout: 6000 })
+      await wp62Page.waitForSelector('[data-ui-id="modi_tutorial_bar"]', { state: "visible", timeout: 12000 })
+      await sleep(1200)
+      if (await wp62Page.locator('[data-ui-id="tutorial_spotlight"]').count()) throw new Error("第 2 步仍見背景聚光燈")
+      const step2Zones = await wp62Page.evaluate(() =>
+        [...document.querySelectorAll("[data-zone-id]")].map((el) => el.getAttribute("data-zone-id")),
+      )
+      // 官府 Lv.2 之後已解鎖多棟：若有人把 revealedIds 改回「只亮當前目標」，這裡只會剩 1 個。
+      if (step2Zones.length < 3) throw new Error(`第 2 步熱區只剩 ${step2Zones.length} 個（疑似只亮當前目標）：${step2Zones.join("/")}`)
+      await shot(wp62Page, "21_tutorial_step2_all_unlocked.png", "⑱ 第 2 步：卡在、熱區仍全亮、零聚光燈")
+      record("⑱ 引導期背景不引導", true, `第 1 步熱區 ${zoneIds.join("／")}；聚光燈 0；金框 ${guided}；第 2 步熱區 ${step2Zones.length} 個仍全亮`)
+    } catch (error) {
+      record("⑱ 引導期背景不引導", false, String(error).slice(0, 200))
+    } finally {
+      if (wp62Page) await wp62Page.context().close().catch(() => {})
+    }
+
     // 白屏守衛：城市根節點仍在。
     const cityAlive = await page.locator('[data-zone-id="gov"]').count()
     record("零白屏（城市根節點存活）", cityAlive > 0, `${cityAlive} 個 gov 熱區`)
