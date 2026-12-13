@@ -86,6 +86,8 @@ export interface TutorialState {
   skipped: boolean
   /** 已發賞賜的步驟（防重複發放）。 */
   claimedSteps: number[]
+  /** WP-66：玩家已按「明白」的步驟——卡退場、改由聚光燈金框引導自己點建築。 */
+  ackSteps?: number[]
   /** WP-53D：已教過單步引導的後期建築 id（每座只教一次）。 */
   guidedBuildings?: string[]
   /** WP-59D：已解說過的兵種 id（每個只教一次）。 */

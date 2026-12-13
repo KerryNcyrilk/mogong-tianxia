@@ -1183,6 +1183,9 @@ export function CityScreen() {
   const tutorialStep = tutorial?.step ?? TUTORIAL_LAST_STEP
   const tutorialDef = tutorialActive ? TUTORIAL_STEPS[tutorialStep - 1] ?? null : null
   const tutorialTargets: readonly string[] = tutorialDef ? tutorialDef.targets : []
+  // WP-66：玩家按過「明白」＝已讀過這一步的說明。卡退場，改由聚光燈金框把視線帶到目標建築，
+  // 升級面板改回玩家自己點熱區開啟（不再由卡片按鈕代勞）。
+  const tutorialAcked = Boolean(tutorial?.ackSteps?.includes(tutorialStep))
   // WP-53C：引導期間，世界層只亮出已輪到的建築（完成過的步驟保持亮）。
   const [burstKey, setBurstKey] = useState(0)
   const [sealKey, setSealKey] = useState(0)
@@ -1301,30 +1304,21 @@ export function CityScreen() {
     )
   }, [internal, roster, barrackOpen, drillOpen])
 
-  /** 引導「前往目標」：直達本步第一個目標（徵兵營則開收兵面板）。 */
-  function goTutorialTarget() {
+  /**
+   * WP-66：卡上「明白」＝玩家表示已讀。
+   * 只做兩件事：本步記 ack（卡退場）、下一拍改由聚光燈金框指住目標建築。
+   * 不再代玩家開面板——升級／徵兵／點兵校場一律由玩家自己點熱區開啟，這樣教的是「去點那棟」，
+   * 而不是「按一個按鈕就有人替你做完」。
+   */
+  function ackTutorialStep() {
     const row = rosterRef.current
     const state = row.tutorial
     if (!state || state.completed) return
-    const def = TUTORIAL_STEPS[state.step - 1]
-    if (!def) return
-    const target = def.targets[0] ?? "house"
-    // WP-56A：⑦ 引導徵兵 → ⑧ 才到點兵校場；兩步各開各自面板，不再一律跳徵兵營。
-    if (target === "barrack") {
-      if (facilityDenied("barrack")) return
-      closeModals()
-      setBarrackOpen(true)
-      notify("徵兵營 · 徵召首批刀兵（引導期間工期壓縮至 3 秒）")
-      return
-    }
-    if (target === "drill") {
-      if (facilityDenied("drill")) return
-      closeModals()
-      setDrillOpen(true)
-      notify("點兵校場 · 將首批刀兵編入墨翟麾下")
-      return
-    }
-    openUpgrade(target)
+    const ackSteps = Array.from(new Set([...(state.ackSteps ?? []), state.step])).sort((a, b) => a - b)
+    const next: RosterState = { ...row, tutorial: { ...state, ackSteps } }
+    setRoster(next)
+    saveRoster(next)
+    markSaved()
   }
 
   // 新手引導不設跳過：玩家須跟足八步完成（女俠對話框無跳過掣）。
@@ -2366,7 +2360,9 @@ export function CityScreen() {
   const lastBlockedAtRef = useRef(0)
   useEffect(() => {
     if (!tutorialActive || inBattle) return
-    const zones = tutorialTargets.map((id) => `[data-zone-id="${id}"]`)
+    // WP-66：面板開着（升級／徵兵／點兵校場）時，世界層熱區一個都不放行——連本步目標那棟也鎖，
+    // 玩家只能先完成面板內這一步，避免亂點別處把流程帶歪。
+    const zones = anyModalOpen ? [] : tutorialTargets.map((id) => `[data-zone-id="${id}"]`)
     const ALLOW_PREFIX = [
       "game_start_",
       "upgrade",
@@ -2397,7 +2393,7 @@ export function CityScreen() {
       const now = Date.now()
       if (now - lastBlockedAtRef.current > 3000) {
         lastBlockedAtRef.current = now
-        notify("先跟著青禾：只可點她指的地方")
+        notify(anyModalOpen ? "先按住面板上的掣，別處先別動" : "先跟著青禾：點她指的那棟")
       }
     }
     window.addEventListener("click", block, true)
@@ -2406,7 +2402,7 @@ export function CityScreen() {
       window.removeEventListener("click", block, true)
       window.removeEventListener("pointerdown", block, true)
     }
-  }, [tutorialActive, tutorialTargets, inBattle])
+  }, [tutorialActive, tutorialTargets, anyModalOpen, inBattle])
 
   // 戰敗整軍指引：結算頁按下「回城整軍」時寫入 pending，回城由青禾接住。
   // 只引路一次（關卡即記 seen），勝／撤退不觸發。
@@ -2415,7 +2411,18 @@ export function CityScreen() {
   // 青禾對話卡是否正顯示：卡在講話時，世界層不再「只亮當前目標」，
   // 因為卡與背景高亮同時搶視線會令玩家不知看哪裡；改為背景全亮，只留點擊鎖定與卡上的「前往目標」。
   const tutorialBarShown =
-    tutorialActive && tutorialDef !== null && !inBattle && !buildInProgress && (!anyModalOpen || barrackOpen || drillOpen)
+    tutorialActive && tutorialDef !== null && !inBattle && !buildInProgress && !tutorialAcked && (!anyModalOpen || barrackOpen || drillOpen)
+
+  // WP-66：玩家沒按「明白」就自己點開了本步面板，視為已讀（不逼他補按一次按鈕），
+  // 否則面板關掉後卡又彈回同一段話，像「講完又講」。
+  useEffect(() => {
+    if (!tutorialActive || tutorialAcked) return
+    const panelOpenForStep =
+      (upgradeKind !== null && tutorialStep <= 6) ||
+      (barrackOpen && tutorialStep === 7) ||
+      (drillOpen && tutorialStep === 8)
+    if (panelOpenForStep) ackTutorialStep()
+  }, [tutorialActive, tutorialAcked, upgradeKind, barrackOpen, drillOpen, tutorialStep])
   useEffect(() => {
     if (startOpen || inBattle || anyModalOpen || defeatGuideOpen) return
     try {
@@ -2467,7 +2474,7 @@ export function CityScreen() {
           : upgradeKind !== null && tutorialStep <= 6
             ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認升級" }
             : !anyModalOpen && !tutorialBarShown
-              ? { targetId: tutorialDef.targets[0] ?? null, hint: "點擊此處" }
+              ? { targetId: tutorialDef.targets[0] ?? null, hint: "按此建築開升級" }
               : null
 
   // 面板內完成後，女俠台詞改為叫他按「關閉」，而不是停留在原本的操作說明。
@@ -2670,7 +2677,9 @@ export function CityScreen() {
               focusId={focusId}
               progression={progression}
               onLockedNotice={(text) => notify(text)}
-              tutorialTargets={tutorialTargets}
+              // 卡在時由世界層金框（tutorial_zone_*）指目標；卡退後改由聚光燈 targetId 指，
+              // 此時世界層金框收起，免得兩層框疊在同一棟；面板開時一律不畫世界層框。
+              tutorialTargets={anyModalOpen || (tutorialFocus !== null && "targetId" in tutorialFocus) ? [] : tutorialTargets}
               revealedIds={tutorialBarShown ? null : tutorialRevealed}
               wide={{ frame: v3WideFrame, margin: WIDE_WORLD.margin, padTop: WIDE_WORLD.padTop, w: WIDE_WORLD.w, h: WIDE_WORLD.h }}
               altar={{
@@ -2715,7 +2724,8 @@ export function CityScreen() {
                 rewardText={tutorialRewardText(tutorialDef.reward)}
                 progressText={tutorialProgressText(tutorialStep)}
                 scale={scale}
-                onGo={goTutorialTarget}
+                ctaLabel="明白"
+                onGo={ackTutorialStep}
                 dialogue={tutorialDialogue}
               />
             ) : null}
@@ -4361,10 +4371,16 @@ export function CityScreen() {
             label="upgrade"
             frame={{ left: leftW, bottom: barH }}
             onClose={() => {
-            setUpgradeKind(null)
-            setUpgradePreview(null)
-            setUpgradeForce(null)
-          }}>
+              // WP-66：引導第 1–6 步的升級中，點背景不關面板（面板右上「關閉」仍可自願收）。
+              // 否則玩家在世界層亂點一下，面板就消失，等於整步白教。
+              if (tutorialActive && tutorialStep <= 6) {
+                notify("先按「確認升級」，別處先別動")
+                return
+              }
+              setUpgradeKind(null)
+              setUpgradePreview(null)
+              setUpgradeForce(null)
+            }}>
             {upgradeBuilding.kind === "gate_n" && uiSkin.parchmentUpgradeUi ? (
               <ParchmentNorthGatePanel
                 building={upgradeBuilding}

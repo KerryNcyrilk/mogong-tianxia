@@ -98,11 +98,11 @@ describe("用戶反饋：點兵校場升級入口", () => {
 })
 
 describe("用戶反饋：引導先徵兵再到點兵", () => {
-  it("引導 barrack 開徵兵營、drill 開點兵校場，不再一律開徵兵營", () => {
-    const fn = screen.slice(screen.indexOf("function goTutorialTarget"), screen.indexOf("function goTutorialTarget") + 1400)
-    expect(fn).toContain('target === "barrack"')
-    expect(fn).toContain("setBarrackOpen(true)")
-    expect(fn).toContain('target === "drill"')
-    expect(fn).toContain("setDrillOpen(true)")
+  it("引導第 7 步開徵兵營、第 8 步開點兵校場（WP-66 起改由玩家點熱區，卡片只負責「明白」）", () => {
+    // 卡片「明白」只收卡，不再代開面板；兩個面板仍各自有獨立入口，唔會一律跳徵兵營。
+    expect(screen).toContain('ctaLabel="明白"')
+    expect(screen).toContain("onGo={ackTutorialStep}")
+    expect(screen).toContain("setBarrackOpen(true)")
+    expect(screen).toContain("setDrillOpen(true)")
   })
 })
