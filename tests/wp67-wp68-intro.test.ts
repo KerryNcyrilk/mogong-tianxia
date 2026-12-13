@@ -143,3 +143,15 @@ describe("WP-69 重開新局要重播前奏", () => {
     expect(dev).toContain("WP-69：重開局要重播開場燃燒轉場")
   })
 })
+
+describe("WP-70 施工中不再引導點建築", () => {
+  it("聚光燈只在無營造工程時才指向目標建築", () => {
+    const city = read("src/ui/city/CityScreen.tsx")
+    expect(city).toContain("!anyModalOpen && !tutorialBarShown && !buildInProgress")
+    // 施工中仍保留點擊鎖與卡收起，不因取消聚光燈而放行亂點
+    expect(city).toContain("const buildInProgress = internal.slots.some")
+    expect(city).toContain("!buildInProgress && !tutorialAcked")
+    // 世界層「★ 指引」金框亦不得在施工中殘留
+    expect(city).toContain("anyModalOpen || buildInProgress ||")
+  })
+})

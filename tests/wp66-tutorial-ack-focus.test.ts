@@ -38,7 +38,8 @@ describe("WP-66 引導卡：明白→聚光燈→玩家自己點建築", () => {
 
   it("面板開着時世界層金框收起；聚光燈 targetId 接手後亦不與世界層金框重疊", () => {
     const city = src("src/ui/city/CityScreen.tsx")
-    expect(city).toContain('tutorialTargets={anyModalOpen || (tutorialFocus !== null && "targetId" in tutorialFocus) ? [] : tutorialTargets}')
+    // WP-70：施工中亦要收起（聚光燈與世界層「★ 指引」框不可同時催點）。
+    expect(city).toContain('tutorialTargets={anyModalOpen || buildInProgress || (tutorialFocus !== null && "targetId" in tutorialFocus) ? [] : tutorialTargets}')
     // 面板內「確認升級」金框保留（Kerry 指定），只收世界層建築框。
     expect(city).toContain("? { selector: '[data-ui-id=\"upgrade_confirm\"]', hint: \"確認升級\" }")
   })
