@@ -141,6 +141,14 @@ async function pickLord(page) {
 async function flow1NewGame() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1 })
   const page = await context.newPage()
+  // 全新 context 首開會播 5.6 秒開場動畫，全屏幕會攔住立號掣；本鏈路驗的是新局持久化，先標記已看過。
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("mogong.cinematic.v1", "seen")
+    } catch {
+      /* 私隱模式：忽略 */
+    }
+  })
   try {
     await page.goto(BASE, { waitUntil: "domcontentloaded" })
     await page.waitForSelector('[data-ui-id="game_start_name_input"]', { timeout: 20000 })
