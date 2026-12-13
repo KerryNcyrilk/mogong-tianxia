@@ -7,6 +7,8 @@ import {
   shadowCrushAt,
   shouldFallback,
   shouldPlayIntro,
+  introReplayHref,
+  clearIntroParams,
 } from "../src/ui/city/lordIntro.ts"
 import { LORD_LINES, PROLOGUE_KEY, lordLineFor } from "../src/ui/city/mochengPrologue.ts"
 
@@ -108,5 +110,36 @@ describe("WP-68 序章《墨城初立》", () => {
       expect(src).not.toContain("rgba(")
       expect(src).not.toMatch(/\bopacity:/)
     }
+  })
+})
+
+describe("WP-69 重開新局要重播前奏", () => {
+  it("重開局網址帶 ?intro=1，且保留原本其他參數", () => {
+    expect(introReplayHref("https://example.com/game/")).toBe("https://example.com/game/?intro=1")
+    const withQuery = introReplayHref("https://example.com/game/?v=2")
+    expect(withQuery).toContain("intro=1")
+    expect(withQuery).toContain("v=2")
+    // 已帶過就不再重複疊加
+    expect(new URL(introReplayHref(withQuery)).searchParams.getAll("intro")).toEqual(["1"])
+  })
+
+  it("立號後清走 intro／prologue，其餘參數保留", () => {
+    const cleaned = clearIntroParams("https://example.com/game/?intro=1&prologue=1&v=2#top")
+    expect(cleaned).toBe("/game/?v=2#top")
+    expect(clearIntroParams("https://example.com/game/")).toBe("/game/")
+  })
+
+  it("面板與主城都要接上重播旗標；開發控制台重開局帶 intro", () => {
+    const panel = read("src/ui/city/GameStartPanel.tsx")
+    expect(panel).toContain("replayIntro")
+    expect(panel).toContain("urlIntro || replayIntro")
+    const city = read("src/ui/city/CityScreen.tsx")
+    expect(city).toContain("setIntroReplay(true)")
+    expect(city).toContain("replayIntro={introReplay}")
+    expect(city).toContain("forcePrologue || replayIntro")
+    expect(city).toContain("clearIntroParams(window.location.href)")
+    const dev = read("src/ui/dev/DevConsole.tsx")
+    expect(dev).toContain("introReplayHref(window.location.href)")
+    expect(dev).toContain("WP-69：重開局要重播開場燃燒轉場")
   })
 })

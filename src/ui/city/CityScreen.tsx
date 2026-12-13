@@ -127,6 +127,7 @@ import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, t
 import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
 import { applyWoodCost, loadMonarch, resolveMonarch, saveMonarch, type Monarch } from "../../config/monarch.ts"
 import { GameStartPanel } from "./GameStartPanel.tsx"
+import { clearIntroParams } from "./lordIntro.ts"
 import { createPortal } from "react-dom"
 import { RosterPanel } from "./RosterPanel.tsx"
 import { SkillPanel } from "./SkillPanel.tsx"
@@ -300,6 +301,8 @@ export function CityScreen() {
   // WP-68 序章《墨城初立》：選角確認後、真入主城之前播一次。
   const [prologue, setPrologue] = useState<{ lord: { name: string; avatarId: string; system: string } } | null>(null)
   const [startOpen, setStartOpen] = useState<boolean>(() => boot.fresh && !loadMonarch())
+  // WP-69：主城重開新局時，立號畫面要再播一次開場燃燒轉場（dev 亦然）。
+  const [introReplay, setIntroReplay] = useState(false)
   const [internal, setInternal] = useState<InternalState>(boot.internal)
   const [roster, setRoster] = useState<RosterState>(() =>
     refreshTavern(boot.roster, GENERAL_CONFIG, Date.now(), facilityLevel(boot.internal.levels, "tavern")),
@@ -1052,6 +1055,8 @@ export function CityScreen() {
         saveRoster(nextRoster)
         markSaved()
         // WP-39C：重開新檔同樣走一次「開局立號」。
+        // WP-69：重開局要重播開場燃燒轉場（dev 版不再被「不自動播」擋掉）。
+        setIntroReplay(true)
         setStartOpen(true)
       },
       notify: (text) => notify(text),
@@ -3455,9 +3460,11 @@ export function CityScreen() {
             >
               <GameStartPanel
                 dev={devOn}
+                replayIntro={introReplay}
                 onConfirm={(picked) => {
                   const next = saveMonarch(picked)
                   setMonarch(next)
+                  setIntroReplay(false)
                   // 選角完成直接連入墨氏·青禾新手引導第一步：
                   // 清走離線收益彈窗、墨門卷宗保持收起，不設中間彈窗。
                   setOffline(null)
@@ -3466,10 +3473,17 @@ export function CityScreen() {
                   // WP-68：立號後先播序章（?prologue=1 強制重播），播完才提示入城。
                   const forcePrologue =
                     typeof window !== "undefined" && new URLSearchParams(window.location.search).has("prologue")
-                  if (forcePrologue || (!devOn && !prologueSeen())) {
+                  // WP-69：由開發控制台「重開新局」帶 `?intro=1` 進場者，開場與序章都要重播一次。
+                  const replayIntro =
+                    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("intro")
+                  if (forcePrologue || replayIntro || (!devOn && !prologueSeen())) {
                     setPrologue({ lord: next })
                   } else {
                     notify(`已立號：${next.name}`)
+                  }
+                  // 立號後清走調參參數，免得之後每次刷新都重播前奏。
+                  if (typeof window !== "undefined") {
+                    window.history.replaceState(null, "", clearIntroParams(window.location.href))
                   }
                 }}
               />
