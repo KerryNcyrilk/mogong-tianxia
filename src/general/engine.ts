@@ -411,13 +411,21 @@ function normalizeTutorial(raw: unknown): RosterState["tutorial"] {
   const guided = Array.isArray(row.guidedBuildings)
     ? (row.guidedBuildings as unknown[]).filter((item): item is string => typeof item === "string" && item.length > 0)
     : []
-  return {
+  // WP-66：已按「明白」的步驟也要留住，否則重載後卡又彈回同一段話。
+  const acked = Array.isArray(row.ackSteps)
+    ? (row.ackSteps as unknown[])
+      .map((item) => Math.round(asNumber(item, 0)))
+      .filter((item) => item >= 1 && item <= 8)
+    : []
+  const base = {
     step,
     completed: row.completed === true,
     skipped: row.skipped === true,
     claimedSteps: Array.from(new Set(claimed)).sort((a, b) => a - b),
     guidedBuildings: Array.from(new Set(guided)),
   }
+  // 只在真的有 ack 記錄時才寫回此欄：舊存檔與新局存檔形狀維持原樣（唔會無端多一個空陣列）。
+  return acked.length > 0 ? { ...base, ackSteps: Array.from(new Set(acked)).sort((a, b) => a - b) } : base
 }
 
 /**

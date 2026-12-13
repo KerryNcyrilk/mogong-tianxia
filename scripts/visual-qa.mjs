@@ -308,6 +308,10 @@ async function main() {
       }
       await wp56bPage.waitForSelector('[data-ui-id="modi_tutorial_bar"]', { state: "visible", timeout: 12000 }).catch(() => {})
       await wp56bPage.locator('[data-ui-id="tutorial_go"]').first().click({ force: true, timeout: 12000 })
+      // WP-66：按「明白」只收卡，開面板改由玩家點建築——這裡照玩家路徑點官府熱區。
+      await sleep(400)
+      await wp56bPage.locator('[data-zone-id="gov"]').first().dispatchEvent("click", {}, { timeout: 6000 })
+      await wp56bPage.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 })
       const govNote = assertBox("官府", await measure(wp56bPage))
       await shot(wp56bPage, "08_upgrade_modal.png", "⑩ 官府升級彈窗收窄並置中")
       await wp56bPage.keyboard.press("Escape").catch(() => {})
@@ -333,6 +337,9 @@ async function main() {
       await sleep(250)
       await wp56bPage.waitForSelector('[data-ui-id="modi_tutorial_bar"]', { state: "visible", timeout: 12000 }).catch(() => {})
       await wp56bPage.locator('[data-ui-id="tutorial_go"]').first().click({ force: true, timeout: 12000 })
+      await sleep(400)
+      await wp56bPage.locator('[data-zone-id="farm"]').first().dispatchEvent("click", {}, { timeout: 6000 })
+      await wp56bPage.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 })
       const farmNote = assertBox("農田", await measure(wp56bPage))
       record("⑩ 升級彈窗寬度與居中對位", true, `官府 ${govNote}；農田 ${farmNote}`)
     } catch (error) {
@@ -1128,9 +1135,22 @@ async function main() {
       if (guided !== 1) throw new Error(`引導金框應只標 1 個目標，實得 ${guided}`)
       await shot(wp62Page, "20_tutorial_no_spotlight.png", "⑱ 引導卡在時：背景零聚光燈、只亮已解鎖熱區")
 
+      // WP-66：按「明白」——卡退場，聚光燈接手把視線帶到官府；世界層金框同步收起，不留兩層框。
+      await wp62Page.locator('[data-ui-id="tutorial_go"]').first().click({ force: true, timeout: 6000 })
+      await wp62Page.waitForSelector('[data-ui-id="modi_tutorial_bar"]', { state: "hidden", timeout: 8000 })
+      const ackSpot = await wp62Page.locator('[data-ui-id="tutorial_spotlight"]').count()
+      if (ackSpot !== 1) throw new Error(`按「明白」後聚光燈層數 ${ackSpot}（應為 1 層指向官府）`)
+      const ackZone = await wp62Page.locator('[data-ui-id^="tutorial_zone_"]').count()
+      if (ackZone !== 0) throw new Error(`按「明白」後世界層金框仍畫 ${ackZone} 個（與聚光燈重疊）`)
+      await shot(wp62Page, "21a_ack_focus_gov.png", "⑱ 按「明白」後：卡退場、聚光燈指官府、世界層金框收起")
+
       // 第 2 步反向守衛：升完官府就換步，此時卡仍應收起聚光燈、熱區仍全亮（不是只亮當前目標）。
       await wp62Page.locator('[data-zone-id="gov"]').first().dispatchEvent("click", {}, { timeout: 6000 })
       await wp62Page.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 })
+      // WP-66：面板開着時，世界層建築金框不得殘留在面板底下。
+      const panelZone = await wp62Page.locator('[data-ui-id^="tutorial_zone_"]').count()
+      if (panelZone !== 0) throw new Error(`升級面板開着時世界層金框仍殘留 ${panelZone} 個`)
+      await shot(wp62Page, "21b_panel_no_world_frame.png", "⑱ 升級面板開着：世界層建築金框收起，只留面板內「確認升級」框")
       await wp62Page.locator('[data-ui-id="upgrade_confirm"]').first().click({ force: true, timeout: 6000 })
       await wp62Page.waitForSelector('[data-ui-id="modi_tutorial_bar"]', { state: "visible", timeout: 12000 })
       await sleep(1200)

@@ -290,7 +290,7 @@ async function flow2RecruitDrillBattle() {
     await sleep(300)
 
     // ── 校場：0 兵單兵種一鍵補滿 ──
-    // 校場熱區偶爾在步驟剛推進時被資源／roster 競態擋住：最多重試三次，最後退回卡片「前往目標」
+    // 校場熱區偶爾在步驟剛推進時被資源／roster 競態擋住：最多重試三次，最後先收卡再點熱區
     let drillOpen = false
     for (let attempt = 0; attempt < 3 && !drillOpen; attempt += 1) {
       await tapZone(page, "drill").catch(() => {})
@@ -301,7 +301,10 @@ async function flow2RecruitDrillBattle() {
       if (!drillOpen) await sleep(700)
     }
     if (!drillOpen) {
-      await tap(page, "tutorial_go")
+      // WP-66：卡片「明白」只收卡，不再代開面板——收卡後照玩家路徑點校場熱區。
+      await tap(page, "tutorial_go").catch(() => {})
+      await sleep(400)
+      await tapZone(page, "drill")
       await page.waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 8000 })
     }
     await page

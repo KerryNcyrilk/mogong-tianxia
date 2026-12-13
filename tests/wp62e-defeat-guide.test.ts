@@ -56,7 +56,9 @@ describe("WP-62E-4 引導聚焦時鎖定點擊", () => {
     expect(screen).toContain('"game_start_"')
     expect(screen).toContain("ALLOW_PREFIX")
     expect(screen).toContain('data-zone-id="${id}"')
-    expect(screen).toContain("先跟著青禾：只可點她指的地方")
+    // WP-66：提示分兩拍——未開面板時叫她點那棟；面板開着時叫她先按面板上的掣。
+    expect(screen).toContain("先跟著青禾：點她指的那棟")
+    expect(screen).toContain("先按住面板上的掣，別處先別動")
   })
 })
 
