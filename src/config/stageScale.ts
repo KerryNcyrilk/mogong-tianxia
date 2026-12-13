@@ -29,8 +29,20 @@ export function enemySizeMult(stageId: string): number {
   return typeof mult === "number" && Number.isFinite(mult) && mult > 0 ? mult : 1
 }
 
-/** 按倍率放大單一兵種數量（最少 1，保持整數）。 */
-export function scaleEnemyCount(stageId: string, count: number): number {
+/**
+ * P0 平衡：首兩關敵軍精確覆寫（唔改紅線 stages.json）。
+ * 第一關野村 40+80=120 → 30+50=80（低過玩家引導後上限 100，首戰可勝）；
+ * 第二關山口 47+93+140=280 → 30+60+80=170（對齊徵兵營 Lv.2 上限約 160 + 主公／武將加成）。
+ */
+export const ENEMY_COUNT_OVERRIDE: Readonly<Record<string, readonly number[]>> = {
+  s_yecun: [30, 50],
+  s_shankou: [30, 60, 80],
+}
+
+/** 按倍率放大單一兵種數量（最少 1，保持整數）；首兩關走精確覆寫。 */
+export function scaleEnemyCount(stageId: string, count: number, index = -1): number {
+  const override = ENEMY_COUNT_OVERRIDE[stageId]
+  if (override && index >= 0 && override[index] !== undefined) return override[index]
   const safe = Math.max(0, Math.floor(count))
   const mult = enemySizeMult(stageId)
   if (mult === 1) return safe

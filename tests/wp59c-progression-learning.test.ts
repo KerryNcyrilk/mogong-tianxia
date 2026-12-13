@@ -24,7 +24,7 @@ const src = (path: string) => readFileSync(path, "utf8");
 const DONE = (govLevel: number): ProgressionInput => ({ ...TUTORIAL_BASE, govLevel, tutorialCompleted: true, tutorialStep: 5 });
 
 describe("WP-59C ① 解鎖節奏重排（官府單一門檻）", () => {
-  it("17 棟設施官府門檻：Lv1 六棟、Lv2 四棟、Lv3 兩棟、Lv4 兩棟、Lv5 三棟", () => {
+  it("17 棟設施官府門檻：Lv1 六棟、Lv2 三棟、Lv3 三棟、Lv4 兩棟、Lv5 三棟", () => {
     expect(Object.keys(FACILITY_GOV).sort()).toEqual(FACILITIES.map((item) => item.id).sort());
     const byLevel: Record<number, string[]> = {};
     for (const item of FACILITIES) {
@@ -32,8 +32,8 @@ describe("WP-59C ① 解鎖節奏重排（官府單一門檻）", () => {
       (byLevel[lv] ??= []).push(item.id);
     }
     expect(byLevel[1]?.sort()).toEqual(["barrack", "drill", "farm", "forest", "gov", "house"].sort());
-    expect(byLevel[2]?.sort()).toEqual(["market", "mine", "quarry", "tavern"].sort());
-    expect(byLevel[3]?.sort()).toEqual(["gate_n", "workshop"].sort());
+    expect(byLevel[2]?.sort()).toEqual(["market", "mine", "quarry"].sort());
+    expect(byLevel[3]?.sort()).toEqual(["gate_n", "tavern", "workshop"].sort());
     expect(byLevel[4]?.sort()).toEqual(["pavilion", "stable"].sort());
     expect(byLevel[5]?.sort()).toEqual(["academy", "pond", "shrine"].sort());
   });
@@ -48,13 +48,18 @@ describe("WP-59C ① 解鎖節奏重排（官府單一門檻）", () => {
     expect(facilityUnlockInfo("market", DONE(2)).unlocked).toBe(true);
   });
 
-  it("武將位官府門檻 1／2／3／5，且酒館（Lv.2）不遲於第 2 位", () => {
-    expect([1, 2, 3, 4].map((slot) => generalSlotGovLevel(slot))).toEqual([1, 2, 3, 5]);
-    expect(generalSlotUnlockInfo(2, DONE(2)).unlocked).toBe(true);
-    expect(generalSlotUnlockInfo(3, DONE(2)).unlocked).toBe(false);
-    expect(generalSlotUnlockInfo(3, DONE(2)).reason).toContain("官府升至 Lv.3");
-    expect(facilityUnlockInfo("tavern", DONE(2)).unlocked).toBe(true);
-    expect(unlockedGeneralSlots(DONE(5))).toBe(4);
+  it("武將位官府門檻 1／3／4／5，第 2 位要官府 Lv.3 建成酒館", () => {
+    expect([1, 2, 3, 4].map((slot) => generalSlotGovLevel(slot))).toEqual([1, 3, 4, 5]);
+    const withTavern = (govLevel: number) => ({ ...DONE(govLevel), levels: { tavern: 1 } });
+    expect(generalSlotUnlockInfo(2, DONE(2)).unlocked).toBe(false);
+    expect(facilityUnlockInfo("tavern", DONE(2)).unlocked).toBe(false);
+    expect(facilityUnlockInfo("tavern", DONE(3)).unlocked).toBe(true);
+    expect(generalSlotUnlockInfo(2, DONE(3)).unlocked).toBe(false);
+    expect(generalSlotUnlockInfo(2, DONE(3)).reason).toContain("建成酒館");
+    expect(generalSlotUnlockInfo(2, withTavern(3)).unlocked).toBe(true);
+    expect(generalSlotUnlockInfo(3, withTavern(3)).unlocked).toBe(false);
+    expect(generalSlotUnlockInfo(3, withTavern(3)).reason).toContain("官府升至 Lv.4");
+    expect(unlockedGeneralSlots(withTavern(5))).toBe(4);
   });
 
   it("民居升級減刀幣、增糧木石", () => {

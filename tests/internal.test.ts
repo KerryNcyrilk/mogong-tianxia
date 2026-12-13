@@ -28,7 +28,7 @@ beforeEach(() => assertConfig(config))
 
 describe("B5 內政循環引擎", () => {
   it("GB1 tick 3600 s 的七資源增量與表一致（±1）", () => {
-    // WP-60C：正式開局 2400/1200/1100/600/800，倉容 Lv.1 = 2,000（刀 4,500）。
+    // WP-60C：P0 開局 800/500/600/200/300，倉容 Lv.1 = 2,000（刀 4,500）。
     const base = fresh()
     base.resources.food = 0
     base.resources.wood = 0
@@ -37,7 +37,7 @@ describe("B5 內政循環引擎", () => {
     const state = tick(base, config, 3600)
     expect(state.resources.pop).toBeCloseTo(20 + 12, 0)
     expect(state.resources.jade).toBeCloseTo(0 + 1, 0)
-    expect(state.resources.coin).toBeCloseTo(2400 + 1200, 0)
+    expect(state.resources.coin).toBeCloseTo(800 + 1200, 0)
     expect(state.resources.food).toBeCloseTo(600, 0)
     expect(state.resources.wood).toBeCloseTo(600, 0)
     expect(state.resources.iron).toBeCloseTo(600, 0)

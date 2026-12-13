@@ -23,8 +23,8 @@ function rosterWithOne(count = 480): RosterState {
   return result.state
 }
 
-function setup(roster: RosterState) {
-  const stage = stageById("s_shankou")!
+function setup(roster: RosterState, stageId = "s_shankou") {
+  const stage = stageById(stageId)!
   const internal = createState(INTERNAL_CONFIG, 1700000000000)
   const built = buildSquads(roster, GENERAL_CONFIG, stage, STAGE_FILE)
   if (!built.ok) throw new Error(built.reason)
@@ -128,7 +128,7 @@ describe("P0 兵力守恆全鏈路", () => {
     expect(fieldTroopsOf(settled2.roster)).toBe(120)
   })
 
-  it("全軍覆沒：殘兵 0、編隊格清空、fieldTroopsOf 歸零（再戰必須禁用）", () => {
+  it("全軍覆沒：第二關戰敗保護保留 70%", () => {
     const roster = rosterWithOne(480)
     const { stage, internal, built, board } = setup(roster)
     const attacker = board.units.find((unit) => unit.side === "attacker")!
@@ -146,13 +146,56 @@ describe("P0 兵力守恆全鏈路", () => {
       deployed: built.deployed,
     })
     expect(settled.report.outcome).toBe("lose")
-    expect(settled.report.returned).toBe(0)
-    expect(settled.report.lost).toBe(480)
-    expect(fieldTroopsOf(settled.roster)).toBe(0)
-    expect(settled.roster.formation[0]!.generalId).toBeNull()
+    expect(settled.report.returned).toBe(336)
+    expect(settled.report.lost).toBe(144)
+    expect(settled.report.guardPct).toBe(0.7)
+    expect(fieldTroopsOf(settled.roster)).toBe(336)
   })
 
-  it("撤退不再按 70% 托底：只保留真實存活", () => {
+  it("全軍覆沒：第三關戰敗保護保留 50%", () => {
+    const roster = rosterWithOne(480)
+    const { stage, internal, built, board } = setup(roster, "s_qinying")
+    const attacker = board.units.find((unit) => unit.side === "attacker")!
+    applyHpDamage(attacker, attacker.hp)
+    board.over = "defender"
+    const settled = settleBattle({
+      board,
+      roster,
+      internal,
+      config: GENERAL_CONFIG,
+      internalConfig: INTERNAL_CONFIG,
+      stage,
+      file: STAGE_FILE,
+      deployed: built.deployed,
+    })
+    expect(settled.report.outcome).toBe("lose")
+    expect(settled.report.returned).toBe(240)
+    expect(settled.report.lost).toBe(240)
+    expect(settled.report.guardPct).toBe(0.5)
+  })
+
+  it("已通關再敗：不再吃戰敗保護，按真實存活結算", () => {
+    const roster = { ...rosterWithOne(480), clearedStages: ["s_shankou"] }
+    const { stage, internal, built, board } = setup(roster)
+    const attacker = board.units.find((unit) => unit.side === "attacker")!
+    applyHpDamage(attacker, attacker.hp)
+    board.over = "defender"
+    const settled = settleBattle({
+      board,
+      roster,
+      internal,
+      config: GENERAL_CONFIG,
+      internalConfig: INTERNAL_CONFIG,
+      stage,
+      file: STAGE_FILE,
+      deployed: built.deployed,
+    })
+    expect(settled.report.returned).toBe(0)
+    expect(settled.report.lost).toBe(480)
+    expect(settled.report.guardPct).toBeUndefined()
+  })
+
+  it("撤退：第一關未通關首敗保護保留 100%", () => {
     const roster = rosterWithOne(480)
     const { stage, internal, built, board } = setup(roster)
     const attacker = board.units.find((unit) => unit.side === "attacker")!
@@ -169,8 +212,8 @@ describe("P0 兵力守恆全鏈路", () => {
       deployed: built.deployed,
     })
     expect(settled.report.outcome).toBe("retreat")
-    expect(settled.report.returned).toBe(180)
-    expect(fieldTroopsOf(settled.roster)).toBe(180)
+    expect(settled.report.returned).toBe(480)
+    expect(fieldTroopsOf(settled.roster)).toBe(480)
   })
 
   it("UI 守門：0 兵時再戰按鈕禁用並提示回城補兵，父層接收戰後 roster", () => {

@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
 import { codexAuraOf, codexSummary } from "../../config/codexAura.ts"
+import { orderedTroops } from "../../config/troopOrder.ts"
 import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { expPct, formationSummary, statsOf, troopRows } from "../../general/engine.ts"
@@ -316,7 +317,7 @@ export function GeneralPanel({
               return ids[(at + 1) % ids.length] ?? null
             }
             const nextUnit = () => {
-              const ids = config.troops.map((row) => row.id)
+              const ids = orderedTroops(config.troops).map((row) => row.id)
               const at = ids.indexOf(slot?.unit ?? "")
               return ids[(at + 1) % ids.length] ?? ids[0] ?? null
             }

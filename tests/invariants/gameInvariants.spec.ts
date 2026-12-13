@@ -54,6 +54,8 @@ const ALLOWED_UNCLASSIFIED = new Set([
   "mogong.general.v1", // 主存檔（新局由 createRoster 覆寫）
   "mogong.internal.v1", // 內政存檔（新局由 createState 覆寫）
   "mogong.calibrator.probe", // 校準器探針（純設定）
+  "mogong.battle.heroineTutorial.v1", // 女俠戰鬥教學三步是否已看過（跨局一次性旗標）
+  "mogong.monarchBladeBonus.v1", // 墨翟首批刀兵 +10 是否已領（跨局一次性旗標）
 ])
 
 function walk(dir: string): string[] {
@@ -68,7 +70,7 @@ function walk(dir: string): string[] {
 
 describe("WP-58A ① 開局與倉容契約", () => {
   it("正式新局資源精準：刀幣 2,400、糧 1,200、木 1,100、石 800、鐵 600、人口 20", () => {
-    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 2400, food: 1200, wood: 1100, iron: 600, stone: 800 })
+    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 })
   })
 
   it("正式新局零兵力（不白送兵）", () => {
@@ -209,10 +211,10 @@ describe("WP-58A ③ 經濟與成長曲線契約", () => {
     }
   })
 
-  it("酒館解鎖不晚於第 2 武將欄（官府 Lv.2）", () => {
+  it("酒館（官府 Lv.3）與第 2 武將欄同級，且第 2 位要酒館建成", () => {
     const tavernGov = BUILDINGS.find((row) => row.id === "tavern")?.unlockGov ?? 99
     expect(tavernGov).toBeLessThanOrEqual(GENERAL_SLOT_GOV[2])
-    expect(GENERAL_SLOT_GOV[2]).toBe(2)
+    expect(GENERAL_SLOT_GOV[2]).toBe(3)
     expect(FACILITY_GOV.barrack).toBe(1)
   })
 })

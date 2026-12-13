@@ -596,7 +596,7 @@ async function main() {
       })
       const res = snapshot.resources ?? {}
       // WP-60C：正式開局刀 2,400／糧 1,200／木 1,100／石 800／鐵 600。
-      const want = { coin: 2400, food: 1200, wood: 1100, stone: 800, iron: 600 }
+      const want = { coin: 800, food: 500, wood: 600, stone: 300, iron: 200 }
       for (const [key, value] of Object.entries(want)) {
         if (res[key] !== value) throw new Error(`開局 ${key} 應為 ${value}，實得 ${res[key]}`)
       }

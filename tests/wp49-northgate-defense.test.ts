@@ -68,6 +68,7 @@ const STAGE2_PROG: ProgressionInput = {
   clearedStages: ["s_yecun"],
   claimedQuests: ["Q01", "Q02", "Q03"],
   siegeClearedWaves: 0,
+  levels: { tavern: 1 },
   prestige: 200,
   tutorialStep: 5,
   tutorialCompleted: true,

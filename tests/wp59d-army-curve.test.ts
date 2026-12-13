@@ -130,10 +130,10 @@ describe("WP-59D ④ S1–S10 敵軍節奏", () => {
   for (const stage of STAGE_FILE.stages) totals[stage.id] = stage.enemy.reduce((sum, draft) => sum + draft.count, 0);
   const types = (id: string) => new Set(STAGE_FILE.stages.find((stage) => stage.id === id)!.enemy.map((draft) => draft.type));
 
-  it("總兵力 120→28,000 逐關遞增", () => {
+  it("總兵力 80→28,000 逐關遞增（首兩關 P0 平衡下調）", () => {
     expect(totals).toMatchObject({
-      s_yecun: 120,
-      s_shankou: 280,
+      s_yecun: 80,
+      s_shankou: 170,
       s_qinying: 520,
       s_hangu: 1100,
       s_xianyang: 2200,

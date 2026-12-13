@@ -802,6 +802,12 @@ function SettlementPanel({
           </div>
         ))}
       </div>
+      {report.guardPct ? (
+        <p data-ui-id="settle_defeat_guard" style={{ margin: "5px 8px 0", color: "#7C5A1E", fontSize: 12, lineHeight: 1.6 }}>
+          戰敗保護　返還 {Math.round(report.guardPct * 100)}% 兵力：折損 {formatReward(report.lost)} 人，{formatReward(report.returned)} 人歸營
+          <span style={{ color: "#6C5A43", fontSize: 11 }}>（此關未通關方有保護，通關後按真實戰損結算）</span>
+        </p>
+      ) : null}
       <p style={{ margin: "7px 8px 0", color: "#6C5A43", fontSize: 11, lineHeight: 1.6 }}>
         殲敵 {formatReward(report.enemyKilled)} / {formatReward(report.enemyDeployed)}　·　民心 {Math.round(report.moraleFrom)} → {Math.round(report.moraleTo)}　·　刀幣 {formatReward(before.coin)} → {formatReward(coinAfter)}
       </p>
@@ -901,6 +907,26 @@ function SettlementPanel({
         )}
       </div>
 
+      {!win && !retreat ? (
+        <div
+          data-ui-id="settle_defeat_guide"
+          style={{ marginTop: 10, ...card, minWidth: 260, borderLeft: `3px solid ${STYLE.cinnabar}` }}
+        >
+          <p style={label}>惜敗・整軍</p>
+          <p style={{ margin: "3px 0 0", color: "#2D241A", fontSize: 14, lineHeight: 1.7 }}>
+            不是兵不勇，是底子薄：糧草撐不住第二輪，兵種又只有一種。
+          </p>
+          <p style={{ margin: "4px 0 0", color: "#6C5A43", fontSize: 12, lineHeight: 1.75 }}>
+            ① 資源建築先升一級——糧田、木場、礦山，產量才跟得上徵兵。
+            <br />
+            ② 徵兵營往上推：Lv.2 解鎖盾兵、Lv.3 解鎖弓兵，陣才立得住。
+          </p>
+          <p style={{ margin: "5px 0 0", color: STYLE.cinnabar, fontSize: 11 }}>
+            回城後青禾會指你去該升的地方。
+          </p>
+        </div>
+      ) : null}
+
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 18, marginTop: 14 }}>
         {onRetry ? (
           <button
@@ -937,7 +963,15 @@ function SettlementPanel({
         <button
           type="button"
           data-ui-id="settle-back"
-          onClick={onClose}
+          onClick={() => {
+            // 戰敗回城：留一枚整軍待辦，主城由青禾接住（勝／撤退不彈）。
+            if (!win && !retreat) {
+              try {
+                window.localStorage.setItem("mogong.defeatGuide.v1", "pending")
+              } catch { /* 忽略 */ }
+            }
+            onClose()
+          }}
           style={{
             flex: "0 1 210px",
             minWidth: 150,
@@ -952,7 +986,7 @@ function SettlementPanel({
             cursor: "pointer",
           }}
         >
-          返 回 主 城
+          {win || retreat ? "返 回 主 城" : "回 城 整 軍"}
         </button>
       </div>
     </div>

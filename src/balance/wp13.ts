@@ -8,8 +8,11 @@
 
 import { buildCostFraction, coinCapAt, resourceCapAt } from "../config/economyCurves.ts"
 
-/** 起始刀幣（WP-60C 正式開局 2,400；真正入帳由 `startProfile.ts` 的 FORMAL_START 讀，兩者要一致）。 */
-export const START_COIN = 2400
+/** 起始刀幣（P0 平衡正式開局 800；真正入帳由 `startProfile.ts` 的 FORMAL_START 讀，兩者要一致）。 */
+export const START_COIN = 800
+
+/** P0：勝場戰利品每敵刀幣（紅線 stages.json 原值 2，喺平衡層覆寫，唔改紅線檔）。 */
+export const WIN_COIN_PER_ENEMY = 6
 
 /**
  * WP-60C：七兵每 100 兵造價全面分階拉高（刀幣／糧食／生鐵／木材／石頭／玉石）。
@@ -26,7 +29,8 @@ export interface RecruitPrice {
 }
 
 export const RECRUIT_PRICE: Readonly<Record<string, RecruitPrice>> = {
-  blade: { coin: 700, food: 450, iron: 0, wood: 220 },
+  // P1 前期：刀兵不吃木（前期木材全留給建築），改以糧食計價——糧田產能足，收起木荒。
+  blade: { coin: 700, food: 700, iron: 0, wood: 0 },
   halberd: { coin: 1500, food: 800, iron: 500, wood: 400 },
   bow: { coin: 800, food: 400, iron: 0, wood: 400 },
   shield: { coin: 1100, food: 600, iron: 280, stone: 420 },

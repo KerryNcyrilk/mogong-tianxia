@@ -1,4 +1,4 @@
-import { STYLE } from "./tokens.ts"
+import { SKIN, STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 import { buildingArt } from "../../art/buildings.ts"
 import { canPay, duration } from "../../internal/engine.ts"
@@ -11,7 +11,7 @@ import { troopCapFor } from "../../config/troopCaps.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { nextGeneralSlotText } from "../../config/generalSlots.ts"
 import { tutorialBuildSpec } from "../../config/tutorial.ts"
-import { applyBuildSeconds, applyWoodCost } from "../../config/monarch.ts"
+import { applyBuildSeconds, applyWoodCost, loadMonarch, loadMonarchBonus } from "../../config/monarch.ts"
 import {
   PROGRESSION_STAGES,
   currentStageLabel,
@@ -55,6 +55,7 @@ export function UpgradeDialog({
   prestige = 0,
   season,
   eventCoinTaxMult = 1,
+  guideText,
 }: {
   building: BuildingDef
   internal: InternalState
@@ -70,6 +71,8 @@ export function UpgradeDialog({
   tech?: { farm: number; forest: number; mine: number; tax: number; command: number }
   prestige?: number
   season?: Season | null
+  /** 新手引導期間的用途說明：顯示在彈窗頂部，取代被防遮擋收起的女俠卡。 */
+  guideText?: string
   eventCoinTaxMult?: number
 }) {
   const facility = FACILITIES.find((item) => item.id === building.kind || (building.kind === "gate" && item.id === "gate_n"))
@@ -86,7 +89,10 @@ export function UpgradeDialog({
     : null
   // 預覽同 enqueue 實扣同源：含主公加成（公輸般建造 +5%／木材 -3%），
   // 面板顯示工期／木材需求即實際值，資源不足判斷亦以折後價為準。
-  const seconds = applyBuildSeconds(tutorialSpec?.seconds ?? duration(building, next))
+  const rawSeconds = tutorialSpec?.seconds ?? duration(building, next)
+  const seconds = applyBuildSeconds(rawSeconds)
+  const monarchBonus = loadMonarchBonus()
+  const monarchName = loadMonarch()?.name ?? "" 
   const rawCost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next, building.kind, facilityLevel(internal.levels, "gov"))) as Partial<Record<ResourceKey, number>>
   const cost: Partial<Record<ResourceKey, number>> = { ...rawCost }
   if (cost.wood) cost.wood = applyWoodCost(cost.wood)
@@ -150,10 +156,35 @@ export function UpgradeDialog({
         <div className="mg-upgrade-header-meta">
           <span data-ui-id={facility?.id === "gov" ? "gov_duration" : undefined} className="mg-upgrade-duration">
             Lv.{level} → Lv.{next}　工期 {fmt(seconds)}
+            {monarchBonus.buildSpeedMul > 1 && seconds < rawSeconds
+              ? `（主公${monarchName}建造加成 ${fmt(rawSeconds)} → ${fmt(seconds)}）`
+              : monarchBonus.text
+                ? `（主公${monarchName}：${monarchBonus.text}）`
+                : ""}
           </span>
           <button type="button" className="mg-upgrade-close" onClick={onClose}>關閉</button>
         </div>
       </header>
+
+      {guideText ? (
+        <div
+          data-ui-id="upgrade_guide"
+          style={{
+            marginTop: Math.round(8 * Math.min(scale, 1)),
+            padding: "7px 12px",
+            background: SKIN.insetLight,
+            borderLeft: `3px solid ${SKIN.valueInk}`,
+            boxShadow: `inset 0 0 0 1px ${SKIN.bronzeEdge}`,
+            color: SKIN.ink,
+            fontFamily: STYLE.fontTitle,
+            fontSize: 12,
+            lineHeight: 1.75,
+          }}
+        >
+          <strong style={{ color: SKIN.valueInk, letterSpacing: 1 }}>青禾　</strong>
+          {guideText}
+        </div>
+      ) : null}
 
       {locked ? (
         <div data-ui-id="upgrade_lock_bar" className="mg-upgrade-lock" title={`🔒 ${lockInfo?.reason ?? ""}`}>

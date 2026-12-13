@@ -94,19 +94,27 @@ describe("1. 四階段門檻計算（官府等級 ＋ 北門烽火／主線里�
     expect(featureUnlockInfo("treasury_premium", p).unlocked).toBe(false)
   })
 
-  it("階段二（固城）：兵種仍要官府 Lv.3＋主線里程碑；酒館與第 2 武將位同在官府 Lv.2", () => {
+  it("階段二（固城）：兵種仍要官府 Lv.3＋主線里程碑；酒館推到官府 Lv.3，第 2 武將位要酒館建成", () => {
     // 僅官府 Lv.3 但未達成里程碑 → 兵種停在階段一；設施只看官府門檻
     const govOnly: ProgressionInput = { govLevel: 3, clearedStages: [], claimedQuests: ["Q01", "Q02"], siegeClearedWaves: 0, prestige: 0 }
     expect(stageRequirementStatus(2, govOnly).govMet).toBe(true)
     expect(stageRequirementStatus(2, govOnly).milestoneMet).toBe(false)
     expect(currentStageOf(govOnly)).toBe(1)
     expect(unitUnlockInfo("bow", govOnly).unlocked).toBe(false)
-    // WP-59C：酒館（Lv.2）不遲於第 2 武將位，兩者同級開放
+    // 酒館推後到官府 Lv.3：Lv.2 只開市集，酒館與第 2 位都仍未開
     const lv2: ProgressionInput = { govLevel: 2, clearedStages: [], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
     expect(facilityUnlockInfo("market", lv2).unlocked).toBe(true)
-    expect(facilityUnlockInfo("tavern", lv2).unlocked).toBe(true)
-    expect(generalSlotUnlockInfo(2, lv2).unlocked).toBe(true)
+    expect(facilityUnlockInfo("tavern", lv2).unlocked).toBe(false)
+    expect(generalSlotUnlockInfo(2, lv2).unlocked).toBe(false)
     expect(generalSlotUnlockInfo(3, lv2).unlocked).toBe(false)
+    // Lv.3 只放出酒館藍圖；建成酒館（Lv.1）後第 2 位才開
+    const lv3NoTavern: ProgressionInput = { govLevel: 3, clearedStages: [], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
+    expect(facilityUnlockInfo("tavern", lv3NoTavern).unlocked).toBe(true)
+    expect(generalSlotUnlockInfo(2, lv3NoTavern).unlocked).toBe(false)
+    expect(generalSlotUnlockInfo(2, lv3NoTavern).reason).toContain("建成酒館")
+    const lv3Tavern: ProgressionInput = { govLevel: 3, clearedStages: [], claimedQuests: [], siegeClearedWaves: 0, prestige: 0, levels: { tavern: 1 } }
+    expect(generalSlotUnlockInfo(2, lv3Tavern).unlocked).toBe(true)
+    expect(generalSlotUnlockInfo(3, lv3Tavern).unlocked).toBe(false)
     expect(facilityUnlockInfo("workshop", lv2).unlocked).toBe(false)
     expect(facilityUnlockInfo("academy", lv2).unlocked).toBe(false)
 
@@ -119,7 +127,9 @@ describe("1. 四階段門檻計算（官府等級 ＋ 北門烽火／主線里�
     // 雙條件滿足（通關第 1 關）→ 進入階段二
     const byStage: ProgressionInput = { govLevel: 3, clearedStages: ["s_yecun"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
     expect(currentStageOf(byStage)).toBe(2)
-    expect(unlockedGeneralSlots(byStage)).toBe(3)
+    // 未建酒館：只有第 1 位
+    expect(unlockedGeneralSlots(byStage)).toBe(1)
+    expect(unlockedGeneralSlots({ ...byStage, levels: { tavern: 1 } })).toBe(2)
     for (const id of ["mine", "quarry", "gate_n", "market", "workshop"]) {
       expect(facilityUnlockInfo(id, byStage).unlocked).toBe(true)
     }
@@ -148,7 +158,7 @@ describe("1. 四階段門檻計算（官府等級 ＋ 北門烽火／主線里�
 
     const bySiege: ProgressionInput = { govLevel: 5, clearedStages: ["s_yecun"], siegeClearedWaves: 1, prestige: 500 }
     expect(currentStageOf(bySiege)).toBe(3)
-    expect(unlockedGeneralSlots(bySiege)).toBe(4)
+    expect(unlockedGeneralSlots({ ...bySiege, levels: { tavern: 1 } })).toBe(4)
     for (const id of ["stable", "workshop", "tavern", "pavilion"]) {
       expect(facilityUnlockInfo(id, bySiege).unlocked).toBe(true)
     }
@@ -170,7 +180,7 @@ describe("1. 四階段門檻計算（官府等級 ＋ 北門烽火／主線里�
 
     const byPrestige: ProgressionInput = { govLevel: 7, clearedStages: ["s1", "s2", "s3"], siegeClearedWaves: 1, prestige: 2000 }
     expect(currentStageOf(byPrestige)).toBe(4)
-    expect(unlockedGeneralSlots(byPrestige)).toBe(4)
+    expect(unlockedGeneralSlots({ ...byPrestige, levels: { tavern: 1 } })).toBe(4)
     expect(facilityUnlockInfo("shrine", byPrestige).unlocked).toBe(true)
     expect(featureUnlockInfo("treasury_premium", byPrestige).unlocked).toBe(true)
     expect(unitUnlockInfo("scholar", byPrestige).unlocked).toBe(true)
@@ -260,21 +270,25 @@ describe("2. 邏輯層雙重守衛（不可繞過）", () => {
     expect(blocked.reason).toBe("locked-slot")
     expect(blocked.state).toBe(roster)
 
-    // 官府 Lv.2 開第 2 位（與酒館同級）；Lv.3 開第 3 位，第 4 位要 Lv.5
+    // 官府 Lv.2 仍只一位；第 2 位要 Lv.3 建成酒館；第 3 位 Lv.4，第 4 位 Lv.5
     const p2: ProgressionInput = { govLevel: 2, clearedStages: [], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
-    expect(lineupLimit(0, p2)).toBe(2)
-    expect(assignToSlot(roster, "g75_03", 1, 0, p2).ok).toBe(true)
+    expect(lineupLimit(0, p2)).toBe(1)
     expect(assignToSlot(roster, "g75_03", 2, 0, p2).reason).toBe("locked-slot")
     const p3: ProgressionInput = { govLevel: 3, clearedStages: ["s_yecun"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
-    expect(lineupLimit(0, p3)).toBe(3)
-    const p5: ProgressionInput = { govLevel: 5, clearedStages: ["s_yecun"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
+    expect(lineupLimit(0, p3)).toBe(1)
+    const p3t: ProgressionInput = { ...p3, levels: { tavern: 1 } }
+    expect(lineupLimit(0, p3t)).toBe(2)
+    expect(assignToSlot(roster, "g75_03", 1, 0, p3t).ok).toBe(true)
+    const p4t: ProgressionInput = { govLevel: 4, clearedStages: ["s_yecun"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0, levels: { tavern: 1 } }
+    expect(lineupLimit(0, p4t)).toBe(3)
+    const p5: ProgressionInput = { govLevel: 5, clearedStages: ["s_yecun"], claimedQuests: [], siegeClearedWaves: 0, prestige: 0, levels: { tavern: 1 } }
     expect(lineupLimit(0, p5)).toBe(4)
   })
 })
 
 describe("3. 白手興家開局資源與人口上限成長", () => {
   it("新存檔（formal）刀幣 2,400／糧 1,200／木 1,100／石 800／鐵 600／人口 20、七兵種全 0，絕不爆倉", () => {
-    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 2400, food: 1200, wood: 1100, iron: 600, stone: 800 })
+    expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 })
     expect(FORMAL_START.troops).toEqual({})
     expect(FORMAL_START.buildings).toEqual({ gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 })
     expect(DEV_START.buildings?.gov).toBe(7)

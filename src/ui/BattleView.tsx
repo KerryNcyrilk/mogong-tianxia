@@ -42,6 +42,8 @@ import { moveEvent, pruneVfx, queueFromLog, type VfxEvent } from "./battle/vfx.t
 import { getAudioSettings, playBattleStrike, playSfx, setAudioMuted, stopBgm, subscribeAudio } from "../audio/audioManager.ts"
 import { adjustBoardHit, stepAutoBoard } from "../dev/boardTune.ts"
 import { PRESET_EVENT, loadPreset, presetToCss, type Board3DPreset } from "../dev/board3dPreset.ts"
+import { TUTORIAL_HEROINE } from "../art/tutorialHeroine.ts"
+import { STYLE } from "./city/tokens.ts"
 
 class CanvasBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -206,6 +208,47 @@ function BattleCoach({ open, onClose }: { open: boolean; onClose: () => void }) 
         <p style={{ margin: "12px 0 0", fontSize: 12, color: "#5C5348" }}>
           附註：按下「託管」後，我方由軍師代為指揮；按下「重開」可重新列陣；無法行動的緣由會於底部指令欄顯示。
         </p>
+      </div>
+    </div>
+  )
+}
+
+const COMBAT_TUTORIAL_KEY = "mogong.battle.heroineTutorial.v1"
+/** P1 女俠戰鬥教學三步：移動 → 普攻 → 技能，按戰報 log 自動推進；只喺第一關首次出現。 */
+function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?: string }) {
+  const [dismissed, setDismissed] = useState(() => {
+    try { return Boolean(window.localStorage.getItem(COMBAT_TUTORIAL_KEY)) } catch { return false }
+  })
+  if (dismissed || stageId !== "s_yecun" || board.over) return null
+  const mine = board.log.filter((entry) => entry.side === "attacker")
+  // 第三步兼容「無技能可用」：按「待機」令全軍休整亦算完成，不會卡死教學。
+  const skilled = mine.some((entry) => entry.kind === "skill") || mine.some((entry) => entry.kind === "wait")
+  const step = !mine.some((entry) => entry.kind === "move")
+    ? 0
+    : !mine.some((entry) => entry.kind === "attack")
+      ? 1
+      : !skilled
+        ? 2
+        : 3
+  if (step >= 3) {
+    try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 私隱模式忽略 */ }
+    return null
+  }
+  const lines = [
+    "第一步・移動：先點我方那一隊，腳下會亮起金框虛線——那是這回合走得到的格。點金框格，部隊便行軍。",
+    "第二步・普攻：流寇有兩隊，先打人數少那隊。敵軍進到一格之內，直接點它便開戰，我方先手。",
+    "第三步・技能或待機：精神足夠便按技能掣、再點敵軍施放；未有技能可用就按右上「待機」，全軍休整後秦軍自會還擊，下一回合再來。",
+  ]
+  return (
+    <div data-ui-id="heroine_combat_tutorial" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 140, display: "flex", alignItems: "flex-end", gap: 8, pointerEvents: "none", maxWidth: "92vw" }}>
+      <img src={TUTORIAL_HEROINE} alt="墨氏·青禾" style={{ width: 92, height: 138, objectFit: "contain" }} />
+      <div style={{ background: STYLE.panel, color: STYLE.text, border: `2px solid ${STYLE.gold}`, padding: "10px 12px", fontFamily: STYLE.fontTitle, fontSize: 13, lineHeight: 1.7, maxWidth: 360, pointerEvents: "auto" }}>
+        <b style={{ color: STYLE.gold }}>墨氏·青禾（戰鬥教學 {step + 1}／3）</b>
+        <div style={{ color: STYLE.textMuted, fontSize: 11 }}>打贏這一場，我才好把老師的圖卷交給你。</div>
+        <div>{lines[step]}</div>
+        <button type="button" data-ui-id="heroine_combat_tutorial_close" onClick={() => { setDismissed(true); try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 忽略 */ } }} style={{ marginTop: 6, background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "2px 10px" }}>
+          知悉
+        </button>
       </div>
     </div>
   )
@@ -1444,6 +1487,7 @@ function ManualBoard({
       ) : null}
 
       <BattleCoach open={coach && !board.over} onClose={closeCoach} />
+      <HeroineCombatTutorial board={board} stageId={stageId} />
     </div>
   )
 }

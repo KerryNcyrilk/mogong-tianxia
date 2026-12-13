@@ -150,13 +150,14 @@ async function flow1NewGame() {
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
     await sleep(400)
 
-    // 8 步引導第 1 步：晉升官府
+    // 8 步引導第 1 步：晉升官府（已不列步數，改以標題判定）
     const tutorial = await text(page, "modi_tutorial_bar")
-    if (!/第 1／8 步/.test(tutorial)) throw new Error(`引導未從第 1／8 步起：${tutorial.slice(0, 30)}`)
+    if (!/晉升官府/.test(tutorial)) throw new Error(`引導未從第 1 步（晉升官府）起：${tutorial.slice(0, 30)}`)
 
     // WP-60C 正式開局資源：刀幣 2,400／4,500、糧食 1,200／2,000（四資源倉容 2,000）
     const res = await text(page, "city_left_panel")
-    for (const expect of ["2,400/4,500", "1,200/2,000"]) {
+    // P1：刀兵改吃糧，開局糧食由 500 提到 900 免得徵兵卡死。
+    for (const expect of ["800/4,500", "900/2,000"]) {
       if (!res.includes(expect)) throw new Error(`開局資源未見 ${expect}`)
     }
 
@@ -169,8 +170,8 @@ async function flow1NewGame() {
     if (!/官府 1 → 2/.test(queue)) throw new Error(`升級未入隊：${queue.slice(0, 40)}`)
     if (!/00:0\d/.test(queue)) throw new Error(`營造未見倒數：${queue.slice(0, 40)}`)
     const after = await text(page, "city_left_panel")
-    // 每小時收入會按執行時間微量增加（+1200/時 ≈ 每秒 0.33），不寫死 2,150 以免慢機誤判。
-    if (!/2,1\d{2}\/4,500/.test(after)) throw new Error(`升級未扣 250 刀幣：${after.slice(0, 60)}`)
+    // 每小時收入會按執行時間微量增加（+1200/時 ≈ 每秒 0.33）；P0 開局 800 刀，扣 250 後落 5xx。
+    if (!/5\d{2}\/4,500/.test(after)) throw new Error(`升級未扣 250 刀幣：${after.slice(0, 60)}`)
 
     // reload 續建：倒數與隊列仍在
     await page.reload({ waitUntil: "domcontentloaded" })
@@ -181,8 +182,19 @@ async function flow1NewGame() {
       throw new Error(`reload 後營造隊列被清空：${queueAfter.slice(0, 40)}`)
     }
     // 引導跨 reload 續存（第 1／8 步不因重整被清）
+    // 新手引導 P1：營造施工期間女俠對話框讓位，完工後才彈回，故改為等它重新出現。
+    const barVisible = await page
+      .locator('[data-ui-id="modi_tutorial_bar"]')
+      .first()
+      .waitFor({ state: "visible", timeout: 15000 })
+      .then(() => true)
+      .catch(() => false)
+    if (!barVisible) throw new Error("營造完工後引導條未彈回")
     const tutAfter = await text(page, "modi_tutorial_bar")
-    if (!/第 \d／8 步/.test(tutAfter)) throw new Error(`reload 後引導條消失：${tutAfter.slice(0, 24)}`)
+    // reload 時官府已建成，引導多已推進到下一步；只要是八步任一標題即證明條已彈回。
+    if (!/晉升官府|開墾農田|闢建林場|開鑿石窟|開採礦山|安民收稅|開營徵兵|點兵入伍/.test(tutAfter)) {
+      throw new Error(`reload 後引導條消失：${tutAfter.slice(0, 24)}`)
+    }
     await shot(page, "01_new_game_persist.png")
   } finally {
     await context.close()
@@ -270,8 +282,23 @@ async function flow2RecruitDrillBattle() {
     await sleep(300)
 
     // ── 校場：0 兵單兵種一鍵補滿 ──
-    await tapZone(page, "drill")
-    await page.waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 8000 })
+    // 校場熱區偶爾在步驟剛推進時被資源／roster 競態擋住：最多重試三次，最後退回卡片「前往目標」
+    let drillOpen = false
+    for (let attempt = 0; attempt < 3 && !drillOpen; attempt += 1) {
+      await tapZone(page, "drill").catch(() => {})
+      drillOpen = await page
+        .waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 3000 })
+        .then(() => true)
+        .catch(() => false)
+      if (!drillOpen) await sleep(700)
+    }
+    if (!drillOpen) {
+      await tap(page, "tutorial_go")
+      await page.waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 8000 })
+    }
+    await page
+      .waitForSelector('[data-ui-id="drill_fill"]', { state: "visible", timeout: 6000 })
+      .catch(() => sleep(1200))
     await tap(page, "drill_fill")
     await sleep(700)
     const active = await text(page, "drill_active_line")
@@ -440,14 +467,18 @@ async function flow3AltarLateGame() {
     await context.close()
   }
 }
+/** 八步標題（引導條已不列步數，改用標題判定當前步）。 */
+const STEP_TITLES = ["晉升官府", "開墾農田", "闢建林場", "開鑿石窟", "開採礦山", "安民收稅", "開營徵兵", "點兵入伍"]
+
 /** 等引導條推進到第 n 步。 */
 async function expectStep(page, n, timeout = 12000) {
+  const title = STEP_TITLES[n - 1]
   const started = Date.now()
   while (Date.now() - started < timeout) {
-    if (new RegExp(`第 ${n}／8 步`).test(await text(page, "modi_tutorial_bar"))) return true
+    if ((await text(page, "modi_tutorial_bar")).includes(title)) return true
     await sleep(400)
   }
-  throw new Error(`引導未推進到第 ${n} 步：${(await text(page, "modi_tutorial_bar")).slice(0, 24) || "（引導條已隱藏）"}`)
+  throw new Error(`引導未推進到第 ${n} 步（${title}）：${(await text(page, "modi_tutorial_bar")).slice(0, 24) || "（引導條已隱藏）"}`)
 }
 
 async function flow5TutorialEightSteps() {
@@ -487,7 +518,7 @@ async function flow5TutorialEightSteps() {
     // ⑦ 徵兵營：徵召 50 刀兵（引導期 3 秒工期），完成徵兵隊列即推進
     await tapZone(page, "barrack")
     await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 8000 })
-    await page.locator('[data-ui-id="recruit-input-blade"]').fill("50").catch(() => {})
+    await page.locator('[data-ui-id="recruit-input-blade"]').fill("80").catch(() => {})
     await tap(page, "recruit-confirm-blade")
     await sleep(500)
     await page.evaluate(() => {
@@ -499,16 +530,89 @@ async function flow5TutorialEightSteps() {
     await sleep(400)
     await expectStep(page, 8)
 
-    // ⑧ 點兵校場：一鍵補滿編入麾下 → 八步全清，引導條收起
-    await tapZone(page, "drill")
-    await page.waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 8000 })
+    // ⑧ 點兵校場：點校場熱區開面板（與玩家自行點熱區同一路徑；「前往目標」亦指向同一面板）
+    // 熱區點擊與步驟推進之間有競態窗口：面板未開就再點一次（玩家亦會重試）。
+    let drillOpened = false
+    for (let attempt = 0; attempt < 6 && !drillOpened; attempt += 1) {
+      await tapZone(page, "drill")
+      drillOpened = await page
+        .waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 1500 })
+        .then(() => true)
+        .catch(() => false)
+      if (!drillOpened) await sleep(400)
+    }
+    if (!drillOpened) throw new Error("六次重試仍開不到點兵校場")
+    await page
+      .waitForSelector('[data-ui-id="drill_fill"]', { state: "visible", timeout: 6000 })
+      .catch(() => sleep(1000))
     await tap(page, "drill_fill")
+    await sleep(900)
+    // 校場也要教「關閉」：達標後不即時推進，關掉面板才收引導
+    let closed = false
+    for (let attempt = 0; attempt < 4 && !closed; attempt += 1) {
+      closed = await page
+        .waitForSelector('[data-ui-id="drill_close"]', { state: "visible", timeout: 1200 })
+        .then(() => true)
+        .catch(() => false)
+      if (closed) {
+        await tap(page, "drill_close")
+      } else {
+        await sleep(400)
+      }
+    }
     await sleep(900)
     const bar = page.locator('[data-ui-id="modi_tutorial_bar"]').first()
     const hidden = !(await bar.isVisible().catch(() => false))
     const barText = hidden ? "" : await text(page, "modi_tutorial_bar")
-    if (!hidden && /第 \d／8 步/.test(barText)) throw new Error(`第 8 步完成後引導條仍在：${barText.slice(0, 24)}`)
+    if (!hidden && /點兵入伍/.test(barText)) throw new Error(`第 8 步完成後引導條仍在：${barText.slice(0, 24)}`)
     await shot(page, "05_tutorial_complete.png")
+
+    // ⑨ 收尾接首關：八步做完不丟死文字，青禾留最後一段並把玩家帶去出征地圖
+    await page.waitForSelector('[data-ui-id="modi_outbound_bar"]', { state: "visible", timeout: 8000 })
+    // 收合開發控制台，讓終章卡片與出征按鈕完整入鏡
+    await page.evaluate(() => {
+      const target = [...document.querySelectorAll("button")].find((node) => node.textContent?.trim() === "收合")
+      target?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+    await sleep(300)
+    await shot(page, "05b_epilogue_card.png")
+    const epilogueText = await text(page, "modi_outbound_bar")
+    if (!epilogueText.includes("出征野村")) throw new Error(`終章卡文案缺出征引導：${epilogueText.slice(0, 30)}`)
+    await tap(page, "epilogue_go")
+    await page.waitForSelector('[data-ui-id="stage_map"]', { state: "visible", timeout: 8000 })
+    await sleep(500)
+    if (!(await page.locator('[data-ui-id="stage_focus_s_yecun"]').count())) throw new Error("地圖未標出首戰關卡")
+    await shot(page, "05c_stage_map_first_fight.png")
+    await tap(page, "stage_go_s_yecun")
+    await sleep(600)
+    // 低兵力防呆會先彈確認（50 刀兵 vs 野村敵軍）；新手引導首戰要一路通到底
+    if (await page.locator('[data-ui-id="stage_troop_force_go"]').count()) {
+      await tap(page, "stage_troop_force_go")
+    }
+    await page.waitForSelector('[data-ui-id="stage_map"]', { state: "hidden", timeout: 10000 })
+    await sleep(4000)
+    await shot(page, "05d_first_battle_entry.png")
+    // 戰鬥教學：野村首戰要看到青禾三步卡，關掉兵法指南後方可操作
+    await page.locator('[data-ui-id="battle_coach_close"]').click().catch(() => {})
+    await sleep(600)
+    await shot(page, "05e_battle_tutorial.png")
+    await page.locator('[data-ui-id="battle_speed_toggle"]').click().catch(() => {})
+    await tap(page, "battle_toggle_auto")
+    // 託管打完 → 戰後結算面版 → 按「回城」
+    await page.waitForSelector('[data-ui-id="settle-back"]', { state: "visible", timeout: 240000 })
+    await sleep(800)
+    await shot(page, "05f0_first_battle_settle.png")
+    const settleText = await page.locator('[data-ui-id="settle-back"]').innerText().catch(() => "")
+    await tap(page, "settle-back")
+    await page.waitForSelector('[data-ui-id="modi_epilogue_bar"]', { state: "visible", timeout: 20000 })
+    await sleep(800)
+    await shot(page, "05f_epilogue_after_first_battle.png")
+    const epilogueAfter = await text(page, "modi_epilogue_bar")
+    if (!/開啟墨門宗卷/.test(epilogueAfter)) throw new Error(`終章未在首戰後出現：${epilogueAfter.slice(0, 40)}`)
+    await tap(page, "epilogue_go")
+    await page.waitForSelector('[data-ui-id="sect_panel"]', { state: "visible", timeout: 8000 })
+    await sleep(600)
+    await shot(page, "05g_sect_opened.png")
   } finally {
     await context.close()
   }

@@ -91,7 +91,13 @@ describe("WP-19 economy", () => {
     }
     const state = createState(INTERNAL_CONFIG)
     const govFive = { ...state, levels: { ...state.levels, gov: 5 } }
-    expect(enqueue(govFive, INTERNAL_CONFIG, "tavern").ok).toBe(true)
+    // P0 平衡：開局資源（刀 800／糧 500／木 600／鐵 200／石 300）不足以一次建酒館，
+    // 這裡只驗「Gov Lv.5 已解鎖、真升級接線可入隊」，故先補足資源再入隊。
+    const funded = {
+      ...govFive,
+      resources: { ...govFive.resources, coin: 1e6, food: 1e6, wood: 1e6, iron: 1e6, stone: 1e6, pop: 999 },
+    }
+    expect(enqueue(funded, INTERNAL_CONFIG, "tavern").ok).toBe(true)
     expect(enqueue(state, INTERNAL_CONFIG, "tavern").reason).toBe("locked")
   })
 })

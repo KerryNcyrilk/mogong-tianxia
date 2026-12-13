@@ -68,13 +68,14 @@ describe("WP-18 設施登記表", () => {
     expect(productionPerHour("gov", 10)).toBe(0)
   })
 
-  it("官府門檻：基礎 6 棟（Lv.1）→ 礦山石窟市集酒館（Lv.2）→ 工坊北門塔（Lv.3）→ 馬廄亭院（Lv.4）→ 書院池塘寶塔（Lv.5）", () => {
+  it("官府門檻：基礎 6 棟（Lv.1）→ 礦山石窟市集（Lv.2）→ 工坊北門塔酒館（Lv.3）→ 馬廄亭院（Lv.4）→ 書院池塘寶塔（Lv.5）", () => {
     // 階段一（官府 1）：官府、民居、農田、森林、徵兵營、點兵校場。
     expect(FACILITIES.filter((item) => item.unlockGov <= 1).length).toBe(6)
     expect(isUnlocked("market", 1)).toBe(false)
     expect(isUnlocked("market", 2)).toBe(true)
     expect(isUnlocked("tavern", 1)).toBe(false)
-    expect(isUnlocked("tavern", 2)).toBe(true)
+    expect(isUnlocked("tavern", 2)).toBe(false)
+    expect(isUnlocked("tavern", 3)).toBe(true)
     // 基礎資源設施（官府 2）：礦山、石窟。
     expect(isUnlocked("mine", 1)).toBe(false)
     expect(isUnlocked("mine", 2)).toBe(true)
@@ -99,9 +100,9 @@ describe("WP-18 設施登記表", () => {
     expect(rows.length).toBe(15)
     expect(rows[0].newlyUnlocked.sort()).toEqual(["barrack", "drill", "farm", "forest", "gov", "house"].sort())
     // 官府 2：礦山、石窟、市集、酒館（酒館不遲於第 2 武將位）
-    expect(rows[1].newlyUnlocked.sort()).toEqual(["market", "mine", "quarry", "tavern"].sort())
-    // 官府 3：工坊、北門塔
-    expect(rows[2].newlyUnlocked.sort()).toEqual(["gate_n", "workshop"].sort())
+    expect(rows[1].newlyUnlocked.sort()).toEqual(["market", "mine", "quarry"].sort())
+    // 官府 3：工坊、北門塔、酒館（酒館不再與第 2 武將位同級）
+    expect(rows[2].newlyUnlocked.sort()).toEqual(["gate_n", "tavern", "workshop"].sort())
     // 官府 4：馬廄、亭院
     expect(rows[3].newlyUnlocked.sort()).toEqual(["pavilion", "stable"].sort())
     // 官府 5：墨家書院、池塘、寶塔

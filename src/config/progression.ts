@@ -140,7 +140,7 @@ export const FACILITY_GOV: Readonly<Record<string, number>> = {
   mine: 2,
   quarry: 2,
   market: 2,
-  tavern: 2,
+  tavern: 3,
   workshop: 3,
   gate_n: 3,
   stable: 4,
@@ -155,8 +155,8 @@ export function facilityGovLevel(id: string): number {
   return FACILITY_GOV[id] ?? 1
 }
 
-/** WP-59C：武將位官府門檻——保證酒館（Lv.2）不遲於第 2 武將位。 */
-export const GENERAL_SLOT_GOV: Readonly<Record<number, number>> = { 1: 1, 2: 2, 3: 3, 4: 5 }
+/** 四格出征位：第 1 位隨官府 Lv.1；第 2 位要官府 Lv.3 建成酒館；第 3、4 位 Lv.4／Lv.5。 */
+export const GENERAL_SLOT_GOV: Readonly<Record<number, number>> = { 1: 1, 2: 3, 3: 4, 4: 5 }
 
 export function generalSlotGovLevel(slotIndex: number): number {
   const slot = Math.min(4, Math.max(1, Math.floor(slotIndex || 1)))
@@ -493,6 +493,14 @@ export function generalSlotUnlockInfo(slotIndex: number, input: ProgressionInput
   }
   if (gov < need) {
     return { unlocked: false, stage, stageTitle, reason: `第 ${slot} 出戰位：官府升至 Lv.${need} 後開放`, bypassed: false }
+  }
+  // 第 2 位改由酒館開張解鎖：官府 Lv.3 只負責把酒館放出來，真正起用第二位武將
+  // 要等酒館建成（Lv.1），免得玩家一升官府就多帶一將、跳過招將這一段。
+  if (slot === 2) {
+    const tavern = Math.max(0, Math.floor(Number((input.levels as Record<string, number> | undefined)?.["tavern"] ?? 0)))
+    if (tavern < 1) {
+      return { unlocked: false, stage, stageTitle, reason: `第 2 出戰位：官府升至 Lv.${need} 建成酒館後開放`, bypassed: false }
+    }
   }
   return { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
 }

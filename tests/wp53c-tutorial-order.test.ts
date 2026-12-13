@@ -52,9 +52,13 @@ describe("WP-53C 引導八步重排＋未解鎖隱藏", () => {
     expect(city).toContain("revealedIds={tutorialRevealed}")
   })
 
-  it("引導條顯示／8 步，出征未解鎖提示指向第 8 步", () => {
-    expect(src("src/ui/city/MoDiTutorialBar.tsx")).toContain("const total = 8")
+  it("引導條不列步數與圓點（只講用途與操作），面板開啟時轉窄版防遮擋", () => {
+    const bar = src("src/ui/city/MoDiTutorialBar.tsx")
+    expect(bar).not.toContain("步｜")
+    expect(bar).toContain("compact")
     expect(src("src/ui/city/CityScreen.tsx")).toContain("第 8 步「點兵入伍」")
+    expect(src("src/ui/city/CityScreen.tsx")).toContain('guideText={tutorialActive && tutorialStep <= 6 ? tutorialDialogue.split("\\n")[0] : undefined}')
+    expect(src("src/ui/city/UpgradeDialog.tsx")).toContain('data-ui-id="upgrade_guide"')
   })
 
   it("第 6 步民居達標後人口上限已翻倍，第 7／8 步靠兵員與編隊判定", () => {

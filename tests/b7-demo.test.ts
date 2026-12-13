@@ -109,12 +109,12 @@ describe("GB7-3 戰後結算", () => {
     const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed })
     const report = settled.report
     expect(report.outcome).toBe("win")
-    // WP-59D：S1 敵軍總兵力 120，經驗與戰利品同步放大。
-    expect(report.enemyDeployed).toBe(120)
-    expect(report.expPerGeneral).toBe(160)
+    // P0：S1 敵軍覆寫 80，戰利品每敵刀 6。
+    expect(report.enemyDeployed).toBe(80)
+    expect(report.expPerGeneral).toBe(106)
     expect(report.expTotal).toBe(report.enemyDeployed * 4)
-    expect(report.lootCoin).toBe(240)
-    expect(settled.internal.resources.coin).toBe(internal.resources.coin + 240)
+    expect(report.lootCoin).toBe(480)
+    expect(settled.internal.resources.coin).toBe(internal.resources.coin + 480)
     expect(settled.internal.morale).toBe(internal.morale + 5)
     // WP-32 方案 A：戰後唔再清空編隊——殘兵留在該將原格，只扣戰損。
     expect(settled.roster.formation.some((slot) => slot.generalId !== null && slot.count > 0)).toBe(true)
@@ -123,7 +123,7 @@ describe("GB7-3 戰後結算", () => {
     expect(settled.internal.eventLog.at(-1)?.id).toBe("battle")
   })
 
-  it("打輸：全滅即 0 回兵（不再托底 40%）、經驗只按殲敵、民心 −8", () => {
+  it("打輸：第三關全滅只按 50% 保護返還（不再托底 40%）、經驗只按殲敵、民心 −8", () => {
     const roster = rosterWithThree()
     const one = setFormation(roster, GENERAL_CONFIG, 0, roster.generals[0]!.id, "blade", 100)
     expect(one.ok).toBe(true)
@@ -136,8 +136,10 @@ describe("GB7-3 戰後結算", () => {
     expect(board.over).toBe("defender")
     const settled = settleBattle({ board, roster: one.state, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed })
     expect(settled.report.outcome).toBe("lose")
-    expect(settled.report.returned).toBe(0)
-    expect(settled.report.lost).toBe(100)
+    // WP-62F：第三關未通關戰敗保護返還 50%，其餘按真實戰損。
+    expect(settled.report.returned).toBe(50)
+    expect(settled.report.lost).toBe(50)
+    expect(settled.report.guardPct).toBe(0.5)
     expect(settled.report.lootCoin).toBe(0)
     expect(settled.internal.morale).toBe(internal.morale - 8)
     expect(settled.report.expPerGeneral).toBe(Math.floor(settled.report.enemyKilled * 0.4))
@@ -177,7 +179,7 @@ describe("GB7-3 戰後結算", () => {
 })
 
 describe("GB7-4 徵兵", () => {
-  it("每 100 刀兵扣刀幣 700／糧 450／木材 220；人口純增量不扣（P0＋WP-60C）", () => {
+  it("每 100 刀兵扣刀幣 700／糧 700、不扣木材；人口純增量不扣（P0＋WP-60C＋P1 木荒修正）", () => {
     const base = createRoster(GENERAL_CONFIG, 1700000000000)
     const roster = { ...base, troops: { ...base.troops, blade: 0 } }
     const internal = createState(INTERNAL_CONFIG, 1700000000000)
@@ -186,8 +188,8 @@ describe("GB7-4 徵兵", () => {
     expect(result.ok).toBe(true)
     expect(result.roster.troops.blade).toBe(before + 100)
     expect(result.internal.resources.coin).toBe(internal.resources.coin - 700)
-    expect(result.internal.resources.food).toBe(internal.resources.food - 450)
-    expect(result.internal.resources.wood).toBe(internal.resources.wood - 220)
+    expect(result.internal.resources.food).toBe(internal.resources.food - 700)
+    expect(result.internal.resources.wood).toBe(internal.resources.wood)
     expect(result.internal.resources.pop).toBe(internal.resources.pop)
   })
 

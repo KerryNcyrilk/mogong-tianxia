@@ -5,7 +5,7 @@ import type { InternalConfig, InternalState } from "../internal/types.ts"
 import { EMPTY_SLOT, gainExp } from "../general/engine.ts"
 import { capOf } from "../internal/engine.ts"
 import { overridesIdle, winExpPerEnemyOf } from "../dev/devOverrides.ts"
-import { WIN_EXP_PER_ENEMY_BY_STAGE } from "../balance/wp13.ts"
+import { WIN_COIN_PER_ENEMY, WIN_EXP_PER_ENEMY_BY_STAGE } from "../balance/wp13.ts"
 import type { DeployedSlot, SettleOutcome, SettleReport, StageFile } from "./types.ts"
 import type { Stage } from "./types.ts"
 
@@ -13,6 +13,15 @@ import type { Stage } from "./types.ts"
  * 存活數＝hp／每兵 hp，向上取整後夾在 0..出戰數。
  * 與戰鬥中的 `aliveTroops` 同一口徑：血池仍有殘血就至少有 1 兵，不能四捨五入吞掉。
  */
+/**
+ * 戰敗保護（僅未通關生效）：返還比例＝戰後存活至少保留多少兵力。
+ * 第一關 90%（教學）、第二關 70%、第三關 50%；第四關起無保護。
+ */
+export const DEFEAT_GUARD: Record<string, number> = { s_yecun: 0.9, s_shankou: 0.7, s_qinying: 0.5 }
+
+/** 撤退保護：只有第一、二關未通關時全員歸營。 */
+const RETREAT_GUARD_STAGES = new Set(["s_yecun", "s_shankou"])
+
 export function survivorsOf(unit: BoardUnit, deployed: readonly DeployedSlot[], hpPer: number): number {
   const slot = deployed.find((entry) => entry.squadId === unit.id)
   const cap = slot ? slot.count : Math.max(1, Math.round(unit.maxHp / Math.max(1, hpPer)))
@@ -61,7 +70,8 @@ export function settleBattle(input: {
   const stageWinPer = WIN_EXP_PER_ENEMY_BY_STAGE[stage.id] ?? rules.winExpPerEnemy
   const winPer = overridesIdle() ? stageWinPer : winExpPerEnemyOf(stageWinPer)
   const expTotal = Math.floor(outcome === "win" ? enemyDeployed * winPer : enemyKilled * rules.loseExpPerEnemy)
-  const lootCoin = outcome === "win" ? Math.floor(enemyDeployed * rules.winCoinPerEnemy) : 0
+  // P0：勝場戰利品每敵刀幣 2 → 6（平衡層覆寫，唔改紅線 stages.json），令戰鬥成正循環。
+  const lootCoin = outcome === "win" ? Math.floor(enemyDeployed * WIN_COIN_PER_ENEMY) : 0
 
   const generalIds: string[] = []
   for (const slot of deployed) if (!generalIds.includes(slot.generalId)) generalIds.push(slot.generalId)
@@ -90,10 +100,21 @@ export function settleBattle(input: {
   const formation = (nextRoster.formation ?? []).map((cell) => ({ ...cell }))
   let returned = 0
   let lost = 0
+  // P1 戰敗保護（未通關才生效，通關後回復真實存活，不容無限刷）：
+  // 第一關 90%、第二關 70%、第三關 50%；第一、二關撤退仍全員歸營，第三關起撤退只帶回存活者。
+  const guardActive = !(roster.clearedStages ?? []).includes(stage.id)
+  const guardedLoss = DEFEAT_GUARD[stage.id] ?? 0
   for (const slot of deployed) {
     const unit = board.units.find((item) => item.id === slot.squadId)
     const survivors = unit ? survivorsOf(unit, deployed, slot.hpPer) : 0
-    const back = Math.min(slot.count, Math.max(0, survivors))
+    const protectedBack = !guardActive
+      ? 0
+      : outcome === "retreat"
+        ? (RETREAT_GUARD_STAGES.has(stage.id) ? slot.count : 0)
+        : outcome === "lose"
+          ? (guardedLoss > 0 ? Math.ceil(slot.count * guardedLoss) : 0)
+          : 0
+    const back = Math.min(slot.count, Math.max(0, survivors, protectedBack))
     const cell = formation[slot.slotIndex]
     if (cell && cell.generalId === slot.generalId) {
       // 麾下編隊格：存活者續留（全滅才空格），未出征的格與其他武將的格原樣不動。
@@ -154,6 +175,7 @@ export function settleBattle(input: {
       lootCoin,
       returned,
       lost,
+      guardPct: outcome === "lose" && guardActive && (DEFEAT_GUARD[stage.id] ?? 0) > 0 ? DEFEAT_GUARD[stage.id] : undefined,
       moraleFrom,
       moraleTo,
     },

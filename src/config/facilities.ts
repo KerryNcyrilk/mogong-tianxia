@@ -215,7 +215,7 @@ export const FACILITIES: readonly FacilityDef[] = [
   { id: "drill", label: "點兵校場", group: "military", maxLevel: 20, unlockGov: 1, cost: { coin: 3000, wood: 500, stone: 300 }, seconds: 240 },
   { id: "gate_n", label: "北門城牆", group: "military", maxLevel: 20, unlockGov: 3, cost: { coin: 5000, stone: 1200 }, seconds: 360 },
   { id: "market", label: "市集", group: "special", maxLevel: 15, unlockGov: 2, cost: { coin: 2000, wood: 400 }, seconds: 150 },
-  { id: "tavern", label: "酒館", group: "special", maxLevel: 15, unlockGov: 2, cost: { coin: 1800, wood: 350 }, seconds: 150 },
+  { id: "tavern", label: "酒館", group: "special", maxLevel: 15, unlockGov: 3, cost: { coin: 1800, wood: 350 }, seconds: 150 },
   { id: "pond", label: "池塘", group: "special", maxLevel: 15, unlockGov: 5, cost: { coin: 1200, wood: 300 }, seconds: 140 },
   { id: "workshop", label: "工坊", group: "special", maxLevel: 15, unlockGov: 3, cost: { coin: 2200, wood: 450, stone: 200 }, seconds: 180 },
   { id: "pavilion", label: "亭院", group: "special", maxLevel: 15, unlockGov: 4, cost: { coin: 1600, wood: 350 }, seconds: 160 },
