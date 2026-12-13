@@ -1,0 +1,937 @@
+/* 第一批五棟基礎建築「三國寫實水墨宣紙卷」升級面板（民居／農田／森林／礦山／石窟）：全樣式收斂於此以嚴格符合 ui-check 紅線。 */
+
+.sgf-dialog {
+  --sgf-ink-main: #251e16;
+  --sgf-ink-sub: #544738;
+  --sgf-ink-muted: #766855;
+  --sgf-ink-rule: rgba(66, 52, 36, 0.25);
+  --sgf-box-bg: rgba(250, 245, 234, 0.68);
+  --sgf-box-border: rgba(86, 68, 46, 0.34);
+  --sgf-chip-bg: rgba(235, 224, 202, 0.78);
+  --sgf-green: #244f3b;
+  --sgf-green-bg: rgba(36, 79, 59, 0.12);
+  --sgf-amber: #8a5612;
+  --sgf-amber-bg: rgba(182, 128, 42, 0.16);
+  --sgf-red: #9e2a22;
+  --sgf-red-bg: rgba(158, 42, 34, 0.09);
+  --sgf-red-border: rgba(158, 42, 34, 0.62);
+
+  position: relative;
+  max-width: 100%;
+  max-height: var(--mg-frame-max-h, calc(100vh - 48px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: #e6dac2;
+  font-family: "Noto Serif TC", "Source Han Serif TC", "PMingLiU", "MingLiU", "SimSun", serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
+  color: var(--sgf-ink-main);
+}
+
+/* 頂部：三國銅龍古戰場長卷橫額（右側預留 46px 避讓 CityModal 統一關閉鈕） */
+.sgf-dragon-banner {
+  position: relative;
+  height: 66px;
+  background: #231912;
+  border-bottom: 1.5px solid #5d4424;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.sgf-banner-center-bg {
+  position: absolute;
+  inset: 0;
+  background-position: center center;
+  background-size: 168% 100%;
+  background-repeat: no-repeat;
+  z-index: 1;
+}
+
+.sgf-banner-center-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(16, 11, 7, 0.62) 0%,
+    rgba(24, 17, 11, 0.34) 50%,
+    rgba(16, 11, 7, 0.62) 100%
+  );
+  pointer-events: none;
+}
+
+.sgf-banner-cap-left,
+.sgf-banner-cap-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 102px;
+  background-repeat: no-repeat;
+  background-size: auto 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.sgf-banner-cap-left {
+  left: 0;
+  background-position: left center;
+  -webkit-mask-image: linear-gradient(90deg, #000 66%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 66%, transparent 100%);
+}
+
+.sgf-banner-cap-right {
+  right: 0;
+  background-position: right center;
+  -webkit-mask-image: linear-gradient(270deg, #000 66%, transparent 100%);
+  mask-image: linear-gradient(270deg, #000 66%, transparent 100%);
+}
+
+.sgf-banner-content {
+  position: relative;
+  z-index: 3;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 46px 0 32px;
+}
+
+.sgf-banner-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sgf-banner-seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 36px;
+  flex: 0 0 auto;
+  background: linear-gradient(180deg, #a93024 0%, #811f16 100%);
+  border: 1px solid #df8b7c;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  color: #fdf4e3;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  border-radius: 2px;
+}
+
+.sgf-banner-h1 {
+  margin: 0;
+  font-family: "DFKai-SB", "BiauKai", "KaiTi", "Noto Serif TC", "PMingLiU", serif;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #f6ead0;
+  text-shadow:
+    0 2px 6px rgba(10, 6, 3, 0.94),
+    0 0 12px rgba(16, 10, 5, 0.85);
+  white-space: nowrap;
+}
+
+.sgf-banner-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sgf-banner-level-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  background: rgba(32, 22, 13, 0.84);
+  border: 1px solid #b69254;
+  border-radius: 2px;
+  color: #f4e7ca;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.sgf-banner-level-pill strong {
+  color: #e7c472;
+}
+
+/* 水墨宣紙雙欄長卷主體 */
+.sgf-scroll-body {
+  display: grid;
+  grid-template-columns: 40% 60%;
+  background-color: #e6dac2;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+/* ── 左欄：水墨築庭＋飛白成長軌＋收稅／儲量畫軸 ── */
+.sgf-ink-left {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 13px;
+  border-right: 1px solid rgba(90, 68, 42, 0.22);
+  min-width: 0;
+}
+
+.sgf-vertical-poem {
+  position: absolute;
+  top: 13px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.sgf-poem-cols {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.sgf-poem-text {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-family: "DFKai-SB", "BiauKai", "KaiTi", "PMingLiU", serif;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  line-height: 1.15;
+  color: rgba(37, 30, 22, 0.84);
+}
+
+.sgf-poem-chop {
+  padding: 2px 3px;
+  border: 1px solid #a42b22;
+  color: #a42b22;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sgf-left-top-pills {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+.sgf-stage-seal-pill {
+  padding: 3px 9px;
+  border: 1px solid var(--sgf-box-border);
+  background: var(--sgf-chip-bg);
+  color: var(--sgf-ink-main);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.sgf-bldg-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 168px;
+  margin: 4px 0 4px;
+  padding-left: 24px;
+}
+
+.sgf-bldg-hero-img {
+  position: relative;
+  z-index: 2;
+  width: 196px;
+  max-width: 84%;
+  max-height: 162px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgba(28, 21, 14, 0.42));
+}
+
+/* 飛白毛筆四階成長軌 */
+.sgf-brush-stage-wrap {
+  position: relative;
+  margin-top: 2px;
+  padding: 0 2px;
+}
+
+.sgf-brush-track-img {
+  display: block;
+  width: 100%;
+  height: 16px;
+  object-fit: fill;
+}
+
+.sgf-brush-nodes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: -13px;
+  z-index: 2;
+  gap: 2px;
+}
+
+.sgf-brush-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+}
+
+.sgf-seal-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #c9ba9e;
+  border: 1.5px solid #4a3b2c;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  margin-bottom: 2px;
+}
+
+.sgf-brush-node.is-done .sgf-seal-dot {
+  background: #7c5a2c;
+  border-color: #3d2c19;
+}
+
+.sgf-brush-node.is-active .sgf-seal-dot {
+  background: radial-gradient(circle at 35% 35%, #f2a89c 0%, #a92e24 62%, #631610 100%);
+  border-color: #f4dfb4;
+  box-shadow: 0 0 0 1.5px #8a241b, 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+
+.sgf-brush-node.is-next .sgf-seal-dot {
+  background: #ead8ac;
+  border-color: #7a5a2b;
+}
+
+.sgf-brush-lbl {
+  font-size: 10.5px;
+  line-height: 1.15;
+  color: var(--sgf-ink-muted);
+  white-space: nowrap;
+}
+
+.sgf-brush-val {
+  font-size: 10px;
+  line-height: 1.15;
+  color: var(--sgf-ink-muted);
+  white-space: nowrap;
+}
+
+.sgf-brush-node.is-done .sgf-brush-lbl {
+  color: var(--sgf-ink-sub);
+}
+
+.sgf-brush-node.is-active .sgf-brush-lbl {
+  color: var(--sgf-red);
+  font-weight: 700;
+}
+
+.sgf-brush-node.is-active .sgf-brush-val {
+  color: var(--sgf-red);
+  font-weight: 600;
+}
+
+.sgf-brush-node.is-next .sgf-brush-lbl {
+  color: var(--sgf-ink-main);
+  font-weight: 700;
+}
+
+.sgf-brush-node.is-next .sgf-brush-val {
+  color: var(--sgf-ink-sub);
+}
+
+.sgf-brush-req {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.38;
+  color: var(--sgf-ink-sub);
+}
+
+/* 左下：真實畫軸底條（民居＝城稅收割軸 ／ 四資源＝倉庫護倉與進度條） */
+.sgf-scroll-bottom-box {
+  position: relative;
+  margin-top: auto;
+  padding: 9px 10px;
+  background-color: #ecdcb9;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  border: 1px solid #8a6e42;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 248, 230, 0.4),
+    0 3px 8px rgba(24, 17, 10, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #241a10;
+  overflow: hidden;
+}
+
+.sgf-scroll-bottom-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(245, 236, 217, 0.88) 0%,
+    rgba(245, 236, 217, 0.72) 64%,
+    rgba(245, 236, 217, 0.48) 100%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sgf-sb-left {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sgf-sb-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #241a10;
+  line-height: 1.3;
+}
+
+.sgf-sb-sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #463520;
+  line-height: 1.3;
+}
+
+.sgf-sb-sub img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.sgf-cap-bar {
+  margin-top: 2px;
+  height: 5px;
+  width: 100%;
+  background: rgba(66, 52, 36, 0.2);
+  border: 1px solid rgba(86, 68, 46, 0.36);
+  overflow: hidden;
+}
+
+.sgf-cap-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #326b4f 0%, #244f3b 100%);
+}
+
+.sgf-mini-dragon-btn {
+  position: relative;
+  z-index: 1;
+  min-width: 92px;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  background-color: transparent;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+.sgf-mini-dragon-btn.is-ready {
+  color: #f6e7c2;
+  text-shadow: 0 1px 3px rgba(10, 6, 3, 0.96);
+  cursor: pointer;
+}
+
+.sgf-mini-dragon-btn.is-disabled {
+  color: #d6ccba;
+  text-shadow: 0 1px 2px #100e0c;
+  cursor: not-allowed;
+}
+
+.sgf-sb-cap-tag {
+  position: relative;
+  z-index: 1;
+  padding: 3px 7px;
+  border: 1px solid #7d6239;
+  background: rgba(255, 250, 238, 0.9);
+  color: #2c4c38;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* ── 右欄：營造核算卷宗＋收益＋資材＋雕紋確認按鈕 ── */
+.sgf-ink-right {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px 13px;
+  min-width: 0;
+}
+
+.sgf-ledger-kicker {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--sgf-ink-rule);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--sgf-ink-sub);
+}
+
+.sgf-ledger-kicker small {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--sgf-ink-muted);
+}
+
+/* 條件鎖定／施工／滿限警告條 */
+.sgf-lock-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 9px;
+  background: var(--sgf-red-bg);
+  border: 1px solid var(--sgf-red-border);
+  color: var(--sgf-red);
+  font-size: 11.5px;
+}
+
+.sgf-lock-bar strong {
+  display: block;
+  font-weight: 700;
+}
+
+.sgf-lock-bar span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--sgf-ink-sub);
+}
+
+/* 核心數值對照卡 */
+.sgf-gain-ledger {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 44% 56%;
+  padding: 9px 11px;
+  background: var(--sgf-box-bg);
+  border: 1px solid var(--sgf-box-border);
+}
+
+.sgf-gain-main-col {
+  padding-right: 11px;
+  border-right: 1px solid var(--sgf-ink-rule);
+  min-width: 0;
+}
+
+.sgf-gain-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--sgf-ink-sub);
+}
+
+.sgf-gain-label img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.sgf-gain-figure {
+  margin-top: 3px;
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.06;
+  color: var(--sgf-green);
+}
+
+.sgf-gain-figure small {
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-left: 2px;
+}
+
+.sgf-gain-sub {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sgf-ink-main);
+}
+
+.sgf-gain-boost {
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--sgf-green);
+}
+
+.sgf-perks-col {
+  padding-left: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sgf-perk-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.sgf-perk-line span {
+  color: var(--sgf-ink-sub);
+  white-space: nowrap;
+}
+
+.sgf-perk-line strong {
+  color: var(--sgf-ink-main);
+  text-align: right;
+}
+
+/* 上限與聲望雙印條 */
+.sgf-cap-strip {
+  margin-top: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sgf-cap-pill {
+  padding: 3px 8px;
+  background: var(--sgf-chip-bg);
+  border: 1px solid var(--sgf-box-border);
+  color: var(--sgf-ink-main);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sgf-prestige-pill {
+  padding: 3px 8px;
+  background: var(--sgf-green-bg);
+  border: 1px solid rgba(36, 79, 59, 0.34);
+  color: var(--sgf-green);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 科技與天時加持列 */
+.sgf-buff-row {
+  margin-top: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sgf-buff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: var(--sgf-box-bg);
+  border: 1px solid var(--sgf-box-border);
+  font-size: 11px;
+  color: var(--sgf-ink-main);
+}
+
+.sgf-buff-chip.is-season {
+  background: var(--sgf-amber-bg);
+  border-color: #b68432;
+  color: #5e3807;
+  font-weight: 600;
+}
+
+.sgf-buff-tag {
+  padding: 1px 5px;
+  background: var(--sgf-green-bg);
+  color: var(--sgf-green);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sgf-buff-chip.is-season .sgf-buff-tag {
+  background: rgba(182, 128, 42, 0.25);
+  color: var(--sgf-amber);
+}
+
+/* 營造資材核算 */
+.sgf-sec-row {
+  margin-top: 9px;
+  margin-bottom: 5px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sgf-sec-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--sgf-ink-sub);
+}
+
+.sgf-sec-note {
+  font-size: 11px;
+  color: var(--sgf-ink-muted);
+}
+
+.sgf-mat-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.sgf-mat-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sgf-mat-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sgf-mat-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.sgf-mat-cell {
+  padding: 6px 8px;
+  background: var(--sgf-box-bg);
+  border: 1px solid var(--sgf-box-border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sgf-mat-cell.is-short {
+  background: var(--sgf-red-bg);
+  border: 1.5px solid var(--sgf-red-border);
+}
+
+.sgf-mat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.sgf-mat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sgf-ink-main);
+  white-space: nowrap;
+}
+
+.sgf-mat-name img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
+.sgf-mat-stamp {
+  padding: 1px 4px;
+  border: 1px solid var(--sgf-green);
+  color: var(--sgf-green);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.sgf-mat-cell.is-short .sgf-mat-stamp {
+  border-color: var(--sgf-red);
+  color: var(--sgf-red);
+}
+
+.sgf-mat-need {
+  font-size: 11px;
+  color: var(--sgf-ink-sub);
+  white-space: nowrap;
+}
+
+.sgf-mat-have {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sgf-ink-main);
+  white-space: nowrap;
+}
+
+.sgf-mat-cell.is-short .sgf-mat-have {
+  color: var(--sgf-red);
+}
+
+/* 底部真實雕紋確認按鈕 */
+.sgf-bottom-action {
+  margin-top: auto;
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sgf-action-hint {
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--sgf-ink-sub);
+  line-height: 1.42;
+}
+
+.sgf-action-hint strong {
+  color: var(--sgf-red);
+}
+
+.sgf-action-hint.is-ready strong {
+  color: var(--sgf-green);
+}
+
+.sgf-confirm-sum {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--sgf-ink-muted);
+}
+
+.sgf-btn-sculpt {
+  width: 214px;
+  height: 47px;
+  border: 0;
+  padding: 0 34px;
+  background-color: transparent;
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  font-family: inherit;
+  font-weight: 700;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.36));
+}
+
+.sgf-btn-sculpt.is-ready {
+  color: #f6e7c2;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  text-shadow:
+    0 1px 3px rgba(10, 6, 3, 0.96),
+    0 0 8px rgba(16, 10, 4, 0.72);
+  cursor: pointer;
+}
+
+.sgf-btn-sculpt.is-disabled {
+  color: #d6ccba;
+  font-size: 12.5px;
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 2px #100e0c;
+  cursor: not-allowed;
+}
+
+/* 手機／窄視口自適應單欄堆疊，確保 390×844 零水平溢出 */
+@media (max-width: 720px) {
+  .sgf-dragon-banner {
+    height: auto;
+    min-height: 54px;
+  }
+  .sgf-banner-content {
+    flex-wrap: wrap;
+    padding: 8px 46px 8px 14px;
+    gap: 6px;
+  }
+  .sgf-banner-cap-left,
+  .sgf-banner-cap-right {
+    width: 60px;
+  }
+  .sgf-banner-h1 {
+    font-size: 19px;
+  }
+  .sgf-banner-level-pill {
+    font-size: 11px;
+    padding: 4px 8px;
+    white-space: normal;
+  }
+  .sgf-scroll-body {
+    grid-template-columns: 1fr;
+    background-size: cover;
+  }
+  .sgf-ink-left {
+    border-right: 0;
+    border-bottom: 1px solid rgba(90, 68, 42, 0.22);
+    padding: 12px;
+  }
+  .sgf-bldg-stage {
+    height: 140px;
+  }
+  .sgf-ink-right {
+    padding: 12px;
+  }
+  .sgf-gain-ledger {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .sgf-gain-main-col {
+    padding-right: 0;
+    padding-bottom: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--sgf-ink-rule);
+  }
+  .sgf-perks-col {
+    padding-left: 0;
+  }
+  .sgf-mat-grid-3,
+  .sgf-mat-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sgf-bottom-action {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sgf-btn-sculpt {
+    width: 100%;
+    height: 46px;
+  }
+}

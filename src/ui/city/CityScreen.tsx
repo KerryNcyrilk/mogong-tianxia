@@ -29,6 +29,7 @@ import { ParchmentAcademyPanel } from "./skins/parchment/ParchmentAcademyPanel.t
 import { ParchmentNorthGatePanel } from "./skins/parchment/ParchmentNorthGatePanel.tsx"
 import { ParchmentPagodaPanel } from "./skins/parchment/ParchmentPagodaPanel.tsx"
 import { SanguoGovUpgradePanel } from "./skins/parchment/SanguoGovUpgradePanel.tsx"
+import { SanguoFacilityUpgradePanel, isSanguoFacilityKind } from "./skins/parchment/SanguoFacilityUpgradePanel.tsx"
 import { SanguoMarketPanel } from "./skins/parchment/SanguoMarketPanel.tsx"
 import { useUiSkinFlags } from "../../config/uiSkinFlags.ts"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
@@ -4391,6 +4392,25 @@ export function CityScreen() {
                 onClaimSalary={claimDailySalary}
                 peerage={peerageOf(prestige)}
                 prestige={prestige}
+                onClose={() => {
+                  setUpgradeKind(null)
+                  setUpgradePreview(null)
+                  setUpgradeForce(null)
+                }}
+              />
+            ) : isSanguoFacilityKind(upgradeBuilding.kind) && uiSkin.parchmentUpgradeUi ? (
+              <SanguoFacilityUpgradePanel
+                building={upgradeBuilding}
+                internal={upgradePreview ?? internal}
+                scale={scale}
+                progression={progression}
+                forceReason={upgradeForce}
+                onConfirm={() => confirmUpgrade()}
+                onCollectTax={collectHouseTax}
+                taxReady={taxClaimable(facilityLevel(internal.levels, "house"), readTaxStamp(), now, effectSeason, activeEventBuffs.coinTaxMult).batches}
+                tech={aggregateTech(roster.tech)}
+                season={effectSeason}
+                eventCoinTaxMult={activeEventBuffs.coinTaxMult}
                 onClose={() => {
                   setUpgradeKind(null)
                   setUpgradePreview(null)
