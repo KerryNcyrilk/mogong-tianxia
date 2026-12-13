@@ -24,17 +24,19 @@ export function GameStartCinematic({ onDone, hold = false }: { onDone: () => voi
 
   return (
     <div className="mg-cine" data-ui-id="game_start_cinematic" onClick={onDone} aria-label="開場動畫，點擊可略過">
-      <div className="mg-cine__scene" style={{ backgroundImage: `url(${GAME_START_ART})` }}>
-        <span className="mg-cine__lord mg-cine__lord--l" />
-        <span className="mg-cine__lord mg-cine__lord--c" />
-        <span className="mg-cine__lord mg-cine__lord--r" />
+      <div className="mg-cine__veil">
+        <div className="mg-cine__scene" style={{ backgroundImage: `url(${GAME_START_ART})` }}>
+          <span className="mg-cine__lord mg-cine__lord--l" />
+          <span className="mg-cine__lord mg-cine__lord--c" />
+          <span className="mg-cine__lord mg-cine__lord--r" />
+        </div>
+        <div className="mg-cine__dark" />
+        <div className="mg-cine__fires" />
+        <div className="mg-cine__flag">
+          <span className="mg-cine__flag-mark">墨</span>
+        </div>
+        <div className="mg-cine__daybreak" />
       </div>
-      <div className="mg-cine__dark" />
-      <div className="mg-cine__fires" />
-      <div className="mg-cine__flag">
-        <span className="mg-cine__flag-mark">墨</span>
-      </div>
-      <div className="mg-cine__daybreak" />
       <div className="mg-cine__arrow" />
       <div className="mg-cine__burn" />
       <div className="mg-cine__grain" />

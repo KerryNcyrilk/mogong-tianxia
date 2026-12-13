@@ -7,13 +7,12 @@
  */
 
 .mg-cine {
+  background: transparent;
   position: absolute;
   inset: 0;
   z-index: 9001;
   overflow: hidden;
-  background: #060403;
   cursor: pointer;
-  animation: mgCineOut 2.6s linear forwards;
 }
 
 /* 底圖：遠景起、緩推至近景；壓暗至剪影，只留輪廓與邊緣火線 */
@@ -80,14 +79,14 @@
 .mg-cine__flag {
   position: absolute;
   left: 0;
-  top: 11%;
+  top: 9%;
   width: 126%;
-  height: 38%;
+  height: 26%;
   background:
     repeating-linear-gradient(96deg, rgba(255, 176, 116, 0.10) 0 3px, rgba(0, 0, 0, 0.16) 3px 9px),
-    repeating-linear-gradient(99deg, rgba(140, 58, 34, 0.30) 0 18px, rgba(58, 24, 16, 0.32) 18px 34px, rgba(96, 40, 25, 0.26) 34px 52px),
+    repeating-linear-gradient(97deg, rgba(176, 84, 48, 0.34) 0 22px, rgba(28, 10, 7, 0.46) 22px 40px, rgba(120, 48, 28, 0.30) 40px 62px),
     linear-gradient(180deg, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.10) 26%, rgba(255, 160, 96, 0.10) 52%, rgba(0, 0, 0, 0.18) 78%, rgba(0, 0, 0, 0.62) 100%),
-    linear-gradient(180deg, #2b1410 0%, #552218 46%, #8a3c23 100%);
+    linear-gradient(180deg, #210c09 0%, #4a170f 48%, #7d2517 100%);
   clip-path: polygon(0 4%, 9% 8%, 20% 2%, 33% 9%, 46% 3%, 58% 8%, 70% 2%, 84% 8%, 100% 1%, 100% 99%, 84% 92%, 70% 98%, 58% 91%, 46% 97%, 33% 90%, 20% 97%, 9% 91%, 0 96%);
   mask-image: linear-gradient(90deg, transparent 0%, #000 3.5%, #000 96.5%, transparent 100%);
   filter: blur(0.7px);
@@ -101,10 +100,10 @@
 
 .mg-cine__flag-mark {
   position: absolute;
-  left: 34%;
-  top: 14%;
+  left: 33%;
+  top: 20%;
   font-family: "Noto Serif SC", "Songti SC", serif;
-  font-size: 92px;
+  font-size: 62px;
   font-weight: 700;
   letter-spacing: 10px;
   color: rgba(236, 202, 138, 0.72);
@@ -184,13 +183,14 @@
   background:
     radial-gradient(ellipse 62% 46% at 92% 96%, rgba(255, 150, 60, 0.85), rgba(201, 52, 24, 0.50) 38%, rgba(20, 10, 6, 0) 72%),
     linear-gradient(-46deg, rgba(255, 138, 42, 0.55) 0%, rgba(201, 52, 24, 0.30) 32%, rgba(201, 52, 24, 0) 58%);
-  animation: mgCineBurn 0.34s 2.04s ease-out both;
+  animation: mgCineBurn 0.56s 2.04s ease-out both;
 }
 
 @keyframes mgCineBurn {
   0% { opacity: 0; transform: scale(0.58); }
-  58% { opacity: 0.96; }
-  100% { opacity: 0.78; transform: scale(1.5); }
+  34% { opacity: 0.96; }
+  66% { opacity: 0.62; transform: scale(1.46); }
+  100% { opacity: 0; transform: scale(1.62); }
 }
 
 /* 膠片顆粒與輕微色差，避免動畫看起來像純 CSS 貼圖 */
@@ -210,8 +210,18 @@
   100% { opacity: 0.60; transform: translate3d(1px, -1px, 0); }
 }
 
-/* 收尾：最後 0.45 秒整層讓位給選擇界面，避免硬切 */
-@keyframes mgCineOut {
-  0%, 94% { opacity: 1; }
+/* 收尾：最後 0.45 秒整層讓位給選擇畫面，避免硬切 */
+@keyframes mgCineVeil {
+  0% { opacity: 0.62; }
+  16% { opacity: 1; }
+  56% { opacity: 1; }
+  74% { opacity: 0.5; }
   100% { opacity: 0; }
+}
+
+/* 暗幕本體：整段疊在選擇畫面之上，先壓暗、再在箭到之前讓畫面透出來 */
+.mg-cine__veil {
+  position: absolute;
+  inset: 0;
+  animation: mgCineVeil 2.6s cubic-bezier(0.4, 0, 0.5, 1) both;
 }
