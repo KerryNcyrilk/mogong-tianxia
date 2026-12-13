@@ -127,11 +127,12 @@ async function enterFormalCity(page, name) {
   await sleep(400)
 }
 
-/** 開場動畫會蓋住立號欄；所有全新 context 的驗收頁都先標記已看過。 */
+/** 開場動畫／序章會蓋住立號欄；所有全新 context 的驗收頁都先標記已看過。 */
 async function skipCinematic(page) {
   await page.addInitScript(() => {
     try {
       localStorage.setItem("mogong.cinematic.v1", "seen")
+      localStorage.setItem("mogong.prologue.v1", "seen")
     } catch {
       /* 私隱模式：忽略 */
     }
@@ -243,6 +244,7 @@ async function main() {
       await wp56bPage.addInitScript(() => {
         try {
           localStorage.setItem("mogong.cinematic.v1", "seen")
+      localStorage.setItem("mogong.prologue.v1", "seen")
         } catch {
           /* 私隱模式：忽略 */
         }
@@ -598,6 +600,7 @@ async function main() {
           try {
             localStorage.setItem("mogong.testUnlockAll.v1", "1")
             localStorage.setItem("mogong.cinematic.v1", "seen")
+      localStorage.setItem("mogong.prologue.v1", "seen")
           } catch {
             /* 私隱模式：忽略 */
           }
@@ -658,6 +661,7 @@ async function main() {
       await wp57bPage.addInitScript(() => {
         try {
           localStorage.setItem("mogong.cinematic.v1", "seen")
+      localStorage.setItem("mogong.prologue.v1", "seen")
         } catch {
           /* 私隱模式：忽略 */
         }

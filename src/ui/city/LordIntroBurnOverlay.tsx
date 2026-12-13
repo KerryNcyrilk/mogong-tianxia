@@ -1,0 +1,320 @@
+import { useEffect, useRef, useState } from "react"
+import { SKIN, STYLE } from "./tokens.ts"
+import { LORD_INTRO, burnProgress, shadowCrushAt, shouldFallback } from "./lordIntro.ts"
+
+/**
+ * WP-67 開場燃燒轉場（零依賴：原生 WebGL1）。
+ *
+ * 底層永遠是真實「開局立號」畫面——本元件只是一片蓋在上面的 canvas：
+ * 影片當貼圖鋪滿、剪影壓黑，再以 4-octave fbm 噪聲做宣紙焦邊，由右下燒向東南……實為右下燒向左上。
+ * 燒穿的像素直接 discard → 露出底層可點選角，做到「零誤差接位」。
+ *
+ * 素材缺失／WebGL 不可用／影片載入超時：一律卸載自己、直接進選角，絕不黑屏卡死。
+ */
+export function LordIntroBurnOverlay({
+  onComplete,
+  videoSrc = LORD_INTRO.videoSrc,
+}: {
+  onComplete: () => void
+  videoSrc?: string
+}) {
+  // QA 定格鉤子：`?burnat=0.45&t=5.0` 固定燒穿進度與影片時間，方便截圖審查（正式遊玩不會帶這兩個參數）。
+  const debugBurn = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("burnat") : null
+  const debugTime = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("t") : null
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const doneRef = useRef(false)
+  const failedRef = useRef(false)
+  const [skipLabel] = useState("跳過動畫")
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const video = videoRef.current
+    if (!canvas || !video) return
+    const startedAt = performance.now()
+    const finish = () => {
+      if (doneRef.current) return
+      doneRef.current = true
+      onComplete()
+    }
+
+    let everPlayed = false
+    const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: false })
+    const fallbackCheck = () => {
+      if (shouldFallback({
+        webglOk: Boolean(gl),
+        videoReady: video.readyState >= 2 && video.currentTime > 0,
+        failed: failedRef.current,
+        // 播過一次就唔再因「等唔到首幀」降級：StrictMode 重掛會把 currentTime 歸零。
+        waitedMs: everPlayed ? 0 : performance.now() - startedAt,
+      })) {
+        finish()
+        return true
+      }
+      return false
+    }
+    if (fallbackCheck()) return
+
+    const vs = `
+      attribute vec2 aPos;
+      uniform vec2 uCover;
+      varying vec2 vUv;
+      void main() {
+        vUv = aPos * 0.5 + 0.5;
+        gl_Position = vec4(aPos * uCover, 0.0, 1.0);
+      }`
+    const fs = `
+      precision mediump float;
+      varying vec2 vUv;
+      uniform sampler2D uTex;
+      uniform float uShadowCrush;
+      uniform float uBurn;
+      uniform float uSeed;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+      float noise(vec2 p) {
+        vec2 i = floor(p); vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+                   mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0; float a = 0.5;
+        for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.02; a *= 0.5; }
+        return v;
+      }
+
+      void main() {
+        vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+        vec3 col = texture2D(uTex, uv).rgb;
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
+        float shadowMask = smoothstep(0.18, 0.42, luma);
+        col *= mix(1.0, shadowMask, uShadowCrush);
+        float rim = smoothstep(0.34, 0.48, luma) * (1.0 - smoothstep(0.48, 0.60, luma));
+        col += vec3(0.52, 0.40, 0.17) * rim * 0.30 * uShadowCrush;
+
+        float diag = ((1.0 - vUv.x) + vUv.y) * 0.5;
+        float n = fbm(vUv * 5.5 + uSeed) - 0.5;
+        float edge = diag + n * 0.17;
+        float front = uBurn * 1.30 - 0.10;
+        if (edge < front - 0.055) { discard; }
+
+        float band = smoothstep(0.060, 0.0, abs(edge - front));
+        float charred = smoothstep(0.24, 0.02, edge - front);
+        col = mix(col, vec3(0.06, 0.04, 0.02), charred * 0.86);
+        col = mix(col, vec3(1.0, 0.46, 0.12), band * 0.92);
+        col = mix(col, vec3(1.0, 0.88, 0.55), smoothstep(0.018, 0.0, abs(edge - front)) * 0.6);
+        gl_FragColor = vec4(col, 1.0);
+      }`
+
+    const compile = (type: number, source: string) => {
+      const shader = gl!.createShader(type)
+      if (!shader) return null
+      gl!.shaderSource(shader, source)
+      gl!.compileShader(shader)
+      if (!gl!.getShaderParameter(shader, gl!.COMPILE_STATUS)) {
+        gl!.deleteShader(shader)
+        return null
+      }
+      return shader
+    }
+    const vShader = compile(gl!.VERTEX_SHADER, vs)
+    const fShader = compile(gl!.FRAGMENT_SHADER, fs)
+    const program = gl!.createProgram()
+    if (!vShader || !fShader || !program) {
+      finish()
+      return
+    }
+    gl!.attachShader(program, vShader)
+    gl!.attachShader(program, fShader)
+    gl!.linkProgram(program)
+    if (!gl!.getProgramParameter(program, gl!.LINK_STATUS)) {
+      finish()
+      return
+    }
+    gl!.useProgram(program)
+
+    const buffer = gl!.createBuffer()
+    gl!.bindBuffer(gl!.ARRAY_BUFFER, buffer)
+    gl!.bufferData(gl!.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl!.STATIC_DRAW)
+    const aPos = gl!.getAttribLocation(program, "aPos")
+    gl!.enableVertexAttribArray(aPos)
+    gl!.vertexAttribPointer(aPos, 2, gl!.FLOAT, false, 0, 0)
+
+    const uCover = gl!.getUniformLocation(program, "uCover")
+    const uTex = gl!.getUniformLocation(program, "uTex")
+    const uShadow = gl!.getUniformLocation(program, "uShadowCrush")
+    const uBurn = gl!.getUniformLocation(program, "uBurn")
+    const uSeed = gl!.getUniformLocation(program, "uSeed")
+
+    const texture = gl!.createTexture()
+    gl!.bindTexture(gl!.TEXTURE_2D, texture)
+    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE)
+    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE)
+    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.LINEAR)
+    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MAG_FILTER, gl!.LINEAR)
+
+    gl!.clearColor(0, 0, 0, 0)
+
+    const resize = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      canvas.width = Math.round(canvas.clientWidth * dpr)
+      canvas.height = Math.round(canvas.clientHeight * dpr)
+      gl!.viewport(0, 0, canvas.width, canvas.height)
+    }
+    resize()
+    window.addEventListener("resize", resize)
+
+    let raf = 0
+    let burnStartMs: number | null = null
+    let audio: HTMLAudioElement | null = null
+
+    const draw = () => {
+      if (doneRef.current) return
+      if (fallbackCheck()) return
+      const now = performance.now()
+      const time = video.currentTime
+      if (time > 0.02) everPlayed = true
+      const crush = shadowCrushAt(time)
+
+      if (video.readyState >= 2) {
+        gl!.bindTexture(gl!.TEXTURE_2D, texture)
+        gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, video)
+      }
+
+      if (burnStartMs === null && time >= LORD_INTRO.burnStartSec) {
+        burnStartMs = now
+        // 火焰加速音效：素材未放入就靜默，不影響畫面。
+        try {
+          audio = new Audio(LORD_INTRO.audioSrc)
+          audio.volume = 0.85
+          void audio.play().catch(() => {})
+        } catch {
+          audio = null
+        }
+      }
+      const progress = debugBurn !== null
+        ? Math.max(0, Math.min(0.99, Number(debugBurn) || 0))
+        : burnStartMs === null ? 0 : burnProgress(now - burnStartMs)
+
+      const canvasAspect = canvas.width / Math.max(1, canvas.height)
+      const videoAspect = video.videoWidth > 0 ? video.videoWidth / video.videoHeight : 16 / 9
+      if (canvasAspect > videoAspect) {
+        gl!.uniform2f(uCover, 1, videoAspect / canvasAspect)
+      } else {
+        gl!.uniform2f(uCover, canvasAspect / videoAspect, 1)
+      }
+      gl!.uniform1i(uTex, 0)
+      gl!.uniform1f(uShadow, crush)
+      gl!.uniform1f(uBurn, progress)
+      gl!.uniform1f(uSeed, 3.7)
+
+      gl!.clear(gl!.COLOR_BUFFER_BIT)
+      gl!.drawArrays(gl!.TRIANGLES, 0, 6)
+
+      if (progress >= 1) {
+        finish()
+        return
+      }
+      raf = window.requestAnimationFrame(draw)
+    }
+
+    const onEnded = () => finish()
+    const playVideo = () => {
+      if (debugTime !== null) {
+        video.currentTime = Number(debugTime) || 0
+        video.pause()
+        if (!everPlayed) everPlayed = true
+        raf = window.requestAnimationFrame(draw)
+        return
+      }
+      void video.play().catch(() => {
+        // 有聲被瀏覽器攔：靜音再試一次；仍失敗就降級。
+        video.muted = true
+        void video.play().catch(() => {
+          failedRef.current = true
+          finish()
+        })
+      })
+      raf = window.requestAnimationFrame(draw)
+    }
+    video.addEventListener("loadeddata", playVideo, { once: true })
+    video.addEventListener("error", () => {
+      failedRef.current = true
+      finish()
+    })
+    video.addEventListener("ended", onEnded)
+    if (video.readyState >= 2) playVideo()
+
+    return () => {
+      window.removeEventListener("resize", resize)
+      window.cancelAnimationFrame(raf)
+      video.removeEventListener("ended", onEnded)
+      video.pause()
+      if (audio) {
+        audio.pause()
+        audio = null
+      }
+      gl!.deleteTexture(texture)
+      gl!.deleteBuffer(buffer)
+      gl!.deleteProgram(program)
+      gl!.deleteShader(vShader)
+      gl!.deleteShader(fShader)
+    }
+  }, [onComplete, videoSrc])
+
+  return (
+    <div
+      data-ui-id="lord_intro_burn"
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: 12,
+        display: "block",
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        data-ui-id="lord_intro_canvas"
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
+      />
+      {/* 影片只作貼圖來源：移出視野但仍要解碼（不用半透明，避免紅線與合成差異）。 */}
+      {/* 同源雙格式：mp4 給一般瀏覽器，webm 供不帶 h264 解碼器的 Chromium／CI。 */}
+      <video
+        ref={videoRef}
+        data-ui-id="lord_intro_video"
+        playsInline
+        muted
+        preload="auto"
+        style={{ position: "absolute", left: -9999, top: 0, width: 320, height: 180 }}
+      >
+        <source src={videoSrc.replace(/\.mp4$/, ".webm")} type="video/webm" />
+        <source src={videoSrc} type="video/mp4" />
+      </video>
+      <button
+        type="button"
+        data-ui-id="lord_intro_skip"
+        onClick={() => {
+          doneRef.current = true
+          onComplete()
+        }}
+        style={{
+          position: "absolute",
+          right: 18,
+          top: 16,
+          padding: "6px 14px",
+          background: SKIN.plaque,
+          color: SKIN.skinGold,
+          border: `1px solid ${SKIN.skinGold}`,
+          fontFamily: STYLE.fontTitle,
+          fontSize: 13,
+          letterSpacing: 2,
+          cursor: "pointer",
+          zIndex: 2,
+        }}
+      >
+        {skipLabel}
+      </button>
+    </div>
+  )
+}
