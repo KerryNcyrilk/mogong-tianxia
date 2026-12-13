@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { SKIN, STYLE } from "./tokens.ts"
 import { GAME_START_ART, GAME_START_CROWN } from "../../art/gameStartArt.ts"
+import { GameStartCinematic } from "./GameStartCinematic.tsx"
 import {
   DEFAULT_MONARCH,
   MONARCH_AVATARS,
@@ -32,6 +33,17 @@ const STAGE_LORDS: readonly { avatarId: string; left: string; top: string; width
   { avatarId: "g75_02", left: "67.5%", top: "28.2%", width: "16.5%", height: "57.8%" },
 ]
 
+/** 開場前奏只看一次；新局重置時一併清除（見 newGameReset.ts）。 */
+const CINEMATIC_KEY = "mogong.cinematic.v1"
+
+function cinematicSeen(): boolean {
+  try {
+    return localStorage.getItem(CINEMATIC_KEY) === "seen"
+  } catch {
+    return true
+  }
+}
+
 export function GameStartPanel({
   onConfirm,
   dev = false,
@@ -45,6 +57,8 @@ export function GameStartPanel({
   const [nameEdited, setNameEdited] = useState(false)
   // 未選定主公唔俾過：初始無選中、無金框金冠，確認掣停用直至揀咗一位。
   const [avatarId, setAvatarId] = useState<string | null>(null)
+  // 電影前奏：正式首次進場自動播一次；dev 下不自動播（免得擋 e2e），改由面板重播鍵觸發。
+  const [cine, setCine] = useState(() => (dev ? false : !cinematicSeen()))
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [prompt, setPrompt] = useState<{ key: number; text: string }>({ key: 0, text: "" })
   const picked = avatarId ? MONARCH_AVATARS.find((item) => item.avatarId === avatarId) ?? null : null
@@ -401,6 +415,28 @@ export function GameStartPanel({
             略過（測試）
           </button>
         ) : null}
+        {dev ? (
+          <button
+            type="button"
+            data-ui-id="game_start_cinematic_replay"
+            onClick={() => setCine(true)}
+            style={{
+              position: "absolute",
+              right: "2%",
+              top: "7%",
+              minWidth: 96,
+              height: 34,
+              background: STYLE.panelRaise,
+              color: STYLE.text,
+              border: `1px solid ${STYLE.gold}`,
+              fontFamily: STYLE.fontTitle,
+              fontSize: 12,
+              cursor: "pointer",
+            }}
+          >
+            重播開場
+          </button>
+        ) : null}
       </div>
       {portraitNarrow ? (
         <div
@@ -496,6 +532,19 @@ export function GameStartPanel({
             {!picked ? "請先選擇主公" : !nameReady ? "請輸入名號" : "立號開局"}
           </button>
         </div>
+      ) : null}
+      {cine ? (
+        <GameStartCinematic
+          hold={dev && typeof window !== "undefined" && window.location.search.includes("cinehold")}
+          onDone={() => {
+            setCine(false)
+            try {
+              localStorage.setItem(CINEMATIC_KEY, "seen")
+            } catch {
+              /* 私密模式下寫入失敗不影響進場 */
+            }
+          }}
+        />
       ) : null}
     </div>
   )

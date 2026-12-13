@@ -27,6 +27,7 @@ export const NEW_GAME_RESET_KEYS: readonly string[] = [
   "mogong.epilogue.v1",
   "mogong.tutorial.outbound.v1",
   "mogong.defeatGuide.v1",
+  "mogong.cinematic.v1",
 ]
 
 /** 純設定鍵（保留）：音量／皮膚／特效／手繪熱區／卷宗收合位置等。 */
