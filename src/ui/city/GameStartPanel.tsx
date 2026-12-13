@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
 import { SKIN, STYLE } from "./tokens.ts"
 import { GAME_START_ART, GAME_START_CROWN } from "../../art/gameStartArt.ts"
-import { GameStartCinematic } from "./GameStartCinematic.tsx"
+import { LordIntroBurnOverlay } from "./LordIntroBurnOverlay.tsx"
+import { shouldPlayIntro } from "./lordIntro.ts"
 import {
   DEFAULT_MONARCH,
   MONARCH_AVATARS,
@@ -57,8 +58,10 @@ export function GameStartPanel({
   const [nameEdited, setNameEdited] = useState(false)
   // 未選定主公唔俾過：初始無選中、無金框金冠，確認掣停用直至揀咗一位。
   const [avatarId, setAvatarId] = useState<string | null>(null)
-  // 電影前奏：正式首次進場自動播一次；dev 下不自動播（免得擋 e2e），改由面板重播鍵觸發。
-  const [cine, setCine] = useState(() => (dev ? false : !cinematicSeen()))
+  // WP-67 開場燃燒轉場：正式首次進場自動播一次；dev 下不自動播（免得擋 e2e）。
+  // `?intro=1` 可強制重播方便調參；素材缺失／超時會自行降級，直接進選角。
+  const forceIntro = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("intro")
+  const [burn, setBurn] = useState(() => (dev ? forceIntro : shouldPlayIntro(cinematicSeen(), forceIntro)))
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [prompt, setPrompt] = useState<{ key: number; text: string }>({ key: 0, text: "" })
   const picked = avatarId ? MONARCH_AVATARS.find((item) => item.avatarId === avatarId) ?? null : null
@@ -419,7 +422,7 @@ export function GameStartPanel({
           <button
             type="button"
             data-ui-id="game_start_cinematic_replay"
-            onClick={() => setCine(true)}
+            onClick={() => setBurn(true)}
             style={{
               position: "absolute",
               right: "2%",
@@ -533,11 +536,10 @@ export function GameStartPanel({
           </button>
         </div>
       ) : null}
-      {cine ? (
-        <GameStartCinematic
-          hold={dev && typeof window !== "undefined" && window.location.search.includes("cinehold")}
-          onDone={() => {
-            setCine(false)
+      {burn ? (
+        <LordIntroBurnOverlay
+          onComplete={() => {
+            setBurn(false)
             try {
               localStorage.setItem(CINEMATIC_KEY, "seen")
             } catch {

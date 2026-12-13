@@ -25,6 +25,8 @@ import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { RecruitCancelConfirm } from "./RecruitCancelConfirm.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
+import { MochengChuliCutscene } from "./MochengChuliCutscene.tsx"
+import { prologueSeen } from "./mochengPrologue.ts"
 import { ParchmentAcademyPanel } from "./skins/parchment/ParchmentAcademyPanel.tsx"
 import { ParchmentNorthGatePanel } from "./skins/parchment/ParchmentNorthGatePanel.tsx"
 import { ParchmentPagodaPanel } from "./skins/parchment/ParchmentPagodaPanel.tsx"
@@ -295,6 +297,8 @@ export function CityScreen() {
   })
   // WP-39C：開局立號——君主名號／頭像，只在真·新檔且未立號時彈面板。
   const [monarch, setMonarch] = useState<Monarch>(() => resolveMonarch(!boot.fresh))
+  // WP-68 序章《墨城初立》：選角確認後、真入主城之前播一次。
+  const [prologue, setPrologue] = useState<{ lord: { name: string; avatarId: string; system: string } } | null>(null)
   const [startOpen, setStartOpen] = useState<boolean>(() => boot.fresh && !loadMonarch())
   const [internal, setInternal] = useState<InternalState>(boot.internal)
   const [roster, setRoster] = useState<RosterState>(() =>
@@ -3459,12 +3463,30 @@ export function CityScreen() {
                   setOffline(null)
                   setSectOpen(false)
                   setStartOpen(false)
-                  notify(`已立號：${next.name}`)
+                  // WP-68：立號後先播序章（?prologue=1 強制重播），播完才提示入城。
+                  const forcePrologue =
+                    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("prologue")
+                  if (forcePrologue || (!devOn && !prologueSeen())) {
+                    setPrologue({ lord: next })
+                  } else {
+                    notify(`已立號：${next.name}`)
+                  }
                 }}
               />
             </div>,
             document.body,
             )
+          ) : null}
+          {prologue ? (
+            <MochengChuliCutscene
+              lord={prologue.lord}
+              backdrop={wideArt}
+              onDone={() => {
+                const name = prologue.lord.name
+                setPrologue(null)
+                notify(`已立號：${name}`)
+              }}
+            />
           ) : null}
           {offline && !tutorialActive && !startOpen ? (
             <div

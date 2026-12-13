@@ -1,0 +1,31 @@
+/* WP-68 序章《墨城初立》用到的少量鏡頭動畫（純 transform／clip-path，不靠 opacity）。 */
+@keyframes mc-kenburns {
+  from { transform: scale(1.02); }
+  to { transform: scale(1.16); }
+}
+
+@keyframes mc-slide-in {
+  from { transform: translateX(46px); clip-path: inset(0 0 0 22%); }
+  to { transform: translateX(0); clip-path: inset(0 0 0 0); }
+}
+
+@keyframes mc-letterbox-open {
+  from { height: 13vh; }
+  to { height: 0; }
+}
+
+@keyframes mc-camera-land {
+  from { transform: scale(1.25); }
+  to { transform: scale(1); }
+}
+
+@keyframes mc-token-pulse {
+  0% { transform: scale(0.96) rotate(-2deg); }
+  50% { transform: scale(1.04) rotate(2deg); }
+  100% { transform: scale(0.96) rotate(-2deg); }
+}
+
+@keyframes mc-line-rise {
+  from { transform: translateY(8px); clip-path: inset(100% 0 0 0); }
+  to { transform: translateY(0); clip-path: inset(0 0 0 0); }
+}
