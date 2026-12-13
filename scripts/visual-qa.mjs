@@ -98,6 +98,46 @@ async function openMock(page, command) {
   await input.press("Enter")
 }
 
+/**
+ * 正式局立號：全新 context 先標記開場動畫已看過（否則 5.6 秒全屏幕壓住立號欄），
+ * 再填名、選公輸般、立號，並等引導卷宗說明卡收乾淨。
+ * 舊腳本在未立號的狀態下改 localStorage 再重載，結果永遠停在選角畫面，世界熱區只剩 gov。
+ */
+async function enterFormalCity(page, name) {
+  await skipCinematic(page)
+  await page.goto(BASE, { waitUntil: "domcontentloaded" })
+  await page.waitForSelector('[data-ui-id="game_start_name_input"], [data-zone-id="gov"]', { timeout: 20000 })
+  if (await page.locator('[data-ui-id="game_start_name_input"]').count()) {
+    await page.fill('[data-ui-id="game_start_name_input"]', name)
+    await page.locator('[data-ui-id="game_start_avatar_g75_03"]').first()
+      .evaluate((n) => n.dispatchEvent(new MouseEvent("click", { bubbles: true })))
+    await page.click('[data-ui-id="game_start_confirm"]', { force: true })
+  }
+  await page.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
+  await sleep(800)
+  for (let i = 0; i < 3; i += 1) {
+    const card = page.locator('button', { hasText: "繼續" }).first()
+    if (!(await card.isVisible().catch(() => false))) break
+    await card.click({ force: true }).catch(() => {})
+    await sleep(250)
+  }
+  await page.keyboard.press("Escape").catch(() => {})
+  await sleep(250)
+  await clearModals(page)
+  await sleep(400)
+}
+
+/** 開場動畫會蓋住立號欄；所有全新 context 的驗收頁都先標記已看過。 */
+async function skipCinematic(page) {
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("mogong.cinematic.v1", "seen")
+    } catch {
+      /* 私隱模式：忽略 */
+    }
+  })
+}
+
 async function main() {
   mkdirSync(OUT, { recursive: true })
 
@@ -199,6 +239,14 @@ async function main() {
     try {
       const fresh = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 })
       wp56bPage = await fresh.newPage()
+      // 全新 context 首開會播 5.6 秒開場動畫，全屏幕會壓住立號欄與引導 CTA；驗收要量的是版面，不是動畫，先標記已看過。
+      await wp56bPage.addInitScript(() => {
+        try {
+          localStorage.setItem("mogong.cinematic.v1", "seen")
+        } catch {
+          /* 私隱模式：忽略 */
+        }
+      })
       const measure = async (page) => {
         await page.waitForSelector('[data-ui-id="upgrade_modal"]', { state: "visible", timeout: 8000 })
         await sleep(320)
@@ -251,10 +299,15 @@ async function main() {
       }
       await wp56bPage.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
       await sleep(900)
-      const guide = wp56bPage.locator('button', { hasText: "繼續" }).first()
-      if (await guide.isVisible().catch(() => false)) await guide.click({ force: true }).catch(() => {})
-      await sleep(300)
-      await wp56bPage.locator('[data-ui-id="tutorial_go"]').first().click({ force: true, timeout: 6000 })
+      // 開場卷宗說明卡（非 backdrop）會壓住引導 CTA，先逐張按「繼續」收掉，再等引導條掛好才點。
+      for (let i = 0; i < 3; i += 1) {
+        const guide = wp56bPage.locator('button', { hasText: "繼續" }).first()
+        if (!(await guide.isVisible().catch(() => false))) break
+        await guide.click({ force: true }).catch(() => {})
+        await sleep(250)
+      }
+      await wp56bPage.waitForSelector('[data-ui-id="modi_tutorial_bar"]', { state: "visible", timeout: 12000 }).catch(() => {})
+      await wp56bPage.locator('[data-ui-id="tutorial_go"]').first().click({ force: true, timeout: 12000 })
       const govNote = assertBox("官府", await measure(wp56bPage))
       await shot(wp56bPage, "08_upgrade_modal.png", "⑩ 官府升級彈窗收窄並置中")
       await wp56bPage.keyboard.press("Escape").catch(() => {})
@@ -278,7 +331,8 @@ async function main() {
       }
       await wp56bPage.keyboard.press("Escape").catch(() => {})
       await sleep(250)
-      await wp56bPage.locator('[data-ui-id="tutorial_go"]').first().click({ force: true, timeout: 6000 })
+      await wp56bPage.waitForSelector('[data-ui-id="modi_tutorial_bar"]', { state: "visible", timeout: 12000 }).catch(() => {})
+      await wp56bPage.locator('[data-ui-id="tutorial_go"]').first().click({ force: true, timeout: 12000 })
       const farmNote = assertBox("農田", await measure(wp56bPage))
       record("⑩ 升級彈窗寬度與居中對位", true, `官府 ${govNote}；農田 ${farmNote}`)
     } catch (error) {
@@ -492,7 +546,9 @@ async function main() {
     let wp57Page
     try {
       const measurePanel = async (page, zoneId) => {
-        await page.locator(`[data-zone-id="${zoneId}"]`).first().click({ force: true, timeout: 6000 })
+        // 世界熱區是凹多邊形 SVG，force click 會打在外框中心而落空；改用 dispatchEvent 直接觸發 onClick。
+        await page.locator(`[data-zone-id="${zoneId}"]`).first().dispatchEvent("click", {}, { timeout: 6000 })
+        await page.waitForSelector('[data-ui-id$="_modal"]', { state: "visible", timeout: 10000 }).catch(() => {})
         await sleep(900)
         return page.evaluate(() => {
           const modal = [...document.querySelectorAll('[data-ui-id$="_modal"]')].filter((el) => el.offsetParent !== null)[0]
@@ -534,6 +590,7 @@ async function main() {
         await wp57Page.addInitScript(() => {
           try {
             localStorage.setItem("mogong.testUnlockAll.v1", "1")
+            localStorage.setItem("mogong.cinematic.v1", "seen")
           } catch {
             /* 私隱模式：忽略 */
           }
@@ -552,6 +609,17 @@ async function main() {
           await wp57Page.waitForLoadState("domcontentloaded")
           await wp57Page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
         }
+        // DEV_START 沒有 shrine（寶塔）等級，世界熱區會判未解鎖而完全不掛；補上等級後重載，才量得到寶塔面板。
+        await wp57Page.evaluate(() => {
+          const key = "mogong.internal.v1"
+          const data = JSON.parse(localStorage.getItem(key) || "{}")
+          if (!data.state) return
+          data.state.levels = { ...(data.state.levels ?? {}), shrine: 5, academy: Math.max(3, data.state.levels?.academy ?? 0) }
+          localStorage.setItem(key, JSON.stringify(data))
+        })
+        await wp57Page.reload({ waitUntil: "domcontentloaded" })
+        await wp57Page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+        await sleep(700)
         const collapse = wp57Page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
         if (await collapse.isVisible().catch(() => false)) await collapse.click({ timeout: 4000 }).catch(() => {})
         await clearModals(wp57Page)
@@ -579,6 +647,14 @@ async function main() {
     try {
       const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 })
       wp57bPage = await ctx.newPage()
+      // 全新 context 首開的 5.6 秒開場動畫會蓋住立號欄，驗再看的是開局資源，先標記已看過。
+      await wp57bPage.addInitScript(() => {
+        try {
+          localStorage.setItem("mogong.cinematic.v1", "seen")
+        } catch {
+          /* 私隱模式：忽略 */
+        }
+      })
       await wp57bPage.goto(BASE, { waitUntil: "domcontentloaded" })
       await wp57bPage.waitForSelector('[data-ui-id="game_start_name_input"], [data-zone-id="gov"]', { timeout: 20000 })
       if (await wp57bPage.locator('[data-ui-id="game_start_name_input"]').count()) {
@@ -595,8 +671,8 @@ async function main() {
         return { resources: data.state?.resources ?? null, levels: data.state?.levels ?? null }
       })
       const res = snapshot.resources ?? {}
-      // WP-60C：正式開局刀 2,400／糧 1,200／木 1,100／石 800／鐵 600。
-      const want = { coin: 800, food: 500, wood: 600, stone: 300, iron: 200 }
+      // 對齊 src/general/startProfile.ts 的 FORMAL_START（P0 平衡後定稿值）。
+      const want = { coin: 800, food: 900, wood: 600, stone: 300, iron: 200 }
       for (const [key, value] of Object.entries(want)) {
         if (res[key] !== value) throw new Error(`開局 ${key} 應為 ${value}，實得 ${res[key]}`)
       }
@@ -935,13 +1011,12 @@ async function main() {
       wp59cPage = await browser.newContext({ viewport: { width: 1440, height: 810 } }).then((ctx) => ctx.newPage())
       wp59cPage.on("pageerror", (error) => pageErrors.push(String(error)))
       wp59cPage.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()) })
-      await wp59cPage.goto(BASE, { waitUntil: "domcontentloaded" })
-      await wp59cPage.waitForTimeout(1200)
+      await enterFormalCity(wp59cPage, "解鎖驗收")
       await wp59cPage.evaluate(() => {
         const rosterKey = "mogong.general.v1"
         const roster = JSON.parse(localStorage.getItem(rosterKey) || "{}")
         if (roster.state) {
-          roster.state.tutorial = { ...(roster.state.tutorial ?? {}), step: 5, completed: true, skipped: false }
+          roster.state.tutorial = { ...(roster.state.tutorial ?? {}), step: 5, completed: true, skipped: true }
           roster.state.formation = (roster.state.formation ?? []).map(() => ({ generalId: null, unit: null, count: 0 }))
           roster.state.troops = { ...(roster.state.troops ?? {}), blade: 800 }
           localStorage.setItem(rosterKey, JSON.stringify(roster))
@@ -961,8 +1036,8 @@ async function main() {
       const gateEntry = wp59cPage.locator('[data-ui-id="northgate_siege_entry"]').first()
       if (await gateEntry.isVisible().catch(() => false)) throw new Error("北門塔未建（Lv.1）仍見告急入口")
       record("⑯-A 北門告急綁 Lv.2", true, "北門塔未達 Lv.2 時頂部告急入口與事件均不出現")
-      await wp59cPage.locator('[data-zone-id="drill"]').first().click({ force: true, timeout: 6000 })
-      await wp59cPage.waitForSelector('[data-ui-id="drill_panel"]', { timeout: 8000 })
+      await wp59cPage.locator('[data-zone-id="drill"]').first().dispatchEvent("click", {}, { timeout: 6000 })
+      await wp59cPage.waitForSelector('[data-ui-id="drill_panel"]', { timeout: 10000 })
       await sleep(300)
       const ownBefore = (await wp59cPage.locator('[data-ui-id="drill_own_blade"]').first().innerText()).trim()
       if (ownBefore !== "0") throw new Error(`初始刀兵應為 0，實得 ${ownBefore}`)
@@ -986,13 +1061,12 @@ async function main() {
       wp59dPage = await browser.newContext({ viewport: { width: 1440, height: 810 } }).then((ctx) => ctx.newPage())
       wp59dPage.on("pageerror", (error) => pageErrors.push(String(error)))
       wp59dPage.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()) })
-      await wp59dPage.goto(BASE, { waitUntil: "domcontentloaded" })
-      await wp59dPage.waitForTimeout(1200)
+      await enterFormalCity(wp59dPage, "曲線驗收")
       await wp59dPage.evaluate(() => {
         const rosterKey = "mogong.general.v1"
         const roster = JSON.parse(localStorage.getItem(rosterKey) || "{}")
         if (roster.state) {
-          roster.state.tutorial = { ...(roster.state.tutorial ?? {}), step: 5, completed: true, skipped: false }
+          roster.state.tutorial = { ...(roster.state.tutorial ?? {}), step: 5, completed: true, skipped: true }
           roster.state.formation = (roster.state.formation ?? []).map(() => ({ generalId: null, unit: null, count: 0 }))
           roster.state.troops = {}
           localStorage.setItem(rosterKey, JSON.stringify(roster))
@@ -1019,8 +1093,8 @@ async function main() {
       await shot(wp59dPage, "18_recruit_caps_lv1.png", "⑰ 徵兵營 Lv.1 曲線（舊兵超上限不溢出）")
       await wp59dPage.locator('[data-ui-id="recruit_close"]').first().click({ timeout: 5000 })
       await wp59dPage.waitForSelector('[data-ui-id="recruit_panel"]', { state: "hidden", timeout: 5000 })
-      await wp59dPage.locator('[data-zone-id="drill"]').first().click({ force: true, timeout: 6000 })
-      await wp59dPage.waitForSelector('[data-ui-id="drill_panel"]', { timeout: 8000 })
+      await wp59dPage.locator('[data-zone-id="drill"]').first().dispatchEvent("click", {}, { timeout: 6000 })
+      await wp59dPage.waitForSelector('[data-ui-id="drill_panel"]', { timeout: 10000 })
       const bladeRow = (await wp59dPage.locator('[data-ui-id="drill_row_blade"]').first().innerText()).replace(/\s+/g, "")
       if (!bladeRow.includes("上限120")) throw new Error(`校場 Lv.1 刀兵上限應為 120：${bladeRow.slice(0, 80)}`)
       await shot(wp59dPage, "19_drill_cap_lv1.png", "⑰ 校場 Lv.1 單將帶兵 120")
