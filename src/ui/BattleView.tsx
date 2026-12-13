@@ -119,100 +119,6 @@ const REASON_TEXT: Record<string, string> = {
   "frontline-first": "先動前排：刀兵／盾兵仍有部隊未行動，前排動完才到後排。",
 }
 
-const COACH_KEY = "mogong.battle.coach.v1"
-
-/**
- * WP-26 第 6 項：《戰場兵法指南》彈出視窗（Modal）。
- * 內文一律正式書面語，不用口語與粵語字詞；首次入場自動展開，關閉後寫 localStorage。
- */
-function BattleCoach({ open, onClose }: { open: boolean; onClose: () => void }) {
-  if (!open) return null
-  const steps: { title: string; body: string }[] = [
-    {
-      title: "一、點選部隊",
-      body: "於棋盤上點擊我方部隊，該部隊周圍將顯示金框虛線格，表示一次行動可及的格位；選中部隊會出現青藍光環。",
-    },
-    {
-      title: "二、移動或攻擊",
-      body: "點擊金框格即完成移動；若敵軍位於近戰距離（一）或弓兵射程（三）之內，點擊敵軍即可開戰。先按技能按鈕、再點敵軍，即為施放技能。",
-    },
-    {
-      title: "三、交替回合",
-      body: "每支部隊每回合僅能行動一次，行動後標記「已動」。我方部隊行動完畢後，秦軍將自動逐一還擊，完畢後進入我方下一回合；亦可按「待機」令全體未動部隊即刻休整。",
-    },
-  ]
-  return (
-    <div
-      data-ui-id="battle_coach_modal"
-      role="dialog"
-      aria-modal="false"
-      aria-label="戰場兵法指南"
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 150,
-        display: "grid",
-        // P0：改為右下浮動卡，不再鋪設實色遮罩，棋盤全程可見。
-        alignItems: "end",
-        justifyItems: "end",
-        padding: "0 16px 132px 16px",
-        pointerEvents: "none",
-      }}
-    >
-      <div
-        data-ui-id="battle_coach"
-        style={{
-          width: 420,
-          maxWidth: "calc(100% - 8px)",
-          maxHeight: "60vh",
-          overflow: "auto",
-          pointerEvents: "auto",
-          padding: "12px 16px",
-          background: "#F3EADB",
-          boxShadow: "inset 0 0 0 2px #C8A96B, inset 0 0 0 3px #3A2A1C",
-          color: "#2B1F17",
-          fontFamily: "serif",
-          fontSize: 14,
-          lineHeight: 1.9,
-        }}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
-          <p style={{ margin: 0, fontSize: 18, letterSpacing: "0.12em", color: "#3A2A1C" }}>《戰場兵法指南》</p>
-          <button
-            type="button"
-            data-ui-id="battle_coach_close"
-            onClick={onClose}
-            style={{
-              minHeight: 30,
-              padding: "0 12px",
-              background: "#3A2A1C",
-              color: "#E8DCC0",
-              border: 0,
-              fontFamily: "serif",
-              fontSize: 13,
-              cursor: "pointer",
-            }}
-          >
-            知悉，開始行軍
-          </button>
-        </div>
-        <ol style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 8 }}>
-          {steps.map((step) => (
-            <li key={step.title}>
-              <strong style={{ color: "#A5342A" }}>{step.title}</strong>
-              <span style={{ display: "block" }}>{step.body}</span>
-            </li>
-          ))}
-        </ol>
-        <p style={{ margin: "12px 0 0", fontSize: 12, color: "#5C5348" }}>
-          附註：按下「託管」後，我方由軍師代為指揮；按下「重開」可重新列陣；無法行動的緣由會於底部指令欄顯示。
-        </p>
-      </div>
-    </div>
-  )
-}
-
 const COMBAT_TUTORIAL_KEY = "mogong.battle.heroineTutorial.v1"
 /** P1 女俠戰鬥教學三步：移動 → 普攻 → 技能，按戰報 log 自動推進；只喺第一關首次出現。 */
 function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?: string }) {
@@ -240,11 +146,13 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
     "第三步・技能或待機：精神足夠便按技能掣、再點敵軍施放；未有技能可用就按右上「待機」，全軍休整後秦軍自會還擊，下一回合再來。",
   ]
   return (
-    <div data-ui-id="heroine_combat_tutorial" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 140, display: "flex", alignItems: "flex-end", gap: 8, pointerEvents: "none", maxWidth: "92vw" }}>
-      <img src={TUTORIAL_HEROINE} alt="墨氏·青禾" style={{ width: 92, height: 138, objectFit: "contain" }} />
-      <div style={{ background: STYLE.panel, color: STYLE.text, border: `2px solid ${STYLE.gold}`, padding: "10px 12px", fontFamily: STYLE.fontTitle, fontSize: 13, lineHeight: 1.7, maxWidth: 360, pointerEvents: "auto" }}>
-        <b style={{ color: STYLE.gold }}>墨氏·青禾（戰鬥教學 {step + 1}／3）</b>
-        <div style={{ color: STYLE.textMuted, fontSize: 11 }}>打贏這一場，我才好把老師的圖卷交給你。</div>
+    // bottom 抬到底部操作列之上：卡放大後不得壓住技能／攻擊／待機，否則點不到。
+    <div data-ui-id="heroine_combat_tutorial" style={{ position: "fixed", left: 12, bottom: "clamp(64px, 9vh, 104px)", zIndex: 140, display: "flex", alignItems: "flex-end", gap: 10, pointerEvents: "none", maxWidth: "92vw" }}>
+      {/* WP-72：青禾戰鬥教學放大一檔（立繪與字級跟隨視口），棋盤邊上不再要瞇眼讀。 */}
+      <img src={TUTORIAL_HEROINE} alt="墨氏·青禾" style={{ width: "clamp(104px, 9vw, 148px)", height: "auto", objectFit: "contain" }} />
+      <div style={{ background: STYLE.panel, color: STYLE.text, border: `2px solid ${STYLE.gold}`, padding: "13px 16px", fontFamily: STYLE.fontTitle, fontSize: "clamp(14px, 1.5vw, 17px)", lineHeight: 1.75, maxWidth: "clamp(360px, 34vw, 470px)", pointerEvents: "auto" }}>
+        <b style={{ color: STYLE.gold, fontSize: "clamp(15px, 1.6vw, 18px)" }}>墨氏·青禾（戰鬥教學 {step + 1}／3）</b>
+        <div style={{ color: STYLE.textMuted, fontSize: "clamp(12px, 1.2vw, 14px)" }}>打贏這一場，我才好把老師的圖卷交給你。</div>
         <div>{lines[step]}</div>
         <button type="button" data-ui-id="heroine_combat_tutorial_close" onClick={() => { setDismissed(true); try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 忽略 */ } }} style={{ marginTop: 6, background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "2px 10px" }}>
           知悉
@@ -279,22 +187,6 @@ function ManualBoard({
   const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads, stageId, siege) : boardWithGeneral()))
   const [selected, setSelected] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
-  const [coach, setCoach] = useState(false)
-  useEffect(() => {
-    try {
-      if (!window.localStorage.getItem(COACH_KEY)) setCoach(true)
-    } catch {
-      // 私隱模式禁用 localStorage 時，照樣可手動開「打法」。
-    }
-  }, [])
-  const closeCoach = () => {
-    setCoach(false)
-    try {
-      window.localStorage.setItem(COACH_KEY, "1")
-    } catch {
-      // 同上。
-    }
-  }
   // WP-22D：讓「剛出手」的部隊換攻擊姿態（300ms 後回待機）。
   const [acting, setActing] = useState<ReadonlySet<string>>(new Set())
   // WP-41B：大招切屏與微運鏡（受 battleCinemaVfx 管控）。
@@ -1141,7 +1033,6 @@ function ManualBoard({
           label={muted ? "靜音" : "有聲"}
           title={muted ? "取消靜音（與主城音量設定同步）" : "即場靜音"}
         />
-        <ToolButton id="battle_coach_open" onClick={() => setCoach(true)} label="教學" title="戰場兵法指南" />
         {onFinish ? (
           <ToolButton
             id="board-retreat"
@@ -1487,7 +1378,6 @@ function ManualBoard({
         </p>
       ) : null}
 
-      <BattleCoach open={coach && !board.over} onClose={closeCoach} />
       <HeroineCombatTutorial board={board} stageId={stageId} />
     </div>
   )

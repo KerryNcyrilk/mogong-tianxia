@@ -74,14 +74,13 @@ describe("HOTFIX-MANUAL-FOE／CLICK：手動戰鬥唔識郁", () => {
     for (const entry of foeLogs) expect(["move", "attack", "wait", "skill"]).toContain(entry.kind)
   })
 
-  test("源碼：敵方回合有自動代打、提示橫幅、結束回合與打法教程", () => {
+  test("源碼：敵方回合有自動代打、提示橫幅、結束回合", () => {
     expect(VIEW).toContain("autoCommands")
     expect(VIEW).toContain("foeTurn")
     expect(VIEW).toContain("foe_turn_banner")
     expect(VIEW).toContain("battle_end_turn")
-    expect(VIEW).toContain("battle_coach")
-    expect(VIEW).toContain("battle_coach_open")
-    expect(VIEW).toContain("mogong.battle.coach.v1")
+    // WP-72：兵法指南已撤走
+    expect(VIEW).not.toContain("battle_coach")
   })
 
   test("源碼：一入場自動鎖定本回合應行動的我軍（不用盲點）", () => {

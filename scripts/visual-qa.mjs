@@ -488,8 +488,6 @@ async function main() {
         .catch(() => {})
       await page.waitForSelector('[data-ui-id="battle_cell_layer"]', { timeout: 15000 })
       await sleep(700)
-      const coach = page.locator('[data-ui-id="battle_coach_close"]').first()
-      if (await coach.isVisible().catch(() => false)) await coach.click({ force: true }).catch(() => {})
       await sleep(300)
       await shot(page, "07_battle_board.png", "⑦ 第 1 關戰場棋盤")
 
@@ -992,8 +990,6 @@ async function main() {
         .waitFor({ state: "detached", timeout: 30000 })
         .catch(() => {})
       await sleep(700)
-      const coach = wp59bPage.locator('[data-ui-id="battle_coach_close"]').first()
-      if (await coach.isVisible().catch(() => false)) await coach.click({ force: true }).catch(() => {})
       await sleep(300)
       const legendMove = await wp59bPage.locator('[data-ui-id="battle_legend_move"]').first().isVisible()
       const legendAttack = await wp59bPage.locator('[data-ui-id="battle_legend_attack"]').first().isVisible()

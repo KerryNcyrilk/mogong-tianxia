@@ -89,13 +89,12 @@ describe("P0-2 結算畫面重設計", () => {
 })
 
 describe("P0-3 教學卡唔蓋全屏", () => {
-  it("《戰場兵法指南》改 420 浮動卡、無實色全屏遮罩", () => {
-    expect(battleViewSource).toMatch(/width: 420/)
-    expect(battleViewSource).toMatch(/maxHeight: "60vh"/)
-    expect(battleViewSource).toMatch(/pointerEvents: "none"/)
-    expect(battleViewSource).toMatch(/pointerEvents: "auto"/)
-    expect(battleViewSource).not.toMatch(/placeItems: "center"/)
-    expect(battleViewSource).toMatch(/aria-modal="false"/)
+  it("WP-72 起《戰場兵法指南》整套移除，改由青禾三步卡獨佔左下角", () => {
+    expect(battleViewSource).not.toContain("battle_coach")
+    expect(battleViewSource).not.toContain("《戰場兵法指南》")
+    // 青禾戰鬥卡固定在左下，不再鋪任何全屏遮罩
+    expect(battleViewSource).toMatch(/data-ui-id="heroine_combat_tutorial"/)
+    expect(battleViewSource).toMatch(/left: 12,\s*bottom: "clamp\(64px, 9vh, 104px\)"/)
   })
 })
 
