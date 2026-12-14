@@ -2498,16 +2498,16 @@ export function CityScreen() {
           ? { selector: '[data-ui-id="recruit_close"]', hint: "按「關閉」回城" }
           : {
               selector: ['[data-ui-id="recruit-slider-blade"]', '[data-ui-id="recruit-confirm-blade"]'],
-              hint: "向右拉到盡＝補滿",
-              hints: ["向右拉到盡＝補滿", "確認徵召"],
+              hint: "自己拉到最右",
+              hints: ["自己拉到最右", "確認徵召"],
             }
         : drillOpen && tutorialStep === 8
           ? tutorialAssigned
             ? { selector: '[data-ui-id="drill_close"]', hint: "按「關閉」回城" }
             : {
                 selector: ['[data-ui-id="drill_slider_blade"]', '[data-ui-id="drill_assign_blade"]'],
-                hint: "向右拉到盡＝全撥",
-                hints: ["向右拉到盡＝全撥", "按「補兵」編入"],
+                hint: "自己拉到最右",
+                hints: ["自己拉到最右", "按「補兵」編入"],
               }
           : upgradeKind !== null && tutorialStep <= 6
             ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認升級" }
@@ -4231,6 +4231,7 @@ export function CityScreen() {
               config={GENERAL_CONFIG}
               drillLevel={facilityLevel(internal.levels, "drill")}
               pavilionLevel={facilityLevel(internal.levels, "pavilion")}
+              mustFillAll={tutorialActive && tutorialStep === 8}
               note={drillAutoNote}
               onUpgrade={() => openUpgrade("drill")}
               progression={progression}
