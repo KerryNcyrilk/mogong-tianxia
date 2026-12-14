@@ -34,6 +34,13 @@ describe("WP-77 引導第 7／8 步：不代玩家拉滿，硬規定玩家自己
     expect(src).toContain("mustFillAll={tutorialActive && tutorialStep === 8}")
   })
 
+  it("WP-78：徵兵倒數中，金框改指刀兵進度條與倒數", () => {
+    const src = read("src/ui/city/CityScreen.tsx")
+    expect(src).toContain('const bladeRecruiting = tutorialStep === 7 && recruitJobView.some((job) => job.unit === "blade" && job.seconds > 0)')
+    expect(src).toContain('hint: "等倒數完，刀兵自動入營"')
+    expect(src).toContain('[data-ui-id="recruit-progress-blade"]')
+  })
+
   it("引導聚光燈改指滑桿並要求自己拉到底", () => {
     const src = read("src/ui/city/CityScreen.tsx")
     expect(src).toContain('selector: [\'[data-ui-id="recruit-slider-blade"]\', \'[data-ui-id="recruit-confirm-blade"]\']')
