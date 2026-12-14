@@ -215,6 +215,45 @@ body {
   animation: mg-spotlight-bob 1.2s ease-in-out infinite;
 }
 
+/* WP-73：引導金框動態——呼吸光暈、外擴漣漪、頂邊巡行掃光。 */
+@keyframes mg-focus-breathe {
+  0%, 100% { box-shadow: 0 0 14px #8A6A2E, inset 0 0 16px #8A6A2E; }
+  50% { box-shadow: 0 0 30px #D8C27A, inset 0 0 28px #8A6A2E; }
+}
+
+.mg-focus-frame {
+  animation: mg-focus-breathe 1.9s ease-in-out infinite;
+}
+
+@keyframes mg-focus-ripple {
+  0% { transform: scale(1); opacity: 0.5; }
+  70% { opacity: 0.1; }
+  100% { transform: scale(1.05); opacity: 0; }
+}
+
+.mg-focus-ripple {
+  animation: mg-focus-ripple 2.2s ease-out infinite;
+  transform-origin: center;
+}
+
+@keyframes mg-focus-sweep {
+  0% { transform: translateX(-40%); opacity: 0; }
+  18% { opacity: 0.9; }
+  82% { opacity: 0.9; }
+  100% { transform: translateX(360%); opacity: 0; }
+}
+
+.mg-focus-sweep {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #F6E3A6, transparent);
+  animation: mg-focus-sweep 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
 @keyframes mg-unlock-burst {
   0% { opacity: 0; transform: scale(0.35) rotate(0deg); }
   22% { opacity: 1; transform: scale(1) rotate(18deg); }
@@ -238,5 +277,5 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mg-spotlight-arrow, .mg-unlock-burst > div, .mg-tutorial-seal { animation: none; }
+  .mg-spotlight-arrow, .mg-focus-frame, .mg-focus-ripple, .mg-focus-sweep, .mg-unlock-burst > div, .mg-tutorial-seal { animation: none; }
 }
