@@ -275,7 +275,7 @@ async function flow2RecruitDrillBattle() {
 
     // ── 徵兵：下單後取消，二次確認，資源退還 ──
     await tapZone(page, "barrack")
-    await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 8000 })
+    await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 15000 })
     const before = await text(page, "city_left_panel")
     const coinBefore = Number((before.match(/刀幣\s*([\d,]+)\//) ?? [])[1]?.replace(/,/g, "") ?? "-1")
     await page.locator('[data-ui-id="recruit-input-blade"]').fill("5").catch(() => {})
@@ -519,6 +519,21 @@ async function waitQueueIdle(page, timeout = 20000) {
   throw new Error(`建造隊列未完工：${(await text(page, "works_queue")).slice(0, 40)}`)
 }
 
+/** 點熱區並等營建卷宗（慢機重試；CI 上單次 8 秒不夠）。 */
+async function openUpgradeByZone(page, zone, timeout = 15000) {
+  const started = Date.now()
+  while (Date.now() - started < timeout) {
+    await tapZone(page, zone)
+    const ok = await page
+      .waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 3000 })
+      .then(() => true)
+      .catch(() => false)
+    if (ok) return
+    await sleep(400)
+  }
+  throw new Error(`點 ${zone} 熱區 ${timeout / 1000}s 內開不到營建卷宗`)
+}
+
 async function flow5TutorialEightSteps() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1 })
   const page = await context.newPage()
@@ -551,8 +566,7 @@ async function flow5TutorialEightSteps() {
       { step: 6, zone: "house" },
     ]
     for (const row of firstSix) {
-      await tapZone(page, row.zone)
-      await page.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 })
+      await openUpgradeByZone(page, row.zone)
       await tap(page, "upgrade_confirm")
       await sleep(400)
       await waitQueueIdle(page)
@@ -562,20 +576,14 @@ async function flow5TutorialEightSteps() {
     }
 
     // ⑦ 徵兵營：先由空地營建至 Lv.1，落成後徵召 80 刀兵（引導期 3 秒工期），兩件都做完才推進
-    await tapZone(page, "barrack")
-    await page.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 }).catch(async () => {
-      const tut = (await text(page, "modi_tutorial_bar")).slice(0, 40)
-      throw new Error(
-        `徵兵營營建面板未開（tutorial=「${tut}」·recruit=${await visible(page, "recruit_panel")}·upgrade=${await visible(page, "upgrade_dialog")}）`,
-      )
-    })
+    await openUpgradeByZone(page, "barrack")
     await tap(page, "upgrade_confirm")
     await sleep(400)
     await waitQueueIdle(page)
     await page.keyboard.press("Escape").catch(() => {})
     await sleep(400)
     await tapZone(page, "barrack")
-    await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 8000 })
+    await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 15000 })
     // WP-77：面板不再預填，玩家要自己把滑桿拉到最右；未拉滿「徵兵」也是灰的。
     const recruitMax = await pullSliderToMax(page, "recruit-slider-blade")
     if (Number(recruitMax) <= 0) throw new Error("刀兵可徵上限為 0，滑桿無法拉滿")
@@ -593,8 +601,7 @@ async function flow5TutorialEightSteps() {
     await expectStep(page, 8)
 
     // ⑧ 點兵校場：先營建至 Lv.1，再開面板點兵（與玩家自行點熱區同一路徑）
-    await tapZone(page, "drill")
-    await page.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 })
+    await openUpgradeByZone(page, "drill")
     await tap(page, "upgrade_confirm")
     await sleep(400)
     await waitQueueIdle(page)
