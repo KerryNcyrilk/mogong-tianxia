@@ -27,8 +27,17 @@ import { AMBIENT_COUNT, bannerWave, emberAt, smokeAt, terrainFx, warFrameAlpha }
 import { flagAlive, flagPose } from "../vfx/flag.ts"
 import type { Squad, UnitType } from "../combat/types.ts"
 import "../battlePathWave.css"
-import { PATH_WAVE_STYLE, pathEnds, wavePathD } from "./battle/pathWave.ts"
-import { RANGE_WAVE, RANGE_WAVE_COLOR, rangeDrift, rangeLift, rangeWaveCells } from "./battle/rangeWave.ts"
+import { PATH_WAVE_STYLE, pathEnds, straightPathD } from "./battle/pathWave.ts"
+import {
+  RANGE_WAVE,
+  RANGE_WAVE_COLOR,
+  rangeCoreRing,
+  rangeDrift,
+  rangeLift,
+  rangeRing,
+  rangeRise,
+  rangeWaveCells,
+} from "./battle/rangeWave.ts"
 import { formatDamage } from "../sandbox/format.ts"
 import {
   VFX_TIMING,
@@ -82,12 +91,18 @@ interface RangeCellMeta {
   kind: "range-cell"
   distance: number
   phase: number
+  /** WP-74d：是否可打格，出場波要比移動格再遲一段 */
+  attack?: boolean
   wave?: TilingSprite
+  /** 格內出場環（浮起瞬間由格心擴到格緣） */
+  ring?: Graphics
+  /** 該格原本的 y（逐格出場要疊位移，不能直接覆蓋） */
+  baseY?: number
 }
 
 /** Pixi v8 的 Container 不再帶 userData，改用 WeakMap 掛回圈資料，隨物件回收自動釋放。 */
 const rangeCellMetaOf = new WeakMap<Container, RangeCellMeta>()
-const rangeLayerMetaOf = new WeakMap<Container, { startMs: number }>()
+const rangeLayerMetaOf = new WeakMap<Container, { startMs: number; coreRing?: Graphics }>()
 
 /** 程序生成一格無縫波紋貼圖（64×64、三條正弦線），按顏色快取，避免每次重繪都新建 GPU 紋理。 */
 function rangeWaveTexture(app: Application, color: number): Texture | null {
@@ -587,16 +602,34 @@ export function BattleCanvas({
 
       // HOTFIX-RANGE-CLEAR：範圍層呼吸，令「邊行得、邊打得到」一眼分得出。
       // WP-62A：呼吸放輕，主戲交給「換到該兵種時浮起一波」＋之後的緩流。
-      const rangeLayer = app.stage.children.find((child) => child.label === RANGE_LAYER_LABEL)
+      // WP-74d：範圍層掛在世界容器內（世界會縮放），必須深搜，否則逐格出場永遠停在 alpha 0。
+      const rangeLayer =
+        app.stage.getChildByLabel?.(RANGE_LAYER_LABEL, true) ??
+        app.stage.children.find((child) => child.label === RANGE_LAYER_LABEL)
       if (rangeLayer) {
         const meta = rangeLayerMetaOf.get(rangeLayer)
         const age = now - (meta?.startMs ?? now)
-        rangeLayer.alpha = 0.72 + 0.16 * (0.5 + 0.5 * Math.sin(now / 470))
+        // WP-74d：整層只留極輕呼吸，主戲交給「每格自己出場」，唔再同逐格波打架。
+        rangeLayer.alpha = 0.93 + 0.03 * (0.5 + 0.5 * Math.sin(now / 470))
+        if (meta?.coreRing && !meta.coreRing.destroyed) {
+          const core = rangeCoreRing(age)
+          meta.coreRing.alpha = 0.55 * (1 - core)
+          meta.coreRing.scale.set(0.2 + 0.86 * core)
+        }
         for (const child of rangeLayer.children) {
           const cell = rangeCellMetaOf.get(child)
           if (cell?.kind !== "range-cell") continue
+          const rise = rangeRise(age, cell.distance, cell.attack)
           const lift = rangeLift(age, cell.distance)
-          child.scale.set(1 + RANGE_WAVE.liftScale * lift)
+          // 逐格出場：淡入、由 0.86 浮到 1、由下沉 10px 回到原位。
+          child.alpha = rise.a
+          child.scale.set(rise.s + RANGE_WAVE.liftScale * lift * 0.4)
+          child.y = (cell.baseY ?? child.y) + rise.y
+          if (cell.ring) {
+            const rp = rangeRing(age, cell.distance, cell.attack)
+            cell.ring.alpha = 0.62 * (1 - rp)
+            cell.ring.scale.set(0.55 + 0.95 * rp)
+          }
           if (cell.wave) {
             cell.wave.tilePosition.x = -rangeDrift(now, cell.phase)
             cell.wave.alpha = RANGE_WAVE.driftAlpha + RANGE_WAVE.liftAlpha * lift
@@ -982,7 +1015,7 @@ export function BattleCanvas({
       {previewPath && previewPath.length > 1
         ? (() => {
             const style = PATH_WAVE_STYLE[previewType ?? "blade"]
-            const d = wavePathD(previewPath, style.amp)
+            const d = straightPathD(previewPath)
             const ends = pathEnds(previewPath)
             if (!d || !ends) return null
             return (
@@ -997,8 +1030,9 @@ export function BattleCanvas({
                   d={d}
                   fill="none"
                   stroke={style.color}
-                  strokeWidth={15}
+                  strokeWidth={10}
                   strokeLinecap="round"
+                  strokeOpacity={0.42}
                   vectorEffect="non-scaling-stroke"
                 />
                 <path
@@ -1011,27 +1045,13 @@ export function BattleCanvas({
                   vectorEffect="non-scaling-stroke"
                 />
                 <path
-                  className="battle-path-wave"
                   d={d}
                   fill="none"
                   stroke={style.color}
-                  strokeWidth={5.2}
+                  strokeWidth={4.2}
                   strokeLinecap="round"
                   strokeDasharray={`${style.dash[0]} ${style.dash[1]}`}
                   vectorEffect="non-scaling-stroke"
-                  style={{ animationDuration: `${style.speed}s` }}
-                />
-                <path
-                  className="battle-path-wave"
-                  d={d}
-                  fill="none"
-                  stroke="#FFF3D2"
-                  strokeWidth={2.2}
-                  strokeLinecap="round"
-                  strokeDasharray="3 9"
-                  strokeOpacity={0.72}
-                  vectorEffect="non-scaling-stroke"
-                  style={{ animationDuration: `${style.speed * style.innerSpeed}s`, animationDirection: "reverse" }}
                 />
                 <circle cx={ends.tail.x} cy={ends.tail.y} r={0.12} fill={style.color} />
                 <circle
@@ -1346,7 +1366,14 @@ function paint(
       const wrap = new Container()
       wrap.pivot.set(CELL / 2, CELL / 2)
       wrap.position.set(PAD + cx * CELL + CELL / 2, PAD + cy * CELL + CELL / 2)
-      const meta: RangeCellMeta = { kind: "range-cell", distance: cell.distance, phase: cell.phase }
+      wrap.alpha = 0
+      const meta: RangeCellMeta = {
+        kind: "range-cell",
+        distance: cell.distance,
+        phase: cell.phase,
+        attack: !isMove,
+        baseY: PAD + cy * CELL + CELL / 2,
+      }
       rangeCellMetaOf.set(wrap, meta)
 
       const overlay = isMove ? moveTexture : attackTexture
@@ -1380,7 +1407,33 @@ function paint(
         wave.mask = clip
         meta.wave = wave
       }
+
+      // WP-74d：每格自帶一個出場環，建構時畫一次，之後只改 scale／alpha（零每幀建立）。
+      const ring = new Graphics()
+      ring
+        .circle(0, 0, CELL / 2 - 7)
+        .stroke({ width: 3, color: isMove ? 0xD8FFF2 : 0xFFE7BE })
+      ring.alpha = 0
+      ring.scale.set(0.55)
+      wrap.addChild(ring)
+      meta.ring = ring
+
       layer.addChild(wrap)
+    }
+    // WP-74d：由部隊腳下向外掃出的大環，一口氣講清「範圍由呢度長出嚟」。
+    if (origin) {
+      let maxDistance = 0
+      for (const cell of rangeWaveCells(kindOf.keys(), origin)) maxDistance = Math.max(maxDistance, cell.distance)
+      const coreRing = new Graphics()
+      coreRing
+        .circle(0, 0, (maxDistance + 1) * CELL)
+        .stroke({ width: 3.5, color: 0xFFF3D2 })
+      coreRing.position.set(PAD + origin.x * CELL + CELL / 2, PAD + origin.y * CELL + CELL / 2)
+      coreRing.alpha = 0
+      coreRing.scale.set(0.2)
+      coreRing.label = "range_core_ring"
+      layer.addChild(coreRing)
+      rangeLayerMetaOf.set(layer, { startMs: rangeWaveState.startMs, coreRing })
     }
     world.addChild(layer)
   }
