@@ -2486,6 +2486,8 @@ export function CityScreen() {
   // 新手引導 P1：第 7 步徵兵、第 8 步編隊達標後，女俠改為指著「關閉」，
   // 玩家收起面板才推進——把「看完結果、按關閉回城」也教一遍。
   const tutorialRecruited = tutorialStep === 7 && Object.values(roster.troops ?? {}).some((count) => (count ?? 0) > 0)
+  // WP-78：刀兵已下單、仍在倒數——此時滑桿與確認鍵已被進度條取代，金框要改跟倒數條。
+  const bladeRecruiting = tutorialStep === 7 && recruitJobView.some((job) => job.unit === "blade" && job.seconds > 0)
   const tutorialAssigned = tutorialStep === 8 && roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
   const tutorialCloseAsk = (tutorialRecruited && barrackOpen) || (tutorialAssigned && drillOpen)
 
@@ -2496,11 +2498,13 @@ export function CityScreen() {
       : barrackOpen && tutorialStep === 7
         ? tutorialRecruited
           ? { selector: '[data-ui-id="recruit_close"]', hint: "按「關閉」回城" }
-          : {
-              selector: ['[data-ui-id="recruit-slider-blade"]', '[data-ui-id="recruit-confirm-blade"]'],
-              hint: "自己拉到最右",
-              hints: ["自己拉到最右", "確認徵召"],
-            }
+          : bladeRecruiting
+            ? { selector: ['[data-ui-id="recruit-progress-blade"]', '[data-ui-id="recruit-timer-blade"]'], hint: "等倒數完，刀兵自動入營" }
+            : {
+                selector: ['[data-ui-id="recruit-slider-blade"]', '[data-ui-id="recruit-confirm-blade"]'],
+                hint: "自己拉到最右",
+                hints: ["自己拉到最右", "確認徵召"],
+              }
         : drillOpen && tutorialStep === 8
           ? tutorialAssigned
             ? { selector: '[data-ui-id="drill_close"]', hint: "按「關閉」回城" }
