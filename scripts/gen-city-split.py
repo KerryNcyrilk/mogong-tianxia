@@ -18,7 +18,7 @@ LAYOUT = os.path.join(ROOT, "data/cityLayoutV3.json")
 OUTDIR = os.path.join(ROOT, "public/art/city_split")
 PAD = 40          # sprite 外框留白（不全部填成不透明）
 SHRINK = 0.04     # 抹除時向質心收，避免吃進鄰棟
-BLUR = 1.6        # sprite 羽化半徑（只做 1.6px 抗鋸齒，不留半透明帶）
+BLUR = 0.8        # sprite 羽化半徑（硬邊，只留抗鋸齒）
 # 只抽「獨立建築」；地形與城牆留在空城底圖，抽出來只會多一層重影。
 SPLIT_IDS = ["gov", "drill", "market", "barrack", "workshop", "stable", "tavern", "house", "farm", "shrine", "academy", "pavilion"]
 INPAINT_R = 6
@@ -32,19 +32,27 @@ def main():
     os.makedirs(OUTDIR, exist_ok=True)
 
     # ── 1. 空城底圖 ──
-    erase = np.zeros((H, W), np.uint8)
+    # 抹除區必須「完全落在 sprite 不透明遮罩內」，否則多邊形之間的縫隙會露出 inpaint 糊塊。
+    # 所以先用各建築的實心遮罩聯集做 erase，polygon 只用來定位。
     polys = []
+    boxes = []
     for zone in data["zones"]:
         if zone["id"] not in SPLIT_IDS:
             continue
         poly = np.array(zone["polygon"], np.int32)
-        cx, cy = poly[:, 0].mean(), poly[:, 1].mean()
-        shrunk = np.stack([
-            cx + (poly[:, 0] - cx) * (1 - SHRINK),
-            cy + (poly[:, 1] - cy) * (1 - SHRINK),
-        ], axis=1).astype(np.int32)
-        polys.append(shrunk)
-        cv2.fillPoly(erase, [shrunk], 255)
+        xs, ys = poly[:, 0], poly[:, 1]
+        x0 = max(0, int(xs.min()) - PAD); y0 = max(0, int(ys.min()) - PAD)
+        x1 = min(W, int(xs.max()) + PAD); y1 = min(H, int(ys.max()) + PAD)
+        polys.append(poly)
+        boxes.append((x0, y0, x1, y1))
+    erase = np.zeros((H, W), np.uint8)
+    for poly, (x0, y0, x1, y1) in zip(polys, boxes):
+        local = np.zeros((y1 - y0, x1 - x0), np.uint8)
+        cv2.fillPoly(local, [poly - [x0, y0]], 255)
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))
+        local = cv2.dilate(local, kernel, iterations=1)
+        local = cv2.GaussianBlur(local, (0, 0), BLUR)
+        erase[y0:y1, x0:x1] = np.maximum(erase[y0:y1, x0:x1], (local > 250).astype(np.uint8) * 255)
     empty = cv2.inpaint(base, erase, INPAINT_R, cv2.INPAINT_TELEA)
     cv2.imwrite(os.path.join(OUTDIR, "base_empty.webp"), empty, [cv2.IMWRITE_WEBP_QUALITY, 88])
     print("base_empty.webp", empty.shape[1], empty.shape[0])
@@ -65,17 +73,15 @@ def main():
 
     # ── 2. 建築 sprite ──
     table = {}
-    for zone, poly in zip([z for z in data["zones"] if z["id"] in SPLIT_IDS], polys):
+    zones_split = [z for z in data["zones"] if z["id"] in SPLIT_IDS]
+    for zone, poly, (x0, y0, x1, y1) in zip(zones_split, polys, boxes):
         zid = zone["id"]
-        xs, ys = poly[:, 0], poly[:, 1]
-        x0 = max(0, int(xs.min()) - PAD); y0 = max(0, int(ys.min()) - PAD)
-        x1 = min(W, int(xs.max()) + PAD); y1 = min(H, int(ys.max()) + PAD)
         crop = base[y0:y1, x0:x1]
         mask = np.zeros(crop.shape[:2], np.uint8)
         cv2.fillPoly(mask, [poly - [x0, y0]], 255)
         # 遮罩只比建築輪廓外擴 6px（帶投影尾巴），再羽化 8px——
         # 不能把整塊地面都填不透明，否則 hover 抬升會帶起「地面方塊」。
-        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))
         mask = cv2.dilate(mask, kernel, iterations=1)
         mask = cv2.GaussianBlur(mask, (0, 0), BLUR)
         rgba = cv2.cvtColor(crop, cv2.COLOR_BGR2BGRA)

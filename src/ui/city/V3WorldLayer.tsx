@@ -168,7 +168,7 @@ export function V3WorldLayer({
               top: pctT(sp.y),
               width: `${(sp.w / W) * 100}%`,
               pointerEvents: "none",
-              transform: lifted ? "translateY(-6px) scale(1.02)" : "none",
+              transform: lifted ? "translateY(-8px) scale(1.025)" : "none",
               transition: "transform 160ms ease-out, filter 160ms ease-out",
               // 常駐不加深陰影（舊 sprite 常駐 drop-shadow 會令每棟都像浮起）；只有未解鎖要壓暗。
               // split 模式 hover 才加一層短影，令「抽出來」的建築真的離開地面。
