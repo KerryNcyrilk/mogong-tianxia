@@ -21,6 +21,11 @@ export function LordIntroBurnOverlay({
   // QA 定格鉤子：`?burnat=0.45&t=5.0` 固定燒穿進度與影片時間，方便截圖審查（正式遊玩不會帶這兩個參數）。
   const debugBurn = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("burnat") : null
   const debugTime = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("t") : null
+  // WP-75：父層每次重渲都會傳新的 onComplete；若直接寫入依賴，effect 會不停重掛、
+  // 看門狗每次在 250ms 內被清掉、超時永不成立，於是永遠卡在透明一片。
+  const onDoneRef = useRef(onComplete)
+  onDoneRef.current = onComplete
+  const hintRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const doneRef = useRef(false)
@@ -30,15 +35,19 @@ export function LordIntroBurnOverlay({
   useEffect(() => {
     const canvas = canvasRef.current
     const video = videoRef.current
-    if (!canvas || !video) return
+        if (!canvas || !video) return
     const startedAt = performance.now()
     const finish = () => {
       if (doneRef.current) return
       doneRef.current = true
-      onComplete()
+      onDoneRef.current()
     }
 
     let everPlayed = false
+    // WP-75：影片慢／未就緒時不再乾等透明一片（以前連超時都唔檢查，玩家只見到選角畫面）。
+    // 必須在 fallbackCheck 之前宣告，否則初始檢查會撞 TDZ。
+    let degraded = false
+    let degradedStart = 0
     const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: false })
     const fallbackCheck = () => {
       if (shouldFallback({
@@ -46,7 +55,8 @@ export function LordIntroBurnOverlay({
         videoReady: video.readyState >= 2 && video.currentTime > 0,
         failed: failedRef.current,
         // 播過一次就唔再因「等唔到首幀」降級：StrictMode 重掛會把 currentTime 歸零。
-        waitedMs: everPlayed ? 0 : performance.now() - startedAt,
+        // WP-75：已轉替身時間軸後亦不再計等待，否則每幀都會被 5 秒超時立即判死。
+        waitedMs: degraded || everPlayed ? 0 : performance.now() - startedAt,
       })) {
         finish()
         return true
@@ -70,6 +80,7 @@ export function LordIntroBurnOverlay({
       uniform float uShadowCrush;
       uniform float uBurn;
       uniform float uSeed;
+      uniform float uNoTex;
 
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
       float noise(vec2 p) {
@@ -86,7 +97,16 @@ export function LordIntroBurnOverlay({
 
       void main() {
         vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
-        vec3 col = texture2D(uTex, uv).rgb;
+        vec3 col;
+        if (uNoTex > 0.5) {
+          // WP-75：影片未就緒時的替身——宣紙褐底加炭煙紋，燒穿一樣透出底層選角。
+          float b1 = fbm(vUv * 3.4 + uSeed * 1.7);
+          float b2 = fbm(vUv * 9.0 - uSeed);
+          col = vec3(0.13, 0.09, 0.06) + vec3(0.46, 0.29, 0.13) * b1 * 0.9
+              + vec3(0.30, 0.17, 0.07) * b2 * 0.32;
+        } else {
+          col = texture2D(uTex, uv).rgb;
+        }
         float luma = dot(col, vec3(0.299, 0.587, 0.114));
         float shadowMask = smoothstep(0.18, 0.42, luma);
         col *= mix(1.0, shadowMask, uShadowCrush);
@@ -146,6 +166,7 @@ export function LordIntroBurnOverlay({
     const uShadow = gl!.getUniformLocation(program, "uShadowCrush")
     const uBurn = gl!.getUniformLocation(program, "uBurn")
     const uSeed = gl!.getUniformLocation(program, "uSeed")
+    const uNoTex = gl!.getUniformLocation(program, "uNoTex")
 
     const texture = gl!.createTexture()
     gl!.bindTexture(gl!.TEXTURE_2D, texture)
@@ -173,16 +194,17 @@ export function LordIntroBurnOverlay({
       if (doneRef.current) return
       if (fallbackCheck()) return
       const now = performance.now()
-      const time = video.currentTime
-      if (time > 0.02) everPlayed = true
-      const crush = shadowCrushAt(time)
+      // WP-75：影片未就緒時改走替身時間軸（0.5 秒墨紙 → 1.15 秒燒穿）。
+      const time = degraded ? (now - degradedStart) / 1000 : video.currentTime
+      if (!degraded && time > 0.02) everPlayed = true
+      const crush = degraded ? 1 : shadowCrushAt(time)
 
-      if (video.readyState >= 2) {
+      if (!degraded && video.readyState >= 2) {
         gl!.bindTexture(gl!.TEXTURE_2D, texture)
         gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, video)
       }
 
-      if (burnStartMs === null && time >= LORD_INTRO.burnStartSec) {
+      if (burnStartMs === null && time >= (degraded ? LORD_INTRO.burnStartSec / 9 : LORD_INTRO.burnStartSec)) {
         burnStartMs = now
         // 火焰加速音效：素材未放入就靜默，不影響畫面。
         try {
@@ -208,6 +230,7 @@ export function LordIntroBurnOverlay({
       gl!.uniform1f(uShadow, crush)
       gl!.uniform1f(uBurn, progress)
       gl!.uniform1f(uSeed, 3.7)
+      gl!.uniform1f(uNoTex, degraded ? 1 : 0)
 
       gl!.clear(gl!.COLOR_BUFFER_BIT)
       gl!.drawArrays(gl!.TRIANGLES, 0, 6)
@@ -220,7 +243,12 @@ export function LordIntroBurnOverlay({
     }
 
     const onEnded = () => finish()
+    const hideHint = () => {
+      if (hintRef.current) hintRef.current.style.display = "none"
+    }
     const playVideo = () => {
+      hideHint()
+      if (degraded) return
       if (debugTime !== null) {
         video.currentTime = Number(debugTime) || 0
         video.pause()
@@ -245,8 +273,30 @@ export function LordIntroBurnOverlay({
     })
     video.addEventListener("ended", onEnded)
     if (video.readyState >= 2) playVideo()
+    const watchdog = window.setInterval(() => {
+      if (doneRef.current) {
+        window.clearInterval(watchdog)
+        return
+      }
+      if (!everPlayed && !degraded && video.readyState < 2 && performance.now() - startedAt >= 5000) {
+        // 5 秒仍無首幀：唔再等，改播替身燒穿（WebGL 不可用才直接跳過）。
+        if (!gl) {
+          window.clearInterval(watchdog)
+          finish()
+          return
+        }
+        degraded = true
+        degradedStart = performance.now()
+        burnStartMs = degradedStart + 500
+        hideHint()
+        if (!raf) raf = window.requestAnimationFrame(draw)
+        return
+      }
+      if (fallbackCheck()) window.clearInterval(watchdog)
+    }, 250)
 
     return () => {
+      window.clearInterval(watchdog)
       window.removeEventListener("resize", resize)
       window.cancelAnimationFrame(raf)
       video.removeEventListener("ended", onEnded)
@@ -261,7 +311,7 @@ export function LordIntroBurnOverlay({
       gl!.deleteShader(vShader)
       gl!.deleteShader(fShader)
     }
-  }, [onComplete, videoSrc])
+  }, [videoSrc])
 
   return (
     <div
@@ -315,6 +365,25 @@ export function LordIntroBurnOverlay({
       >
         {skipLabel}
       </button>
+      {/* WP-75：素材未到時給一句話，免得玩家對住透明畫面以為壞了。 */}
+      <div
+        ref={hintRef}
+        data-ui-id="lord_intro_loading"
+        style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 42,
+            textAlign: "center",
+            color: SKIN.skinGold,
+            fontFamily: STYLE.fontTitle,
+            fontSize: 13,
+            letterSpacing: 3,
+            textShadow: `0 2px 6px ${SKIN.ink}`,
+        }}
+      >
+        正在點燃戰火……
+      </div>
     </div>
   )
 }
