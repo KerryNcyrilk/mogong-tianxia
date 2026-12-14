@@ -271,7 +271,7 @@ async function main() {
       }
       const assertBox = (name, box) => {
         if (!box.dialog) throw new Error(`${name} 升級彈窗未渲染內層`)
-        if (box.dialog.width > 800) throw new Error(`${name} 彈窗過寬：${Math.round(box.dialog.width)}px`)
+        if (box.dialog.width > 980) throw new Error(`${name} 彈窗過寬：${Math.round(box.dialog.width)}px`)
         const area = { left: box.left, right: box.viewW, bottom: box.viewH - box.bar }
         if (
           box.modal.x < area.left - 0.5 ||

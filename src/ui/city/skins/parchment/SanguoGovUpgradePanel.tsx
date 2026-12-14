@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import { buildingArt } from "../../../../art/buildings.ts"
 import { canPay, duration } from "../../../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../../../internal/types.ts"
@@ -56,6 +57,7 @@ export function SanguoGovUpgradePanel({
   scale = 1,
   progression,
   onConfirm,
+  onClose,
   forceReason = null,
   onClaimSalary,
   peerage,
@@ -142,7 +144,8 @@ export function SanguoGovUpgradePanel({
       data-skin="sanguo-ink"
       className="sg-gov-dialog"
       style={{
-        width: Math.round(780 * s),
+        width: Math.round(940 * s),
+        maxWidth: "100%",
         boxSizing: "border-box",
       }}
     >
@@ -177,6 +180,17 @@ export function SanguoGovUpgradePanel({
               <strong>{level >= cap ? `Lv.${level} 滿級` : `Lv.${level} ➔ Lv.${nextGov}`}</strong>
               {level >= cap ? "" : ` · 工期 ${fmt(seconds)}`}
             </span>
+            {onClose ? (
+              <button
+                type="button"
+                data-ui-id="upgrade_modal_close"
+                aria-label="關閉官府升級"
+                className="sg-banner-close-btn"
+                onClick={onClose}
+              >
+                關閉
+              </button>
+            ) : null}
           </div>
         </div>
       </header>
@@ -249,7 +263,7 @@ export function SanguoGovUpgradePanel({
               type="button"
               data-ui-id="gov_claim_salary"
               className="sg-mini-dragon-btn"
-              style={HUD.btnPrimary ? { backgroundImage: `url(${HUD.btnPrimary})` } : undefined}
+              style={HUD.btnPrimary ? ({ "--sg-btn-bg": `url(${HUD.btnPrimary})` } as CSSProperties) : undefined}
               onClick={(event) => onClaimSalary?.(event.currentTarget)}
             >
               領俸

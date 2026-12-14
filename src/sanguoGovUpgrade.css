@@ -28,13 +28,13 @@
   color: var(--sg-ink-main);
 }
 
-/* 頂部：三國銅龍古戰場長卷橫額（無負邊距，零水平溢出） */
+/* 頂部：三國銅龍古戰場長卷橫額（74px 高，卡內右上內建「關閉」專鈕，零水平溢出） */
 .sg-dragon-banner {
   position: relative;
-  height: 68px;
+  min-height: 74px;
   background: #231912;
   border-bottom: 1.5px solid #5d4424;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.44);
   overflow: hidden;
 }
 
@@ -65,7 +65,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 106px;
+  width: 112px;
   background-repeat: no-repeat;
   background-size: auto 100%;
   z-index: 2;
@@ -89,18 +89,18 @@
 .sg-banner-content {
   position: relative;
   z-index: 3;
-  height: 100%;
+  min-height: 74px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 46px 0 34px;
+  padding: 8px 18px 8px 28px;
 }
 
 .sg-banner-title-wrap {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -109,14 +109,14 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 36px;
+  width: 24px;
+  height: 40px;
   flex: 0 0 auto;
   background: linear-gradient(180deg, #a93024 0%, #811f16 100%);
   border: 1px solid #df8b7c;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
   color: #fdf4e3;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.1;
   border-radius: 2px;
@@ -125,9 +125,9 @@
 .sg-banner-h1 {
   margin: 0;
   font-family: "DFKai-SB", "BiauKai", "KaiTi", "Noto Serif TC", "PMingLiU", serif;
-  font-size: 25px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.18em;
   color: #f6ead0;
   text-shadow:
     0 2px 6px rgba(10, 6, 3, 0.94),
@@ -138,7 +138,9 @@
 .sg-banner-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   min-width: 0;
 }
 
@@ -146,19 +148,44 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
-  background: rgba(32, 22, 13, 0.84);
+  padding: 6px 12px;
+  background: rgba(32, 22, 13, 0.86);
   border: 1px solid #b69254;
   border-radius: 2px;
   color: #f4e7ca;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
 .sg-banner-level-pill strong {
   color: #e7c472;
+}
+
+/* 卡內右上角「關閉」專鈕：雕木黑檀底＋雙重鎏金邊 */
+.sg-banner-close-btn {
+  padding: 6px 15px;
+  background: linear-gradient(180deg, #3c2a1b 0%, #22170e 100%);
+  border: 1.5px solid #d4af68;
+  box-shadow:
+    inset 0 0 0 1px rgba(246, 234, 208, 0.25),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+  color: #f6ead0;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.sg-banner-close-btn:hover {
+  color: #fff5df;
+  border-color: #f0d08a;
 }
 
 /* 水墨雙欄宣紙長卷主體 */
@@ -176,9 +203,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 15px 15px 14px;
+  padding: 18px 18px 16px;
   min-width: 0;
-  border-right: 1px solid rgba(90, 68, 42, 0.22);
+  border-right: 1px solid rgba(90, 68, 42, 0.24);
 }
 
 .sg-vertical-poem {
@@ -228,18 +255,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 176px;
-  margin: 4px 0 6px;
+  height: 206px;
+  margin: 6px 0 8px;
 }
 
 .sg-gov-hero-img {
   position: relative;
   z-index: 2;
-  width: 212px;
-  max-width: 82%;
-  max-height: 172px;
+  width: 244px;
+  max-width: 84%;
+  max-height: 198px;
   object-fit: contain;
-  filter: drop-shadow(0 6px 12px rgba(28, 21, 14, 0.42));
+  filter: drop-shadow(0 8px 14px rgba(28, 21, 14, 0.42));
 }
 
 /* 飛白毛筆四階城勢軌 */
@@ -399,29 +426,35 @@
 .sg-mini-dragon-btn {
   position: relative;
   z-index: 1;
-  width: 96px;
-  height: 30px;
+  min-width: 98px;
+  height: 32px;
+  padding: 0 18px;
   border: 0;
   background-color: transparent;
+  background-image:
+    linear-gradient(180deg, rgba(20, 13, 6, 0.36) 0%, rgba(14, 9, 4, 0.48) 100%),
+    var(--sg-btn-bg, none);
   background-position: center center;
   background-size: 100% 100%;
   background-repeat: no-repeat;
-  color: #f6e7c2;
+  color: #fff3d6;
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.16em;
-  text-shadow: 0 1px 3px rgba(10, 6, 3, 0.96);
+  letter-spacing: 0.14em;
+  text-shadow:
+    0 1px 2px #090603,
+    0 0 5px rgba(9, 6, 3, 0.96);
   cursor: pointer;
   flex: 0 0 auto;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.32));
 }
 
 /* ── 右欄：軍政營造卷宗 ── */
 .sg-ink-right {
   display: flex;
   flex-direction: column;
-  padding: 15px 18px 14px;
+  padding: 18px 22px 16px;
   min-width: 0;
 }
 
@@ -430,9 +463,9 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 5px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--sg-ink-rule);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.14em;
   color: var(--sg-ink-sub);
@@ -500,32 +533,32 @@
 }
 
 .sg-pop-figure {
-  margin-top: 2px;
-  font-size: 31px;
+  margin-top: 3px;
+  font-size: 34px;
   font-weight: 700;
   line-height: 1.04;
   color: var(--sg-green);
 }
 
 .sg-pop-figure small {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   margin-left: 2px;
 }
 
 .sg-pop-sub {
-  margin-top: 4px;
-  font-size: 12px;
+  margin-top: 5px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--sg-ink-main);
 }
 
 .sg-perks-col {
-  padding-left: 13px;
+  padding-left: 15px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
 }
 
@@ -533,8 +566,8 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 13px;
 }
 
 .sg-perk-line span {
@@ -742,8 +775,8 @@
 }
 
 .sg-btn-sculpt {
-  width: 222px;
-  height: 48px;
+  min-width: 228px;
+  height: 50px;
   border: 0;
   padding: 0 38px;
   background-color: transparent;
@@ -778,12 +811,12 @@
 /* 手機／窄視口自適應堆疊，確保 390px 零水平溢出 */
 @media (max-width: 720px) {
   .sg-dragon-banner {
-    height: auto;
-    min-height: 54px;
+    min-height: 58px;
   }
   .sg-banner-content {
+    min-height: 58px;
     flex-wrap: wrap;
-    padding: 8px 44px 8px 14px;
+    padding: 8px 12px 8px 14px;
     gap: 6px;
   }
   .sg-banner-cap-left,
@@ -791,12 +824,17 @@
     width: 60px;
   }
   .sg-banner-h1 {
-    font-size: 19px;
+    font-size: 20px;
+    letter-spacing: 0.12em;
   }
   .sg-banner-level-pill {
     font-size: 11px;
     padding: 4px 8px;
     white-space: normal;
+  }
+  .sg-banner-close-btn {
+    padding: 5px 12px;
+    font-size: 12px;
   }
   .sg-scroll-body {
     grid-template-columns: 1fr;
