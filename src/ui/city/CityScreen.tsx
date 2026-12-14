@@ -563,6 +563,12 @@ export function CityScreen() {
     } else if (FACILITIES.some((item) => item.id === zone) && facilityDenied(zone)) {
       return
     }
+    // WP-76：徵兵營／點兵校場由空地建起；未建時點熱區先開「營建」卷宗，落成後才開本體面板。
+    if ((zone === "barrack" || zone === "drill") && facilityLevel(internal.levels, zone) <= 0) {
+      openUpgrade(zone)
+      notify(`營建：${FACILITIES.find((item) => item.id === zone)?.label ?? zone}`)
+      return
+    }
     closeModals()
     if (zone === "tavern") setTavernOpen(true)
     else if (zone === "drill") setDrillOpen(true)
@@ -1336,16 +1342,18 @@ export function CityScreen() {
 
   function tutorialProgressText(step: number): string {
     const lv = (id: string) => facilityLevel(internal.levels, id)
-    if (step === 1) return `進度：官府 Lv.${lv("gov")} → Lv.2（解鎖後續營造）`
-    if (step === 2) return `進度：農田 Lv.${lv("farm")} → Lv.2`
-    if (step === 3) return `進度：森林 Lv.${lv("forest")} → Lv.2`
-    if (step === 4) return `進度：石窟 Lv.${lv("quarry")} → Lv.2`
-    if (step === 5) return `進度：礦山 Lv.${lv("mine")} → Lv.2`
-    if (step === 6) return `進度：民居 Lv.${lv("house")} → Lv.2（人口上限 80 → 160）`
+    // WP-76：全城由空地建起，進度一律顯示「未建 → Lv.1」。
+    const goal = (id: string) => (lv(id) <= 0 ? "未建 → Lv.1" : `Lv.${lv(id)} → Lv.${lv(id) + 1}`)
+    if (step === 1) return `進度：官府 ${goal("gov")}（建成才有中樞）`
+    if (step === 2) return `進度：農田 ${goal("farm")}`
+    if (step === 3) return `進度：森林 ${goal("forest")}`
+    if (step === 4) return `進度：石窟 ${goal("quarry")}`
+    if (step === 5) return `進度：礦山 ${goal("mine")}`
+    if (step === 6) return `進度：民居 ${goal("house")}（人口上限 20 → 80）`
     const bladeInArmy = Math.floor(roster.troops.blade ?? 0)
     const bladeInLine = roster.formation.reduce((sum, slot) => (slot.generalId && slot.unit === "blade" ? sum + slot.count : sum), 0)
-    if (step === 7) return `進度：已徵刀兵 ${bladeInArmy}／首批 50–100`
-    return `進度：麾下刀兵 ${bladeInLine}／已徵刀兵 ${bladeInArmy}（於點兵校場編入墨翟麾下）`
+    if (step === 7) return `進度：徵兵營 ${goal("barrack")}　已徵刀兵 ${bladeInArmy}／首批 50–100`
+    return `進度：點兵校場 ${goal("drill")}　麾下刀兵 ${bladeInLine}／已徵刀兵 ${bladeInArmy}（於點兵校場編入墨翟麾下）`
   }
 
   // WP-53D：步進播金光破霧、完成播印章；後期建築解鎖自動單步引導（每座只教一次）。
@@ -1761,6 +1769,11 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_徵兵營") {
+      // WP-76：未建時先走營建流程，否則 Lv.0 徵兵營會直接開徵兵面板。
+      if (facilityLevel(internal.levels, "barrack") <= 0) {
+        openUpgrade("barrack")
+        return
+      }
       closeModals()
       setBarrackOpen(true)
       notify("徵兵營 · 補充兵力")
@@ -1809,6 +1822,10 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_列陣" || message === "MOCK_點兵校場") {
+      if (facilityLevel(internal.levels, "drill") <= 0) {
+        openUpgrade("drill")
+        return
+      }
       closeModals()
       setDrillOpen(true)
       notify("點兵校場 · 主將／調兵／站位／修煉")
@@ -1840,6 +1857,11 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_徵兵") {
+      // WP-76：熱區實際派發的是 MOCK_徵兵；未建時先開營建卷宗，Lv.0 不可直接徵兵。
+      if (facilityLevel(internal.levels, "barrack") <= 0) {
+        openUpgrade("barrack")
+        return
+      }
       // WP-19B：徵兵營（≠點兵場）開收兵表，唔再跳徵兵。
       closeModals()
       setBarrackOpen(true)

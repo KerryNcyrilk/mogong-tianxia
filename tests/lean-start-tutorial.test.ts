@@ -81,10 +81,11 @@ const TUTORIAL_BASE: ProgressionInput = {
 }
 
 describe("1. 白手興家開局：極精簡資源與動態人口上限", () => {
-  it("全新正式存檔：刀 2,400／糧 1,200／木 1,100／石 800／鐵 600／玉石 0／人口 20，七兵種全 0、八棟基礎建築 Lv.1", () => {
+  it("全新正式存檔：刀 800／糧 900／木 600／石 300／鐵 200／玉石 0／人口 20，七兵種全 0、八棟基礎建築 Lv.0（空地）", () => {
     expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 })
     expect(FORMAL_START.troops).toEqual({})
-    expect(FORMAL_START.buildings).toEqual({ gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 })
+    // WP-76：正式局白手起家，八棟一律由空地（Lv.0）建起。
+    expect(FORMAL_START.buildings).toEqual({ gov: 0, house: 0, farm: 0, forest: 0, mine: 0, quarry: 0, barrack: 0, drill: 0 })
 
     const boot = freshBoot()
     expect(boot.internal.resources).toMatchObject({ pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 })
@@ -93,14 +94,17 @@ describe("1. 白手興家開局：極精簡資源與動態人口上限", () => {
     expect(boot.roster.generals).toHaveLength(1)
   })
 
-  it("人口上限公式：官府 +60／級、民居 +80／級，(1,1)=80、(2,1)=140、(1,2)=160、(2,2)=220、(1,3)=240", () => {
+  it("人口上限公式：官府 +60／級、民居 +80／級，(0,0)=20、(1,0)=80、(1,1)=80、(2,1)=140、(1,2)=160、(2,2)=220、(1,3)=240", () => {
+    // WP-76：官府與民居皆未建時只剩城內原有住戶 20 人。
+    expect(popCapacity(0, 0)).toBe(20)
+    expect(popCapacity(1, 0)).toBe(80)
     expect(popCapacity(1, 1)).toBe(80)
     expect(popCapacity(2, 1)).toBe(140)
     expect(popCapacity(1, 2)).toBe(160)
     expect(popCapacity(2, 2)).toBe(220)
     expect(popCapacity(1, 3)).toBe(240)
     const boot = freshBoot()
-    expect(popCapForState(boot.internal, INTERNAL_CONFIG)).toBe(80)
+    expect(popCapForState(boot.internal, INTERNAL_CONFIG)).toBe(20)
   })
 })
 
@@ -115,26 +119,35 @@ describe("2. tick(..., progression)：未解鎖資源設施產率歸 0", () => {
     expect(after.resources.jade).toBe(0)
   })
 
-  it("官府 Lv.2 且第 4 步（礦山／石窟解鎖）後正常產出；未傳 progression 行為完全不變", () => {
+  it("官府 Lv.1、礦山石窟已建至 Lv.1 且第 4 步後正常產出；未建（Lv.0）零產出", () => {
     const boot = freshBoot()
-    const unlocked: ProgressionInput = { ...TUTORIAL_BASE, govLevel: 2, tutorialStep: 4 }
-    const after = tick(boot.internal, INTERNAL_CONFIG, 3600, undefined, unlocked)
-    expect(after.resources.iron).toBeGreaterThan(0)
-    expect(after.resources.stone).toBeGreaterThan(0)
+    // WP-76：未建（Lv.0）資源田零產出，就算官府已建也不白送產能。
+    const zero: ProgressionInput = { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 4 }
+    const stillZero = tick(boot.internal, INTERNAL_CONFIG, 3600, undefined, zero)
+    expect(stillZero.resources.iron).toBe(boot.internal.resources.iron)
+    expect(stillZero.resources.stone).toBe(boot.internal.resources.stone)
 
-    // 舊呼叫（不傳 progression）：與原行為一致，生鐵照常累積。
-    const legacy = tick(boot.internal, INTERNAL_CONFIG, 3600)
-    expect(legacy.resources.iron).toBeGreaterThan(0)
+    const built = { ...boot.internal, levels: { ...boot.internal.levels, gov: 1, mine: 1, quarry: 1 } }
+    const unlocked: ProgressionInput = { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 4 }
+    const after = tick(built, INTERNAL_CONFIG, 3600, undefined, unlocked)
+    expect(after.resources.iron).toBeGreaterThan(built.resources.iron)
+    expect(after.resources.stone).toBeGreaterThan(built.resources.stone)
+
+    // 舊呼叫（不傳 progression）：資源田已建則照常累積。
+    const legacy = tick(built, INTERNAL_CONFIG, 3600)
+    expect(legacy.resources.iron).toBeGreaterThan(built.resources.iron)
   })
 
-  it("引導第 1 步農田／森林未開：糧木產率為 0；第 2 步後恢復", () => {
+  it("引導第 1 步農田／森林未開：糧木產率為 0；第 2 步建起後恢復", () => {
     const boot = freshBoot()
     const step1 = tick(boot.internal, INTERNAL_CONFIG, 3600, undefined, { ...TUTORIAL_BASE, tutorialStep: 1 })
     expect(step1.resources.food).toBe(boot.internal.resources.food)
     expect(step1.resources.wood).toBe(boot.internal.resources.wood)
-    const step2 = tick(boot.internal, INTERNAL_CONFIG, 3600, undefined, { ...TUTORIAL_BASE, tutorialStep: 2 })
-    expect(step2.resources.food).toBeGreaterThan(boot.internal.resources.food)
-    expect(step2.resources.wood).toBeGreaterThan(boot.internal.resources.wood)
+    // WP-76：Lv.0 未建不出糧木；建到 Lv.1 並到第 2 步才產。
+    const built = { ...boot.internal, levels: { ...boot.internal.levels, gov: 1, farm: 1, forest: 1 } }
+    const step2 = tick(built, INTERNAL_CONFIG, 3600, undefined, { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 2 })
+    expect(step2.resources.food).toBeGreaterThan(built.resources.food)
+    expect(step2.resources.wood).toBeGreaterThan(built.resources.wood)
   })
 })
 
@@ -181,9 +194,9 @@ describe("4. 基礎 8 棟 vs 後期 9 棟：三層階梯與雙守衛", () => {
     expect(facilityUnlockInfo("farm", { ...TUTORIAL_BASE, tutorialStep: 1 }).unlocked).toBe(false)
     expect(facilityUnlockInfo("farm", { ...TUTORIAL_BASE, tutorialStep: 2 }).unlocked).toBe(true)
     expect(facilityUnlockInfo("forest", { ...TUTORIAL_BASE, tutorialStep: 2 }).unlocked).toBe(true)
-    expect(facilityUnlockInfo("mine", { ...TUTORIAL_BASE, govLevel: 2, tutorialStep: 3 }).unlocked).toBe(false)
-    expect(facilityUnlockInfo("mine", { ...TUTORIAL_BASE, govLevel: 2, tutorialStep: 4 }).unlocked).toBe(true)
-    expect(facilityUnlockInfo("quarry", { ...TUTORIAL_BASE, govLevel: 2, tutorialStep: 4 }).unlocked).toBe(true)
+    expect(facilityUnlockInfo("mine", { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 3 }).unlocked).toBe(false)
+    expect(facilityUnlockInfo("mine", { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 4 }).unlocked).toBe(true)
+    expect(facilityUnlockInfo("quarry", { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 4 }).unlocked).toBe(true)
     expect(facilityUnlockInfo("barrack", { ...TUTORIAL_BASE, tutorialStep: 4 }).unlocked).toBe(false)
     expect(facilityUnlockInfo("barrack", { ...TUTORIAL_BASE, tutorialStep: 5 }).unlocked).toBe(true)
     expect(facilityUnlockInfo("drill", { ...TUTORIAL_BASE, tutorialStep: 5 }).unlocked).toBe(true)
@@ -199,7 +212,8 @@ describe("4. 基礎 8 棟 vs 後期 9 棟：三層階梯與雙守衛", () => {
     for (const id of ["gov", "house", "farm", "forest", "barrack", "drill"]) {
       expect(facilityUnlockInfo(id, done1).unlocked).toBe(true)
     }
-    expect(facilityUnlockInfo("mine", done1).unlocked).toBe(false)
+    // WP-76：官府 Lv.1 即可開礦山／石窟（全城由零建起）。
+    expect(facilityUnlockInfo("mine", done1).unlocked).toBe(true)
     const done2: ProgressionInput = { ...done1, govLevel: 2 }
     expect(facilityUnlockInfo("mine", done2).unlocked).toBe(true)
 
@@ -374,47 +388,51 @@ describe("6. 八步墨翟引導端對端模擬", () => {
     // 起手資源檢查
     expect(internal.resources).toMatchObject({ coin: 800, wood: 600, food: 900 })
 
-    // 第 1 步：官府 Lv.2（250 刀／200 木、免石，6 秒）
-    construct("gov", { coin: 250, wood: 200 }, 6)
+    // 第 1 步：由空地營建官府 Lv.1（140 刀／130 木、免石，6 秒）
+    construct("gov", { coin: 140, wood: 130 }, 6)
     expect(roster.tutorial?.step).toBe(2)
-    expect(internal.levels.gov).toBe(2)
-    expectNear(internal.resources.coin, 1150)
-    expectNear(internal.resources.wood, 700)
+    expect(internal.levels.gov).toBe(1)
+    expectNear(internal.resources.coin, 1260)
+    expectNear(internal.resources.wood, 770)
 
-    // 第 2 步：農田 Lv.2（150／100，4 秒）
-    construct("farm", { coin: 150, wood: 100 }, 4)
+    // 第 2 步：營建農田 Lv.1（60／55，4 秒）
+    construct("farm", { coin: 60, wood: 55 }, 4)
     expect(roster.tutorial?.step).toBe(3)
-    expectNear(internal.resources.coin, 1300)
-    expectNear(internal.resources.wood, 750)
+    expectNear(internal.resources.coin, 1500)
+    expectNear(internal.resources.wood, 865)
 
-    // 第 3 步：森林 Lv.2（150／100，4 秒）
-    construct("forest", { coin: 150, wood: 100 }, 4)
+    // 第 3 步：營建林場 Lv.1（60／55，4 秒）
+    construct("forest", { coin: 60, wood: 55 }, 4)
     expect(roster.tutorial?.step).toBe(4)
-    expectNear(internal.resources.coin, 1450)
-    expectNear(internal.resources.wood, 950)
+    expectNear(internal.resources.coin, 1740)
+    expectNear(internal.resources.wood, 1110)
 
-    // 第 4 步：石窟 Lv.2（200／150，5 秒）
-    construct("quarry", { coin: 200, wood: 150 }, 5)
+    // 第 4 步：營建石窟 Lv.1（70／60，5 秒）
+    construct("quarry", { coin: 70, wood: 60 }, 5)
     expect(roster.tutorial?.step).toBe(5)
-    expectNear(internal.resources.coin, 1600)
+    expectNear(internal.resources.coin, 2020)
     expectNear(internal.resources.stone, 500)
 
-    // 第 5 步：礦山 Lv.2（200／150，5 秒）
-    construct("mine", { coin: 200, wood: 150 }, 5)
+    // 第 5 步：營建礦山 Lv.1（70／60，5 秒）
+    construct("mine", { coin: 70, wood: 60 }, 5)
     expect(roster.tutorial?.step).toBe(6)
-    expectNear(internal.resources.coin, 1750)
+    expectNear(internal.resources.coin, 2300)
     expectNear(internal.resources.iron, 400)
 
-    // 第 6 步：民居 Lv.2（150／100，4 秒）
-    construct("house", { coin: 150, wood: 100 }, 4)
+    // 第 6 步：營建民居 Lv.1（60／55，4 秒）
+    construct("house", { coin: 60, wood: 55 }, 4)
     expect(roster.tutorial?.step).toBe(7)
-    expect(internal.levels.house).toBe(2)
-    // 官府／資源設施升到 Lv.2 後人口上限基數會再抬升，這裡只鎖「民居 Lv.2 已生效」。
-    expect(popCapForState(internal, INTERNAL_CONFIG)).toBeGreaterThan(160)
+    expect(internal.levels.house).toBe(1)
+    // 官府 Lv.1 且民居 Lv.1 時人口上限 80（未建前只得 20）。
+    expect(popCapForState(internal, INTERNAL_CONFIG)).toBeGreaterThanOrEqual(80)
     expect(facilityUnlockInfo("barrack", prog()).unlocked).toBe(true)
     expect(facilityUnlockInfo("drill", prog()).unlocked).toBe(true)
 
-    // 第 7 步：徵召 100 刀兵（工期壓縮至 3 秒）
+    // 第 7 步之一：由空地營建徵兵營 Lv.1（90／65，6 秒）
+    construct("barrack", { coin: 90, wood: 65 }, 6)
+    expect(roster.tutorial?.step).toBe(7)
+    expect(internal.levels.barrack).toBe(1)
+    // 第 7 步之二：徵召 100 刀兵（工期壓縮至 3 秒）
     expect(tutorialRecruitCapSeconds(roster.tutorial)).toBe(3)
     const recruited = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100, 1, 150, prog())
     expect(recruited.ok).toBe(true)
@@ -426,7 +444,11 @@ describe("6. 八步墨翟引導端對端模擬", () => {
     settle()
     expect(roster.tutorial?.step).toBe(8)
 
-    // 第 8 步：編入墨翟麾下
+    // 第 8 步之一：由空地營建點兵校場 Lv.1（90／65，6 秒）
+    construct("drill", { coin: 90, wood: 65 }, 6)
+    expect(roster.tutorial?.step).toBe(8)
+    expect(internal.levels.drill).toBe(1)
+    // 第 8 步之二：編入墨翟麾下
     const generalId = roster.generals[0]!.id
     const formed = setFormation(roster, GENERAL_CONFIG, 0, generalId, "blade", 100)
     expect(formed.ok).toBe(true)
@@ -437,7 +459,8 @@ describe("6. 八步墨翟引導端對端模擬", () => {
     expect(claimed).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)).toBe(true)
     expect(totalSeconds).toBeLessThan(180)
-    expect(elapsed.length).toBe(6)
+    // WP-76：八棟都由空地建起，六次營造＋兩次兵員操作。
+    expect(elapsed.length).toBe(8)
 
     // 引導完成後：中期目標可出征（gate 入口條件已滿足）
     const done = buildProgressionInput(internal, roster, 0, false)
@@ -475,18 +498,18 @@ describe("6. 八步墨翟引導端對端模擬", () => {
     expect(input.tutorialCompleted).toBe(true)
     expect(facilityUnlockInfo("barrack", input).unlocked).toBe(true)
     expect(facilityUnlockInfo("market", input).unlocked).toBe(false)
-    // 未達官府 Lv.2：礦山仍鎖
-    expect(facilityUnlockInfo("mine", input).unlocked).toBe(false)
+    // WP-76：引導完成後官府 Lv.1 即可開礦山（全城由零建起）。
+    expect(facilityUnlockInfo("mine", input).unlocked).toBe(true)
     const restored = deserializeRoster(serializeRoster(skipped), GENERAL_CONFIG)
     expect(restored?.tutorial?.skipped).toBe(true)
   })
 
-  it("tutorialBuildSpec：只在引導中且升 Lv.2 套特惠，升 Lv.3 或完成後回復標準曲線", () => {
-    expect(tutorialBuildSpec("house", 2, { step: 1, completed: false })).toEqual({ cost: { coin: 150, wood: 100 }, seconds: 4 })
-    expect(tutorialBuildSpec("gov", 2, { step: 1, completed: false })).toEqual({ cost: { coin: 250, wood: 200 }, seconds: 6 })
-    expect(tutorialBuildSpec("house", 3, { step: 1, completed: false })).toBeNull()
-    expect(tutorialBuildSpec("house", 2, { step: 1, completed: true })).toBeNull()
-    expect(tutorialBuildSpec("farm", 2, { step: 2, completed: true })).toBeNull()
+  it("tutorialBuildSpec：只在引導中且由空地建至 Lv.1 套特惠，升 Lv.2 或完成後回復標準曲線", () => {
+    expect(tutorialBuildSpec("house", 1, { step: 1, completed: false })).toEqual({ cost: { coin: 60, wood: 55 }, seconds: 4 })
+    expect(tutorialBuildSpec("gov", 1, { step: 1, completed: false })).toEqual({ cost: { coin: 140, wood: 130 }, seconds: 6 })
+    expect(tutorialBuildSpec("house", 2, { step: 1, completed: false })).toBeNull()
+    expect(tutorialBuildSpec("house", 1, { step: 1, completed: true })).toBeNull()
+    expect(tutorialBuildSpec("farm", 1, { step: 2, completed: true })).toBeNull()
     expect(tutorialRewardText(TUTORIAL_STEPS[7]!.reward)).toContain("聲望 30")
   })
 })

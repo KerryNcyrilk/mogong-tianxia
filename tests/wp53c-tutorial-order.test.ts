@@ -64,10 +64,13 @@ describe("WP-53C 引導八步重排＋未解鎖隱藏", () => {
     expect(src("src/ui/city/UpgradeDialog.tsx")).toContain('data-ui-id="upgrade_guide"')
   })
 
-  it("第 6 步民居達標後人口上限已翻倍，第 7／8 步靠兵員與編隊判定", () => {
+  it("第 6 步民居落成即過，第 7／8 步要建築落成＋兵員與編隊判定", () => {
     const roster = { troops: { blade: 100 }, formation: [{ generalId: "g1", unit: "blade", count: 100 }] } as never
-    expect(tutorialGoalMet(6, { house: 2 }, roster)).toBe(true)
-    expect(tutorialGoalMet(7, {}, { troops: { blade: 100 }, formation: [] } as never)).toBe(true)
-    expect(tutorialGoalMet(8, {}, roster)).toBe(true)
+    // WP-76：目標一律由空地建成 Lv.1。
+    expect(tutorialGoalMet(6, { house: 1 }, roster)).toBe(true)
+    expect(tutorialGoalMet(7, { barrack: 1 }, { troops: { blade: 100 }, formation: [] } as never)).toBe(true)
+    expect(tutorialGoalMet(7, { barrack: 0 }, { troops: { blade: 100 }, formation: [] } as never)).toBe(false)
+    expect(tutorialGoalMet(8, { drill: 1 }, roster)).toBe(true)
+    expect(tutorialGoalMet(8, { drill: 0 }, roster)).toBe(false)
   })
 })

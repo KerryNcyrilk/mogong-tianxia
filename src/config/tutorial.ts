@@ -40,74 +40,74 @@ export interface TutorialStepDef {
 export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
   {
     step: 1,
-    title: "晉升官府",
-    goal: "先將官府升至 Lv.2，解鎖後續營造與礦山、石窟",
+    title: "營建官府",
+    goal: "由空地營建官府至 Lv.1，全城方有中樞",
     targets: ["gov"],
-    hint: "點官府熱區 → 開啟升級彈窗 → 確認營造（新手特惠：刀幣 250、木材 200，免石頭）",
-    dialogue: "主公，我是青禾，墨氏一族留於城中的人。官府是全城中樞，掌管營造與解鎖：升級後才開礦山、石窟，並放寬其餘建築的等級上限。\n點發光的官府，開啟升級彈窗，再按「確認升級」；新手特惠只需刀幣 250、木材 200。",
+    hint: "點官府空地 → 開啟營造卷宗 → 確認營造（新手特惠：刀幣 250、木材 200，免石頭）",
+    dialogue: "主公，我是青禾，墨氏一族留於城中的人。眼前這座城只剩空地與舊基：官府、農田、林場、石窟、礦山、民居、徵兵營、點兵校場，八處都要由你一手建起。\n官府是全城中樞，掌管營造與解鎖；先建起官府，其餘七處才動得工。點發光的官府空地，開啟營造卷宗，再按「確認營造」；新手特惠只需刀幣 250、木材 200。",
     reward: { coin: 600, wood: 300 },
   },
   {
     step: 2,
     title: "開墾農田",
-    goal: "將農田升至 Lv.2，糧食開始自給",
+    goal: "營建農田至 Lv.1，糧食開始自給",
     targets: ["farm"],
-    hint: "農田升至 Lv.2 只需刀幣 150、木材 100；營造隊列完成後自動入級",
-    dialogue: "農田只產糧，不產刀幣：Lv.1 每小時六百糧，徵兵與養兵都吃這一項。糧跟不上，兵便徵不動。\n點農田開啟升級彈窗，按「確認升級」；只需刀幣 150、木材 100，營造隊列完成即自動入級。",
+    hint: "營建農田只需刀幣 150、木材 100；營造隊列完成即落成 Lv.1",
+    dialogue: "農田只產糧，不產刀幣：Lv.1 每小時六百糧，徵兵與養兵都吃這一項。糧跟不上，兵便徵不動。\n點農田空地開啟營造卷宗，按「確認營造」；只需刀幣 150、木材 100，隊列完成即落成 Lv.1。",
     reward: { coin: 300, food: 200, wood: 150 },
   },
   {
     step: 3,
     title: "闢建林場",
-    goal: "將森林升至 Lv.2，木材產出提速",
+    goal: "營建林場至 Lv.1，木材產出起步",
     targets: ["forest"],
-    hint: "森林升至 Lv.2 只需刀幣 150、木材 100",
-    dialogue: "森林出木材，起屋、造械、升級皆靠它；前期最常缺的就是木，木一斷，甚麼都停。\n點森林開啟升級彈窗，按「確認升級」；只需刀幣 150、木材 100。",
+    hint: "營建林場只需刀幣 150、木材 100",
+    dialogue: "林場出木材，起屋、造械、升級皆靠它；前期最常缺的就是木，木一斷，甚麼都停。\n點林場空地開啟營造卷宗，按「確認營造」；只需刀幣 150、木材 100。",
     reward: { coin: 300, wood: 300 },
   },
   {
     step: 4,
     title: "開鑿石窟",
-    goal: "將石窟升至 Lv.2，打通石頭來源",
+    goal: "營建石窟至 Lv.1，打通石頭來源",
     targets: ["quarry"],
-    hint: "石窟升至 Lv.2 需刀幣 200、木材 150（免石頭）",
-    dialogue: "石窟出石頭，是城牆與高階建築的根基；石頭不足，後面的工程一概起不動。\n點石窟開啟升級彈窗，按「確認升級」；需刀幣 200、木材 150，免石頭。",
+    hint: "營建石窟需刀幣 200、木材 150（免石頭）",
+    dialogue: "石窟出石頭，是城牆與高階建築的根基；石頭不足，後面的工程一概起不動。\n點石窟空地開啟營造卷宗，按「確認營造」；需刀幣 200、木材 150，免石頭。",
     reward: { coin: 350, stone: 200 },
   },
   {
     step: 5,
     title: "開採礦山",
-    goal: "將礦山升至 Lv.2，打通生鐵來源",
+    goal: "營建礦山至 Lv.1，打通生鐵來源",
     targets: ["mine"],
-    hint: "礦山升至 Lv.2 需刀幣 200、木材 150（免石頭）",
-    dialogue: "礦山出生鐵，兵器甲冑全賴它；鐵不足，兵種升級便卡住。\n點礦山開啟升級彈窗，按「確認升級」；需刀幣 200、木材 150，免石頭。",
+    hint: "營建礦山需刀幣 200、木材 150（免石頭）",
+    dialogue: "礦山出生鐵，兵器甲冑全賴它；鐵不足，兵種升級便卡住。\n點礦山空地開啟營造卷宗，按「確認營造」；需刀幣 200、木材 150，免石頭。",
     reward: { coin: 350, iron: 200 },
   },
   {
     step: 6,
     title: "安民收稅",
-    goal: "將民居升至 Lv.2，收稅並提升人口上限",
+    goal: "營建民居至 Lv.1，收稅並提升人口上限",
     targets: ["house"],
-    hint: "民居升至 Lv.2 需刀幣 150、木材 100；收稅產刀幣，人口上限提升",
-    dialogue: "民居安民收稅，是刀幣主要來源：每四小時按等級收稅，每級三百五十刀幣；升級亦抬高人口上限。人口不被徵兵扣減，每滿一百人，刀、戟、弓、盾上限各加五十；每滿五百人，徵兵工期減半成。現時人口僅二十，未到門檻，先打好根基。\n點民居開啟升級彈窗，按「確認升級」；只需刀幣 150、木材 100。",
+    hint: "營建民居需刀幣 150、木材 100；落成即收稅並抬高人口上限",
+    dialogue: "民居安民收稅，是刀幣主要來源：每四小時按等級收稅，每級三百五十刀幣；升級亦抬高人口上限。人口不被徵兵扣減，每滿一百人，刀、戟、弓、盾上限各加五十；每滿五百人，徵兵工期減半成。現時人口僅二十，未到門檻，先打好根基。\n點民居空地開啟營造卷宗，按「確認營造」；只需刀幣 150、木材 100。",
     reward: { coin: 350, food: 150, wood: 250 },
   },
   {
     step: 7,
     title: "開營徵兵",
-    goal: "於徵兵營徵召刀兵，拖到盡徵滿 80，看完結果按「關閉」回城",
+    goal: "先營建徵兵營至 Lv.1，再徵召刀兵 80，看完結果按「關閉」回城",
     targets: ["barrack"],
-    hint: "點徵兵營 → 刀兵條拖到盡（80）→ 按「確認徵召」→ 按「關閉」回城",
-    dialogue: "徵兵營把刀幣與糧換成兵：條拖得越長徵得越多，拖到盡即補滿；數字轉紅代表刀幣或糧不足（刀兵不吃木材）。引導期工期只有三秒。\n點徵兵營開介面，拖到盡，按「確認徵召」；看完結果再按右上「關閉」回城，這一步才算完。",
+    hint: "點徵兵營空地營建（刀幣 250、木材 150）→ 落成後開介面，刀兵條拖到盡（80）→ 按「確認徵召」→ 按「關閉」回城",
+    dialogue: "徵兵營把刀幣與糧換成兵：條拖得越長徵得越多，拖到盡即補滿；數字轉紅代表刀幣或糧不足（刀兵不吃木材）。營建只需刀幣 250、木材 150，落成後才徵得動兵。\n先點徵兵營空地，開啟營造卷宗按「確認營造」；落成後再點它開介面，刀兵條拖到盡，按「確認徵召」，看完結果按右上「關閉」回城。",
     reward: { coin: 500, food: 250, wood: 200 },
   },
   {
     step: 8,
     title: "點兵入伍",
-    goal: "到點兵校場把 80 刀兵全撥給將領，看完結果按「關閉」回城",
+    goal: "先營建點兵校場至 Lv.1，再把 80 刀兵全撥給將領，看完結果按「關閉」回城",
     targets: ["drill"],
-    hint: "點校場 → 把刀兵那行條向右拖到盡（80）→ 按「補兵」編入 → 按「關閉」回城",
-    dialogue: "點兵校場把徵回的兵編入將領麾下——不編隊，兵便出不了城。\n點校場，把刀兵那行向右拖到盡，再按「補兵」；編好按右上「關閉」回城，我還有一句話要說。",
+    hint: "點點兵校場空地營建（刀幣 250、木材 150）→ 落成後開介面，刀兵那行向右拖到盡（80）→ 按「補兵」→ 按「關閉」回城",
+    dialogue: "點兵校場把徵回的兵編入將領麾下——不編隊，兵便出不了城。校場同樣要由空地建起，落成後才編得動兵。\n先點點兵校場空地按「確認營造」；落成後再開介面，把刀兵那行向右拖到盡，按「補兵」；編好按右上「關閉」回城，我還有一句話要說。",
     reward: { coin: 800, food: 400, wood: 300, iron: 150, stone: 150, prestige: 30 },
   },
 ] as const
@@ -119,13 +119,17 @@ export interface TutorialBuildSpec {
 }
 
 const TUTORIAL_BUILD: Readonly<Record<string, TutorialBuildSpec>> = {
-  house: { cost: { coin: 150, wood: 100 }, seconds: 4 },
-  farm: { cost: { coin: 150, wood: 100 }, seconds: 4 },
-  forest: { cost: { coin: 150, wood: 100 }, seconds: 4 },
-  // 起手只有刀幣 300，官府首步必須壓到 250 才「剛好夠造」。
-  gov: { cost: { coin: 250, wood: 200 }, seconds: 6 },
-  mine: { cost: { coin: 200, wood: 150 }, seconds: 5 },
-  quarry: { cost: { coin: 200, wood: 150 }, seconds: 5 },
+  // WP-76：八棟全部由空地建起，特惠總價必須壓在正式開局資源內
+  // （刀幣 800／木材 600）：八棟合計刀幣 640、木材 545，蓋完仍有餘裕買第一隊兵。
+  house: { cost: { coin: 60, wood: 55 }, seconds: 4 },
+  farm: { cost: { coin: 60, wood: 55 }, seconds: 4 },
+  forest: { cost: { coin: 60, wood: 55 }, seconds: 4 },
+  gov: { cost: { coin: 140, wood: 130 }, seconds: 6 },
+  mine: { cost: { coin: 70, wood: 60 }, seconds: 5 },
+  quarry: { cost: { coin: 70, wood: 60 }, seconds: 5 },
+  // 徵兵營與點兵校場標準造價三千刀幣，引導期必走特惠，否則第七／八步直接卡死。
+  barrack: { cost: { coin: 90, wood: 65 }, seconds: 6 },
+  drill: { cost: { coin: 90, wood: 65 }, seconds: 6 },
 }
 
 export interface TutorialSnapshot {
@@ -145,14 +149,15 @@ export function tutorialStepDef(step: number): TutorialStepDef | null {
   return TUTORIAL_STEPS.find((def) => def.step === Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(step)))) ?? null
 }
 
-/** 目標建築升 Lv.2 且引導進行中 → 回傳特惠造價與工期；否則 null（走標準曲線）。 */
+/** 目標建築由空地建至 Lv.1 且引導進行中 → 回傳特惠造價與工期；否則 null（走標準曲線）。 */
 export function tutorialBuildSpec(
   id: string,
   nextLevel: number,
   snapshot: TutorialSnapshot | null | undefined,
 ): TutorialBuildSpec | null {
   if (!active(snapshot)) return null
-  if (Math.round(nextLevel) !== 2) return null
+  // WP-76：引導所有目標都是 0 → 1；Lv.1 之後再升一律走標準曲線。
+  if (Math.round(nextLevel) !== 1) return null
   const spec = TUTORIAL_BUILD[id]
   return spec ? { cost: { ...spec.cost }, seconds: spec.seconds } : null
 }
@@ -171,24 +176,25 @@ export function tutorialGoalMet(
   levels: Record<string, number>,
   roster: RosterState,
 ): boolean {
-  const lv = (id: string) => Math.max(1, Math.round(levels[id] ?? 1))
+  const lv = (id: string) => Math.max(0, Math.round(levels[id] ?? 0))
   switch (Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(step))) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8) {
     case 1:
-      return lv("gov") >= 2
+      return lv("gov") >= 1
     case 2:
-      return lv("farm") >= 2
+      return lv("farm") >= 1
     case 3:
-      return lv("forest") >= 2
+      return lv("forest") >= 1
     case 4:
-      return lv("quarry") >= 2
+      return lv("quarry") >= 1
     case 5:
-      return lv("mine") >= 2
+      return lv("mine") >= 1
     case 6:
-      return lv("house") >= 2
+      return lv("house") >= 1
     case 7:
-      return Object.values(roster.troops ?? {}).some((count) => (count ?? 0) > 0)
+      // WP-76：徵兵營要先由空地建起，落成後徵到兵才算完。
+      return lv("barrack") >= 1 && Object.values(roster.troops ?? {}).some((count) => (count ?? 0) > 0)
     case 8:
-      return roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
+      return lv("drill") >= 1 && roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
   }
 }
 

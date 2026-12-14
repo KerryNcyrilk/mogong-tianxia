@@ -210,8 +210,9 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
     const farm = enqueue(house.state, INTERNAL_CONFIG, "farm")
     const done = finishBuildQueue(farm.state)
     expect(done.finished).toBe(2)
-    expect(done.state.levels.house).toBe(2)
-    expect(done.state.levels.farm).toBe(2)
+    // WP-76：由空地建起，首次落成即 Lv.1。
+    expect(done.state.levels.house).toBe(1)
+    expect(done.state.levels.farm).toBe(1)
     expect(done.state.slots.every((slot) => slot.kind === "")).toBe(true)
   })
 

@@ -72,15 +72,15 @@ beforeEach(() => {
 })
 
 describe("1. 四階段門檻計算（官府等級 ＋ 北門烽火／主線里程碑）", () => {
-  it("階段一（立基）：官府 Lv.1 預設達成，僅開放 6 基礎建築、刀兵與第 1 武將位", () => {
+  it("階段一（立基）：官府 Lv.1 預設達成，開放 8 基礎建築（全城由零建起）、刀兵與第 1 武將位", () => {
     const p: ProgressionInput = { govLevel: 1, clearedStages: [], claimedQuests: [], siegeClearedWaves: 0, prestige: 0 }
     expect(currentStageOf(p)).toBe(1)
     expect(unlockedGeneralSlots(p)).toBe(1)
 
-    for (const id of ["gov", "farm", "forest", "house", "barrack", "drill"]) {
+    for (const id of ["gov", "farm", "forest", "house", "barrack", "drill", "mine", "quarry"]) {
       expect(facilityUnlockInfo(id, p).unlocked).toBe(true)
     }
-    for (const id of ["mine", "quarry", "gate_n", "academy", "market", "pond", "stable", "workshop", "tavern", "pavilion", "shrine"]) {
+    for (const id of ["gate_n", "academy", "market", "pond", "stable", "workshop", "tavern", "pavilion", "shrine"]) {
       const info = facilityUnlockInfo(id, p)
       expect(info.unlocked).toBe(false)
       expect(info.reason.length).toBeGreaterThan(0)
@@ -290,22 +290,24 @@ describe("3. 白手興家開局資源與人口上限成長", () => {
   it("新存檔（formal）刀幣 2,400／糧 1,200／木 1,100／石 800／鐵 600／人口 20、七兵種全 0，絕不爆倉", () => {
     expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 })
     expect(FORMAL_START.troops).toEqual({})
-    expect(FORMAL_START.buildings).toEqual({ gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 })
+    // WP-76：八棟由空地（Lv.0）建起。
+    expect(FORMAL_START.buildings).toEqual({ gov: 0, house: 0, farm: 0, forest: 0, mine: 0, quarry: 0, barrack: 0, drill: 0 })
     expect(DEV_START.buildings?.gov).toBe(7)
   })
 
-  it("初始人口上限依官府與民居等級動態計算（Lv.1/1 = 80），民居升級同步拉高上限", () => {
+  it("初始人口上限依官府與民居等級動態計算（Lv.0/0 = 20），官府建好後同步拉高上限", () => {
     const boot = applyStartProfile(createRoster(GENERAL_CONFIG, T0), createState(INTERNAL_CONFIG, T0), "formal")
-    expect(popCapForState(boot.internal, INTERNAL_CONFIG)).toBe(popCapacity(1, 1))
-    expect(popCapForState(boot.internal, INTERNAL_CONFIG)).toBe(80)
-    expect(formatResource(boot.internal, INTERNAL_CONFIG, "pop")).toBe("20/80")
+    // WP-76：官府與民居都未建，只剩城內原有住戶 20 人的容量。
+    expect(popCapForState(boot.internal, INTERNAL_CONFIG)).toBe(popCapacity(0, 0))
+    expect(popCapForState(boot.internal, INTERNAL_CONFIG)).toBe(20)
+    expect(formatResource(boot.internal, INTERNAL_CONFIG, "pop")).toBe("20/20 滿")
 
-    // 經過很長時間 tick，人口停於 80，不會衝上 5000
+    // 經過很長時間 tick，人口停於 20（官府未建，無擴容），不會衝上 5000
     const afterTick = tick(boot.internal, INTERNAL_CONFIG, 3600 * 100)
-    expect(afterTick.resources.pop).toBe(80)
+    expect(afterTick.resources.pop).toBe(20)
 
-    // 民居升至 Lv.3 後人口上限增至 80 + 0×60 + 2×80 = 240
-    const upgraded = { ...boot.internal, levels: { ...boot.internal.levels, house: 3 } }
+    // 官府建至 Lv.1、民居升至 Lv.3 後人口上限增至 80 + 0×60 + 2×80 = 240
+    const upgraded = { ...boot.internal, levels: { ...boot.internal.levels, gov: 1, house: 3 } }
     expect(popCapForState(upgraded, INTERNAL_CONFIG)).toBe(240)
     const afterHouse = tick(upgraded, INTERNAL_CONFIG, 3600 * 100)
     expect(afterHouse.resources.pop).toBe(240)

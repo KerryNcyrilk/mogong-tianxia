@@ -325,7 +325,12 @@ export function V3WorldLayer({
             >
               {locked
                 ? <><img src={HUD.status.lock} alt="" style={{ width: 14, height: 14, flex: "0 0 auto" }} /><span>{zoneDisplayName(zone.label)} · 階段{STAGE_CN[locked.stage] ?? locked.stage}</span></>
-                : level !== undefined ? `${zoneDisplayName(zone.label)} Lv.${level}` : zoneDisplayName(zone.label)}
+                : level !== undefined
+                  ? level <= 0
+                    // WP-76：Lv.0 ＝ 空地待建。
+                    ? `${zoneDisplayName(zone.label)} · 待建`
+                    : `${zoneDisplayName(zone.label)} Lv.${level}`
+                  : zoneDisplayName(zone.label)}
             </div>
             {isTarget(zone.id) ? (
               <div

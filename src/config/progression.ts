@@ -409,8 +409,9 @@ function basicUnlockInfo(id: string, input: ProgressionInput): UnlockInfo {
         : { unlocked: false, stage, stageTitle, reason: "新手引導第 2 步「開墾糧木」時開放", bypassed: false }
     case "mine":
     case "quarry": {
-      if (gov < 2) {
-        return { unlocked: false, stage, stageTitle, reason: "官府升至 Lv.2 後開放（新手引導第 3 步）", bypassed: false }
+      // WP-76：全城由零起建，官府 Lv.1 即可開礦山／石窟；實際開放時機仍由引導步驟（第 4 步）掌握。
+      if (gov < 1) {
+        return { unlocked: false, stage, stageTitle, reason: "官府升至 Lv.1 後開放（新手引導第 4 步）", bypassed: false }
       }
       if (!completed && step < 4) {
         return { unlocked: false, stage, stageTitle, reason: "新手引導第 4 步「開採鐵石」時開放", bypassed: false }

@@ -32,7 +32,8 @@ export const FORMAL_START: StartSpec = {
   // 八步獎勵不變，引導完約刀2,550，夠即升官府 Lv.3，唔會呆等，亦唔會全程無紅字壓力。
   resources: { pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 },
   troops: {},
-  buildings: { gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 },
+  // WP-76：正式局白手起家——八棟基礎設施一律 Lv.0（空地），引導逐棟由無到有建至 Lv.1。
+  buildings: { gov: 0, house: 0, farm: 0, forest: 0, mine: 0, quarry: 0, barrack: 0, drill: 0 },
 }
 
 export const DEV_START: StartSpec = {
