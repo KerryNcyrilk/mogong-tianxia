@@ -215,6 +215,11 @@ body {
   animation: mg-spotlight-bob 1.2s ease-in-out infinite;
 }
 
+/* WP-74：分層建築 hover——抬起的建築加一層短影與微亮，貼紙感由影子補回。 */
+.mg-split-lift {
+  filter: brightness(1.05) drop-shadow(0 9px 11px rgba(8, 6, 4, 0.5));
+}
+
 /* WP-73：引導金框動態——呼吸光暈、外擴漣漪、頂邊巡行掃光。 */
 @keyframes mg-focus-breathe {
   0%, 100% { box-shadow: 0 0 14px #8A6A2E, inset 0 0 16px #8A6A2E; }
