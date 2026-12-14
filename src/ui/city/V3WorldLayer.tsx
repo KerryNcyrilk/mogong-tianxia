@@ -3,6 +3,7 @@ import { asset } from "../../lib/asset.ts"
 import { SKIN, STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 import { V3_LAYOUT, spriteFor, type V3Zone } from "../../demo/cityV3.ts"
+import { splitSpriteFor } from "../../demo/citySplit.ts"
 import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibrator.ts"
 import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
 import type { InternalState } from "../../internal/types.ts"
@@ -37,6 +38,8 @@ interface Props {
   /** WP-55B：起神壇熱區／名牌（官府中期解鎖後才亮出）。 */
   altar?: { visible: boolean; built: boolean; level?: number }
   onAltarClick?: () => void
+  /** WP-74：城市分層切片模式——空城底圖由 CityScreen 提供，這裡逐棟疊回並可單獨抬升。 */
+  split?: boolean
   /** WP-55B：改用 pano 4096×2000 寬世界框，令核心區外嘅手繪熱區都渲染得到。 */
   wide?: { frame: { x: number; y: number; w: number; h: number }; margin: number; padTop: number; w: number; h: number }
 }
@@ -67,6 +70,7 @@ export function V3WorldLayer({
   altar,
   onAltarClick,
   wide,
+  split = false,
 }: Props) {
   const [hoverId, setHoverId] = useState<string | null>(null)
   // 校準器（含 localStorage 覆寫）即時接管多邊形與名牌偏移，主城點擊／hover／提亮都跟住走。
@@ -125,7 +129,7 @@ export function V3WorldLayer({
           inset: 0,
           // WP-64A（P1）：hover 用「鏡頭輕推」代替局部貼圖放大——
           // 整層 1.025 倍、原點落在該棟中心，無接縫無雙影；名牌與熱區同步移動，命中範圍不變。
-          transform: hovered ? `scale(${HOVER_ZOOM})` : "none",
+          transform: hovered && !split ? `scale(${HOVER_ZOOM})` : "none",
           transformOrigin: hovered
             ? `${((hovered.polygon.reduce((a, p) => a + p[0], 0) / hovered.polygon.length + ox) / W) * 100}% ${
                 ((hovered.polygon.reduce((a, p) => a + p[1], 0) / hovered.polygon.length + oy) / H) * 100
@@ -135,14 +139,26 @@ export function V3WorldLayer({
         }}
       >
       {/* 底圖統一由 CityScreen 的 v3_world_wide（4096×2000 pano）提供：
-          pano 一定覆蓋核心框（同 k、左右各多 800），再鋪一層核心圖只會多一條色差接線。 */}
-      {zones.map((zone) => {
+          pano 一定覆蓋核心框（同 k、左右各多 800），再鋪一層核心圖只會多一條色差接線。
+          WP-74：split 模式底圖換成空城圖，17 棟逐張疊回、按質心 y 排序（遠的先生），
+          hover 只抬該棟並加短影，唔再整層推近。 */}
+      {(split
+        ? [...zones].sort(
+            (a, b) =>
+              a.polygon.reduce((sum, p) => sum + p[1], 0) / a.polygon.length -
+              b.polygon.reduce((sum, p) => sum + p[1], 0) / b.polygon.length,
+          )
+        : zones
+      ).map((zone) => {
         const locked = lockOf(zone.id)
-        const sp = spriteFor(zone)
-        return sp ? (
+        const sp = split ? splitSpriteFor(zone.id) : spriteFor(zone)
+        if (!sp) return null
+        const lifted = split && hovered?.id === zone.id
+        return (
           <img
             key={`sprite_${zone.id}`}
             data-sprite-id={zone.id}
+            className={lifted ? "mg-split-lift" : undefined}
             src={asset(sp.src)}
             alt=""
             draggable={false}
@@ -152,12 +168,18 @@ export function V3WorldLayer({
               top: pctT(sp.y),
               width: `${(sp.w / W) * 100}%`,
               pointerEvents: "none",
-              // 常駐不加深陰影（舊 sprite 常駐 drop-shadow 會令每棟都像浮起）；
-              // 只有未解鎖要壓暗。
-              filter: locked && !isTarget(zone.id) ? "grayscale(0.85) brightness(0.65)" : "none",
+              transform: lifted ? "translateY(-8px) scale(1.025)" : "none",
+              transition: "transform 160ms ease-out, filter 160ms ease-out",
+              // 常駐不加深陰影（舊 sprite 常駐 drop-shadow 會令每棟都像浮起）；只有未解鎖要壓暗。
+              // split 模式 hover 才加一層短影，令「抽出來」的建築真的離開地面。
+              filter: locked && !isTarget(zone.id)
+                ? "grayscale(0.85) brightness(0.65)"
+                : lifted
+                  ? undefined
+                  : "none",
             }}
           />
-        ) : null
+        )
       })}
 
         {altar?.visible ? (
