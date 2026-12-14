@@ -49,6 +49,21 @@ async function tap(page, id) {
   await sleep(120)
 }
 
+/** 把滑桿由外部拉到最右（模擬玩家自己拖到底，React 原生 setter + input 事件）。 */
+async function pullSliderToMax(page, id) {
+  const max = await page.evaluate((uiId) => {
+    const el = document.querySelector(`[data-ui-id="${uiId}"]`)
+    if (!el) throw new Error(`找不到滑桿 ${uiId}`)
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
+    setter?.call(el, el.max)
+    el.dispatchEvent(new Event("input", { bubbles: true }))
+    el.dispatchEvent(new Event("change", { bubbles: true }))
+    return el.max
+  }, id)
+  await sleep(250)
+  return max
+}
+
 async function tapZone(page, zone) {
   const ok = await page.evaluate((id) => {
     const el = document.querySelector(`[data-zone-id="${id}"]`)
@@ -561,7 +576,10 @@ async function flow5TutorialEightSteps() {
     await sleep(400)
     await tapZone(page, "barrack")
     await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 8000 })
-    await page.locator('[data-ui-id="recruit-input-blade"]').fill("80").catch(() => {})
+    // WP-77：面板不再預填，玩家要自己把滑桿拉到最右；未拉滿「徵兵」也是灰的。
+    const recruitMax = await pullSliderToMax(page, "recruit-slider-blade")
+    if (Number(recruitMax) <= 0) throw new Error("刀兵可徵上限為 0，滑桿無法拉滿")
+    if (await page.locator('[data-ui-id="recruit-confirm-blade"]').isDisabled()) throw new Error("拉滿後徵兵鍵仍停用")
     await tap(page, "recruit-confirm-blade")
     await sleep(500)
     await page.evaluate(() => {
@@ -594,9 +612,13 @@ async function flow5TutorialEightSteps() {
     }
     if (!drillOpened) throw new Error("六次重試仍開不到點兵校場")
     await page
-      .waitForSelector('[data-ui-id="drill_fill"]', { state: "visible", timeout: 6000 })
+      .waitForSelector('[data-ui-id="drill_slider_blade"]', { state: "visible", timeout: 6000 })
       .catch(() => sleep(1000))
-    await tap(page, "drill_fill")
+    // WP-77：校場同樣不代玩家拉；自己拉滿後按「補兵」。
+    const drillMax = await pullSliderToMax(page, "drill_slider_blade")
+    if (Number(drillMax) <= 0) throw new Error("刀兵可撥上限為 0，滑桿無法拉滿")
+    if (await page.locator('[data-ui-id="drill_assign_blade"]').isDisabled()) throw new Error("拉滿後補兵鍵仍停用")
+    await tap(page, "drill_assign_blade")
     await sleep(900)
     // 校場也要教「關閉」：達標後不即時推進，關掉面板才收引導
     let closed = false

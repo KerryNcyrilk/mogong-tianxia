@@ -78,9 +78,8 @@ export function RecruitPanel({
   /** P0：引導第 7 步滑桿預設拉滿 100，無需新手自行拖動，按確認即可。 */
   tutorialStep7?: boolean
 }) {
-  const [picks, setPicks] = useState<Record<string, number>>(
-    () => (tutorialStep7 ? { blade: 100 } : ({} as Record<string, number>)),
-  )
+  // WP-77：引導第 7 步不再替玩家預填——由玩家自己把滑桿拉到最右，才准徵兵。
+  const [picks, setPicks] = useState<Record<string, number>>({} as Record<string, number>)
   const monarch = loadMonarch()
   const monarchBonus = loadMonarchBonus(undefined, levels.gov ?? 1)
   const building = jobs.filter((job) => job.seconds > 0)
@@ -239,7 +238,10 @@ export function RecruitPanel({
         const job = runningByUnit.get(troupe.id) ?? null
         const rowLocked = Boolean(job)
         const shortAny = shortCoin || shortFood || shortIron || shortWood || shortStone || shortJade
-        const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortAny || limits.max <= 0
+        // WP-77：引導第 7 步的刀兵行，未拉到最右（可徵上限）一律不准徵兵——硬規定。
+        const mustMax = tutorialStep7 && troupe.id === "blade" && limits.max > 0
+        const notMaxed = mustMax && picked < limits.max
+        const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortAny || limits.max <= 0 || notMaxed
         const setPick = (value: number) => {
           if (rowLocked || !unlock.unlocked) return
           const clamped = Math.max(0, Math.min(limits.max, Math.floor(value)))
@@ -262,6 +264,11 @@ export function RecruitPanel({
               <span data-ui-id={`recruit-have-${troupe.id}`} style={{ width: 140, fontFamily: STYLE.fontValue, color: STYLE.textMuted }}>
                 現有 {current.toLocaleString()}／{Number.isFinite(unitCap) ? unitCap.toLocaleString() : "∞"}
               </span>
+              {notMaxed ? (
+                <span data-ui-id={`recruit-pull-max-${troupe.id}`} style={{ color: STYLE.gold, fontFamily: STYLE.fontValue, fontSize: 11 }}>
+                  引導：請自己把滑桿拉到最右
+                </span>
+              ) : null}
               <span
                 data-ui-id={`recruit-unlock-${troupe.id}`}
                 style={{ fontFamily: STYLE.fontValue, color: unlock.unlocked ? (limits.max > 0 ? STYLE.textMuted : STYLE.cinnabar) : STYLE.cinnabar, fontSize: 11 }}
@@ -398,7 +405,15 @@ export function RecruitPanel({
                 type="button"
                 data-ui-id={`recruit-confirm-${troupe.id}`}
                 disabled={disabled}
-                title={disabled ? (limits.max <= 0 ? "無可徵額度" : "資源不足或兵種未解鎖") : `徵兵 ${picked.toLocaleString()} 名`}
+                title={
+                  notMaxed
+                    ? `引導：先把滑桿拉到最右（${limits.max.toLocaleString()} 名）`
+                    : disabled
+                      ? limits.max <= 0
+                        ? "無可徵額度"
+                        : "資源不足或兵種未解鎖"
+                      : `徵兵 ${picked.toLocaleString()} 名`
+                }
                 onClick={
                   disabled
                     ? undefined
@@ -427,7 +442,7 @@ export function RecruitPanel({
                   cursor: disabled ? "not-allowed" : "pointer",
                 }}
               >
-                <span>{limits.max <= 0 ? "無額度" : shortCoin || shortFood || shortIron ? "資源不足" : "徵　兵"}</span>
+                <span>{notMaxed ? "拉到盡" : limits.max <= 0 ? "無額度" : shortCoin || shortFood || shortIron ? "資源不足" : "徵　兵"}</span>
                 <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, letterSpacing: 0 }}>
                   {limits.max <= 0 ? "—" : shortAny ? "欠資源" : `×${picked.toLocaleString()}`}
                 </span>
