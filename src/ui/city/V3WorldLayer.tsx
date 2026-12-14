@@ -39,7 +39,7 @@ interface Props {
   altar?: { visible: boolean; built: boolean; level?: number }
   onAltarClick?: () => void
   /** WP-74：城市分層切片模式——空城底圖由 CityScreen 提供，這裡逐棟疊回並可單獨抬升。 */
-  split?: boolean
+  split?: "v1" | "v2" | null
   /** WP-55B：改用 pano 4096×2000 寬世界框，令核心區外嘅手繪熱區都渲染得到。 */
   wide?: { frame: { x: number; y: number; w: number; h: number }; margin: number; padTop: number; w: number; h: number }
 }
@@ -70,7 +70,7 @@ export function V3WorldLayer({
   altar,
   onAltarClick,
   wide,
-  split = false,
+  split = null,
 }: Props) {
   const [hoverId, setHoverId] = useState<string | null>(null)
   // 校準器（含 localStorage 覆寫）即時接管多邊形與名牌偏移，主城點擊／hover／提亮都跟住走。
@@ -151,7 +151,7 @@ export function V3WorldLayer({
         : zones
       ).map((zone) => {
         const locked = lockOf(zone.id)
-        const sp = split ? splitSpriteFor(zone.id) : spriteFor(zone)
+        const sp = split ? splitSpriteFor(zone.id, split) : spriteFor(zone)
         if (!sp) return null
         const lifted = split && hovered?.id === zone.id
         return (

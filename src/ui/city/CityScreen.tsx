@@ -20,7 +20,7 @@ import { STABLE_DRAW_FOOD, stableAura, stableDraw, stableDrawLeft, stableDrawTak
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
 import { V3_ART_SIZE as V3_ART, WIDE_WORLD } from "./rects.ts"
-import { SPLIT_BASE } from "../../demo/citySplit.ts"
+import { SPLIT_BASE, SPLIT_V2_BASE } from "../../demo/citySplit.ts"
 import { asset } from "../../lib/asset.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
@@ -2340,9 +2340,12 @@ export function CityScreen() {
   // 令超寬屏的左右帶係真風景，而唔係模糊色塊。
   const profile = profileOf(1280)
   const v3frame = v3CoverFrame(0.4, { ...profile, screenW: mapW, screenH: mapH, safe: { x: 0, y: 0, w: mapW, h: mapH } })
-  // WP-74：`?split=1` 時主城改走「空城底圖 + 17 棟獨立 sprite」分層渲染，先做技術試點。
-  const splitMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("split") === "1"
-  const wideArt = asset(splitMode ? SPLIT_BASE.pano : WIDE_WORLD.src)
+  // WP-74：`?split=1` 走 v1（原底圖裁切）、`?split=2` 走 v2（AI 重繪）分層渲染，兩者都是試玩通道。
+  const splitParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("split") : null
+  const splitMode: "v1" | "v2" | null = splitParam === "1" ? "v1" : splitParam === "2" ? "v2" : null
+  const wideArt = asset(
+    splitMode === "v2" ? SPLIT_V2_BASE.pano : splitMode === "v1" ? SPLIT_BASE.pano : WIDE_WORLD.src,
+  )
   const worldK = v3frame.w / V3_ART.w
 
   const v3WideFrame = {

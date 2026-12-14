@@ -128,10 +128,10 @@ export function DevConsoleGate() {
     return () => window.removeEventListener("keydown", onKey)
   }, [])
   if (!open) return null
-  return <DevConsole onClose={() => setOpen(false)} />
+  return <DevConsole />
 }
 
-function DevConsole({ onClose }: { onClose: () => void }) {
+function DevConsole() {
   const skin = useUiSkinFlags()
   const bag = useSyncExternalStore(subscribeOverrides, readOverrides, readOverrides)
   const cityRev = useSyncExternalStore(subscribeCity, readCityRev, readCityRev)
@@ -306,11 +306,14 @@ function DevConsole({ onClose }: { onClose: () => void }) {
         >
           {skin.parchmentUpgradeUi ? "羊皮紙新版：開" : "羊皮紙新版：關"}
         </button>
-        <button type="button" style={chip(false)} onClick={() => setCollapsed(true)}>
+        <button
+          type="button"
+          data-ui-id="dev_console_collapse"
+          style={chip(false)}
+          title="收起控制台（右側豎排「控制台」按回展開；亦可 Ctrl+Shift+D 或 ` 鍵）"
+          onClick={() => setCollapsed(true)}
+        >
           收合
-        </button>
-        <button type="button" style={chip(false)} onClick={onClose}>
-          關閉
         </button>
         <span style={{ flexBasis: "100%", color: STYLE.textMuted }}>?dev=1 · Ctrl+Shift+D · `　{note}</span>
         {fallback ? (
