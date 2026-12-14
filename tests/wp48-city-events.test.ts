@@ -33,7 +33,7 @@ import { SEASONS } from "../src/config/seasons.ts"
 import { resetVfxFlagsForTest, setVfxFlag } from "../src/config/vfxFlags.ts"
 import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { createRoster, deserialize as deserializeRoster, serialize as serializeRoster } from "../src/general/engine.ts"
-import { FORMAL_START, applyStartProfile, seedStartProfile } from "../src/general/startProfile.ts"
+import { applyStartProfile, seedStartProfile } from "../src/general/startProfile.ts"
 import { itemCount } from "../src/general/treasury.ts"
 import { INTERNAL_CONFIG } from "../src/internal/config.ts"
 import { createState, deserialize as deserializeInternal, serialize as serializeInternal, tick } from "../src/internal/engine.ts"
@@ -144,7 +144,8 @@ describe("WP-48A / WP-48B 主城 20 件隨機奇遇與現場視覺演出", () =>
   })
 
   it("2) getEligibleCityEvents 嚴格過濾建築解鎖、等級門檻與季節，且白手興家四季皆可觸發", () => {
-    const formalLevels = FORMAL_START.buildings ?? {}
+    // WP-76：開局八棟為 Lv.0（空地）；奇遇資格以「引導完成後剛建好八棟」的 Lv.1 城況為基準。
+    const formalLevels = { gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 }
     const step1Prog: ProgressionInput = {
       govLevel: 1,
       clearedStages: [],

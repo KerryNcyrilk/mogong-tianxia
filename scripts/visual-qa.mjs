@@ -1031,7 +1031,8 @@ async function main() {
         const key = "mogong.internal.v1"
         const data = JSON.parse(localStorage.getItem(key) || "{}")
         if (data.state) {
-          data.state.levels = { ...(data.state.levels ?? {}), gov: 1, gate_n: 0, market: 0, academy: 0 }
+          // WP-76：正式開局八棟為 Lv.0，本項要驗校場面板，故補建 drill／barrack 至 Lv.1。
+          data.state.levels = { ...(data.state.levels ?? {}), gov: 1, drill: 1, barrack: 1, gate_n: 0, market: 0, academy: 0 }
           localStorage.setItem(key, JSON.stringify(data))
         }
       })

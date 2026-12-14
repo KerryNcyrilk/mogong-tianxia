@@ -75,8 +75,10 @@ export function SanguoGovUpgradePanel({
   const s = Math.min(scale, 1)
   const facility = FACILITIES.find((item) => item.id === "gov")
   const gov = facilityLevel(internal.levels, "gov")
-  const level = internal.levels[building.kind] ?? 1
+  // WP-76：官府未建＝Lv.0，由空地營建。
+  const level = internal.levels[building.kind] ?? 0
   const next = level + 1
+  const founding = level <= 0
   const cap = capFor("gov", gov)
   const nextGov = Math.min(next, cap)
 
@@ -107,7 +109,8 @@ export function SanguoGovUpgradePanel({
   const maxOther = Math.max(nextTiers.resource, nextTiers.population, nextTiers.military, nextTiers.special)
   const prestigeGain = level >= cap ? 0 : upgradePrestige(nextGov)
 
-  const unlocked = level >= cap ? [] : FACILITIES.filter((item) => item.unlockGov === nextGov).map((item) => item.label)
+  // WP-76：官府本身唔列「解鎖官府」，只列其餘設施。
+  const unlocked = level >= cap ? [] : FACILITIES.filter((item) => item.unlockGov === nextGov && item.id !== "gov").map((item) => item.label)
   const capCells = [
     { id: "gov_cap_resource", label: "資源農礦", a: nowTiers.resource, b: nextTiers.resource },
     { id: "gov_cap_pop", label: "民居／徵兵營", a: nowTiers.population, b: nextTiers.population },
@@ -169,12 +172,18 @@ export function SanguoGovUpgradePanel({
               <span>墨</span>
               <span>署</span>
             </div>
-            <h3 data-ui-id="gov_banner" className="sg-banner-h1">官府升級</h3>
+            <h3 data-ui-id="gov_banner" className="sg-banner-h1">{founding ? "營建官府" : "官府升級"}</h3>
           </div>
           <div className="sg-banner-meta">
             <span data-ui-id="gov_duration" className="sg-banner-level-pill">
               {curDef.title} |{" "}
-              <strong>{level >= cap ? `Lv.${level} 滿級` : `Lv.${level} ➔ Lv.${nextGov}`}</strong>
+              <strong>
+                {level >= cap
+                  ? `Lv.${level} 滿級`
+                  : founding
+                    ? `未建 ➔ Lv.${nextGov}`
+                    : `Lv.${level} ➔ Lv.${nextGov}`}
+              </strong>
               {level >= cap ? "" : ` · 工期 ${fmt(seconds)}`}
             </span>
           </div>
@@ -261,7 +270,7 @@ export function SanguoGovUpgradePanel({
         <div className="sg-ink-right">
           <div className="sg-ledger-kicker">
             <span>軍政營造卷宗</span>
-            <small>官府 {level} 級 ➔ {nextGov} 級</small>
+            <small>{founding ? `官府 未建 ➔ ${nextGov} 級` : `官府 ${level} 級 ➔ ${nextGov} 級`}</small>
           </div>
 
           {locked ? (
@@ -331,7 +340,7 @@ export function SanguoGovUpgradePanel({
           <p data-ui-id="gov_unlock_note" className="sg-unlock-row">
             {unlocked.length > 0 ? (
               <>
-                <strong>升 Lv.{nextGov} 解鎖：</strong>
+                <strong>{founding ? "營建後開放：" : `升 Lv.${nextGov} 解鎖：`}</strong>
                 {unlocked.map((name) => (
                   <span key={name}>〔{name}〕</span>
                 ))}
@@ -413,7 +422,7 @@ export function SanguoGovUpgradePanel({
               disabled={Boolean(reason)}
               onClick={reason ? undefined : onConfirm}
             >
-              {reason || (level >= cap ? `已滿級（Lv.${cap}）` : `確認升級 · Lv.${nextGov}`)}
+              {reason || (level >= cap ? `已滿級（Lv.${cap}）` : founding ? `確認營造 · Lv.${nextGov}` : `確認升級 · Lv.${nextGov}`)}
             </button>
           </footer>
         </div>

@@ -85,6 +85,8 @@ export function resourceRateFor(state: InternalState, config: InternalConfig, ke
   if (key === "coin") {
     const gov = facilityLevel(levels, "gov")
     const house = facilityLevel(levels, "house")
+    // WP-76：官府未建（Lv.0）不產刀幣。
+    if (gov <= 0) return 0
     return Math.round(coinRateAt(gov) * (1 + 0.1 * Math.max(0, house - 1)))
   }
   const facility = STORAGE_FACILITY[key]
@@ -312,9 +314,10 @@ export function enqueue(
   const free = next.slots.find((slot) => slot.kind === "" || slot.status === "queued")
   if (!free) return { state, ok: false, reason: "queue-full" }
   // WP-55B：起神壇未建時由 0 級起建（唔可以當已建 Lv.1）。
-  const level = kind === "altar" ? altarLevelOf(next) : (next.levels[kind] ?? 1)
+  // WP-76：未列等級＝未建（Lv.0），由零建起；舊存檔已列者照舊。
+  const level = kind === "altar" ? altarLevelOf(next) : (next.levels[kind] ?? 0)
   // WP-18／四階段：官府未解鎖（或未達里程碑）一律唔准入隊，零扣資源、零入隊。
-  const gov = next.levels.gov ?? 1
+  const gov = next.levels.gov ?? 0
   if (isAltar) {
     if (!altarUnlocked(progression, gov)) {
       return { state, ok: false, reason: "locked", lockText: altarLockNotice(progression, gov) }

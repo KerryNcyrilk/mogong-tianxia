@@ -46,6 +46,8 @@ export const GOV_MAX_LEVEL = 15
 export function productionPerHour(id: string, level: number): number {
   const def = FACILITIES.find((item) => item.id === id)
   if (!def?.product) return 0
+  // WP-76：Lv.0＝未建，零產出（唔可以當 Lv.1 白送產能）。
+  if (Math.round(level) <= 0) return 0
   const lv = Math.max(1, Math.min(def.maxLevel, Math.round(level)))
   return resourceRateAt(lv)
 }
@@ -55,24 +57,24 @@ export function productionDelta(id: string, nextLevel: number): number {
   return productionPerHour(id, nextLevel) - productionPerHour(id, nextLevel - 1)
 }
 
-/** 官府等級 → 該設施當前上限（硬上限 + 官府聯動）。 */
+/** 官府等級 → 該設施當前上限（硬上限 + 官府聯動）。WP-76：官府 Lv.0 時保底可建一級。 */
 export function capFor(id: string, govLevel: number): number {
   const def = FACILITIES.find((item) => item.id === id)
   if (!def) return 0
-  const gov = Math.max(1, Math.min(GOV_MAX_LEVEL, Math.round(govLevel)))
+  const gov = Math.max(0, Math.min(GOV_MAX_LEVEL, Math.round(govLevel)))
   switch (def.group) {
     case "gov":
       return GOV_MAX_LEVEL
     case "resource":
-      return Math.min(30, gov * 3)
+      return Math.min(30, Math.max(1, gov * 3))
     case "population":
-      // WP-18B：開局官府 Lv.1 時 +2 打底，避免落成即封頂。
-      return Math.min(25, gov * 2 + 2)
+      // WP-18B：官府 Lv.1 時 +2 打底，避免落成即封頂。
+      return Math.min(25, Math.max(2, gov * 2 + 2))
     case "military":
       // WP-19：開局 +1 打底（點兵校場／北門城牆 Lv.1 即可升一級）。
-      return Math.min(20, Math.floor(gov * 1.5) + 1)
+      return Math.min(20, Math.max(1, Math.floor(gov * 1.5) + 1))
     case "special":
-      return Math.min(def.maxLevel, gov)
+      return Math.min(def.maxLevel, Math.max(1, gov))
   }
 }
 
@@ -85,12 +87,12 @@ export interface CapTiers {
 }
 
 export function capTiersOf(govLevel: number): CapTiers {
-  const gov = Math.max(1, Math.min(GOV_MAX_LEVEL, Math.round(govLevel)))
+  const gov = Math.max(0, Math.min(GOV_MAX_LEVEL, Math.round(govLevel)))
   return {
-    resource: Math.min(30, gov * 3),
-    population: Math.min(25, gov * 2 + 2),
-    military: Math.min(20, Math.floor(gov * 1.5) + 1),
-    special: Math.min(15, gov),
+    resource: Math.min(30, Math.max(1, gov * 3)),
+    population: Math.min(25, Math.max(2, gov * 2 + 2)),
+    military: Math.min(20, Math.max(1, Math.floor(gov * 1.5) + 1)),
+    special: Math.min(15, Math.max(1, gov)),
   }
 }
 
@@ -113,21 +115,23 @@ export function capForKind(kind: string, govLevel: number): number {
   return capFor(CAP_ALIAS[kind] ?? kind, govLevel)
 }
 
-/** 目前級數（未接線的設施一律 Lv.1）。 */
+/** 目前級數（WP-76：明確 0 級＝未建；舊存檔缺鍵一律當 Lv.1）。 */
 export function facilityLevel(levels: Record<string, number>, id: string): number {
   const value = levels[id] ?? levels[CAP_ALIAS[id] ?? id] ?? 1
-  return Math.max(1, Math.round(value))
+  return Math.max(0, Math.round(value))
 }
 
 /**
  * 人口上限：官府 +60/級、民居 +80/級，Lv.1＋Lv.1 打底 80，兩者疊加。
  * 白手興家版：官府 (1,1)=80、(2,1)=140、(1,2)=160、(2,2)=220、(1,3)=240。
+ * WP-76：官府與民居皆未建（0,0）時僅有城內原有住戶 20 人。
  */
 export function popCapacity(govLevel: number, houseLevel: number, bonus: MonarchBonus = loadMonarchBonus()): number {
-  const g = Math.max(1, Math.round(govLevel))
-  const h = Math.max(1, Math.round(houseLevel))
+  const g = Math.max(0, Math.round(govLevel))
+  const h = Math.max(0, Math.round(houseLevel))
   // 主公加成（禽滑釐）：人口上限 +5%。bonus 可注入，測試隔離唔使靠 localStorage。
-  return Math.floor((80 + (g - 1) * 60 + (h - 1) * 80) * bonus.popCapacityMul)
+  const base = g <= 0 ? 20 : 80 + (g - 1) * 60
+  return Math.floor((base + Math.max(0, h - 1) * 80) * bonus.popCapacityMul)
 }
 
 /** 升級聲望：每次升級 4 × 目標等級（Lv.2→8 … Lv.15→60）。 */
@@ -209,8 +213,8 @@ export const FACILITIES: readonly FacilityDef[] = [
   { id: "house", label: "民居", group: "population", maxLevel: 25, unlockGov: 1, popPerLevel: 80, cost: { coin: 600, food: 320, wood: 380, stone: 200 }, seconds: 120 },
   { id: "farm", label: "農田", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "food", base: 120 }, cost: { coin: 900, wood: 200 }, seconds: 90 },
   { id: "forest", label: "森林", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "wood", base: 120 }, cost: { coin: 900, wood: 200 }, seconds: 120 },
-  { id: "mine", label: "礦山", group: "resource", maxLevel: 30, unlockGov: 2, product: { key: "iron", base: 80 }, cost: { coin: 1100, stone: 200 }, seconds: 150 },
-  { id: "quarry", label: "石窟", group: "resource", maxLevel: 30, unlockGov: 2, product: { key: "stone", base: 80 }, cost: { coin: 1100, wood: 250 }, seconds: 180 },
+  { id: "mine", label: "礦山", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "iron", base: 80 }, cost: { coin: 1100, stone: 200 }, seconds: 150 },
+  { id: "quarry", label: "石窟", group: "resource", maxLevel: 30, unlockGov: 1, product: { key: "stone", base: 80 }, cost: { coin: 1100, wood: 250 }, seconds: 180 },
   { id: "barrack", label: "徵兵營", group: "population", maxLevel: 25, unlockGov: 1, cost: { coin: 3000, wood: 500, stone: 300 }, seconds: 240 },
   { id: "drill", label: "點兵校場", group: "military", maxLevel: 20, unlockGov: 1, cost: { coin: 3000, wood: 500, stone: 300 }, seconds: 240 },
   { id: "gate_n", label: "北門城牆", group: "military", maxLevel: 20, unlockGov: 3, cost: { coin: 5000, stone: 1200 }, seconds: 360 },

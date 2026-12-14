@@ -125,7 +125,8 @@ describe("B5 內政循環引擎", () => {
     const done = tick(state, config, 345)
     expect(done.slots[0].status).toBe("done")
     const after = claim(done, "slot_1")
-    expect(after.state.levels.gov).toBe(2)
+    // WP-76：由空地建起，首次落成即 Lv.1。
+    expect(after.state.levels.gov).toBe(1)
     expect(after.state.slots[0].kind).toBe("")
   })
 })
