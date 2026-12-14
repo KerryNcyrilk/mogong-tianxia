@@ -18,7 +18,6 @@ interface Box {
 const PAD = 14
 const DIM = "rgba(8, 6, 4, 0.62)"
 const GOLD = "#D8C27A"
-const BRONZE = "#8A6A2E"
 
 /** 量出多個目標（熱區／selector）的螢幕方框；每 250ms 追一次版面變動。 */
 function useTargetBoxes(selectors: readonly string[]): (Box | null)[] {
@@ -101,7 +100,13 @@ export function TutorialSpotlight({
         const labelTop = top >= 42 ? top - 42 : top + box.h + 8
         return (
           <div key={index}>
+            {/* WP-73：金框帶動態——呼吸光暈（本體）、外擴漣漪（第二層）、頂邊巡行掃光。 */}
             <div
+              className="mg-focus-ripple"
+              style={{ position: "absolute", left, top, width: box.w, height: box.h, border: `1px solid ${GOLD}`, pointerEvents: "none" }}
+            />
+            <div
+              className="mg-focus-frame"
               style={{
                 position: "absolute",
                 left,
@@ -109,10 +114,11 @@ export function TutorialSpotlight({
                 width: box.w,
                 height: box.h,
                 border: `2px solid ${GOLD}`,
-                boxShadow: `0 0 18px ${BRONZE}, inset 0 0 22px ${BRONZE}`,
                 pointerEvents: "none",
               }}
-            />
+            >
+              <div className="mg-focus-sweep" />
+            </div>
             {label ? (
               <div
                 className="mg-spotlight-arrow"
