@@ -67,6 +67,17 @@ export function wavePathD(points: readonly { x: number; y: number }[], amp: numb
   return parts.join(" ")
 }
 
+/**
+ * WP-74d：直線版路徑 `d`（格中心連線），取代蛇行波浪。
+ * 玩家要的是「單格浮起」，路徑只做提示，不需要擺動。
+ */
+export function straightPathD(points: readonly { x: number; y: number }[]): string {
+  if (points.length < 2) return ""
+  return points
+    .map((point, index) => `${index === 0 ? "M" : "L"} ${(point.x + 0.5).toFixed(3)} ${(point.y + 0.5).toFixed(3)}`)
+    .join(" ")
+}
+
 /** 起點與終點（格座標 → 格中心）。 */
 export function pathEnds(points: readonly { x: number; y: number }[]): { head: { x: number; y: number }; tail: { x: number; y: number } } | null {
   if (points.length < 2) return null

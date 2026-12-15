@@ -676,6 +676,12 @@
   cursor: pointer;
 }
 
+.sgm-cancel-btn.is-dim {
+  background: linear-gradient(180deg, #4b453e 0%, #38332e 100%);
+  border-color: #7d7467;
+  color: #b7ae9e;
+}
+
 .sgm-cancel-btn:disabled {
   background: #5b5349;
   border-color: #8f8474;
@@ -998,6 +1004,27 @@
   align-items: center;
   gap: 5px;
   flex-wrap: wrap;
+}
+
+.sgm-pull-max-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8a540b;
+  background: rgba(217, 165, 58, 0.16);
+  border: 1px solid rgba(173, 121, 31, 0.45);
+  padding: 1px 6px;
+}
+
+.sgm-drill-pull-hint {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 700;
+  color: #8a540b;
+}
+
+.sgm-drill-assign-btn {
+  min-width: 60px;
+  text-align: center;
 }
 
 .sgm-drill-row-warn {

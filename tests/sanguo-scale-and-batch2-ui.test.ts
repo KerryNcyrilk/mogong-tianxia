@@ -138,6 +138,13 @@ describe("Part B：第二批戰備建築（徵兵營／點兵校場／酒館）�
     ]) {
       expect(sanguoRecruitSource).toContain(sym)
     }
+    // WP-77 / PR #191 / WP-80 同步守衛
+    expect(sanguoRecruitSource).not.toContain("tutorialStep7 ? { blade: 100 }")
+    expect(sanguoRecruitSource).toContain('const dimCancel = tutorialStep7 && troupe.id === "blade"')
+    expect(sanguoRecruitSource).toContain('const mustMax = tutorialStep7 && troupe.id === "blade" && limits.max > 0')
+    expect(sanguoRecruitSource).toContain('{notMaxed ? "拉滿"')
+    expect(sanguoRecruitSource).toContain("recruit-pull-max-${troupe.id}")
+    expect(sanguoRecruitSource).toContain('dimCancel ? "sgm-cancel-btn is-dim" : "sgm-cancel-btn"')
   })
 
   it("SanguoDrillPanel 完整保留全部校場 data-ui-id、3×3 陣勢圖、公式與 940px 寬度", () => {
@@ -193,6 +200,11 @@ describe("Part B：第二批戰備建築（徵兵營／點兵校場／酒館）�
     ]) {
       expect(sanguoDrillSource).toContain(sym)
     }
+    // WP-77 / PR #191 同步守衛
+    expect(sanguoDrillSource).toContain("mustFillAll?: boolean")
+    expect(sanguoDrillSource).toContain('const mustFill = mustFillAll && row.id === "blade" && room > 0')
+    expect(sanguoDrillSource).toContain('{notMaxed ? "拉滿" : "補兵"}')
+    expect(sanguoDrillSource).toContain("drill_pull_max_${row.id}")
   })
 
   it("SanguoTavernPanel 完整保留全部酒館 data-ui-id、75 名將錄、設宴與 940px 寬度", () => {

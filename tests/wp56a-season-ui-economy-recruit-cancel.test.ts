@@ -83,6 +83,13 @@ describe("WP-56A ④ 徵兵進度條取消掣", () => {
     expect(recruit).toContain("取消")
   })
 
+  it("WP-80：只有新手引導第 7 步徵兵，取消掣才收暗；平時照舊硃紅", () => {
+    expect(recruit).toContain('const dimCancel = tutorialStep7 && troupe.id === "blade"')
+    const block = recruit.slice(recruit.indexOf("recruit-cancel-"), recruit.indexOf("recruit-cancel-") + 900)
+    expect(block).toContain("background: dimCancel ? STYLE.queued : STYLE.cinnabar")
+    expect(block).toContain("color: dimCancel ? STYLE.textMuted : STYLE.border")
+  })
+
   it("主城兩處徵兵面板都接上既有兩步確認與比例退款流程", () => {
     expect(screen).toContain("onCancelJob={(id) => setCancelRecruitId(id)}")
     expect(screen).toContain("RecruitCancelConfirm")

@@ -234,6 +234,7 @@ export function SanguoFacilityUpgradePanel({
   const maxLevel = facility?.maxLevel ?? 30
   const next = level + 1
   const nextCapped = Math.min(next, cap)
+  const founding = level <= 0
   const atCap = level >= cap
 
   const capped = facility ? upgradeBlock(facility.id, internal.levels, progression) : ""
@@ -402,11 +403,11 @@ export function SanguoFacilityUpgradePanel({
               <span>{meta.seal[0]}</span>
               <span>{meta.seal[1]}</span>
             </div>
-            <h3 className="sgf-banner-h1">{building.label}升級</h3>
+            <h3 className="sgf-banner-h1">{founding ? `營建${building.label}` : `${building.label}升級`}</h3>
           </div>
           <div className="sgf-banner-meta">
             <span className="sgf-banner-level-pill">
-              <strong>{atCap ? `Lv.${level} 滿限` : `Lv.${level} ➔ Lv.${nextCapped}`}</strong>
+              <strong>{atCap ? `Lv.${level} 滿限` : founding ? `未建 ➔ Lv.${nextCapped}` : `Lv.${level} ➔ Lv.${nextCapped}`}</strong>
               {atCap ? ` · 上限 Lv.${cap}` : ` · 工期 ${fmt(seconds)}`}
             </span>
             {onClose ? (
@@ -717,7 +718,7 @@ export function SanguoFacilityUpgradePanel({
               disabled={Boolean(reason)}
               onClick={reason ? undefined : onConfirm}
             >
-              {reason || (atCap ? `已滿級（Lv.${cap}）` : `確認升級 · Lv.${nextCapped}`)}
+              {reason || (atCap ? `已滿級（Lv.${cap}）` : founding ? `確認營造 · Lv.${nextCapped}` : `確認升級 · Lv.${nextCapped}`)}
             </button>
           </footer>
         </div>

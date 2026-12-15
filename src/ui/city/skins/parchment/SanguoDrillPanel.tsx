@@ -59,6 +59,7 @@ export function SanguoDrillPanel({
   onGoRecruit,
   onUpgrade,
   progression,
+  mustFillAll = false,
   scale = 1,
 }: {
   roster: RosterState
@@ -81,6 +82,8 @@ export function SanguoDrillPanel({
   onGoRecruit?: () => void
   onUpgrade?: () => void
   progression?: ProgressionInput
+  /** WP-77：引導第 8 步硬規定——刀兵滑桿要由玩家自己拉到最右，未拉滿不准補兵。 */
+  mustFillAll?: boolean
   scale?: number
 }) {
   const s = Math.min(scale, 1)
@@ -332,7 +335,10 @@ export function SanguoDrillPanel({
                         : value < minCount
                           ? `兵數需 ≥ ${minCount}`
                           : ""
-                    const controlsOff = locked || Boolean(blocked) || value <= 0
+                    // WP-77：引導第 8 步，未拉滿（value < 可撥 room）不准按「補兵」。
+                    const mustFill = mustFillAll && row.id === "blade" && room > 0
+                    const notMaxed = mustFill && value < room
+                    const controlsOff = locked || Boolean(blocked) || value <= 0 || notMaxed
                     const fillPct = cap > 0 ? Math.min(100, Math.round((own / cap) * 100)) : 0
 
                     return (
@@ -439,15 +445,16 @@ export function SanguoDrillPanel({
                           <button
                             type="button"
                             data-ui-id={`drill_assign_${row.id}`}
-                            className={controlsOff ? "sgm-ink-mini-btn" : "sgm-ink-mini-btn is-active"}
+                            className={controlsOff ? "sgm-ink-mini-btn sgm-drill-assign-btn" : "sgm-ink-mini-btn sgm-drill-assign-btn is-active"}
                             disabled={controlsOff}
+                            title={notMaxed ? `引導：先把滑桿拉到最右（${room.toLocaleString()}）` : undefined}
                             onClick={() => {
-                              if (!active || locked || blocked || value <= 0) return
+                              if (!active || locked || blocked || value <= 0 || notMaxed) return
                               onAssign(target, active.id, row.id, own + value)
                               setDraft((prev) => ({ ...prev, [row.id]: 0 }))
                             }}
                           >
-                            補兵
+                            {notMaxed ? "拉滿" : "補兵"}
                           </button>
                           <button
                             type="button"
@@ -464,6 +471,11 @@ export function SanguoDrillPanel({
                           </button>
                         </div>
 
+                        {notMaxed ? (
+                          <div data-ui-id={`drill_pull_max_${row.id}`} className="sgm-drill-pull-hint">
+                            引導：請自己把滑桿拉到最右（可撥 {room.toLocaleString()}）
+                          </div>
+                        ) : null}
                         {locked ? (
                           <div data-ui-id={`drill_lock_${row.id}`} className="sgm-drill-row-warn">
                             {blocked}

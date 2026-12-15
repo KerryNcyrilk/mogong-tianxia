@@ -49,6 +49,21 @@ async function tap(page, id) {
   await sleep(120)
 }
 
+/** 把滑桿由外部拉到最右（模擬玩家自己拖到底，React 原生 setter + input 事件）。 */
+async function pullSliderToMax(page, id) {
+  const max = await page.evaluate((uiId) => {
+    const el = document.querySelector(`[data-ui-id="${uiId}"]`)
+    if (!el) throw new Error(`找不到滑桿 ${uiId}`)
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
+    setter?.call(el, el.max)
+    el.dispatchEvent(new Event("input", { bubbles: true }))
+    el.dispatchEvent(new Event("change", { bubbles: true }))
+    return el.max
+  }, id)
+  await sleep(250)
+  return max
+}
+
 async function tapZone(page, zone) {
   const ok = await page.evaluate((id) => {
     const el = document.querySelector(`[data-zone-id="${id}"]`)
@@ -107,6 +122,7 @@ async function clearStartPanel(page) {
 }
 
 async function bootDev(page) {
+  // 零建築開局後，中後期鏈路要靠控制台「高庫存開局」（dev 剖面 Lv.7）才有齊熱區。
   await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
   await clearStartPanel(page)
   await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
@@ -158,9 +174,9 @@ async function flow1NewGame() {
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
     await sleep(400)
 
-    // 8 步引導第 1 步：晉升官府（已不列步數，改以標題判定）
+    // 8 步引導第 1 步：營建官府（已不列步數，改以標題判定）
     const tutorial = await text(page, "modi_tutorial_bar")
-    if (!/晉升官府/.test(tutorial)) throw new Error(`引導未從第 1 步（晉升官府）起：${tutorial.slice(0, 30)}`)
+    if (!/營建官府/.test(tutorial)) throw new Error(`引導未從第 1 步（營建官府）起：${tutorial.slice(0, 30)}`)
 
     // WP-60C 正式開局資源：刀幣 2,400／4,500、糧食 1,200／2,000（四資源倉容 2,000）
     const res = await text(page, "city_left_panel")
@@ -172,21 +188,21 @@ async function flow1NewGame() {
     // 升級官府：扣 250 刀幣並入營造隊列
     await tapZone(page, "gov")
     await page.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 })
-    await tap(page, "upgrade_confirm")
+    await tapWhenReady(page, "upgrade_confirm")
     await sleep(700)
     const queue = await text(page, "works_queue")
-    if (!/官府 1 → 2/.test(queue)) throw new Error(`升級未入隊：${queue.slice(0, 40)}`)
+    if (!/官府 0 → 1/.test(queue)) throw new Error(`營建未入隊：${queue.slice(0, 40)}`)
     if (!/00:0\d/.test(queue)) throw new Error(`營造未見倒數：${queue.slice(0, 40)}`)
     const after = await text(page, "city_left_panel")
     // 每小時收入會按執行時間微量增加（+1200/時 ≈ 每秒 0.33）；P0 開局 800 刀，扣 250 後落 5xx。
-    if (!/5\d{2}\/4,500/.test(after)) throw new Error(`升級未扣 250 刀幣：${after.slice(0, 60)}`)
+    if (!/6\d{2}\/4,500/.test(after)) throw new Error(`營建未扣 140 刀幣：${after.slice(0, 60)}`)
 
     // reload 續建：倒數與隊列仍在
     await page.reload({ waitUntil: "domcontentloaded" })
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
     await sleep(900)
     const queueAfter = await text(page, "works_queue")
-    if (!/官府 1 → 2/.test(queueAfter) && !/官府 2級/.test(queueAfter)) {
+    if (!/官府 0 → 1/.test(queueAfter) && !/官府 1級/.test(queueAfter)) {
       throw new Error(`reload 後營造隊列被清空：${queueAfter.slice(0, 40)}`)
     }
     // 引導跨 reload 續存（第 1／8 步不因重整被清）
@@ -200,7 +216,7 @@ async function flow1NewGame() {
     if (!barVisible) throw new Error("營造完工後引導條未彈回")
     const tutAfter = await text(page, "modi_tutorial_bar")
     // reload 時官府已建成，引導多已推進到下一步；只要是八步任一標題即證明條已彈回。
-    if (!/晉升官府|開墾農田|闢建林場|開鑿石窟|開採礦山|安民收稅|開營徵兵|點兵入伍/.test(tutAfter)) {
+    if (!/營建官府|開墾農田|闢建林場|開鑿石窟|開採礦山|安民收稅|開營徵兵|點兵入伍/.test(tutAfter)) {
       throw new Error(`reload 後引導條消失：${tutAfter.slice(0, 24)}`)
     }
     await shot(page, "01_new_game_persist.png")
@@ -259,7 +275,7 @@ async function flow2RecruitDrillBattle() {
 
     // ── 徵兵：下單後取消，二次確認，資源退還 ──
     await tapZone(page, "barrack")
-    await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 8000 })
+    await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 15000 })
     const before = await text(page, "city_left_panel")
     const coinBefore = Number((before.match(/刀幣\s*([\d,]+)\//) ?? [])[1]?.replace(/,/g, "") ?? "-1")
     await page.locator('[data-ui-id="recruit-input-blade"]').fill("5").catch(() => {})
@@ -479,7 +495,7 @@ async function flow3AltarLateGame() {
   }
 }
 /** 八步標題（引導條已不列步數，改用標題判定當前步）。 */
-const STEP_TITLES = ["晉升官府", "開墾農田", "闢建林場", "開鑿石窟", "開採礦山", "安民收稅", "開營徵兵", "點兵入伍"]
+const STEP_TITLES = ["營建官府", "開墾農田", "闢建林場", "開鑿石窟", "開採礦山", "安民收稅", "開營徵兵", "點兵入伍"]
 
 /** 等引導條推進到第 n 步。 */
 async function expectStep(page, n, timeout = 12000) {
@@ -492,12 +508,54 @@ async function expectStep(page, n, timeout = 12000) {
   throw new Error(`引導未推進到第 ${n} 步（${title}）：${(await text(page, "modi_tutorial_bar")).slice(0, 24) || "（引導條已隱藏）"}`)
 }
 
+/** 等建造隊列空閒（引導期每棟 4–6 秒，靠輪詢而非控制台代勞）。 */
+async function waitQueueIdle(page, timeout = 20000) {
+  const started = Date.now()
+  while (Date.now() - started < timeout) {
+    const queue = await text(page, "works_queue")
+    if (queue.includes("隊列空閒") || !queue.includes("→")) return true
+    await sleep(500)
+  }
+  throw new Error(`建造隊列未完工：${(await text(page, "works_queue")).slice(0, 40)}`)
+}
+
+/** 等元素出現再點（慢機上卷宗先出框、確認鍵後一步渲染，直接點會誤報「找不到」）。 */
+async function tapWhenReady(page, id, timeout = 8000) {
+  await page
+    .waitForSelector(`[data-ui-id="${id}"]`, { state: "visible", timeout })
+    .catch(() => {})
+  await tap(page, id)
+}
+
+/** 點熱區並等營建卷宗（慢機重試；CI 上單次 8 秒不夠）。 */
+async function openUpgradeByZone(page, zone, timeout = 15000) {
+  const started = Date.now()
+  while (Date.now() - started < timeout) {
+    await tapZone(page, zone)
+    const ok = await page
+      .waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 3000 })
+      .then(() => true)
+      .catch(() => false)
+    if (ok) return
+    await sleep(400)
+  }
+  throw new Error(`點 ${zone} 熱區 ${timeout / 1000}s 內開不到營建卷宗`)
+}
+
 async function flow5TutorialEightSteps() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1 })
   const page = await context.newPage()
+  // 與 flow1 一致：先標記開場動畫已看，免得 5.6 秒全屏層壓住立號與引導條判定。
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("mogong.cinematic.v1", "seen")
+    } catch {
+      /* 私隱模式：忽略 */
+    }
+  })
   try {
-    // 全新一局（不套高庫存種子），由第 1／8 步開始逐步走完
-    await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
+    // 全新正式一局（零建築 Lv.0 起；不帶 dev，免得被套成 Lv.7 剖面），工期 4–6 秒靠輪詢等完工
+    await page.goto(BASE, { waitUntil: "domcontentloaded" })
     await page.waitForSelector('[data-ui-id="game_start_name_input"]', { timeout: 20000 })
     await page.fill('[data-ui-id="game_start_name_input"]', "驗收乙")
     await pickLord(page)
@@ -506,7 +564,7 @@ async function flow5TutorialEightSteps() {
     await sleep(600)
     await expectStep(page, 1)
 
-    // ①②③④⑤⑥：官府／農田／森林／石窟／礦山／民居升至 Lv.2，每步完成即推進
+    // ①②③④⑤⑥：官府／農田／森林／石窟／礦山／民居由空地建至 Lv.1，每步完成即推進
     const firstSix = [
       { step: 1, zone: "gov" },
       { step: 2, zone: "farm" },
@@ -516,32 +574,47 @@ async function flow5TutorialEightSteps() {
       { step: 6, zone: "house" },
     ]
     for (const row of firstSix) {
-      await tapZone(page, row.zone)
-      await page.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 })
-      await tap(page, "upgrade_confirm")
+      await openUpgradeByZone(page, row.zone)
+      await tapWhenReady(page, "upgrade_confirm")
       await sleep(400)
-      await finishBuildQueue(page)
+      await waitQueueIdle(page)
       await page.keyboard.press("Escape").catch(() => {})
       await sleep(300)
       await expectStep(page, row.step + 1)
     }
 
-    // ⑦ 徵兵營：徵召 50 刀兵（引導期 3 秒工期），完成徵兵隊列即推進
+    // ⑦ 徵兵營：先由空地營建至 Lv.1，落成後徵召 80 刀兵（引導期 3 秒工期），兩件都做完才推進
+    await openUpgradeByZone(page, "barrack")
+    await tapWhenReady(page, "upgrade_confirm")
+    await sleep(400)
+    await waitQueueIdle(page)
+    await page.keyboard.press("Escape").catch(() => {})
+    await sleep(400)
     await tapZone(page, "barrack")
-    await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 8000 })
-    await page.locator('[data-ui-id="recruit-input-blade"]').fill("80").catch(() => {})
+    await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 15000 })
+    // WP-77：面板不再預填，玩家要自己把滑桿拉到最右；未拉滿「徵兵」也是灰的。
+    const recruitMax = await pullSliderToMax(page, "recruit-slider-blade")
+    if (Number(recruitMax) <= 0) throw new Error("刀兵可徵上限為 0，滑桿無法拉滿")
+    if (await page.locator('[data-ui-id="recruit-confirm-blade"]').isDisabled()) throw new Error("拉滿後徵兵鍵仍停用")
     await tap(page, "recruit-confirm-blade")
     await sleep(500)
     await page.evaluate(() => {
       const target = [...document.querySelectorAll("button")].find((node) => node.textContent?.includes("完成徵兵隊列"))
       target?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     })
-    await sleep(600)
+    // 無控制台時（正式開局）徵兵工期已壓到 3 秒，等它自然入營。
+    await sleep(1200)
     await tap(page, "recruit_close").catch(() => {})
     await sleep(400)
     await expectStep(page, 8)
 
-    // ⑧ 點兵校場：點校場熱區開面板（與玩家自行點熱區同一路徑；「前往目標」亦指向同一面板）
+    // ⑧ 點兵校場：先營建至 Lv.1，再開面板點兵（與玩家自行點熱區同一路徑）
+    await openUpgradeByZone(page, "drill")
+    await tapWhenReady(page, "upgrade_confirm")
+    await sleep(400)
+    await waitQueueIdle(page)
+    await page.keyboard.press("Escape").catch(() => {})
+    await sleep(400)
     // 熱區點擊與步驟推進之間有競態窗口：面板未開就再點一次（玩家亦會重試）。
     let drillOpened = false
     for (let attempt = 0; attempt < 6 && !drillOpened; attempt += 1) {
@@ -554,9 +627,13 @@ async function flow5TutorialEightSteps() {
     }
     if (!drillOpened) throw new Error("六次重試仍開不到點兵校場")
     await page
-      .waitForSelector('[data-ui-id="drill_fill"]', { state: "visible", timeout: 6000 })
+      .waitForSelector('[data-ui-id="drill_slider_blade"]', { state: "visible", timeout: 6000 })
       .catch(() => sleep(1000))
-    await tap(page, "drill_fill")
+    // WP-77：校場同樣不代玩家拉；自己拉滿後按「補兵」。
+    const drillMax = await pullSliderToMax(page, "drill_slider_blade")
+    if (Number(drillMax) <= 0) throw new Error("刀兵可撥上限為 0，滑桿無法拉滿")
+    if (await page.locator('[data-ui-id="drill_assign_blade"]').isDisabled()) throw new Error("拉滿後補兵鍵仍停用")
+    await tap(page, "drill_assign_blade")
     await sleep(900)
     // 校場也要教「關閉」：達標後不即時推進，關掉面板才收引導
     let closed = false

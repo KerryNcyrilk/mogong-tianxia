@@ -81,8 +81,10 @@ export function UpgradeDialog({
   const capped = facility ? upgradeBlock(facility.id, internal.levels, progression) : ""
   const lockInfo = facility && progression ? facilityUnlockInfo(facility.id, progression) : null
   const locked = lockInfo !== null && !lockInfo.unlocked
-  const level = internal.levels[building.kind] ?? 1
+  // WP-76：未建＝Lv.0，由空地建起；舊存檔已有等級者照舊遞升。
+  const level = internal.levels[building.kind] ?? 0
   const next = level + 1
+  const founding = level <= 0
   // 新手引導：目標建築升 Lv.2 時採用特惠造價與快速工期（與 enqueue 同一真相）。
   const tutorialSpec = progression
     ? tutorialBuildSpec(facility?.id ?? building.kind, next, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
@@ -111,7 +113,7 @@ export function UpgradeDialog({
   const popNow = popCapacity(gov, houseLevel)
   const popNext = popCapacity(nextGov, houseLevel)
   const maxOther = Math.max(nowTiers.resource, nowTiers.population, nowTiers.military, nowTiers.special)
-  const unlocked = FACILITIES.filter((item) => item.unlockGov === nextGov).map((item) => item.label)
+  const unlocked = FACILITIES.filter((item) => item.unlockGov === nextGov && item.id !== "gov").map((item) => item.label)
   const capRows: { id: string; label: string; a: number; b: number }[][] = [
     [
       { id: "gov_cap_resource", label: "資源", a: nowTiers.resource, b: nextTiers.resource },
@@ -147,15 +149,17 @@ export function UpgradeDialog({
         <div className="mg-upgrade-heading">
           <span className="mg-upgrade-eyebrow">墨城營造</span>
           <h3 data-ui-id={facility?.id === "gov" ? "gov_banner" : undefined}>
-            {isGov ? "官府升級" : `${building.label}升級`}
+            {founding ? (isGov ? "營建官府" : `營建${building.label}`) : isGov ? "官府升級" : `${building.label}升級`}
           </h3>
           <span className="mg-upgrade-subtitle">
-            {isGov ? `官府 · ${level}級 → ${next}級` : `${building.label} · ${level}級 → ${next}級`}
+            {founding
+              ? `${isGov ? "官府" : building.label} · 未建 → ${next}級`
+              : isGov ? `官府 · ${level}級 → ${next}級` : `${building.label} · ${level}級 → ${next}級`}
           </span>
         </div>
         <div className="mg-upgrade-header-meta">
           <span data-ui-id={facility?.id === "gov" ? "gov_duration" : undefined} className="mg-upgrade-duration">
-            Lv.{level} → Lv.{next}　工期 {fmt(seconds)}
+            {founding ? `未建 → Lv.${next}` : `Lv.${level} → Lv.${next}`}　工期 {fmt(seconds)}
             {monarchBonus.buildSpeedMul > 1 && seconds < rawSeconds
               ? `（主公${monarchName}建造加成 ${fmt(rawSeconds)} → ${fmt(seconds)}）`
               : monarchBonus.text
@@ -238,7 +242,7 @@ export function UpgradeDialog({
             <div className="mg-upgrade-card mg-building-visual">
               {art ? <img src={art} alt={building.label} /> : null}
               <span className="mg-card-kicker">{building.label}</span>
-              <strong>Lv.{level} → Lv.{next}</strong>
+              <strong>{founding ? `未建 → Lv.${next}` : `Lv.${level} → Lv.${next}`}</strong>
               {facility ? (
                 <p data-ui-id="upgrade_cap">
                   {facility.popPerLevel ? `人口上限 +${facility.popPerLevel}／級　` : ""}等級上限 Lv.{cap}（官府 Lv.{gov} 支撐）
@@ -250,7 +254,7 @@ export function UpgradeDialog({
 
         <div className="mg-upgrade-secondary">
           <div className="mg-upgrade-card mg-upgrade-benefits">
-            <span className="mg-card-kicker">升級收益</span>
+            <span className="mg-card-kicker">{founding ? "落成收益" : "升級收益"}</span>
             {isGov ? (
               <>
                 <p data-ui-id="gov_cap_note" className="mg-benefit-lead">本級可將其他建築升至 Lv.{maxOther}</p>
@@ -358,7 +362,7 @@ export function UpgradeDialog({
       ) : null}
 
       <div className="mg-upgrade-costs">
-        <div className="mg-cost-heading"><strong>升級成本</strong><span>需求／庫存</span></div>
+        <div className="mg-cost-heading"><strong>{founding ? "營建成本" : "升級成本"}</strong><span>需求／庫存</span></div>
         <div className="mg-upgrade-cost-grid">
           {(isGov
             ? (["coin", "wood", "stone", "iron"] as ResourceKey[])
@@ -381,7 +385,11 @@ export function UpgradeDialog({
 
       {!reason ? (
         <p className="mg-upgrade-note">
-          {isGov ? "確認後會先扣除資源，並加入建造隊列，完成後自動升級。" : "確認後即時扣資源並入營造隊列；完成後自動升級。"}
+          {founding
+            ? "確認後即扣資源並入營造隊列；隊列完成即落成 Lv.1，城內同步亮起。"
+            : isGov
+              ? "確認後會先扣除資源，並加入建造隊列，完成後自動升級。"
+              : "確認後即時扣資源並入營造隊列；完成後自動升級。"}
         </p>
       ) : null}
       <button
@@ -391,7 +399,7 @@ export function UpgradeDialog({
         disabled={Boolean(reason)}
         onClick={reason ? undefined : onConfirm}
       >
-        <span>{reason || (isGov ? "確認升級" : `確認升級（扣 ${Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0)}）`)}</span>
+        <span>{reason || (founding ? `確認營造（扣 ${Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0)}）` : isGov ? "確認升級" : `確認升級（扣 ${Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0)}）`)}</span>
         {!reason && isGov ? (
           <small data-ui-id="gov_confirm_sub">扣 {Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0).toLocaleString()}</small>
         ) : null}

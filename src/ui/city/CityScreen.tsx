@@ -20,7 +20,7 @@ import { STABLE_DRAW_FOOD, stableAura, stableDraw, stableDrawLeft, stableDrawTak
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
 import { V3_ART_SIZE as V3_ART, WIDE_WORLD } from "./rects.ts"
-import { SPLIT_BASE } from "../../demo/citySplit.ts"
+import { SPLIT_BASE, SPLIT_V2_BASE } from "../../demo/citySplit.ts"
 import { asset } from "../../lib/asset.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
@@ -243,6 +243,12 @@ function useStage(): { vw: number; vh: number } {
   return size
 }
 
+/** WP-79：延後彈出的事件票根。 */
+type HeldEvent =
+  | { kind: "city"; event: CityEventDef; season: Season; phase: "vfx" | "modal" }
+  | { kind: "northgate" }
+  | { kind: "defeatGuide" }
+
 export function CityScreen() {
   const { vw, vh } = useStage()
   const [skin, setSkin] = useState<"v3" | "box">(initialSkin)
@@ -335,6 +341,13 @@ export function CityScreen() {
   const [sectOpen, setSectOpen] = useState(() => localStorage.getItem("mogong.sect.v1") !== "closed")
   // WP-48A/B：主城隨機奇遇（現場演出／快報橫幅／古風卷軸彈窗）。
   const [cityEventFlow, setCityEventFlow] = useState<{ event: CityEventDef; season: Season; phase: "vfx" | "modal" } | null>(null)
+  // WP-79：彈出事件一律排隊，一次只出一個。離線收益／城池隨機事件／奇遇／
+  // 北門告急／戰敗整軍指引同時觸發時，先入列，等前一個關掉再自動接上。
+  const [heldEvents, setHeldEvents] = useState<HeldEvent[]>([])
+  const enqueueHeldEvent = (ticket: HeldEvent) => setHeldEvents((prev) => [...prev, ticket])
+  // 用 ref 判斷「現在畫面上有冇事件」：dev／排程回呼可能持有舊 render 的閉包，
+  // 直接讀 state 會拿到開局時的 false，誤把正在顯示的事件清掉。
+  const eventShowingRef = useRef(false)
   const [offlineSettled, setOfflineSettled] = useState(false)
   const pendingCityEventEntryRef = useRef(!boot.fresh)
   const prevInBattleRef = useRef(false)
@@ -566,6 +579,12 @@ export function CityScreen() {
     } else if (FACILITIES.some((item) => item.id === zone) && facilityDenied(zone)) {
       return
     }
+    // WP-76：徵兵營／點兵校場由空地建起；未建時點熱區先開「營建」卷宗，落成後才開本體面板。
+    if ((zone === "barrack" || zone === "drill") && facilityLevel(internal.levels, zone) <= 0) {
+      openUpgrade(zone)
+      notify(`營建：${FACILITIES.find((item) => item.id === zone)?.label ?? zone}`)
+      return
+    }
     closeModals()
     if (zone === "tavern") setTavernOpen(true)
     else if (zone === "drill") setDrillOpen(true)
@@ -701,9 +720,10 @@ export function CityScreen() {
     }
     applySettlement({ roster: nextRoster, internal: nextInternal })
     markSaved()
-    if (force) closeModals()
+    if (force && !eventShowingRef.current) closeModals()
     setPatrolResolution(null)
-    setNorthGateAlertOpen(true)
+    // WP-79：北門告急同樣入列，避免與離線收益／城池事件同時彈。
+    enqueueHeldEvent({ kind: "northgate" })
     playSfx("ui_click")
     return { ok: true, title: event.title }
   }
@@ -735,9 +755,10 @@ export function CityScreen() {
     }
     applySettlement({ roster: nextRoster, internal: nextInternal })
     markSaved()
-    if (force) closeModals()
+    if (force && !eventShowingRef.current) closeModals()
     setPatrolResolution(null)
-    setNorthGateAlertOpen(true)
+    // WP-79：北門告急同樣入列，避免與離線收益／城池事件同時彈。
+    enqueueHeldEvent({ kind: "northgate" })
     playSfx("ui_click")
     return { ok: true }
   }
@@ -1339,16 +1360,18 @@ export function CityScreen() {
 
   function tutorialProgressText(step: number): string {
     const lv = (id: string) => facilityLevel(internal.levels, id)
-    if (step === 1) return `進度：官府 Lv.${lv("gov")} → Lv.2（解鎖後續營造）`
-    if (step === 2) return `進度：農田 Lv.${lv("farm")} → Lv.2`
-    if (step === 3) return `進度：森林 Lv.${lv("forest")} → Lv.2`
-    if (step === 4) return `進度：石窟 Lv.${lv("quarry")} → Lv.2`
-    if (step === 5) return `進度：礦山 Lv.${lv("mine")} → Lv.2`
-    if (step === 6) return `進度：民居 Lv.${lv("house")} → Lv.2（人口上限 80 → 160）`
+    // WP-76：全城由空地建起，進度一律顯示「未建 → Lv.1」。
+    const goal = (id: string) => (lv(id) <= 0 ? "未建 → Lv.1" : `Lv.${lv(id)} → Lv.${lv(id) + 1}`)
+    if (step === 1) return `進度：官府 ${goal("gov")}（建成才有中樞）`
+    if (step === 2) return `進度：農田 ${goal("farm")}`
+    if (step === 3) return `進度：森林 ${goal("forest")}`
+    if (step === 4) return `進度：石窟 ${goal("quarry")}`
+    if (step === 5) return `進度：礦山 ${goal("mine")}`
+    if (step === 6) return `進度：民居 ${goal("house")}（人口上限 20 → 80）`
     const bladeInArmy = Math.floor(roster.troops.blade ?? 0)
     const bladeInLine = roster.formation.reduce((sum, slot) => (slot.generalId && slot.unit === "blade" ? sum + slot.count : sum), 0)
-    if (step === 7) return `進度：已徵刀兵 ${bladeInArmy}／首批 50–100`
-    return `進度：麾下刀兵 ${bladeInLine}／已徵刀兵 ${bladeInArmy}（於點兵校場編入墨翟麾下）`
+    if (step === 7) return `進度：徵兵營 ${goal("barrack")}　已徵刀兵 ${bladeInArmy}／首批 50–100`
+    return `進度：點兵校場 ${goal("drill")}　麾下刀兵 ${bladeInLine}／已徵刀兵 ${bladeInArmy}（於點兵校場編入墨翟麾下）`
   }
 
   // WP-53D：步進播金光破霧、完成播印章；後期建築解鎖自動單步引導（每座只教一次）。
@@ -1764,6 +1787,11 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_徵兵營") {
+      // WP-76：未建時先走營建流程，否則 Lv.0 徵兵營會直接開徵兵面板。
+      if (facilityLevel(internal.levels, "barrack") <= 0) {
+        openUpgrade("barrack")
+        return
+      }
       closeModals()
       setBarrackOpen(true)
       notify("徵兵營 · 補充兵力")
@@ -1812,6 +1840,10 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_列陣" || message === "MOCK_點兵校場") {
+      if (facilityLevel(internal.levels, "drill") <= 0) {
+        openUpgrade("drill")
+        return
+      }
       closeModals()
       setDrillOpen(true)
       notify("點兵校場 · 主將／調兵／站位／修煉")
@@ -1843,6 +1875,11 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_徵兵") {
+      // WP-76：熱區實際派發的是 MOCK_徵兵；未建時先開營建卷宗，Lv.0 不可直接徵兵。
+      if (facilityLevel(internal.levels, "barrack") <= 0) {
+        openUpgrade("barrack")
+        return
+      }
       // WP-19B：徵兵營（≠點兵場）開收兵表，唔再跳徵兵。
       closeModals()
       setBarrackOpen(true)
@@ -1904,7 +1941,7 @@ export function CityScreen() {
     if (!picked) {
       return { ok: false, reason: "目前無可用奇遇" }
     }
-    if (force) closeModals()
+    if (force && !eventShowingRef.current) closeModals()
     const nextEventState = {
       lastTriggeredAt: nowMs,
       recentIds: eventState.recentIds,
@@ -1915,7 +1952,9 @@ export function CityScreen() {
     applySettlement({ roster: nextRoster, internal: nextInternal })
     markSaved()
     const presentation = resolveCityEventPresentation(picked.vfxCue)
-    setCityEventFlow({
+    // WP-79：已有事件面板佔用畫面時先排隊，別兩個彈窗疊在一起。
+    enqueueHeldEvent({
+      kind: "city",
       event: picked,
       season: seasonNow,
       phase: presentation.playVfx ? "vfx" : "modal",
@@ -2343,9 +2382,12 @@ export function CityScreen() {
   // 令超寬屏的左右帶係真風景，而唔係模糊色塊。
   const profile = profileOf(1280)
   const v3frame = v3CoverFrame(0.4, { ...profile, screenW: mapW, screenH: mapH, safe: { x: 0, y: 0, w: mapW, h: mapH } })
-  // WP-74：`?split=1` 時主城改走「空城底圖 + 17 棟獨立 sprite」分層渲染，先做技術試點。
-  const splitMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("split") === "1"
-  const wideArt = asset(splitMode ? SPLIT_BASE.pano : WIDE_WORLD.src)
+  // WP-74：`?split=1` 走 v1（原底圖裁切）、`?split=2` 走 v2（AI 重繪）分層渲染，兩者都是試玩通道。
+  const splitParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("split") : null
+  const splitMode: "v1" | "v2" | null = splitParam === "1" ? "v1" : splitParam === "2" ? "v2" : null
+  const wideArt = asset(
+    splitMode === "v2" ? SPLIT_V2_BASE.pano : splitMode === "v1" ? SPLIT_BASE.pano : WIDE_WORLD.src,
+  )
   const worldK = v3frame.w / V3_ART.w
 
   const v3WideFrame = {
@@ -2424,6 +2466,23 @@ export function CityScreen() {
   // 只引路一次（關卡即記 seen），勝／撤退不觸發。
   const [defeatGuideOpen, setDefeatGuideOpen] = useState(false)
 
+  // 已在畫面上的事件（任一存在即佔用畫面）。
+  const eventShowing = offline !== null || cityEventFlow !== null || northGateAlertOpen || defeatGuideOpen
+  useEffect(() => {
+    eventShowingRef.current = eventShowing
+  }, [eventShowing])
+  useEffect(() => {
+    if (eventShowing || heldEvents.length === 0) return
+    const [next, ...rest] = heldEvents
+    if (!next) return
+    setHeldEvents(rest)
+    if (next.kind === "city") setCityEventFlow({ event: next.event, season: next.season, phase: next.phase })
+    else if (next.kind === "northgate") setNorthGateAlertOpen(true)
+    else setDefeatGuideOpen(true)
+    // 每一輪只放一個；下一個由 effect 再觸發。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventShowing, heldEvents])
+
   // 青禾對話卡是否正顯示：卡在講話時，世界層不再「只亮當前目標」，
   // 因為卡與背景高亮同時搶視線會令玩家不知看哪裡；改為背景全亮，只留點擊鎖定與卡上的「前往目標」。
   const tutorialBarShown =
@@ -2450,7 +2509,7 @@ export function CityScreen() {
     try {
       window.localStorage.setItem("mogong.defeatGuide.v1", "shown")
     } catch { /* 忽略 */ }
-    setDefeatGuideOpen(true)
+    enqueueHeldEvent({ kind: "defeatGuide" })
   }, [startOpen, inBattle, anyModalOpen, defeatGuideOpen])
 
   const closeDefeatGuide = () => {
@@ -2464,6 +2523,8 @@ export function CityScreen() {
   // 新手引導 P1：第 7 步徵兵、第 8 步編隊達標後，女俠改為指著「關閉」，
   // 玩家收起面板才推進——把「看完結果、按關閉回城」也教一遍。
   const tutorialRecruited = tutorialStep === 7 && Object.values(roster.troops ?? {}).some((count) => (count ?? 0) > 0)
+  // WP-78：刀兵已下單、仍在倒數——此時滑桿與確認鍵已被進度條取代，金框要改跟倒數條。
+  const bladeRecruiting = tutorialStep === 7 && recruitJobView.some((job) => job.unit === "blade" && job.seconds > 0)
   const tutorialAssigned = tutorialStep === 8 && roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
   const tutorialCloseAsk = (tutorialRecruited && barrackOpen) || (tutorialAssigned && drillOpen)
 
@@ -2474,18 +2535,20 @@ export function CityScreen() {
       : barrackOpen && tutorialStep === 7
         ? tutorialRecruited
           ? { selector: '[data-ui-id="recruit_close"]', hint: "按「關閉」回城" }
-          : {
-              selector: ['[data-ui-id="recruit-slider-blade"]', '[data-ui-id="recruit-confirm-blade"]'],
-              hint: "向右拉到盡＝補滿",
-              hints: ["向右拉到盡＝補滿", "確認徵召"],
-            }
+          : bladeRecruiting
+            ? { selector: ['[data-ui-id="recruit-progress-blade"]', '[data-ui-id="recruit-timer-blade"]'], hint: "等倒數完，刀兵自動入營" }
+            : {
+                selector: ['[data-ui-id="recruit-slider-blade"]', '[data-ui-id="recruit-confirm-blade"]'],
+                hint: "自己拉到最右",
+                hints: ["自己拉到最右", "確認徵召"],
+              }
         : drillOpen && tutorialStep === 8
           ? tutorialAssigned
             ? { selector: '[data-ui-id="drill_close"]', hint: "按「關閉」回城" }
             : {
                 selector: ['[data-ui-id="drill_slider_blade"]', '[data-ui-id="drill_assign_blade"]'],
-                hint: "向右拉到盡＝全撥",
-                hints: ["向右拉到盡＝全撥", "按「補兵」編入"],
+                hint: "自己拉到最右",
+                hints: ["自己拉到最右", "按「補兵」編入"],
               }
           : upgradeKind !== null && tutorialStep <= 6
             ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認升級" }
@@ -2940,9 +3003,9 @@ export function CityScreen() {
                     onClick={() => {
                       playSfx("ui_click")
                       if (pending) {
-                        closeModals()
+                        if (!eventShowingRef.current) closeModals()
                         setPatrolResolution(null)
-                        setNorthGateAlertOpen(true)
+                        enqueueHeldEvent({ kind: "northgate" })
                         return
                       }
                       if (facilityDenied("gate_n")) return
@@ -4379,7 +4442,11 @@ export function CityScreen() {
             }
             return (
             <CityModal label="drill" frame={{ left: leftW, bottom: barH }} hideModalClose={uiSkin.parchmentUpgradeUi} onClose={() => setDrillOpen(false)}>
-              {uiSkin.parchmentUpgradeUi ? <SanguoDrillPanel {...drillProps} onFillUnit={drillProps.onFillUnit} scale={scale} /> : <DrillPanel {...drillProps} onFillUnit={drillProps.onFillUnit} />}
+              {uiSkin.parchmentUpgradeUi ? (
+                <SanguoDrillPanel {...drillProps} mustFillAll={tutorialActive && tutorialStep === 8} onFillUnit={drillProps.onFillUnit} scale={scale} />
+              ) : (
+                <DrillPanel {...drillProps} mustFillAll={tutorialActive && tutorialStep === 8} onFillUnit={drillProps.onFillUnit} />
+              )}
             </CityModal>
             )
           })() : null}

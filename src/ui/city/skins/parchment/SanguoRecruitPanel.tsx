@@ -79,9 +79,8 @@ export function SanguoRecruitPanel({
   scale?: number
 }) {
   const s = Math.min(scale, 1)
-  const [picks, setPicks] = useState<Record<string, number>>(
-    () => (tutorialStep7 ? { blade: 100 } : ({} as Record<string, number>)),
-  )
+  // WP-77：引導第 7 步不再替玩家預填——由玩家自己把滑桿拉到最右，才准徵兵。
+  const [picks, setPicks] = useState<Record<string, number>>({} as Record<string, number>)
   const monarch = loadMonarch()
   const monarchBonus = loadMonarchBonus(undefined, levels.gov ?? 1)
   const building = jobs.filter((job) => job.seconds > 0)
@@ -310,7 +309,12 @@ export function SanguoRecruitPanel({
             const job = runningByUnit.get(troupe.id) ?? null
             const rowLocked = Boolean(job)
             const shortAny = shortCoin || shortFood || shortIron || shortWood || shortStone || shortJade
-            const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortAny || limits.max <= 0
+            // WP-77：引導第 7 步的刀兵行，未拉到最右（可徵上限）一律不准徵兵——硬規定。
+            // WP-80：只有「新手引導第 7 步徵刀兵」這一輪，取消鍵才收暗；平時徵兵仍為硃紅。
+            const dimCancel = tutorialStep7 && troupe.id === "blade"
+            const mustMax = tutorialStep7 && troupe.id === "blade" && limits.max > 0
+            const notMaxed = mustMax && picked < limits.max
+            const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortAny || limits.max <= 0 || notMaxed
             const dim = !unlock.unlocked
             const tierMeta = unitTierMeta(troupe.id)
 
@@ -352,6 +356,11 @@ export function SanguoRecruitPanel({
                   <span data-ui-id={`recruit-have-${troupe.id}`} className="sgm-unit-cap">
                     現有 {current.toLocaleString()}／{Number.isFinite(unitCap) ? unitCap.toLocaleString() : "∞"}
                   </span>
+                  {notMaxed ? (
+                    <span data-ui-id={`recruit-pull-max-${troupe.id}`} className="sgm-pull-max-hint">
+                      引導：請自己把滑桿拉到最右
+                    </span>
+                  ) : null}
                   <span
                     data-ui-id={`recruit-unlock-${troupe.id}`}
                     className={
@@ -389,9 +398,10 @@ export function SanguoRecruitPanel({
                     <button
                       type="button"
                       data-ui-id={`recruit-cancel-${troupe.id}`}
+                      data-dim-cancel={dimCancel ? "true" : undefined}
                       disabled={!onCancelJob}
                       onClick={() => onCancelJob?.(job.id)}
-                      className="sgm-cancel-btn"
+                      className={dimCancel ? "sgm-cancel-btn is-dim" : "sgm-cancel-btn"}
                     >
                       取消
                     </button>
@@ -441,11 +451,13 @@ export function SanguoRecruitPanel({
                       data-ui-id={`recruit-confirm-${troupe.id}`}
                       disabled={disabled}
                       title={
-                        disabled
-                          ? limits.max <= 0
-                            ? "無可徵額度"
-                            : "資源不足或兵種未解鎖"
-                          : `徵兵 ${picked.toLocaleString()} 名`
+                        notMaxed
+                          ? `引導：先把滑桿拉到最右（${limits.max.toLocaleString()} 名）`
+                          : disabled
+                            ? limits.max <= 0
+                              ? "無可徵額度"
+                              : "資源不足或兵種未解鎖"
+                            : `徵兵 ${picked.toLocaleString()} 名`
                       }
                       className={disabled ? "sgm-btn-iron-sm" : "sgm-btn-dragon-sm"}
                       style={
@@ -462,7 +474,7 @@ export function SanguoRecruitPanel({
                             }
                       }
                     >
-                      {limits.max <= 0 ? "無額度" : shortAny ? "資源不足" : picked > 0 ? `徵兵 ×${picked.toLocaleString()}` : "徵兵"}
+                      {notMaxed ? "拉滿" : limits.max <= 0 ? "無額度" : shortAny ? "資源不足" : picked > 0 ? `徵兵 ×${picked.toLocaleString()}` : "徵兵"}
                     </button>
                   </div>
                 )}

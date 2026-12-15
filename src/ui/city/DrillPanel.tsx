@@ -59,6 +59,7 @@ export function DrillPanel({
   onGoRecruit,
   onUpgrade,
   progression,
+  mustFillAll = false,
 }: {
   roster: RosterState
   config: GeneralConfig
@@ -86,6 +87,8 @@ export function DrillPanel({
   onUpgrade?: () => void
   /** 四階段兵種解鎖；未傳則不鎖（舊呼叫相容）。 */
   progression?: ProgressionInput
+  /** WP-77：引導第 8 步硬規定——刀兵滑桿要由玩家自己拉到最右，未拉滿不准補兵。 */
+  mustFillAll?: boolean
 }) {
   const [pickId, setPickId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, number>>({})
@@ -214,7 +217,10 @@ export function DrillPanel({
                   : value < minCount
                     ? `兵數需 ≥ ${minCount}`
                     : ""
-              const controlsOff = locked || Boolean(blocked) || value <= 0
+              // WP-77：引導第 8 步，未拉滿（value < 可撥 room）不准按「補兵」。
+              const mustFill = mustFillAll && row.id === "blade" && room > 0
+              const notMaxed = mustFill && value < room
+              const controlsOff = locked || Boolean(blocked) || value <= 0 || notMaxed
               const fillPct = cap > 0 ? Math.min(100, Math.round((own / cap) * 100)) : 0
               return (
                 <div
@@ -386,9 +392,10 @@ export function DrillPanel({
                         onAssign(target, active.id, row.id, own + value)
                         setDraft((prev) => ({ ...prev, [row.id]: 0 }))
                       }}
-                      style={{ ...btn, minWidth: 52, background: controlsOff ? STYLE.queued : STYLE.gold, color: controlsOff ? STYLE.textMuted : STYLE.border, fontFamily: STYLE.fontTitle, cursor: controlsOff ? "not-allowed" : "pointer" }}
+                      title={notMaxed ? `引導：先把滑桿拉到最右（${room.toLocaleString()}）` : undefined}
+                      style={{ ...btn, minWidth: 60, background: controlsOff ? STYLE.queued : STYLE.gold, color: controlsOff ? STYLE.textMuted : STYLE.border, fontFamily: STYLE.fontTitle, cursor: controlsOff ? "not-allowed" : "pointer" }}
                     >
-                      補兵
+                      {notMaxed ? "拉滿" : "補兵"}
                     </button>
                     <button
                       type="button"
@@ -404,6 +411,11 @@ export function DrillPanel({
                       遣返
                     </button>
                   </div>
+                  {notMaxed ? (
+                    <p data-ui-id={`drill_pull_max_${row.id}`} style={{ margin: "3px 0 0", color: STYLE.gold, fontSize: 10 }}>
+                      引導：請自己把滑桿拉到最右（可撥 {room.toLocaleString()}）
+                    </p>
+                  ) : null}
                   {locked ? (
                     <p data-ui-id={`drill_lock_${row.id}`} style={{ margin: "3px 0 0", color: STYLE.cinnabar, fontSize: 10 }}>{blocked}</p>
                   ) : value > 0 && blocked ? (

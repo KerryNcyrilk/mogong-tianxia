@@ -66,6 +66,11 @@ export function GameStartPanel({
   const urlIntro = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("intro")
   const forceIntro = urlIntro || replayIntro
   const [burn, setBurn] = useState(() => (dev ? forceIntro : shouldPlayIntro(cinematicSeen(), forceIntro)))
+  // WP-75：立號面板已經開著時再按「重開新局」，replayIntro 由 false 變 true 亦要重播，
+  // 唔可以只靠 mount 初值（之前正是這樣，玩家按了完全冇反應）。
+  useEffect(() => {
+    if (replayIntro) setBurn(true)
+  }, [replayIntro])
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [prompt, setPrompt] = useState<{ key: number; text: string }>({ key: 0, text: "" })
   const picked = avatarId ? MONARCH_AVATARS.find((item) => item.avatarId === avatarId) ?? null : null
