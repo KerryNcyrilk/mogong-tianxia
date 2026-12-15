@@ -393,9 +393,9 @@ export function DrillPanel({
                         setDraft((prev) => ({ ...prev, [row.id]: 0 }))
                       }}
                       title={notMaxed ? `引導：先把滑桿拉到最右（${room.toLocaleString()}）` : undefined}
-                      style={{ ...btn, minWidth: 52, background: controlsOff ? STYLE.queued : STYLE.gold, color: controlsOff ? STYLE.textMuted : STYLE.border, fontFamily: STYLE.fontTitle, cursor: controlsOff ? "not-allowed" : "pointer" }}
+                      style={{ ...btn, minWidth: 60, background: controlsOff ? STYLE.queued : STYLE.gold, color: controlsOff ? STYLE.textMuted : STYLE.border, fontFamily: STYLE.fontTitle, cursor: controlsOff ? "not-allowed" : "pointer" }}
                     >
-                      {notMaxed ? "拉到盡" : "補兵"}
+                      {notMaxed ? "拉滿" : "補兵"}
                     </button>
                     <button
                       type="button"
