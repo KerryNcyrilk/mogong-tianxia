@@ -6,6 +6,7 @@
 @import "./sanguoGateExpedition.css";
 @import "./sanguoMilitaryPanels.css";
 @import "./sanguoHud.css";
+@import "./sanguoRandomEvents.css";
 
 @theme inline {
   --font-serif: "Songti TC", "Noto Serif TC", "WenQuanYi Micro Hei", serif;
