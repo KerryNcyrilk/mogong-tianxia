@@ -328,9 +328,11 @@ export function RecruitPanel({
                     transform: "translateY(-50%)",
                     minWidth: 56,
                     minHeight: 22,
-                    background: STYLE.cinnabar,
-                    color: STYLE.border,
-                    border: `1px solid ${STYLE.gold}`,
+                    // WP-80：倒數進行中「取消」降為次要操作——由硃紅實心收成暗底灰字，
+                    // 免得搶走進度條與倒數的視線；仍可點（退款流程照舊）。
+                    background: STYLE.queued,
+                    color: STYLE.textMuted,
+                    border: `1px solid ${STYLE.border}`,
                     fontFamily: STYLE.fontTitle,
                     fontSize: 11,
                     letterSpacing: 1,
