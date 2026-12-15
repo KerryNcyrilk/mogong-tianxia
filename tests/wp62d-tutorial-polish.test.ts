@@ -7,8 +7,8 @@ import { TUTORIAL_CARDS } from "../src/config/tutorialGuides.ts"
 const CANTONESE = ["唔", "嘅", "啲", "咗", "睇", "撳", "冇", "佢", "呢度", "喇", "係青禾", "拉返"]
 
 describe("WP-62D 引導對白為純繁體書面語", () => {
-  test("八段對白齊備且有實際內容", () => {
-    expect(TUTORIAL_STEPS).toHaveLength(8)
+  test("十段對白齊備且有實際內容", () => {
+    expect(TUTORIAL_STEPS).toHaveLength(10)
     for (const def of TUTORIAL_STEPS) {
       expect(def.dialogue.length).toBeGreaterThan(40)
       expect(def.dialogue).toContain("「")

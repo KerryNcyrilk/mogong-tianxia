@@ -7,6 +7,7 @@ import { ensureInventory } from "./treasury.ts"
 import { calcExpeditionSpiritCost, type Season } from "../config/seasons.ts"
 import { emptyCityEventState, normalizeCityEventState } from "../config/cityEvents20.ts"
 import { emptyNorthGateDefense, normalizeNorthGateDefense } from "../config/northGateDefense.ts"
+import { TUTORIAL_LAST_STEP } from "../config/tutorial.ts"
 
 
 const SAVE_KEY = "mogong.general.v1"
@@ -400,13 +401,14 @@ function asRecord(value: unknown): Unknown | null {
  */
 function normalizeTutorial(raw: unknown): RosterState["tutorial"] {
   const row = asRecord(raw)
-  if (!row) return { step: 8, completed: true, skipped: false, claimedSteps: [] }
-  const stepRaw = Math.round(asNumber(row.step, 8))
-  const step = Math.min(8, Math.max(1, stepRaw)) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+  if (!row) return { step: TUTORIAL_LAST_STEP, completed: true, skipped: false, claimedSteps: [] }
+  const stepRaw = Math.round(asNumber(row.step, TUTORIAL_LAST_STEP))
+  // WP-85：步數上限由引導定義檔提供，十步化之後唔再硬編碼。
+  const step = Math.min(TUTORIAL_LAST_STEP, Math.max(1, stepRaw)) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
   const claimed = Array.isArray(row.claimedSteps)
     ? (row.claimedSteps as unknown[])
       .map((item) => Math.round(asNumber(item, 0)))
-      .filter((item) => item >= 1 && item <= 8)
+      .filter((item) => item >= 1 && item <= TUTORIAL_LAST_STEP)
     : []
   const guided = Array.isArray(row.guidedBuildings)
     ? (row.guidedBuildings as unknown[]).filter((item): item is string => typeof item === "string" && item.length > 0)
@@ -415,7 +417,7 @@ function normalizeTutorial(raw: unknown): RosterState["tutorial"] {
   const acked = Array.isArray(row.ackSteps)
     ? (row.ackSteps as unknown[])
       .map((item) => Math.round(asNumber(item, 0)))
-      .filter((item) => item >= 1 && item <= 8)
+      .filter((item) => item >= 1 && item <= TUTORIAL_LAST_STEP)
     : []
   const base = {
     step,

@@ -39,7 +39,7 @@ describe("WP-76 零建築開局", () => {
     expect(capFor("drill", 0)).toBeGreaterThanOrEqual(1)
   })
 
-  it("引導八步全為「由空地建至 Lv.1」，文案零 Lv.2 目標", () => {
+  it("引導十步全為「由空地建至 Lv.1」，文案零 Lv.2 目標", () => {
     expect(TUTORIAL_STEPS).toHaveLength(TUTORIAL_LAST_STEP)
     for (const step of TUTORIAL_STEPS) {
       expect(step.goal).not.toContain("Lv.2")
@@ -49,7 +49,8 @@ describe("WP-76 零建築開局", () => {
     expect(tutorialGoalMet(1, { gov: 1 }, { troops: {}, formation: [] } as never)).toBe(true)
     expect(tutorialGoalMet(1, { gov: 0 }, { troops: {}, formation: [] } as never)).toBe(false)
     expect(tutorialGoalMet(7, { barrack: 1 }, { troops: { blade: 10 }, formation: [] } as never)).toBe(true)
-    expect(tutorialGoalMet(8, { drill: 1 }, { troops: {}, formation: [{ generalId: "g", unit: "blade", count: 10 }] } as never)).toBe(true)
+    expect(tutorialGoalMet(8, { barrack: 1 }, { troops: { blade: 10 }, formation: [] } as never)).toBe(true)
+    expect(tutorialGoalMet(10, { drill: 1 }, { troops: {}, formation: [{ generalId: "g", unit: "blade", count: 10 }] } as never)).toBe(true)
   })
 
   it("新手特惠只覆寫 0 → 1，Lv.1 之後回復標準曲線", () => {

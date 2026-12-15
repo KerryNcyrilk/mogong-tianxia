@@ -16,6 +16,7 @@ import type { RosterState, TutorialState } from "../general/types.ts"
 import type { GeneralConfig } from "../general/types.ts"
 import type { InternalConfig, InternalState } from "../internal/types.ts"
 import { emptyNorthGateDefense } from "../config/northGateDefense.ts"
+import { TUTORIAL_LAST_STEP } from "../config/tutorial.ts"
 
 export type StartProfile = "formal" | "dev"
 
@@ -68,7 +69,7 @@ export function applyStartInternal(internal: InternalState, spec: StartSpec): In
 /** 開局引導狀態：正式檔由第 1 步開始；測試高庫存檔視為已完成。 */
 export function tutorialForProfile(profile: StartProfile): TutorialState {
   return profile === "dev"
-    ? { step: 8, completed: true, skipped: false, claimedSteps: [] }
+    ? { step: TUTORIAL_LAST_STEP, completed: true, skipped: false, claimedSteps: [] }
     : { step: 1, completed: false, skipped: false, claimedSteps: [] }
 }
 

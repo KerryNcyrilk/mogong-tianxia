@@ -13,15 +13,17 @@ describe("WP-81 引導已建分流與取消硬禁", () => {
   });
 
   it("熱區聚光燈提示依已建／未建分流", () => {
-    expect(CITY).toContain('tutorialStep === 7 && barrackBuilt');
+    expect(CITY).toContain('tutorialStep === 8 && barrackBuilt');
+    expect(CITY).toContain('tutorialStep === 10 && drillBuilt');
     expect(CITY).toContain('"點此開徵兵介面"');
     expect(CITY).toContain('"點此開點兵介面"');
     expect(CITY).toContain('"點此營建"');
   });
 
-  it("已建時對話改成直接開介面，不再提營建", () => {
-    expect(CITY).toContain("徵兵營已經落成，不用再營建。");
-    expect(CITY).toContain("點兵校場已經落成，不用再營建。");
+  it("WP-85 拆步後，第 8／10 步對話直接講開介面（營造已在 7／9 步教完）", () => {
+    expect(CITY).toContain("徵兵營已落成。點它開介面");
+    expect(CITY).toContain("點兵校場已落成。點它開介面");
+    expect(CITY).not.toContain("不用再營建");
   });
 
   it("引導徵兵期間取消鍵直接禁用", () => {
