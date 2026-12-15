@@ -10,22 +10,22 @@ describe("WP-77 引導第 7／8 步：不代玩家拉滿，硬規定玩家自己
     expect(src).toContain("const [picks, setPicks] = useState<Record<string, number>>({} as Record<string, number>)")
   })
 
-  it("徵兵面板：未拉到最右時「徵兵」鍵停用並改寫「拉到盡」", () => {
+  it("徵兵面板：未拉到最右時「徵兵」鍵停用並改寫「拉滿」", () => {
     const src = read("src/ui/expedition/RecruitPanel.tsx")
     expect(src).toContain('const mustMax = tutorialStep7 && troupe.id === "blade" && limits.max > 0')
     expect(src).toContain("const notMaxed = mustMax && picked < limits.max")
     expect(src).toContain("|| notMaxed")
-    expect(src).toContain('{notMaxed ? "拉到盡"')
+    expect(src).toContain('{notMaxed ? "拉滿"')
     expect(src).toContain("data-ui-id={`recruit-pull-max-${troupe.id}`}")
   })
 
-  it("校場面板：未拉到最右時「補兵」鍵停用並改寫「拉到盡」", () => {
+  it("校場面板：未拉到最右時「補兵」鍵停用並改寫「拉滿」", () => {
     const src = read("src/ui/city/DrillPanel.tsx")
     expect(src).toContain("mustFillAll?: boolean")
     expect(src).toContain('const mustFill = mustFillAll && row.id === "blade" && room > 0')
     expect(src).toContain("const notMaxed = mustFill && value < room")
     expect(src).toContain("|| notMaxed")
-    expect(src).toContain('{notMaxed ? "拉到盡" : "補兵"}')
+    expect(src).toContain('{notMaxed ? "拉滿" : "補兵"}')
     expect(src).toContain("data-ui-id={`drill_pull_max_${row.id}`}")
   })
 

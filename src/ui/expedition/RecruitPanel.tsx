@@ -442,7 +442,7 @@ export function RecruitPanel({
                   cursor: disabled ? "not-allowed" : "pointer",
                 }}
               >
-                <span>{notMaxed ? "拉到盡" : limits.max <= 0 ? "無額度" : shortCoin || shortFood || shortIron ? "資源不足" : "徵　兵"}</span>
+                <span>{notMaxed ? "拉滿" : limits.max <= 0 ? "無額度" : shortCoin || shortFood || shortIron ? "資源不足" : "徵　兵"}</span>
                 <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, letterSpacing: 0 }}>
                   {limits.max <= 0 ? "—" : shortAny ? "欠資源" : `×${picked.toLocaleString()}`}
                 </span>
