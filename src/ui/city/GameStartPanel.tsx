@@ -48,12 +48,13 @@ function cinematicSeen(): boolean {
 export function GameStartPanel({
   onConfirm,
   dev = false,
-  replayIntro = false,
+  replayIntro = 0,
 }: {
   onConfirm: (monarch: Monarch) => void
   dev?: boolean
-  /** WP-69：主城「重開新局」後要再播一次開場；不靠網址參數也能強制重播。 */
-  replayIntro?: boolean
+  /** WP-69／WP-84：主城「重開新局」後要再播一次開場；不靠網址參數也能強制重播。
+   * 由 boolean 改為遞增序號：連按兩次重開局（立號面板已開著時）亦要重播。 */
+  replayIntro?: number
 }) {
   const [name, setName] = useState(DEFAULT_MONARCH.name)
   // WP-63C：玩家未自行改過名號時，選主公即跟隨該主公本名（公輸般／墨翟／禽滑釐）；
@@ -64,12 +65,12 @@ export function GameStartPanel({
   // WP-67 開場燃燒轉場：正式首次進場自動播一次；dev 下不自動播（免得擋 e2e）。
   // `?intro=1` 可強制重播方便調參；素材缺失／超時會自行降級，直接進選角。
   const urlIntro = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("intro")
-  const forceIntro = urlIntro || replayIntro
+  const forceIntro = urlIntro || replayIntro > 0
   const [burn, setBurn] = useState(() => (dev ? forceIntro : shouldPlayIntro(cinematicSeen(), forceIntro)))
-  // WP-75：立號面板已經開著時再按「重開新局」，replayIntro 由 false 變 true 亦要重播，
+  // WP-75／WP-84：立號面板已經開著時再按「重開新局」，replayIntro 序號 +1 亦要重播，
   // 唔可以只靠 mount 初值（之前正是這樣，玩家按了完全冇反應）。
   useEffect(() => {
-    if (replayIntro) setBurn(true)
+    if (replayIntro > 0) setBurn(true)
   }, [replayIntro])
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [prompt, setPrompt] = useState<{ key: number; text: string }>({ key: 0, text: "" })

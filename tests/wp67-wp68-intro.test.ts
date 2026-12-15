@@ -134,7 +134,7 @@ describe("WP-69 重開新局要重播前奏", () => {
     expect(panel).toContain("replayIntro")
     expect(panel).toContain("urlIntro || replayIntro")
     const city = read("src/ui/city/CityScreen.tsx")
-    expect(city).toContain("setIntroReplay(true)")
+    expect(city).toContain("setIntroReplay((n) => n + 1)")
     expect(city).toContain("replayIntro={introReplay}")
     expect(city).toContain("forcePrologue || replayIntro")
     expect(city).toContain("clearIntroParams(window.location.href)")
