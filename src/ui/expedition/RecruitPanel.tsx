@@ -322,7 +322,8 @@ export function RecruitPanel({
                 <button
                   type="button"
                   data-ui-id={`recruit-cancel-${troupe.id}`}
-                  disabled={!onCancelJob}
+                  disabled={!onCancelJob || dimCancel}
+                  title={dimCancel ? "引導期間不可取消徵兵" : undefined}
                   onClick={() => onCancelJob?.(job.id)}
                   style={{
                     position: "absolute",
@@ -339,7 +340,7 @@ export function RecruitPanel({
                     fontFamily: STYLE.fontTitle,
                     fontSize: 11,
                     letterSpacing: 1,
-                    cursor: onCancelJob ? "pointer" : "not-allowed",
+                    cursor: onCancelJob && !dimCancel ? "pointer" : "not-allowed",
                   }}
                 >
                   取消

@@ -2524,6 +2524,10 @@ export function CityScreen() {
   const bladeRecruiting = tutorialStep === 7 && recruitJobView.some((job) => job.unit === "blade" && job.seconds > 0)
   const tutorialAssigned = tutorialStep === 8 && roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
   const tutorialCloseAsk = (tutorialRecruited && barrackOpen) || (tutorialAssigned && drillOpen)
+  // WP-81：徵兵營／點兵校場可能早已 Lv.1（舊存檔或玩家先建過），引導不能再叫他「營建空地」，
+  // 否則玩家照字面去開卷宗，只會見到 Lv.2 升級價，付不起就卡死。
+  const barrackBuilt = facilityLevel(internal.levels, "barrack") >= 1
+  const drillBuilt = facilityLevel(internal.levels, "drill") >= 1
 
   // Focus 聚光燈金框：無面板框建築；面板內框操作掣（升級確認／徵兵拉條+確認／點兵校場拉條+補兵／關閉）。
   const tutorialFocus =
@@ -2548,11 +2552,19 @@ export function CityScreen() {
                 hints: ["自己拉到最右", "按「補兵」編入"],
               }
           : upgradeKind !== null && tutorialStep <= 6
-            ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認升級" }
+            ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認營造" }
             // WP-70：有營造工程施工中就不再用聚光燈催點建築——此刻點下去只有升級面板，
             // 同一棟亦不能再入隊；等工程完成、卡彈回再接下一步，玩家視線才不會被亂帶。
             : !anyModalOpen && !tutorialBarShown && !buildInProgress
-              ? { targetId: tutorialDef.targets[0] ?? null, hint: "按此建築開升級" }
+              ? {
+                  targetId: tutorialDef.targets[0] ?? null,
+                  hint:
+                    tutorialStep === 7 && barrackBuilt
+                      ? "點此開徵兵介面"
+                      : tutorialStep === 8 && drillBuilt
+                        ? "點此開點兵介面"
+                        : "點此營建",
+                }
               : null
 
   // 面板內完成後，女俠台詞改為叫他按「關閉」，而不是停留在原本的操作說明。
@@ -2560,7 +2572,11 @@ export function CityScreen() {
     ? tutorialRecruited
       ? "兵已入冊。面板還開著——按右上「關閉」回到城中，這一步才算做完。"
       : "編隊已成。按面板右上「關閉」回到城中，我還有一句話要說。"
-    : tutorialDef?.dialogue ?? ""
+    : tutorialActive && tutorialStep === 7 && barrackBuilt && tutorialDef
+      ? "徵兵營已經落成，不用再營建。點它開介面，刀兵那條拖到最右，按「確認徵召」；引導期間不能中途取消。徵完按右上「關閉」回城，這一步才算做完。"
+      : tutorialActive && tutorialStep === 8 && drillBuilt && tutorialDef
+        ? "點兵校場已經落成，不用再營建。點它開介面，刀兵那行向右拖到最右，按「補兵」編入將領；編好按右上「關閉」回城，我還有一句話要說。"
+        : tutorialDef?.dialogue ?? ""
 
   // 回城偵測：戰鬥結束返回主城時標記一次奇遇檢核。
   useEffect(() => {
