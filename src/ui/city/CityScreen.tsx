@@ -127,7 +127,7 @@ import { TUTORIAL_LAST_STEP, TUTORIAL_NEXT_GOAL, TUTORIAL_STEPS, tutorialGoalMet
 import { MoDiTutorialBar } from "./MoDiTutorialBar.tsx"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
 import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits, withRecruitSeason } from "../../config/recruitQueue.ts"
-import { effectiveRate, marketTick, rotateQuotes, tradePrestige, tradeReceive, type MarketKey } from "../../config/market.ts"
+import { marketTick, pairRate, rotateQuotes, tradePrestige, tradeReceive, type MarketKey } from "../../config/market.ts"
 import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
 import { applyWoodCost, loadMonarch, resolveMonarch, saveMonarch, type Monarch } from "../../config/monarch.ts"
 import { GameStartPanel } from "./GameStartPanel.tsx"
@@ -2270,7 +2270,8 @@ export function CityScreen() {
     }
     const level = facilityLevel(internal.levels, "market")
     const quotes = rotateQuotes(marketTick(Date.now()), marketNonceState)
-    const rate = effectiveRate(to, quotes, level, effectSeason, activeEventBuffs.marketRateMult)
+    // WP-83：與面板同一條成對匯率，避免 UI 顯示 1.70 而實際按 2.00 結算。
+    const rate = pairRate(from, to, quotes, level, effectSeason, activeEventBuffs.marketRateMult)
     const receive = tradeReceive(amount, rate)
     const stock = Math.floor(internal.resources[from] ?? 0)
     if (amount < 10 || receive <= 0) {

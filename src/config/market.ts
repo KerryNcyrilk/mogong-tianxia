@@ -146,6 +146,37 @@ export function effectiveRate(
   return (base * discountFactor(marketLevel)) / totalMult
 }
 
+/** 行情倍率（相對基準 2:1，不含折耗）：有行情用行情價，否則回 1。 */
+export function quoteMult(resource: MarketKey, quotes: readonly MarketQuote[]): number {
+  const hit = quotes.find((quote) => quote.resource === resource)
+  return (hit ? hit.rate : MARKET_BASE_RATE) / MARKET_BASE_RATE
+}
+
+/**
+ * 成對匯率：付出 1 單位 `to` 需要幾多單位 `from`。
+ *
+ * 舊版只看目標行情，來源資源的漲跌完全被忽略——木材報「價高、宜售」，
+ * 但拿木材換糧食仍按目標的 2.00 結算，玩家看不到任何特惠。此處以兩邊行情合成：
+ * `2 × (目標行情 / 來源行情) × 折耗`。對稱可逆：木材 2.35 對糧食 2.00 得 1.70，
+ * 反過來糧食換木材則得 2.35，兩邊都跟各自行情一致。
+ */
+export function pairRate(
+  from: MarketKey,
+  to: MarketKey,
+  quotes: readonly MarketQuote[],
+  marketLevel: number,
+  season?: Season | null,
+  eventMarketRateMult = 1,
+): number {
+  if (from === to) return 1
+  const seasonMult = isSeason(season) ? getSeasonModifiers(season).marketRateMult : 1
+  const buffMult = Number.isFinite(eventMarketRateMult) && eventMarketRateMult > 0 ? eventMarketRateMult : 1
+  const totalMult = seasonMult * buffMult
+  const raw = MARKET_BASE_RATE * (quoteMult(to, quotes) / quoteMult(from, quotes)) * discountFactor(marketLevel)
+  if (totalMult === 1) return Math.round(raw * 100) / 100
+  return raw / totalMult
+}
+
 /** 付出 amount 可換得幾多目標（向下取整，最少 0；加 1e-9 消浮點誤差）。 */
 export function tradeReceive(amount: number, rate: number): number {
   const spend = Math.max(0, Math.floor(amount))

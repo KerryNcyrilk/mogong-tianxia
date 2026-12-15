@@ -9,6 +9,7 @@ import {
   clampAmount,
   discountFactor,
   effectiveRate,
+  pairRate,
   marketBriefOf,
   marketRumor,
   marketTick,
@@ -110,8 +111,9 @@ export function SanguoMarketPanel({
 
   const factor = discountFactor(level)
   const discountPct = (100 - factor * 100).toFixed(1)
-  const rate = effectiveRate(to, quotes, level, season, eventMarketRateMult)
-  const baseRateNoBuff = effectiveRate(to, quotes, level, null, 1)
+  // WP-83：成對匯率（來源 × 目標行情），來源「價高」時賣出才有實際特惠。
+  const rate = pairRate(from, to, quotes, level, season, eventMarketRateMult)
+  const baseRateNoBuff = pairRate(from, to, quotes, level, null, 1)
   const holding = Math.max(0, Math.floor(resources[from] ?? 0))
   const safeAmount = Math.min(Math.max(0, Math.floor(amount)), holding)
   const receive = tradeReceive(safeAmount, rate)
@@ -121,7 +123,12 @@ export function SanguoMarketPanel({
   const second = Math.max(0, Math.ceil((nextQuoteAt(now) - now) / 1000))
   const focus = quotes[0]
   const focusRate = focus ? effectiveRate(focus.resource, quotes, level, season, eventMarketRateMult) : rate
-  const toBrief = marketBriefOf(rate)
+  // WP-83：成對匯率下，來源貴（行情高）＝賣出有特惠；來源賤＝兌換折價。
+  const fromRate = effectiveRate(from, quotes, level, season, eventMarketRateMult)
+  const toRate = effectiveRate(to, quotes, level, season, eventMarketRateMult)
+  const pairNote =
+    from === to ? null : fromRate > toRate + 0.001 ? "來源價高 · 兌換有特惠" : fromRate < toRate - 0.001 ? "來源價廉 · 兌換折價" : null
+  const toBrief = marketBriefOf(toRate)
 
   const isAutumn = season === "autumn"
   const seasonMult = isAutumn ? getSeasonModifiers("autumn").marketRateMult : 1
@@ -473,6 +480,7 @@ export function SanguoMarketPanel({
               <div className="sg-mkt-preview-meta">
                 <span className="sg-mkt-preview-prestige">聲望 +{prestigeGain}</span>
                 <span>現行匯率 {rateText(rate)}</span>
+                {pairNote ? <span data-ui-id="market_pair_note">{pairNote}</span> : null}
                 {isAutumn ? (
                   <span className="sg-mkt-preview-season-tag">秋季天時 · 兌換優惠 +{autumnPct}%</span>
                 ) : null}
