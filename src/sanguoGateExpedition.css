@@ -28,14 +28,14 @@
   color: var(--sg-gate-ink-main);
 }
 
-/* ── 頂部：統一單層銅龍橫額（右側預留 ~46px 安全邊距避開 CityModal 統一 ✕） ── */
+/* ── 頂部：統一單層銅龍橫額（74px 高，卡內右上內建「關閉」專鈕） ── */
 .sg-gate-banner {
   position: relative;
-  height: 58px;
+  min-height: 74px;
   flex: 0 0 auto;
   background: #231912;
   border-bottom: 1.5px solid #5d4424;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.44);
   overflow: hidden;
 }
 
@@ -66,7 +66,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 92px;
+  width: 112px;
   background-repeat: no-repeat;
   background-size: auto 100%;
   z-index: 2;
@@ -90,18 +90,18 @@
 .sg-gate-banner-content {
   position: relative;
   z-index: 3;
-  height: 100%;
+  min-height: 74px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 46px 0 24px;
+  gap: 10px;
+  padding: 8px 18px 8px 28px;
 }
 
 .sg-gate-banner-title-wrap {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex: 0 0 auto;
 }
 
@@ -110,23 +110,23 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 21px;
-  height: 34px;
+  width: 24px;
+  height: 40px;
   flex: 0 0 auto;
   background: linear-gradient(180deg, #a93024 0%, #811f16 100%);
   border: 1px solid #df8b7c;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
   color: #fdf4e3;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1.1;
   border-radius: 2px;
 }
 
 .sg-gate-banner-h1 {
   margin: 0;
   font-family: "DFKai-SB", "BiauKai", "KaiTi", "Noto Serif TC", "PMingLiU", serif;
-  font-size: 22px;
+  font-size: 26px;
   font-weight: 700;
   letter-spacing: 0.18em;
   color: #f6ead0;
@@ -136,12 +136,45 @@
   white-space: nowrap;
 }
 
+.sg-gate-banner-right {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
 .sg-gate-banner-nav {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+}
+
+.sg-gate-close-btn {
+  padding: 6px 15px;
+  background: linear-gradient(180deg, #3c2a1b 0%, #22170e 100%);
+  border: 1.5px solid #d4af68;
+  box-shadow:
+    inset 0 0 0 1px rgba(246, 234, 208, 0.25),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+  color: #f6ead0;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.sg-gate-close-btn:hover {
+  color: #fff5df;
+  border-color: #f0d08a;
 }
 
 .sg-gate-tab-pill {
@@ -349,8 +382,8 @@
 .sg-stage-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  max-height: 360px;
+  gap: 6px;
+  max-height: 410px;
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 2px;
@@ -496,7 +529,7 @@
 .sg-stage-right {
   display: flex;
   flex-direction: column;
-  padding: 10px 14px 10px;
+  padding: 13px 18px 13px;
   min-width: 0;
 }
 
@@ -559,7 +592,7 @@
 
 .sg-hero-title {
   margin: 0;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
   color: var(--sg-gate-ink-main);
   letter-spacing: 0.06em;
@@ -863,10 +896,10 @@
 
 .sg-btn-dragon-go,
 .sg-btn-iron-lock {
-  min-width: 196px;
-  height: 45px;
+  min-width: 212px;
+  height: 48px;
   border: 0;
-  padding: 0 26px;
+  padding: 0 30px;
   background-color: transparent;
   background-position: center center;
   background-size: 100% 100%;
@@ -963,12 +996,12 @@
 /* ── 手機／窄視口自適應（確保 390px 零水平溢出） ── */
 @media (max-width: 720px) {
   .sg-gate-banner {
-    height: auto;
-    min-height: 52px;
+    min-height: 58px;
   }
   .sg-gate-banner-content {
+    min-height: 58px;
     flex-wrap: wrap;
-    padding: 8px 46px 8px 12px;
+    padding: 8px 12px;
     gap: 6px;
   }
   .sg-gate-banner-cap-left,
@@ -976,8 +1009,12 @@
     width: 54px;
   }
   .sg-gate-banner-h1 {
-    font-size: 18px;
+    font-size: 19px;
     letter-spacing: 0.12em;
+  }
+  .sg-gate-banner-right {
+    width: 100%;
+    justify-content: space-between;
   }
   .sg-gate-banner-nav {
     flex-wrap: wrap;
@@ -986,6 +1023,10 @@
   .sg-gate-tab-pill {
     padding: 4px 8px;
     font-size: 11px;
+  }
+  .sg-gate-close-btn {
+    padding: 5px 12px;
+    font-size: 12px;
   }
   .sg-formation-ribbon {
     flex-wrap: wrap;

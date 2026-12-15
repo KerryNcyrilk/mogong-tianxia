@@ -39,10 +39,11 @@ describe("市集面板：三國寫實水墨宣紙卷（白日淡墨版）", () =
     expect(marketCss).toContain("overflow-x: hidden")
   })
 
-  it("完整保留全部 data-ui-id、sanguo-ink 標記與 780 寬度上限", () => {
+  it("完整保留全部 data-ui-id、sanguo-ink 標記、940 寬度上限與卡內關閉鈕", () => {
     expect(panelSource).toContain('data-skin="sanguo-ink"')
     expect(panelSource).toContain("const s = Math.min(scale, 1)")
-    expect(panelSource).toContain("width: Math.round(780 * s)")
+    expect(panelSource).toContain("width: Math.round(940 * s)")
+    expect(panelSource).toContain('data-ui-id="market_modal_close"')
     for (const id of [
       "market_panel",
       "market_upgrade",

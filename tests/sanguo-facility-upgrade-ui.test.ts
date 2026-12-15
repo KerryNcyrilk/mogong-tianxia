@@ -51,9 +51,10 @@ describe("第一批五棟基礎建築：三國寫實水墨宣紙卷升級面板"
     expect(facilityCss).toContain("@media (max-width: 720px)")
   })
 
-  it("保留全部 QA、E2E 與佈局稽核所需 data-ui-id 契約及 780 寬度上限", () => {
+  it("保留全部 QA、E2E 與佈局稽核所需 data-ui-id 契約、940 寬度上限與卡內關閉鈕", () => {
     expect(panelSource).toContain("const s = Math.min(scale, 1)")
-    expect(panelSource).toContain("width: Math.round(780 * s)")
+    expect(panelSource).toContain("width: Math.round(940 * s)")
+    expect(panelSource).toContain('data-ui-id="upgrade_modal_close"')
     expect(panelSource).toContain('data-skin="sanguo-ink"')
     for (const id of [
       "upgrade_dialog",

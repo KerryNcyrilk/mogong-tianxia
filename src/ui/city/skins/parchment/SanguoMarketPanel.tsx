@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type CSSProperties } from "react"
 import { buildingArt } from "../../../../art/buildings.ts"
 import { capFor, facilityLevel } from "../../../../config/facilities.ts"
 import {
@@ -82,6 +82,7 @@ export function SanguoMarketPanel({
   onTrade,
   onUpgrade,
   onRefreshQuotes,
+  onClose,
 }: {
   levels: Record<string, number>
   resources: Record<string, number>
@@ -178,13 +179,13 @@ export function SanguoMarketPanel({
       data-skin="sanguo-ink"
       className="sg-mkt-panel"
       style={{
-        width: Math.round(780 * s),
+        width: Math.round(940 * s),
         maxWidth: "100%",
         maxHeight: "100%",
         boxSizing: "border-box",
       }}
     >
-      {/* 頂部：三國銅龍古戰場長卷橫額（右側預留安全邊距避讓 CityModal 統一關閉鈕） */}
+      {/* 頂部：三國銅龍古戰場長卷橫額（卡內右上內建「關閉」專鈕） */}
       <header className="sg-mkt-banner">
         <div
           className="sg-mkt-banner-center-bg"
@@ -221,14 +222,25 @@ export function SanguoMarketPanel({
               className={upgradeDisabled ? "sg-mkt-upg-btn is-disabled" : "sg-mkt-upg-btn is-ready"}
               style={
                 upgradeDisabled
-                  ? (HUD.btnDisabled ? { backgroundImage: `url(${HUD.btnDisabled})` } : undefined)
-                  : (HUD.btnPrimary ? { backgroundImage: `url(${HUD.btnPrimary})` } : undefined)
+                  ? (HUD.btnDisabled ? ({ "--sg-mkt-btn-bg": `url(${HUD.btnDisabled})` } as CSSProperties) : undefined)
+                  : (HUD.btnPrimary ? ({ "--sg-mkt-btn-bg": `url(${HUD.btnPrimary})` } as CSSProperties) : undefined)
               }
               disabled={upgradeDisabled}
               onClick={upgradeDisabled ? undefined : onUpgrade}
             >
               {upgradeLabel}
             </button>
+            {onClose ? (
+              <button
+                type="button"
+                data-ui-id="market_modal_close"
+                aria-label="關閉墨城市集"
+                className="sg-mkt-close-btn"
+                onClick={onClose}
+              >
+                關閉
+              </button>
+            ) : null}
           </div>
         </div>
       </header>

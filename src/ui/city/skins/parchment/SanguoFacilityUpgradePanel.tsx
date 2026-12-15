@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import { buildingArt } from "../../../../art/buildings.ts"
 import { buildCostForLevel } from "../../../../balance/wp13.ts"
 import { coinCapFor, taxPerBatch } from "../../../../config/economy.ts"
@@ -220,6 +221,7 @@ export function SanguoFacilityUpgradePanel({
   tech,
   season,
   eventCoinTaxMult = 1,
+  onClose,
 }: SanguoFacilityUpgradePanelProps) {
   const s = Math.min(scale, 1)
   const kind: SanguoFacilityKind = isSanguoFacilityKind(building.kind) ? building.kind : "house"
@@ -232,6 +234,7 @@ export function SanguoFacilityUpgradePanel({
   const maxLevel = facility?.maxLevel ?? 30
   const next = level + 1
   const nextCapped = Math.min(next, cap)
+  const founding = level <= 0
   const atCap = level >= cap
 
   const capped = facility ? upgradeBlock(facility.id, internal.levels, progression) : ""
@@ -372,12 +375,12 @@ export function SanguoFacilityUpgradePanel({
       data-skin="sanguo-ink"
       className="sgf-dialog"
       style={{
-        width: Math.round(780 * s),
+        width: Math.round(940 * s),
         maxWidth: "100%",
         boxSizing: "border-box",
       }}
     >
-      {/* 頂部：三國銅龍古戰場長卷橫額（右側預留 46px 避讓 CityModal 統一關閉鈕） */}
+      {/* 頂部：三國銅龍古戰場長卷橫額（卡內右上內建「關閉」專鈕） */}
       <header className="sgf-dragon-banner">
         <div
           className="sgf-banner-center-bg"
@@ -400,13 +403,24 @@ export function SanguoFacilityUpgradePanel({
               <span>{meta.seal[0]}</span>
               <span>{meta.seal[1]}</span>
             </div>
-            <h3 className="sgf-banner-h1">{building.label}升級</h3>
+            <h3 className="sgf-banner-h1">{founding ? `營建${building.label}` : `${building.label}升級`}</h3>
           </div>
           <div className="sgf-banner-meta">
             <span className="sgf-banner-level-pill">
-              <strong>{atCap ? `Lv.${level} 滿限` : `Lv.${level} ➔ Lv.${nextCapped}`}</strong>
+              <strong>{atCap ? `Lv.${level} 滿限` : founding ? `未建 ➔ Lv.${nextCapped}` : `Lv.${level} ➔ Lv.${nextCapped}`}</strong>
               {atCap ? ` · 上限 Lv.${cap}` : ` · 工期 ${fmt(seconds)}`}
             </span>
+            {onClose ? (
+              <button
+                type="button"
+                data-ui-id="upgrade_modal_close"
+                aria-label={`關閉${building.label}升級`}
+                className="sgf-banner-close-btn"
+                onClick={onClose}
+              >
+                關閉
+              </button>
+            ) : null}
           </div>
         </div>
       </header>
@@ -439,8 +453,10 @@ export function SanguoFacilityUpgradePanel({
               {growthNodes.map((node) => (
                 <div key={node.key} className={`sgf-brush-node ${node.state}`}>
                   <span className="sgf-seal-dot" />
-                  <span className="sgf-brush-lbl">{node.lvText}</span>
-                  <span className="sgf-brush-val">{node.valText}</span>
+                  <span className="sgf-brush-lbl">
+                    <span>{node.lvText}</span>
+                    <small>{node.valText}</small>
+                  </span>
                 </div>
               ))}
             </div>
@@ -472,8 +488,8 @@ export function SanguoFacilityUpgradePanel({
                 className={taxReady > 0 ? "sgf-mini-dragon-btn is-ready" : "sgf-mini-dragon-btn is-disabled"}
                 style={
                   taxReady > 0
-                    ? (HUD.btnPrimary ? { backgroundImage: `url(${HUD.btnPrimary})` } : undefined)
-                    : (HUD.btnDisabled ? { backgroundImage: `url(${HUD.btnDisabled})` } : undefined)
+                    ? (HUD.btnPrimary ? ({ "--sgf-btn-bg": `url(${HUD.btnPrimary})` } as CSSProperties) : undefined)
+                    : (HUD.btnDisabled ? ({ "--sgf-btn-bg": `url(${HUD.btnDisabled})` } as CSSProperties) : undefined)
                 }
                 disabled={taxReady <= 0}
                 onClick={taxReady > 0 ? (event) => onCollectTax?.(event.currentTarget) : undefined}
@@ -702,7 +718,7 @@ export function SanguoFacilityUpgradePanel({
               disabled={Boolean(reason)}
               onClick={reason ? undefined : onConfirm}
             >
-              {reason || (atCap ? `已滿級（Lv.${cap}）` : `確認升級 · Lv.${nextCapped}`)}
+              {reason || (atCap ? `已滿級（Lv.${cap}）` : founding ? `確認營造 · Lv.${nextCapped}` : `確認升級 · Lv.${nextCapped}`)}
             </button>
           </footer>
         </div>

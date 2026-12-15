@@ -26,9 +26,10 @@ describe("官府升級：三國水墨宣紙卷（白日淡墨版）", () => {
     expect(sanguoCss).toContain("@media (max-width: 720px)")
   })
 
-  it("保留全部實機 QA、E2E 引導與佈局稽核所需 data-ui-id 及 780 寬度上限", () => {
+  it("保留全部實機 QA、E2E 引導與佈局稽核所需 data-ui-id 及 940 寬度上限與卡內關閉鈕", () => {
     expect(panelSource).toContain("const s = Math.min(scale, 1)")
-    expect(panelSource).toContain("width: Math.round(780 * s)")
+    expect(panelSource).toContain("width: Math.round(940 * s)")
+    expect(panelSource).toContain('data-ui-id="upgrade_modal_close"')
     for (const id of [
       "upgrade_dialog",
       "upgrade_confirm",
