@@ -6,18 +6,29 @@ export function Panel({
   node,
   profile,
   bg,
+  className,
+  frameClassName,
+  skin,
+  vars,
   children,
 }: {
   node: UiNode
   profile: UiProfile
   /** WP-16：可選底圖（HUD 木紋／金線面板），未傳就沿用原本漸層。 */
   bg?: string
+  className?: string
+  frameClassName?: string
+  skin?: string
+  vars?: CSSProperties
   children: ReactNode
 }) {
   return (
     <section
       data-ui-id={node.id}
+      data-skin={skin}
+      className={className}
       style={{
+        ...vars,
         position: "absolute",
         left: node.x,
         top: node.y,
@@ -34,6 +45,7 @@ export function Panel({
       {children}
       <div
         aria-hidden
+        className={frameClassName}
         style={{
           position: "absolute",
           inset: 0,

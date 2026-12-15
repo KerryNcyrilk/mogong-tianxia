@@ -11,6 +11,7 @@ import { facilityLevel } from "../../config/facilities.ts"
 import { facilityUnlockInfo, facilityLockNotice, type ProgressionInput } from "../../config/progression.ts"
 import { zoneDisplayName } from "./zoneName.ts"
 import { ALTAR_HOTSPOT } from "../../config/altar.ts"
+import { useSanguoHudActive } from "../../config/uiSkinFlags.ts"
 import { WIDE_WORLD } from "./rects.ts"
 
 /** WP-64A：hover 鏡頭推近倍率（太大會令周邊位移明顯，1.02–1.03 取手感）。 */
@@ -42,6 +43,7 @@ interface Props {
   split?: "v1" | "v2" | null
   /** WP-55B：改用 pano 4096×2000 寬世界框，令核心區外嘅手繪熱區都渲染得到。 */
   wide?: { frame: { x: number; y: number; w: number; h: number }; margin: number; padTop: number; w: number; h: number }
+  sanguoHud?: boolean
 }
 
 const CHIP = {
@@ -71,7 +73,10 @@ export function V3WorldLayer({
   onAltarClick,
   wide,
   split = null,
+  sanguoHud,
 }: Props) {
+  const skinActive = useSanguoHudActive()
+  const isSanguo = sanguoHud ?? skinActive
   const [hoverId, setHoverId] = useState<string | null>(null)
   // 校準器（含 localStorage 覆寫）即時接管多邊形與名牌偏移，主城點擊／hover／提亮都跟住走。
   const cal = useSyncExternalStore(subscribeCalibrator, readCalibrator, readCalibrator)
@@ -210,6 +215,7 @@ export function V3WorldLayer({
             }}
           >
             <span
+              className={isSanguo ? "sg-map-plaque" : undefined}
               style={{
                 background: SKIN.badgeBg,
                 color: altar.built ? SKIN.badgeOn : SKIN.badgeOff,
@@ -301,10 +307,22 @@ export function V3WorldLayer({
         const left = pctL(bx)
         const top = pctT(by)
         const pct = slot && slot.seconds > 0 ? Math.max(0, Math.min(1, 1 - slot.remaining / slot.seconds)) : 0
+        const tutorialTarget = isTarget(zone.id)
+        const plaqueClass = isSanguo
+          ? [
+              "sg-map-plaque",
+              locked ? "is-locked" : "",
+              !locked && on ? "is-hover" : "",
+              !locked && tutorialTarget ? "is-tutorial" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")
+          : undefined
         return (
           <div key={`chip_${zone.id}`}>
             <div
               data-ui-id={locked ? `zone_locked_${zone.id}` : `zone_chip_${zone.id}`}
+              className={plaqueClass}
               title={locked ? `🔒 ${locked.reason}` : undefined}
               style={{
                 ...CHIP,
@@ -332,9 +350,10 @@ export function V3WorldLayer({
                     : `${zoneDisplayName(zone.label)} Lv.${level}`
                   : zoneDisplayName(zone.label)}
             </div>
-            {isTarget(zone.id) ? (
+            {tutorialTarget ? (
               <div
                 data-ui-id={`tutorial_flag_${zone.id}`}
+                className={isSanguo ? "sg-tut-flag" : undefined}
                 style={{
                   ...CHIP,
                   left,

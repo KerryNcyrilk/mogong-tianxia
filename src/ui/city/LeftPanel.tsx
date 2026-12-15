@@ -6,6 +6,8 @@ import { Portrait } from "./Portrait.tsx"
 import { STYLE, controlNode, uiNode, type UiProfile } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 import { generalSlotUnlockInfo, unitUnlockInfo, type ProgressionInput } from "../../config/progression.ts"
+import { useSanguoHudActive } from "../../config/uiSkinFlags.ts"
+import { SANGUO_HUD_VARS } from "./skins/hud/hudSkinAssets.ts"
 
 /**
  * WP-32：左欄 HUD 按 Kerry 參考圖重排（寫實古風，非 Q 版）。
@@ -16,10 +18,11 @@ import { generalSlotUnlockInfo, unitUnlockInfo, type ProgressionInput } from "..
  */
 
 /** WP-16：資源小圖標用 `public/art/ui/hud_res_*.png`，未登記就退回單字底托。 */
-function ResIcon({ id, name }: { id: string; name: string }) {
+function ResIcon({ id, name, sanguo = false }: { id: string; name: string; sanguo?: boolean }) {
   const src = HUD.res[id]
   return (
     <span
+      className={sanguo ? "sg-hud-res-socket" : undefined}
       style={{
         display: "grid",
         placeItems: "center",
@@ -117,10 +120,11 @@ const flatBtn: CSSProperties = {
 }
 
 /** 段落牌匾：黑底金字，兩側細金線（對應參考圖「武將」「兵力」）。 */
-function SectionPlate({ id, text, right }: { id: string; text: string; right?: ReactNode }) {
+function SectionPlate({ id, text, right, sanguo = false }: { id: string; text: string; right?: ReactNode; sanguo?: boolean }) {
   return (
     <div
       data-ui-id={id}
+      className={sanguo ? "sg-hud-section-plaque" : undefined}
       style={{
         display: "flex",
         alignItems: "center",
@@ -132,9 +136,9 @@ function SectionPlate({ id, text, right }: { id: string; text: string; right?: R
         flex: "0 0 auto",
       }}
     >
-      <span style={{ flex: 1, height: 1, background: STYLE.gold }} />
-      <span style={{ fontSize: 12, color: STYLE.gold, letterSpacing: 4, lineHeight: 1 }}>{text}</span>
-      <span style={{ flex: 1, height: 1, background: STYLE.gold }} />
+      <span className={sanguo ? "sg-hud-plaque-line" : undefined} style={{ flex: 1, height: 1, background: STYLE.gold }} />
+      <span className={sanguo ? "sg-hud-plaque-text" : undefined} style={{ fontSize: 12, color: STYLE.gold, letterSpacing: 4, lineHeight: 1 }}>{text}</span>
+      <span className={sanguo ? "sg-hud-plaque-line" : undefined} style={{ flex: 1, height: 1, background: STYLE.gold }} />
       {right ? <span style={{ display: "flex", alignItems: "center", gap: 4 }}>{right}</span> : null}
     </div>
   )
@@ -161,6 +165,7 @@ export function LeftPanel({
   activeId,
   monarch = null,
   progression,
+  sanguoHud,
 }: {
   profile: UiProfile
   log: string
@@ -180,7 +185,11 @@ export function LeftPanel({
   monarch?: { name: string; avatarId: string; system: string } | null
   /** 四階段解鎖：武將位 1–4 與七兵種是否可見可用；未傳即全部解鎖（舊呼叫端相容）。 */
   progression?: ProgressionInput
+  /** 可選覆寫：是否啟用三國寫實水墨 HUD；未傳則跟隨全域皮膚旗標與 `?skin=classic`。 */
+  sanguoHud?: boolean
 }) {
+  const skinActive = useSanguoHudActive()
+  const isSanguo = sanguoHud ?? skinActive
   const generalView = general ?? MOCK_GENERAL
   const troopRows = troops?.length ? troops : MOCK_TROOPS
   const panel = uiNode(profile, "area_left")
@@ -205,9 +214,18 @@ export function LeftPanel({
   const totalTroops = rows.reduce((sum, row) => sum + (Number(String(row.count).replace(/[^0-9.]/g, "")) || 0), 0)
 
   return (
-    <Panel node={panel} profile={profile} bg={HUD.leftPanelBg}>
+    <Panel
+      node={panel}
+      profile={profile}
+      bg={HUD.leftPanelBg}
+      className={isSanguo ? "sg-hud-left" : undefined}
+      frameClassName={isSanguo ? "sg-hud-left-frame" : undefined}
+      skin={isSanguo ? "sanguo-ink" : undefined}
+      vars={isSanguo ? SANGUO_HUD_VARS : undefined}
+    >
       {/* ===== 君主區 ===== */}
       <div
+        className={isSanguo ? "sg-hud-monarch-frame" : undefined}
         style={{
           ...place(avatar, panel),
           boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
@@ -235,24 +253,30 @@ export function LeftPanel({
             {MOCK_LORD.name.slice(0, 1)}
           </span>
         )}
+        {isSanguo ? <span data-ui-id="monarch_avatar_frame_a" className="sg-hud-frame-a-overlay" aria-hidden="true" /> : null}
       </div>
-      <p data-ui-id="monarch_name_view" style={{ ...place(name, panel), ...textFace(name, "title"), display: "flex", alignItems: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+      <p
+        data-ui-id="monarch_name_view"
+        className={isSanguo ? "sg-hud-monarch-name" : undefined}
+        style={{ ...place(name, panel), ...textFace(name, "title"), display: "flex", alignItems: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+      >
         {monarch?.name ?? MOCK_LORD.name}
       </p>
-      <div style={{ ...place(prestigeNode, panel), display: "flex", alignItems: "center", gap: 6, fontFamily: STYLE.fontValue, fontSize: 12 }}>
-        <span style={{ color: STYLE.textMuted }}>聲望</span>
-        <span style={{ flex: 1, height: 1, background: STYLE.border }} />
-        <span style={{ color: STYLE.text }}>{(prestige ?? Number(MOCK_LORD.prestige)).toLocaleString()}</span>
+      <div className={isSanguo ? "sg-hud-stat-row" : undefined} style={{ ...place(prestigeNode, panel), display: "flex", alignItems: "center", gap: 6, fontFamily: STYLE.fontValue, fontSize: 12 }}>
+        <span className={isSanguo ? "sg-hud-stat-label" : undefined} style={{ color: STYLE.textMuted }}>聲望</span>
+        <span className={isSanguo ? "sg-hud-dot-fill" : undefined} style={{ flex: 1, height: 1, background: STYLE.border }} />
+        <span className={isSanguo ? "sg-hud-stat-value" : undefined} style={{ color: STYLE.text }}>{(prestige ?? Number(MOCK_LORD.prestige)).toLocaleString()}</span>
       </div>
-      <div style={{ ...place(peerage, panel), display: "flex", alignItems: "center", gap: 6, fontFamily: STYLE.fontTitle, fontSize: 12 }}>
-        <span style={{ color: STYLE.textMuted }}>爵位</span>
-        <span style={{ flex: 1, height: 1, background: STYLE.border }} />
-        <span style={{ color: STYLE.text }}>{MOCK_LORD.peerage}</span>
+      <div className={isSanguo ? "sg-hud-stat-row" : undefined} style={{ ...place(peerage, panel), display: "flex", alignItems: "center", gap: 6, fontFamily: STYLE.fontTitle, fontSize: 12 }}>
+        <span className={isSanguo ? "sg-hud-stat-label" : undefined} style={{ color: STYLE.textMuted }}>爵位</span>
+        <span className={isSanguo ? "sg-hud-dot-fill" : undefined} style={{ flex: 1, height: 1, background: STYLE.border }} />
+        <span className={isSanguo ? "sg-hud-stat-value" : undefined} style={{ color: STYLE.text }}>{MOCK_LORD.peerage}</span>
       </div>
       {/* WP-53B：民心由左下武將狀態欄移到爵位正下方，書面語說明影響範圍。 */}
       {morale !== undefined ? (
         <div
           data-ui-id="monarch_morale_view"
+          className={isSanguo ? "sg-hud-stat-row" : undefined}
           title="民心影響人口增長速度、資源產出效率與出征／守城初始士氣。"
           style={{
             ...place({ ...peerage, y: peerage.y + 20, h: 16 }, panel),
@@ -263,9 +287,9 @@ export function LeftPanel({
             fontSize: 12,
           }}
         >
-          <span style={{ color: STYLE.textMuted }}>民心</span>
-          <span style={{ flex: 1, height: 1, background: STYLE.border }} />
-          <span style={{ color: STYLE.text }}>{morale}</span>
+          <span className={isSanguo ? "sg-hud-stat-label" : undefined} style={{ color: STYLE.textMuted }}>民心</span>
+          <span className={isSanguo ? "sg-hud-dot-fill" : undefined} style={{ flex: 1, height: 1, background: STYLE.border }} />
+          <span className={isSanguo ? "sg-hud-stat-value" : undefined} style={{ color: STYLE.text }}>{morale}</span>
         </div>
       ) : null}
       {/* WP-39A：暫時隱藏聯盟入口（資料欄位保留，僅 UI 不渲染）。 */}
@@ -293,6 +317,7 @@ export function LeftPanel({
 
       {/* ===== 城池名列（域城） ===== */}
       <div
+        className={isSanguo ? "sg-hud-city-strip" : undefined}
         title={log}
         aria-label={`${MOCK_LORD.city} ${log}`}
         style={{
@@ -332,14 +357,16 @@ export function LeftPanel({
           <div key={resource.id}>
             <div
               data-ui-id={resource.id}
+              className={isSanguo ? (index % 2 === 0 ? "sg-hud-res-row" : "sg-hud-res-row is-alt") : undefined}
               title={`${resource.name}${taxLabel && isCoin ? ` 稅${taxLabel}` : ""}`}
               style={{ ...place(row, panel), background: index % 2 === 0 ? STYLE.panel : STYLE.panelRaise, boxShadow: `inset 0 -1px 0 ${STYLE.border}` }}
             />
             <div style={{ ...place(icon, panel) }}>
-              <ResIcon id={resource.id} name={resource.name} />
+              <ResIcon id={resource.id} name={resource.name} sanguo={isSanguo} />
             </div>
             <div
               data-ui-id={`${resource.id}_name`}
+              className={isSanguo ? "sg-hud-res-name" : undefined}
               style={{ position: "absolute", left: icon.x + icon.w + 6, top: row.y + 4, fontFamily: STYLE.fontTitle, fontSize: 12, lineHeight: "14px", color: STYLE.text }}
             >
               {resource.name}
@@ -347,6 +374,7 @@ export function LeftPanel({
             <div
               data-ui-id={`${resource.id}_full`}
               data-full={full ? "1" : "0"}
+              className={isSanguo ? "sg-hud-res-val" : undefined}
               style={{
                 position: "absolute",
                 left: value.x,
@@ -368,6 +396,7 @@ export function LeftPanel({
               {full ? (
                 <span
                   data-ui-id={`${resource.id}_full_tag`}
+                  className={isSanguo ? "sg-hud-full-seal" : undefined}
                   style={{
                     flex: "0 0 auto",
                     padding: "0 3px",
@@ -386,6 +415,7 @@ export function LeftPanel({
             {isCoin || RATE_ROWS.has(resource.id) ? (
               <span
                 data-ui-id={`${resource.id}_rate`}
+                className={isSanguo ? "sg-hud-res-rate" : undefined}
                 title="每小時產出（已含建築等級、四季天時與民心加成）"
                 style={{
                   position: "absolute",
@@ -404,17 +434,20 @@ export function LeftPanel({
             <div
               data-ui-id={`${resource.id}_bar`}
               data-static={isPop ? "1" : "0"}
+              className={isSanguo ? "sg-hud-res-track" : undefined}
               style={{ ...place(bar, panel), background: STYLE.border }}
             >
               {isPop ? (
                 // 人口只受官府與民居上限約束、不會自然增長，因此不畫存量條；改用一條細金線表示上限刻度。
                 <span
                   data-ui-id="res_pop_static"
+                  className={isSanguo ? "sg-hud-pop-line" : undefined}
                   aria-hidden="true"
                   style={{ display: "block", height: 1, marginTop: Math.max(0, Math.round((bar.h - 1) / 2)), background: STYLE.gold }}
                 />
               ) : ratio !== null || isCoin ? (
                 <span
+                  className={isSanguo ? (ratio !== null && ratio >= 1 ? "sg-hud-res-fill is-full" : "sg-hud-res-fill") : undefined}
                   style={{
                     display: "block",
                     height: "100%",
@@ -427,6 +460,7 @@ export function LeftPanel({
             <button
               type="button"
               data-ui-id={`${resource.id}_add`}
+              className={isSanguo ? "sg-hud-plus-medal" : undefined}
               title={isCoin ? `${resource.name} 加／切稅率` : `${resource.name} 加`}
               onClick={() => onAction(`MOCK_加${resource.name}`)}
               style={{
@@ -454,6 +488,7 @@ export function LeftPanel({
       {/* ===== 下半：武將＋兵力 ===== */}
       <div
         data-ui-id="left_war_panel"
+        className={isSanguo ? "sg-hud-war-panel" : undefined}
         style={{
           ...place(warPanel, panel),
           height: panel.h - (warPanel.y - panel.y),
@@ -465,7 +500,7 @@ export function LeftPanel({
           overflow: "hidden",
         }}
       >
-        <SectionPlate id="left_general_plate" text="武 將" />
+        <SectionPlate id="left_general_plate" text="武 將" sanguo={isSanguo} />
         {/* 左欄四槽與右欄同高。槽邊長跟欄高走，中間只留 SLOT_SEAM。 */}
         <div data-ui-id="left_slot_sizer" style={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex", containerType: "size" }}>
         <div
@@ -510,6 +545,7 @@ export function LeftPanel({
                     data-ui-id={`left_slot_${index}`}
                     data-slot-state="locked"
                     data-locked="true"
+                    className={isSanguo ? "sg-hud-slot-locked" : undefined}
                     aria-label="未開啟"
                     title={lockTitle}
                     onClick={() => onAction(`MOCK_槽位鎖:${index + 1}:${need}`)}
@@ -549,6 +585,7 @@ export function LeftPanel({
                     </svg>
                     <span
                       data-ui-id={`left_slot_locked_label_${index}`}
+                      className={isSanguo ? "sg-hud-slot-locked-lbl" : undefined}
                       style={{
                         position: "absolute",
                         left: 0,
@@ -575,10 +612,12 @@ export function LeftPanel({
                     type="button"
                     data-ui-id={`left_slot_${index}`}
                     data-slot-state="empty"
+                    className={isSanguo ? "sg-hud-slot-empty" : undefined}
                     title="空位 · 前往酒館招賢"
                     onClick={() => onAction("MOCK_招賢")}
                     style={{
                       ...flatBtn,
+                      position: "relative",
                       width: "100%",
                       height: "100%",
                       minWidth: 0,
@@ -594,6 +633,7 @@ export function LeftPanel({
                     }}
                   >
                     ？
+                    {isSanguo ? <span className="sg-hud-frame-a-overlay" aria-hidden="true" /> : null}
                   </button>
                 )
               }
@@ -604,6 +644,7 @@ export function LeftPanel({
                   type="button"
                   data-ui-id={`left_slot_${index}`}
                   data-slot-state="active"
+                  className={isSanguo ? (picked ? "sg-hud-slot-active is-picked" : "sg-hud-slot-active") : undefined}
                   title={`${row.name} · 切換檢視`}
                   onClick={() => onAction(`MOCK_選將:${row.id}`)}
                   style={{
@@ -623,8 +664,10 @@ export function LeftPanel({
                   }}
                 >
                   <Portrait id={row.id} system={row.archetype ?? "brawler"} tier={row.tier ?? undefined} fill />
+                  {isSanguo ? <span data-ui-id={`left_slot_frame_a_${index}`} className="sg-hud-frame-a-overlay" aria-hidden="true" /> : null}
                   <span
                     data-ui-id={`left_slot_lv_${index}`}
+                    className={isSanguo ? "sg-hud-slot-lv" : undefined}
                     style={{
                       position: "absolute",
                       left: 0,
@@ -658,9 +701,10 @@ export function LeftPanel({
               </div>
               <div data-ui-id="left_general_exp" style={{ display: "flex", alignItems: "center", gap: 5 }}>
                 <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle, flex: "0 0 40px" }}>經驗</span>
-                <span style={{ position: "relative", flex: 1, height: 7, background: STYLE.border, display: "block", boxShadow: `inset 0 0 0 1px ${STYLE.panelRaise}` }}>
-                  <span style={{ display: "block", height: "100%", width: `${pct}%`, background: STYLE.gold }} />
+                <span className={isSanguo ? "sg-hud-exp-track" : undefined} style={{ position: "relative", flex: 1, height: 7, background: STYLE.border, display: "block", boxShadow: `inset 0 0 0 1px ${STYLE.panelRaise}` }}>
+                  <span className={isSanguo ? "sg-hud-exp-fill" : undefined} style={{ display: "block", height: "100%", width: `${pct}%`, background: STYLE.gold }} />
                   <span
+                    className={isSanguo ? "sg-hud-exp-pct" : undefined}
                     style={{
                       position: "absolute",
                       left: 0,
@@ -690,10 +734,10 @@ export function LeftPanel({
 
             {/* ② 技能｜裝備（等寬雙鈕，緊接其下即兵力） */}
             <div data-ui-id="left_general_actions" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
-              <button type="button" data-ui-id="left_btn_skill" style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_技能")}>
+              <button type="button" data-ui-id="left_btn_skill" className={isSanguo ? "sg-hud-action-btn" : undefined} style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_技能")}>
                 技能
               </button>
-              <button type="button" data-ui-id="left_btn_equip" style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_裝備")}>
+              <button type="button" data-ui-id="left_btn_equip" className={isSanguo ? "sg-hud-action-btn" : undefined} style={{ ...flatBtn, height: 20, fontSize: 10 }} onClick={() => onAction("MOCK_裝備")}>
                 裝備
               </button>
             </div>
@@ -713,6 +757,7 @@ export function LeftPanel({
             <div
               id="left_troop_title"
               data-ui-id="left_troop_title"
+              className={isSanguo ? "sg-hud-troop-title" : undefined}
               style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, height: 16, background: STYLE.border, boxShadow: `inset 0 0 0 1px ${STYLE.gold}` }}
             >
               <span style={{ color: STYLE.gold, fontFamily: STYLE.fontTitle, fontSize: 10, letterSpacing: "0.32em" }}>兵力</span>
@@ -772,6 +817,7 @@ export function LeftPanel({
                     data-troop-id={row.id ?? ""}
                     data-span={spanFull ? "full" : undefined}
                     data-locked={locked ? "true" : undefined}
+                    className={isSanguo ? (locked ? "sg-hud-troop-cell is-locked" : "sg-hud-troop-cell") : undefined}
                     title={locked ? `🔒 ${row.name}：${unitLock?.reason ?? ""}` : undefined}
                     style={{
                       display: "flex",
@@ -808,8 +854,8 @@ export function LeftPanel({
                         {row.name.slice(0, 1)}
                       </span>
                     )}
-                    <span style={{ flex: 1, fontSize: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle, color: locked ? STYLE.textMuted : STYLE.text }}>
-                      {locked ? "🔒 " : ""}
+                    <span style={{ flex: 1, fontSize: isSanguo ? 9 : 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle, color: locked ? STYLE.textMuted : STYLE.text }}>
+                      {locked ? (spanFull ? "🔒 " : "🔒") : ""}
                       {row.name}
                     </span>
                     <span
