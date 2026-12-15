@@ -55,7 +55,8 @@ describe("P0-1 結算白屏根治與安全防護", () => {
 
   it("ManualBoard 有自動結算 effect（board.over 即 onFinish，唔靠手動掣）", () => {
     expect(battleViewSource).toMatch(/settledRef/)
-    expect(battleViewSource).toMatch(/if \(!board\.over \|\| settledRef\.current\) return/)
+    // WP-82：結算鎖改為「非 over 時解除、over 時才排程」，語意不變（只在戰畢結算一次）。
+    expect(battleViewSource).toMatch(/if \(!board\.over\) \{\s*settledRef\.current = false/)
     expect(battleViewSource).toMatch(/finishRef\.current\?\.\(boardRef\.current\)/)
     expect(battleViewSource).toMatch(/battle_auto_settle/)
     expect(battleViewSource).not.toMatch(/id="board-settle"/)
