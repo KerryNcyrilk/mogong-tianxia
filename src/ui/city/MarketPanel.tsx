@@ -8,6 +8,7 @@ import {
   MARKET_MIN_AMOUNT,
   discountFactor,
   effectiveRate,
+  pairRate,
   clampAmount,
   marketBriefOf,
   marketRumor,
@@ -111,7 +112,8 @@ export function MarketPanel({
   const [to, setTo] = useState<MarketKey>("food")
   const [amount, setAmount] = useState(500)
   const factor = discountFactor(level)
-  const rate = effectiveRate(to, quotes, level, season, eventMarketRateMult)
+  // WP-83：兌換價要合成來源與目標兩邊行情，否則「價高」的來源賣出去完全沒有特惠。
+  const rate = pairRate(from, to, quotes, level, season, eventMarketRateMult)
   const holding = Math.max(0, Math.floor(resources[from] ?? 0))
   // P0：兌換量以持倉夾住（舊版初始 500，持倉 163 時按鈕永遠 disabled，看似「確認兌換失效」）。
   const safeAmount = Math.min(Math.max(0, Math.floor(amount)), holding)
@@ -119,6 +121,11 @@ export function MarketPanel({
   const second = Math.max(0, Math.ceil((nextQuoteAt(now) - now) / 1000))
   const focus = quotes[0]
   const focusRate = focus ? effectiveRate(focus.resource, quotes, level, season, eventMarketRateMult) : rate
+  // WP-83：來源貴（行情高）＝賣出有特惠；來源賤＝兌換折價。
+  const fromRate = effectiveRate(from, quotes, level, season, eventMarketRateMult)
+  const toRate = effectiveRate(to, quotes, level, season, eventMarketRateMult)
+  const pairNote =
+    from === to ? null : fromRate > toRate + 0.001 ? "來源價高 · 兌換有特惠" : fromRate < toRate - 0.001 ? "來源價廉 · 兌換折價" : null
 
   function flip() {
     setFrom(to)
@@ -329,6 +336,7 @@ export function MarketPanel({
           </button>
           <p style={{ margin: "6px 0 0", color: STYLE.textMuted, fontSize: 11 }}>
             匯率 {rateText(rate)}
+            {pairNote ? `　${pairNote}` : ""}
             {season === "autumn" ? "　秋季天時：兌換優惠 +20%" : ""}
             {locked ? "　需官府 Lv.2 解鎖市集" : ""}
             {!locked && from === to ? "　同一資源不可互兌" : ""}
