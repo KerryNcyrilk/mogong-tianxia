@@ -13,9 +13,33 @@ export interface UiSkinFlags {
 export const UI_SKIN_KEY = "mogong.uiSkin.v1"
 
 const DEFAULTS: UiSkinFlags = { parchmentUpgradeUi: true }
+const CLASSIC_SNAPSHOT: UiSkinFlags = { parchmentUpgradeUi: false }
+const PARCHMENT_SNAPSHOT: UiSkinFlags = { parchmentUpgradeUi: true }
 
 let cache: UiSkinFlags | null = null
 const listeners = new Set<() => void>()
+
+/** 解析網址 `?skin=classic`（回退經典原版）或 `?skin=sanguo`／`parchment`（三國宣紙新版）。 */
+export function parseUiSkinQuery(search: string): boolean | null {
+  if (!search) return null
+  try {
+    const raw = new URLSearchParams(search).get("skin")?.toLowerCase()
+    if (raw === "classic") return false
+    if (raw === "sanguo" || raw === "parchment") return true
+    return null
+  } catch {
+    return null
+  }
+}
+
+function queryOverride(): boolean | null {
+  try {
+    if (typeof window === "undefined" || typeof window.location?.search !== "string") return null
+    return parseUiSkinQuery(window.location.search)
+  } catch {
+    return null
+  }
+}
 
 function storage(): Storage | null {
   try {
@@ -38,6 +62,9 @@ function parse(raw: string | null): UiSkinFlags {
 }
 
 export function readUiSkinFlags(): UiSkinFlags {
+  const override = queryOverride()
+  if (override === false) return CLASSIC_SNAPSHOT
+  if (override === true) return PARCHMENT_SNAPSHOT
   if (cache) return cache
   cache = parse(storage()?.getItem(UI_SKIN_KEY) ?? null)
   return cache

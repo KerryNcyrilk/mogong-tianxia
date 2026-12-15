@@ -51,6 +51,7 @@ import { buildNorthGateSiegeStage, normalizeSiegeState, playerSiegeTroops, siege
 import { NorthGateSiegeModal } from "./NorthGateSiegeModal.tsx"
 import { NorthGateGarrisonPanel } from "./NorthGateGarrisonPanel.tsx"
 import { NorthGateEmergencyModal, NorthGatePatrolModal } from "./NorthGateAlertModal.tsx"
+import { SanguoNorthGateEmergencyModal, SanguoNorthGatePatrolModal } from "./skins/parchment/SanguoNorthGateAlertModal.tsx"
 import {
   NORTHGATE_ALERT_GATE_LEVEL,
   adjustGarrisonTroop,
@@ -185,6 +186,7 @@ import { CityAtmosphereCanvas } from "../../vfx/CityAtmosphereCanvas.tsx"
 import { CityEventVfxOverlay } from "../../vfx/CityEventVfxOverlay.tsx"
 import { resolveCityEventPresentation } from "../../vfx/cityEventVfx.ts"
 import { CityEventBanner, CityEventModal } from "./CityEventModal.tsx"
+import { SanguoCityEventBanner, SanguoCityEventModal } from "./skins/parchment/SanguoCityEventModal.tsx"
 import {
   CITY_EVENT_COOLDOWN_MS,
   aggregateCityEventBuffs,
@@ -3703,14 +3705,25 @@ export function CityScreen() {
                   setCityEventFlow((current) => (current && current.phase === "vfx" ? { ...current, phase: "modal" } : current))
                 }
               />
-              <CityEventBanner
-                event={cityEventFlow.event}
-                season={cityEventFlow.season}
-                scale={scale}
-                onSkipWait={() =>
-                  setCityEventFlow((current) => (current ? { ...current, phase: "modal" } : current))
-                }
-              />
+              {uiSkin.parchmentUpgradeUi ? (
+                <SanguoCityEventBanner
+                  event={cityEventFlow.event}
+                  season={cityEventFlow.season}
+                  scale={scale}
+                  onSkipWait={() =>
+                    setCityEventFlow((current) => (current ? { ...current, phase: "modal" } : current))
+                  }
+                />
+              ) : (
+                <CityEventBanner
+                  event={cityEventFlow.event}
+                  season={cityEventFlow.season}
+                  scale={scale}
+                  onSkipWait={() =>
+                    setCityEventFlow((current) => (current ? { ...current, phase: "modal" } : current))
+                  }
+                />
+              )}
             </>
           ) : null}
         </div>
@@ -4928,6 +4941,8 @@ export function CityScreen() {
           {northGateAlertOpen && (northGateDefenseOf(roster).pendingAlert || patrolResolution) ? (
           <CityModal
             label="northgate_alert"
+            frame={{ left: leftW, bottom: barH }}
+            hideModalClose={uiSkin.parchmentUpgradeUi}
             onClose={() => {
               setNorthGateAlertOpen(false)
               setPatrolResolution(null)
@@ -4943,69 +4958,92 @@ export function CityScreen() {
                   (pending?.kind === "patrol" ? patrolEventOf(pending.eventId) : null) ??
                   pickPatrolEvent(() => 0)
                 const power = calcGarrisonPower(roster, GENERAL_CONFIG, gateLv, effectSeason, activeEventBuffs.siegeDefenseBonus)
-                return (
-                  <NorthGatePatrolModal
-                    event={ev}
-                    garrisonPower={power}
-                    resolution={patrolResolution}
-                    onEngage={() => {
-                      const raw = resolvePatrolEvent(power, ev)
-                      const settled = applyPatrolSettlement(rosterRef.current, internalRef.current, INTERNAL_CONFIG, raw, Date.now())
-                      applySettlement({ roster: settled.roster, internal: settled.internal })
-                      markSaved()
-                      setPatrolResolution(settled.resolution)
-                      playSfx(settled.resolution.success ? "quest_complete" : "ui_click")
-                      notify(`巡城捷報：墨守勳章 +${settled.resolution.medalsEarned}`)
-                    }}
-                    onGoMoshouForge={openMoshouForge}
-                    onClose={() => {
-                      setPatrolResolution(null)
-                      setNorthGateAlertOpen(false)
-                    }}
-                  />
+                const patrolProps = {
+                  event: ev,
+                  garrisonPower: power,
+                  resolution: patrolResolution,
+                  onEngage: () => {
+                    const raw = resolvePatrolEvent(power, ev)
+                    const settled = applyPatrolSettlement(rosterRef.current, internalRef.current, INTERNAL_CONFIG, raw, Date.now())
+                    applySettlement({ roster: settled.roster, internal: settled.internal })
+                    markSaved()
+                    setPatrolResolution(settled.resolution)
+                    playSfx(settled.resolution.success ? "quest_complete" : "ui_click")
+                    notify(`巡城捷報：墨守勳章 +${settled.resolution.medalsEarned}`)
+                  },
+                  onGoMoshouForge: openMoshouForge,
+                  onClose: () => {
+                    setPatrolResolution(null)
+                    setNorthGateAlertOpen(false)
+                  },
+                }
+                return uiSkin.parchmentUpgradeUi ? (
+                  <SanguoNorthGatePatrolModal {...patrolProps} scale={scale} />
+                ) : (
+                  <NorthGatePatrolModal {...patrolProps} />
                 )
               }
               if (!pending) return null
-              return (
-                <NorthGateEmergencyModal
-                  waveNumber={pending.wave}
-                  gateLevel={gateLv}
-                  season={effectSeason}
-                  eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
-                  roster={roster}
-                  onFightRealtime={() => enterRealtimeSiege(pending.wave)}
-                  onAvoid={() => {
-                    const res = avoidNorthGateSiege(rosterRef.current, internalRef.current, Date.now())
-                    applySettlement({ roster: res.roster, internal: res.internal })
-                    markSaved()
-                    setNorthGateAlertOpen(false)
-                    playSfx("ui_denied")
-                    notify(res.summaryText)
-                  }}
-                  onGoGarrison={() => {
-                    if (facilityDenied("gate_n")) return
-                    closeModals()
-                    setGateTab("garrison")
-                    setMapOpen(true)
-                  }}
-                  onGoMoshouForge={openMoshouForge}
-                  onPostpone={() => setNorthGateAlertOpen(false)}
-                />
+              const emergencyProps = {
+                waveNumber: pending.wave,
+                gateLevel: gateLv,
+                season: effectSeason,
+                eventDefenseBonus: activeEventBuffs.siegeDefenseBonus,
+                roster,
+                onFightRealtime: () => enterRealtimeSiege(pending.wave),
+                onAvoid: () => {
+                  const res = avoidNorthGateSiege(rosterRef.current, internalRef.current, Date.now())
+                  applySettlement({ roster: res.roster, internal: res.internal })
+                  markSaved()
+                  setNorthGateAlertOpen(false)
+                  playSfx("ui_denied")
+                  notify(res.summaryText)
+                },
+                onGoGarrison: () => {
+                  if (facilityDenied("gate_n")) return
+                  closeModals()
+                  setGateTab("garrison")
+                  setMapOpen(true)
+                },
+                onGoMoshouForge: openMoshouForge,
+                onPostpone: () => setNorthGateAlertOpen(false),
+              }
+              return uiSkin.parchmentUpgradeUi ? (
+                <SanguoNorthGateEmergencyModal {...emergencyProps} scale={scale} />
+              ) : (
+                <NorthGateEmergencyModal {...emergencyProps} />
               )
             })()}
           </CityModal>
           ) : null}
           {cityEventFlow && cityEventFlow.phase === "modal" ? (
-          <CityModal label="city_event" onClose={() => setCityEventFlow(null)}>
-            <CityEventModal
-              event={cityEventFlow.event}
-              season={cityEventFlow.season}
-              internal={internal}
-              roster={roster}
-              scale={scale}
-              onChoose={handleCityEventChoice}
-              onClose={() => setCityEventFlow(null)}
-            />
+          <CityModal
+            label="city_event"
+            frame={{ left: leftW, bottom: barH }}
+            hideModalClose={uiSkin.parchmentUpgradeUi}
+            onClose={() => setCityEventFlow(null)}
+          >
+            {uiSkin.parchmentUpgradeUi ? (
+              <SanguoCityEventModal
+                event={cityEventFlow.event}
+                season={cityEventFlow.season}
+                internal={internal}
+                roster={roster}
+                scale={scale}
+                onChoose={handleCityEventChoice}
+                onClose={() => setCityEventFlow(null)}
+              />
+            ) : (
+              <CityEventModal
+                event={cityEventFlow.event}
+                season={cityEventFlow.season}
+                internal={internal}
+                roster={roster}
+                scale={scale}
+                onChoose={handleCityEventChoice}
+                onClose={() => setCityEventFlow(null)}
+              />
+            )}
           </CityModal>
           ) : null}
       {debug ? (
