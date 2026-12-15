@@ -240,6 +240,12 @@ function useStage(): { vw: number; vh: number } {
   return size
 }
 
+/** WP-79：延後彈出的事件票根。 */
+type HeldEvent =
+  | { kind: "city"; event: CityEventDef; season: Season; phase: "vfx" | "modal" }
+  | { kind: "northgate" }
+  | { kind: "defeatGuide" }
+
 export function CityScreen() {
   const { vw, vh } = useStage()
   const [skin, setSkin] = useState<"v3" | "box">(initialSkin)
@@ -332,6 +338,13 @@ export function CityScreen() {
   const [sectOpen, setSectOpen] = useState(() => localStorage.getItem("mogong.sect.v1") !== "closed")
   // WP-48A/B：主城隨機奇遇（現場演出／快報橫幅／古風卷軸彈窗）。
   const [cityEventFlow, setCityEventFlow] = useState<{ event: CityEventDef; season: Season; phase: "vfx" | "modal" } | null>(null)
+  // WP-79：彈出事件一律排隊，一次只出一個。離線收益／城池隨機事件／奇遇／
+  // 北門告急／戰敗整軍指引同時觸發時，先入列，等前一個關掉再自動接上。
+  const [heldEvents, setHeldEvents] = useState<HeldEvent[]>([])
+  const enqueueHeldEvent = (ticket: HeldEvent) => setHeldEvents((prev) => [...prev, ticket])
+  // 用 ref 判斷「現在畫面上有冇事件」：dev／排程回呼可能持有舊 render 的閉包，
+  // 直接讀 state 會拿到開局時的 false，誤把正在顯示的事件清掉。
+  const eventShowingRef = useRef(false)
   const [offlineSettled, setOfflineSettled] = useState(false)
   const pendingCityEventEntryRef = useRef(!boot.fresh)
   const prevInBattleRef = useRef(false)
@@ -704,9 +717,10 @@ export function CityScreen() {
     }
     applySettlement({ roster: nextRoster, internal: nextInternal })
     markSaved()
-    if (force) closeModals()
+    if (force && !eventShowingRef.current) closeModals()
     setPatrolResolution(null)
-    setNorthGateAlertOpen(true)
+    // WP-79：北門告急同樣入列，避免與離線收益／城池事件同時彈。
+    enqueueHeldEvent({ kind: "northgate" })
     playSfx("ui_click")
     return { ok: true, title: event.title }
   }
@@ -738,9 +752,10 @@ export function CityScreen() {
     }
     applySettlement({ roster: nextRoster, internal: nextInternal })
     markSaved()
-    if (force) closeModals()
+    if (force && !eventShowingRef.current) closeModals()
     setPatrolResolution(null)
-    setNorthGateAlertOpen(true)
+    // WP-79：北門告急同樣入列，避免與離線收益／城池事件同時彈。
+    enqueueHeldEvent({ kind: "northgate" })
     playSfx("ui_click")
     return { ok: true }
   }
@@ -1923,7 +1938,7 @@ export function CityScreen() {
     if (!picked) {
       return { ok: false, reason: "目前無可用奇遇" }
     }
-    if (force) closeModals()
+    if (force && !eventShowingRef.current) closeModals()
     const nextEventState = {
       lastTriggeredAt: nowMs,
       recentIds: eventState.recentIds,
@@ -1934,7 +1949,9 @@ export function CityScreen() {
     applySettlement({ roster: nextRoster, internal: nextInternal })
     markSaved()
     const presentation = resolveCityEventPresentation(picked.vfxCue)
-    setCityEventFlow({
+    // WP-79：已有事件面板佔用畫面時先排隊，別兩個彈窗疊在一起。
+    enqueueHeldEvent({
+      kind: "city",
       event: picked,
       season: seasonNow,
       phase: presentation.playVfx ? "vfx" : "modal",
@@ -2446,6 +2463,23 @@ export function CityScreen() {
   // 只引路一次（關卡即記 seen），勝／撤退不觸發。
   const [defeatGuideOpen, setDefeatGuideOpen] = useState(false)
 
+  // 已在畫面上的事件（任一存在即佔用畫面）。
+  const eventShowing = offline !== null || cityEventFlow !== null || northGateAlertOpen || defeatGuideOpen
+  useEffect(() => {
+    eventShowingRef.current = eventShowing
+  }, [eventShowing])
+  useEffect(() => {
+    if (eventShowing || heldEvents.length === 0) return
+    const [next, ...rest] = heldEvents
+    if (!next) return
+    setHeldEvents(rest)
+    if (next.kind === "city") setCityEventFlow({ event: next.event, season: next.season, phase: next.phase })
+    else if (next.kind === "northgate") setNorthGateAlertOpen(true)
+    else setDefeatGuideOpen(true)
+    // 每一輪只放一個；下一個由 effect 再觸發。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventShowing, heldEvents])
+
   // 青禾對話卡是否正顯示：卡在講話時，世界層不再「只亮當前目標」，
   // 因為卡與背景高亮同時搶視線會令玩家不知看哪裡；改為背景全亮，只留點擊鎖定與卡上的「前往目標」。
   const tutorialBarShown =
@@ -2472,7 +2506,7 @@ export function CityScreen() {
     try {
       window.localStorage.setItem("mogong.defeatGuide.v1", "shown")
     } catch { /* 忽略 */ }
-    setDefeatGuideOpen(true)
+    enqueueHeldEvent({ kind: "defeatGuide" })
   }, [startOpen, inBattle, anyModalOpen, defeatGuideOpen])
 
   const closeDefeatGuide = () => {
@@ -2966,9 +3000,9 @@ export function CityScreen() {
                     onClick={() => {
                       playSfx("ui_click")
                       if (pending) {
-                        closeModals()
+                        if (!eventShowingRef.current) closeModals()
                         setPatrolResolution(null)
-                        setNorthGateAlertOpen(true)
+                        enqueueHeldEvent({ kind: "northgate" })
                         return
                       }
                       if (facilityDenied("gate_n")) return
