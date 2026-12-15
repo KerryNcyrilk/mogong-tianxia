@@ -314,7 +314,8 @@ export function CityScreen() {
   const [prologue, setPrologue] = useState<{ lord: { name: string; avatarId: string; system: string } } | null>(null)
   const [startOpen, setStartOpen] = useState<boolean>(() => boot.fresh && !loadMonarch())
   // WP-69：主城重開新局時，立號畫面要再播一次開場燃燒轉場（dev 亦然）。
-  const [introReplay, setIntroReplay] = useState(false)
+  // WP-84：改為遞增序號，連按兩次重開局（面板已開著）亦會重播。
+  const [introReplay, setIntroReplay] = useState(0)
   const [internal, setInternal] = useState<InternalState>(boot.internal)
   const [roster, setRoster] = useState<RosterState>(() =>
     refreshTavern(boot.roster, GENERAL_CONFIG, Date.now(), facilityLevel(boot.internal.levels, "tavern")),
@@ -1082,8 +1083,8 @@ export function CityScreen() {
         saveRoster(nextRoster)
         markSaved()
         // WP-39C：重開新檔同樣走一次「開局立號」。
-        // WP-69：重開局要重播開場燃燒轉場（dev 版不再被「不自動播」擋掉）。
-        setIntroReplay(true)
+        // WP-69／WP-84：重開局要重播開場燃燒轉場（dev 版不再被「不自動播」擋掉）。
+        setIntroReplay((n) => n + 1)
         setStartOpen(true)
       },
       notify: (text) => notify(text),
@@ -3590,7 +3591,7 @@ export function CityScreen() {
                 onConfirm={(picked) => {
                   const next = saveMonarch(picked)
                   setMonarch(next)
-                  setIntroReplay(false)
+                  setIntroReplay(0)
                   // 選角完成直接連入墨氏·青禾新手引導第一步：
                   // 清走離線收益彈窗、墨門卷宗保持收起，不設中間彈窗。
                   setOffline(null)

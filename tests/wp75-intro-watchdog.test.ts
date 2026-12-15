@@ -44,7 +44,16 @@ describe("WP-75 開場看門狗", () => {
   })
 
   it("立號面板已開著時再重開，亦會重播", () => {
-    expect(startPanel).toContain("if (replayIntro) setBurn(true)")
+    // WP-84：replayIntro 由 boolean 改為遞增序號，連按兩次亦會重播。
+    expect(startPanel).toContain("if (replayIntro > 0) setBurn(true)")
+    expect(startPanel).toContain("urlIntro || replayIntro > 0")
+  })
+
+  it("WP-84 重開局每次都會推序號，不會因已為 true 而卡住", () => {
+    const city = readFileSync(new URL("../src/ui/city/CityScreen.tsx", import.meta.url), "utf8")
+    expect(city).toContain("setIntroReplay((n) => n + 1)")
+    expect(city).toContain("setIntroReplay(0)")
+    expect(city).not.toContain("setIntroReplay(true)")
   })
 
   it("素材缺失／超時仍然 5 秒放行（收場唔會黑屏卡死）", () => {
