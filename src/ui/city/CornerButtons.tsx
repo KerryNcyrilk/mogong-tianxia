@@ -69,6 +69,7 @@ export function CornerButtons({
     placeItems: "center",
     padding: 0,
     cursor: "pointer",
+    pointerEvents: "auto",
   })
   const caption: CSSProperties = {
     marginTop: Math.max(1, Math.round(scale)),
@@ -105,7 +106,7 @@ export function CornerButtons({
   )
 
   return (
-    <div style={{ position: "absolute", right: Math.round(10 * scale), top: Math.round(8 * scale), display: "flex", flexDirection: "column", alignItems: "flex-end", gap: Math.round(4 * scale), overflow: "visible" }}>
+    <div style={{ position: "absolute", right: Math.round(10 * scale), top: Math.round(8 * scale), display: "flex", flexDirection: "column", alignItems: "flex-end", gap: Math.round(4 * scale), overflow: "visible", pointerEvents: "none" }}>
       {stageTitle ? (
         <div
           data-ui-id="progression_stage_badge"
@@ -120,6 +121,7 @@ export function CornerButtons({
             fontSize: Math.round(11 * scale),
             lineHeight: 1.3,
             whiteSpace: "nowrap",
+            pointerEvents: "auto",
           }}
         >
           {stageTitle}
@@ -147,6 +149,7 @@ export function CornerButtons({
             lineHeight: 1.3,
             cursor: "pointer",
             whiteSpace: "nowrap",
+            pointerEvents: "auto",
           }}
         >
           <span
@@ -219,6 +222,7 @@ export function CornerButtons({
               fontFamily: STYLE.fontValue,
               fontSize: Math.round(11 * scale),
               color: STYLE.text,
+              pointerEvents: "auto",
             }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: Math.round(4 * scale) }}>
