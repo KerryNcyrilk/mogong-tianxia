@@ -14,12 +14,15 @@ export function CityModal({
   onClose,
   children,
   frame,
+  hideModalClose = false,
 }: {
   label: string
   onClose: () => void
   children: ReactNode
   /** WP-56B：傳入主城底圖可視區的四邊內縮（左欄寬度／底欄高度），彈窗改以該區為居中基準。 */
   frame?: { left: number; bottom: number }
+  /** 三國水墨面板已於頂部龍紋橫額內自備「關閉」專鈕，設 true 時不再疊加外層 ✕。 */
+  hideModalClose?: boolean
 }) {
   // WP-58B：未傳 frame 時自行量左欄／底欄，保證彈窗不壓欄（跨面板統一收口）。
   const [autoFrame, setAutoFrame] = useState<{ left: number; bottom: number } | null>(null)
@@ -109,8 +112,8 @@ export function CityModal({
           onClick={(event) => event.stopPropagation()}
           style={{
             ...modalStyle,
-            // WP-60A：與關閉鈕共用同一格（1/1）。此前彈窗為自動置位，會被排到第 2 列，
-            // 於是矮彈窗（出征選關 538px）在 630px 區內被壓低 68px，實機見「偏右偏下」。
+            // WP-60A：居中格（1/1），備用關閉掣收進彈窗卡內右上角，永不浮出視口右上蓋住 HUD。
+            position: "relative",
             gridArea: "1 / 1",
             maxWidth: "100%",
             maxHeight: modalMaxH ? `${modalMaxH}px` : "100%",
@@ -128,36 +131,36 @@ export function CityModal({
             fontFamily: STYLE.fontTitle,
           }}
         >
+          {hideModalClose ? null : (
+            <button
+              type="button"
+              data-ui-id={`${label}_modal_close`}
+              aria-label={`關閉${label}`}
+              onClick={onClose}
+              style={{
+                position: "absolute",
+                top: 6,
+                right: 6,
+                pointerEvents: "auto",
+                width: 30,
+                height: 30,
+                cursor: "pointer",
+                fontFamily: STYLE.fontTitle,
+                fontSize: 16,
+                lineHeight: "26px",
+                color: STYLE.text,
+                background: STYLE.panel,
+                borderStyle: "solid",
+                borderWidth: 2,
+                borderColor: STYLE.gold,
+                zIndex: 5,
+              }}
+            >
+              ✕
+            </button>
+          )}
           {children}
         </div>
-        {/* WP-58B：統一關閉掣（原有面板自帶 close 者並存，兩者皆可關）。 */}
-        <button
-          type="button"
-          data-ui-id={`${label}_modal_close`}
-          aria-label={`關閉${label}`}
-          onClick={onClose}
-          style={{
-            gridArea: "1 / 1",
-            alignSelf: "start",
-            justifySelf: "end",
-            pointerEvents: "auto",
-            width: 34,
-            height: 34,
-            margin: 4,
-            cursor: "pointer",
-            fontFamily: STYLE.fontTitle,
-            fontSize: 18,
-            lineHeight: "30px",
-            color: STYLE.text,
-            background: STYLE.panel,
-            borderStyle: "solid",
-            borderWidth: 2,
-            borderColor: STYLE.gold,
-            zIndex: 2,
-          }}
-        >
-          ✕
-        </button>
       </div>
     </div>
   )

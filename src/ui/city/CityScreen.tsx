@@ -34,6 +34,9 @@ import { ParchmentPagodaPanel } from "./skins/parchment/ParchmentPagodaPanel.tsx
 import { SanguoGovUpgradePanel } from "./skins/parchment/SanguoGovUpgradePanel.tsx"
 import { SanguoFacilityUpgradePanel, isSanguoFacilityKind } from "./skins/parchment/SanguoFacilityUpgradePanel.tsx"
 import { SanguoMarketPanel } from "./skins/parchment/SanguoMarketPanel.tsx"
+import { SanguoRecruitPanel } from "./skins/parchment/SanguoRecruitPanel.tsx"
+import { SanguoDrillPanel } from "./skins/parchment/SanguoDrillPanel.tsx"
+import { SanguoTavernPanel } from "./skins/parchment/SanguoTavernPanel.tsx"
 import { isSanguoHudActive, useUiSkinFlags } from "../../config/uiSkinFlags.ts"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { RealtimeSiegeView } from "../battle/RealtimeSiegeView.tsx"
@@ -1326,9 +1329,12 @@ export function CityScreen() {
     // P1 引導減負：完成一步只關掉舊面板，女俠對話框隨即彈回並提示下一步；
     // 下一步的目標面板改由玩家按「前往目標」或自行點建築開啟——若在此自動開窗，
     // 新規則下對話框會立即因「升級中讓位」而收起，玩家反而看不到獎賞與說明。
-    // 只收本步的升級彈窗；不可用 closeModals()——它會連玩家剛打開的徵兵營／點兵校場一併關掉，
-    // 令「按關閉才算完成」的下一步面板在 350 毫秒後自我消失。
-    window.setTimeout(() => setUpgradeKind(null), 350)
+    // 只收本步目標建築的升級彈窗；不可用 closeModals()——它會連玩家剛打開的徵兵營／點兵校場一併關掉，
+    // 且若玩家已在 350ms 內開啟下一步建築的營建卷宗，亦不可把新開啟的卷宗誤關。
+    const completedTargets = def.targets
+    window.setTimeout(() => {
+      setUpgradeKind((current) => (current && completedTargets.includes(current) ? null : current))
+    }, 350)
     notify(
       state.step >= TUTORIAL_LAST_STEP
         ? `第 8 步「${def.title}」完成：${tutorialRewardText(def.reward)}`
@@ -2524,6 +2530,10 @@ export function CityScreen() {
   const bladeRecruiting = tutorialStep === 7 && recruitJobView.some((job) => job.unit === "blade" && job.seconds > 0)
   const tutorialAssigned = tutorialStep === 8 && roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
   const tutorialCloseAsk = (tutorialRecruited && barrackOpen) || (tutorialAssigned && drillOpen)
+  // WP-81：徵兵營／點兵校場可能早已 Lv.1（舊存檔或玩家先建過），引導不能再叫他「營建空地」，
+  // 否則玩家照字面去開卷宗，只會見到 Lv.2 升級價，付不起就卡死。
+  const barrackBuilt = facilityLevel(internal.levels, "barrack") >= 1
+  const drillBuilt = facilityLevel(internal.levels, "drill") >= 1
 
   // Focus 聚光燈金框：無面板框建築；面板內框操作掣（升級確認／徵兵拉條+確認／點兵校場拉條+補兵／關閉）。
   const tutorialFocus =
@@ -2548,11 +2558,19 @@ export function CityScreen() {
                 hints: ["自己拉到最右", "按「補兵」編入"],
               }
           : upgradeKind !== null && tutorialStep <= 6
-            ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認升級" }
+            ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認營造" }
             // WP-70：有營造工程施工中就不再用聚光燈催點建築——此刻點下去只有升級面板，
             // 同一棟亦不能再入隊；等工程完成、卡彈回再接下一步，玩家視線才不會被亂帶。
             : !anyModalOpen && !tutorialBarShown && !buildInProgress
-              ? { targetId: tutorialDef.targets[0] ?? null, hint: "按此建築開升級" }
+              ? {
+                  targetId: tutorialDef.targets[0] ?? null,
+                  hint:
+                    tutorialStep === 7 && barrackBuilt
+                      ? "點此開徵兵介面"
+                      : tutorialStep === 8 && drillBuilt
+                        ? "點此開點兵介面"
+                        : "點此營建",
+                }
               : null
 
   // 面板內完成後，女俠台詞改為叫他按「關閉」，而不是停留在原本的操作說明。
@@ -2560,7 +2578,11 @@ export function CityScreen() {
     ? tutorialRecruited
       ? "兵已入冊。面板還開著——按右上「關閉」回到城中，這一步才算做完。"
       : "編隊已成。按面板右上「關閉」回到城中，我還有一句話要說。"
-    : tutorialDef?.dialogue ?? ""
+    : tutorialActive && tutorialStep === 7 && barrackBuilt && tutorialDef
+      ? "徵兵營已經落成，不用再營建。點它開介面，刀兵那條拖到最右，按「確認徵召」；引導期間不能中途取消。徵完按右上「關閉」回城，這一步才算做完。"
+      : tutorialActive && tutorialStep === 8 && drillBuilt && tutorialDef
+        ? "點兵校場已經落成，不用再營建。點它開介面，刀兵那行向右拖到最右，按「補兵」編入將領；編好按右上「關閉」回城，我還有一句話要說。"
+        : tutorialDef?.dialogue ?? ""
 
   // 回城偵測：戰鬥結束返回主城時標記一次奇遇檢核。
   useEffect(() => {
@@ -3335,14 +3357,14 @@ export function CityScreen() {
                 </div>
               )
             return (
-              <CityModal label="expedition" frame={{ left: leftW, bottom: barH }} onClose={() => setMapOpen(false)}>
+              <CityModal label="expedition" frame={{ left: leftW, bottom: barH }} hideModalClose={uiSkin.parchmentUpgradeUi} onClose={() => setMapOpen(false)}>
                 {uiSkin.parchmentUpgradeUi ? (
                   <div
                     data-ui-id="gate_modal"
                     data-skin="sanguo-ink"
                     className="sg-gate-modal"
                     style={{
-                      width: Math.round(780 * Math.min(scale, 1)),
+                      width: Math.round(940 * Math.min(scale, 1)),
                       maxWidth: "100%",
                       boxSizing: "border-box",
                     }}
@@ -3371,29 +3393,40 @@ export function CityScreen() {
                           </div>
                           <h3 className="sg-gate-banner-h1">北門出征</h3>
                         </div>
-                        <nav className="sg-gate-banner-nav" aria-label="北門功能分頁">
-                          {[
-                            { id: "expedition" as const, label: "出征選關" },
-                            { id: "garrison" as const, label: "城防駐守" },
-                            { id: "wall" as const, label: "城牆升級" },
-                            { id: "world" as const, label: "天下圖" },
-                          ].map((tab) => (
-                            <button
-                              key={tab.id}
-                              type="button"
-                              data-ui-id={`gate_tab_${tab.id}`}
-                              className={gateTab === tab.id ? "sg-gate-tab-pill is-active" : "sg-gate-tab-pill"}
-                              onClick={() => {
-                                // 北門塔城防駐守／強化頁籤嚴格受守衛：未解鎖只提示，不切入。
-                                if (tab.id === "wall" && facilityDenied("gate_n")) return
-                                if (tab.id === "garrison" && facilityDenied("gate_n")) return
-                                setGateTab(tab.id)
-                              }}
-                            >
-                              {tab.label}
-                            </button>
-                          ))}
-                        </nav>
+                        <div className="sg-gate-banner-right">
+                          <nav className="sg-gate-banner-nav" aria-label="北門功能分頁">
+                            {[
+                              { id: "expedition" as const, label: "出征選關" },
+                              { id: "garrison" as const, label: "城防駐守" },
+                              { id: "wall" as const, label: "城牆升級" },
+                              { id: "world" as const, label: "天下圖" },
+                            ].map((tab) => (
+                              <button
+                                key={tab.id}
+                                type="button"
+                                data-ui-id={`gate_tab_${tab.id}`}
+                                className={gateTab === tab.id ? "sg-gate-tab-pill is-active" : "sg-gate-tab-pill"}
+                                onClick={() => {
+                                  // 北門塔城防駐守／強化頁籤嚴格受守衛：未解鎖只提示，不切入。
+                                  if (tab.id === "wall" && facilityDenied("gate_n")) return
+                                  if (tab.id === "garrison" && facilityDenied("gate_n")) return
+                                  setGateTab(tab.id)
+                                }}
+                              >
+                                {tab.label}
+                              </button>
+                            ))}
+                          </nav>
+                          <button
+                            type="button"
+                            data-ui-id="expedition_modal_close"
+                            aria-label="關閉北門出征"
+                            className="sg-gate-close-btn"
+                            onClick={() => setMapOpen(false)}
+                          >
+                            關閉
+                          </button>
+                        </div>
                       </div>
                     </header>
                     {gateTab === "expedition" ? (
@@ -3474,65 +3507,72 @@ export function CityScreen() {
               </CityModal>
             )
           })() : null}
-          {barrackOpen ? (
-            <CityModal label="barrack" onClose={() => setBarrackOpen(false)}>
-              <RecruitPanel
-                roster={roster}
-                levels={internal.levels}
-                progression={progression}
-                internal={internal}
-                barrackLevel={facilityLevel(internal.levels, "barrack")}
-                drillLevel={facilityLevel(internal.levels, "drill")}
-                season={effectSeason}
-                eventRecruitTimeMult={activeEventBuffs.recruitTimeMult}
-                notice={recruitNotice}
-                tutorialStep7={tutorialActive && tutorialStep === 7}
-                jobs={recruitJobView}
-                pending={recruitJobView.length}
-                pendingReady={recruitJobView.filter((job) => job.seconds === 0).length}
-                onUpgradeBarrack={() => {
-                  setBarrackOpen(false)
-                  setUpgradeKind("barrack")
-                }}
-                onCancelJob={(id) => setCancelRecruitId(id)}
-                onCollect={() => {
-                  const added = collectReadyIntoRoster(false)
-                  notify(added > 0 ? `一鍵收兵完成 +${added}` : "暫無到期批次")
-                  if (added > 0) playSfx("city_recruit")
-                }}
-                onRecruit={(unit, amount) => {
-                  const barrack = facilityLevel(internal.levels, "barrack")
-                  const pop = internal.resources.pop
-                  const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop, progression, effectSeason)
-                  if (!result.ok) {
-                    notify(
-                      result.reason === "locked"
-                        ? `🔒 未解鎖：${result.lockText ?? ""}`
-                        : result.reason === "pop-cap" ? "徵兵失敗：已達兵種上限" : "徵兵失敗：資源不足",
-                    )
-                    return
-                  }
-                  const drill = facilityLevel(internal.levels, "drill")
-                  // P0 主公可見化：墨翟首批徵兵額外 +10 刀兵（只限引導第 7 步、只派一次，突破上限顯示加成）。
-                  let bonusMen = 0
-                  if (unit === "blade" && tutorialActive && tutorialStep === 7 && loadMonarch()?.avatarId === "g75_01") {
-                    try {
-                      if (!localStorage.getItem("mogong.monarchBladeBonus.v1")) {
-                        bonusMen = 10
-                        localStorage.setItem("mogong.monarchBladeBonus.v1", "1")
-                      }
-                    } catch { bonusMen = 0 }
-                  }
-                  const job = withRecruitSeason(effectSeason, () => pushRecruitQueue(unit, (result.added ?? 0) + bonusMen, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined), liveEventBuffs().recruitTimeMult)
-                  applySettlement({ roster, internal: result.internal })
-                  playSfx("city_recruit")
-                  markSaved()
-                  notify(`徵兵 ${unit} ×${result.added ?? 0}${bonusMen ? ` +${bonusMen}（墨翟加成）` : ""} 已入隊列（${job.seconds}s）`)
-                }}
-                onClose={() => setBarrackOpen(false)}
-              />
+          {barrackOpen ? (() => {
+            const barrackProps = {
+              roster,
+              levels: internal.levels,
+              progression,
+              internal,
+              barrackLevel: facilityLevel(internal.levels, "barrack"),
+              drillLevel: facilityLevel(internal.levels, "drill"),
+              season: effectSeason,
+              eventRecruitTimeMult: activeEventBuffs.recruitTimeMult,
+              notice: recruitNotice,
+              tutorialStep7: tutorialActive && tutorialStep === 7,
+              jobs: recruitJobView,
+              pending: recruitJobView.length,
+              pendingReady: recruitJobView.filter((job) => job.seconds === 0).length,
+              onUpgradeBarrack: () => {
+                setBarrackOpen(false)
+                setUpgradeKind("barrack")
+              },
+              onCancelJob: (id: string) => setCancelRecruitId(id),
+              onCollect: () => {
+                const added = collectReadyIntoRoster(false)
+                notify(added > 0 ? `一鍵收兵完成 +${added}` : "暫無到期批次")
+                if (added > 0) playSfx("city_recruit")
+              },
+              onRecruit: (unit: string, amount: number) => {
+                const barrack = facilityLevel(internal.levels, "barrack")
+                const pop = internal.resources.pop
+                const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop, progression, effectSeason)
+                if (!result.ok) {
+                  notify(
+                    result.reason === "locked"
+                      ? `🔒 未解鎖：${result.lockText ?? ""}`
+                      : result.reason === "pop-cap" ? "徵兵失敗：已達兵種上限" : "徵兵失敗：資源不足",
+                  )
+                  return
+                }
+                const drill = facilityLevel(internal.levels, "drill")
+                // P0 主公可見化：墨翟首批徵兵額外 +10 刀兵（只限引導第 7 步、只派一次，突破上限顯示加成）。
+                let bonusMen = 0
+                if (unit === "blade" && tutorialActive && tutorialStep === 7 && loadMonarch()?.avatarId === "g75_01") {
+                  try {
+                    if (!localStorage.getItem("mogong.monarchBladeBonus.v1")) {
+                      bonusMen = 10
+                      localStorage.setItem("mogong.monarchBladeBonus.v1", "1")
+                    }
+                  } catch { bonusMen = 0 }
+                }
+                const job = withRecruitSeason(effectSeason, () => pushRecruitQueue(unit, (result.added ?? 0) + bonusMen, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined), liveEventBuffs().recruitTimeMult)
+                applySettlement({ roster, internal: result.internal })
+                playSfx("city_recruit")
+                markSaved()
+                notify(`徵兵 ${unit} ×${result.added ?? 0}${bonusMen ? ` +${bonusMen}（墨翟加成）` : ""} 已入隊列（${job.seconds}s）`)
+              },
+              onClose: () => setBarrackOpen(false),
+            }
+            return (
+            <CityModal label="barrack" frame={{ left: leftW, bottom: barH }} hideModalClose={uiSkin.parchmentUpgradeUi} onClose={() => setBarrackOpen(false)}>
+              {uiSkin.parchmentUpgradeUi ? (
+                <SanguoRecruitPanel {...barrackProps} jobs={recruitJobView} onUpgradeBarrack={barrackProps.onUpgradeBarrack} onCancelJob={(id) => setCancelRecruitId(id)} scale={scale} />
+              ) : (
+                <RecruitPanel {...barrackProps} jobs={recruitJobView} onUpgradeBarrack={barrackProps.onUpgradeBarrack} onCancelJob={(id) => setCancelRecruitId(id)} />
+              )}
             </CityModal>
-          ) : null}
+            )
+          })() : null}
           {startOpen ? (
             createPortal(
             <div
@@ -4161,20 +4201,19 @@ export function CityScreen() {
             />
           </CityModal>
           ) : null}
-          {tavernOpen ? (
-          <CityModal label="tavern" onClose={() => setTavernOpen(false)}>
-            <TavernPanel
-              roster={roster}
-              config={GENERAL_CONFIG}
-              wallet={wallet}
-              rank={peerageOf(prestige).rank}
-              prestige={prestige}
-              tavernLevel={facilityLevel(internal.levels, "tavern")}
-              now={now}
-              locked={!facilityUnlockInfo("tavern", progression).unlocked}
-              lockReason={facilityUnlockInfo("tavern", progression).reason}
-              onClose={() => setTavernOpen(false)}
-              onRefresh={() => {
+          {tavernOpen ? (() => {
+            const tavernProps = {
+              roster,
+              config: GENERAL_CONFIG,
+              wallet,
+              rank: peerageOf(prestige).rank,
+              prestige,
+              tavernLevel: facilityLevel(internal.levels, "tavern"),
+              now,
+              locked: !facilityUnlockInfo("tavern", progression).unlocked,
+              lockReason: facilityUnlockInfo("tavern", progression).reason,
+              onClose: () => setTavernOpen(false),
+              onRefresh: () => {
                 const level = facilityLevel(internal.levels, "tavern")
                 const next = freeRefresh(rosterRef.current, GENERAL_CONFIG, Date.now(), level)
                 if (!next) {
@@ -4184,12 +4223,12 @@ export function CityScreen() {
                 setRoster(next)
                 saveRoster(next)
                 notify("酒館已尋訪新候選")
-              }}
-              onOpenRoster={() => {
+              },
+              onOpenRoster: () => {
                 setTavernOpen(false)
                 setRosterOpen(true)
-              }}
-              onRefreshJade={() => {
+              },
+              onRefreshJade: () => {
                 if (internalRef.current.resources.jade < JADE_SCOUT_COST) {
                   notify(`玉不足：玉石尋訪需 ${JADE_SCOUT_COST} 玉（現 ${Math.floor(internalRef.current.resources.jade)}）`)
                   return
@@ -4203,8 +4242,8 @@ export function CityScreen() {
                 setRoster(result.state)
                 saveRoster(result.state)
                 notify(`玉石尋訪（${JADE_SCOUT_COST} 玉）· 必出紅將以上，已累計 ${result.state.tavern.pity ?? 0}/${TAVERN_PITY} 刷未見紅`)
-              }}
-              onRefreshPaid={() => {
+              },
+              onRefreshPaid: () => {
                 const cost = GENERAL_CONFIG.tavern.cost.coin
                 if (internalRef.current.resources.coin < cost) {
                   notify(`刀幣不足（需 ${cost}），無法即刷`)
@@ -4223,8 +4262,8 @@ export function CityScreen() {
                     ? `花 ${cost} 刀幣刷新 · 十刷保底觸發，必出紅將以上`
                     : `花 ${cost} 刀幣刷新 · 已累計 ${result.state.tavern.pity ?? 0}/${TAVERN_PITY} 刷未見紅`,
                 )
-              }}
-              onRecruit={(id) => {
+              },
+              onRecruit: (id: string) => {
                 // WP-39D：酒館招募不設人數上限（聲望只限制同時出戰位），只擋重複與資源不足。
                 const gate = facilityUnlockInfo("tavern", progression)
                 if (!gate.unlocked) {
@@ -4239,8 +4278,8 @@ export function CityScreen() {
                 setRoster(result.state ?? roster)
                 saveRoster(result.state)
                 notify("成功招募武將")
-              }}
-              onDismiss={(id) => {
+              },
+              onDismiss: (id: string) => {
                 const result = dismiss(roster, id, GENERAL_CONFIG)
                 if (!result.ok) {
                   notify(result.reason === "last-general" ? "至少保留一名武將" : `解僱失敗：${result.reason}`)
@@ -4249,8 +4288,8 @@ export function CityScreen() {
                 setRoster(result.state)
                 saveRoster(result.state)
                 notify("已解僱武將")
-              }}
-              onFeast={(id) => {
+              },
+              onFeast: (id: string) => {
                 const record = roster.generals.find((item) => item.id === id)
                 const result = feast(roster, id, GENERAL_CONFIG, wallet)
                 if (!result.ok) {
@@ -4260,30 +4299,32 @@ export function CityScreen() {
                 setRoster(result.state)
                 saveRoster(result.state)
                 notify(`${record?.name ?? "武將"} 設宴回滿精神力（+${result.filled}）`)
-              }}
-            />
-          </CityModal>
-          ) : null}
-          {drillOpen ? (
-          <CityModal label="drill" onClose={() => setDrillOpen(false)}>
-            <DrillPanel
-              roster={roster}
-              config={GENERAL_CONFIG}
-              drillLevel={facilityLevel(internal.levels, "drill")}
-              pavilionLevel={facilityLevel(internal.levels, "pavilion")}
-              mustFillAll={tutorialActive && tutorialStep === 8}
-              note={drillAutoNote}
-              onUpgrade={() => openUpgrade("drill")}
-              progression={progression}
-              wallet={{ food: internal.resources.food, coin: internal.resources.coin }}
-              now={now}
-              onGoRecruit={() => {
+              },
+            }
+            return (
+            <CityModal label="tavern" frame={{ left: leftW, bottom: barH }} hideModalClose={uiSkin.parchmentUpgradeUi} onClose={() => setTavernOpen(false)}>
+              {uiSkin.parchmentUpgradeUi ? <SanguoTavernPanel {...tavernProps} scale={scale} /> : <TavernPanel {...tavernProps} />}
+            </CityModal>
+            )
+          })() : null}
+          {drillOpen ? (() => {
+            const drillProps = {
+              roster,
+              config: GENERAL_CONFIG,
+              drillLevel: facilityLevel(internal.levels, "drill"),
+              pavilionLevel: facilityLevel(internal.levels, "pavilion"),
+              note: drillAutoNote,
+              onUpgrade: () => openUpgrade("drill"),
+              progression,
+              wallet: { food: internal.resources.food, coin: internal.resources.coin },
+              now,
+              onGoRecruit: () => {
                 if (facilityDenied("barrack")) return
                 setDrillOpen(false)
                 setBarrackOpen(true)
-              }}
-              onClose={() => setDrillOpen(false)}
-              onActive={(id) => {
+              },
+              onClose: () => setDrillOpen(false),
+              onActive: (id: string) => {
                 const result = setActive(roster, id)
                 if (!result.ok) {
                   notify("指派失敗：武將不存在")
@@ -4292,8 +4333,8 @@ export function CityScreen() {
                 setRoster(result.state)
                 saveRoster(result.state)
                 notify("已指派出戰主將")
-              }}
-              onAssign={(slotIndex, id, unit, count) => {
+              },
+              onAssign: (slotIndex: number, id: string, unit: string, count: number) => {
                 const record = roster.generals.find((item) => item.id === id)
                 const result = assignTroops(roster, GENERAL_CONFIG, id, unit, count, slotIndex, progression, facilityLevel(internalRef.current.levels, "drill"))
                 if (!result.ok) {
@@ -4317,8 +4358,8 @@ export function CityScreen() {
                 setRoster(result.state)
                 saveRoster(result.state)
                 notify("調兵完成")
-              }}
-              onRecallUnit={(id, unit) => {
+              },
+              onRecallUnit: (id: string, unit: string) => {
                 const result = recallUnit(roster, id, unit)
                 if (!result.ok) {
                   notify("此兵種未有麾下兵力")
@@ -4327,8 +4368,8 @@ export function CityScreen() {
                 setRoster(result.state)
                 saveRoster(result.state)
                 notify(`已遣返 ${result.returned ?? 0} 兵回兵營`)
-              }}
-              onRecallAll={(id) => {
+              },
+              onRecallAll: (id: string) => {
                 const result = recallGeneral(roster, id)
                 if (!result.ok) {
                   notify("遣返失敗")
@@ -4337,8 +4378,8 @@ export function CityScreen() {
                 setRoster(result.state)
                 saveRoster(result.state)
                 notify(`已遣返 ${result.returned ?? 0} 兵回兵營`)
-              }}
-              onFill={(id) => {
+              },
+              onFill: (id: string) => {
                 const result = fillGeneral(roster, id, GENERAL_CONFIG, progression, facilityLevel(internalRef.current.levels, "drill"))
                 if (!result.ok) {
                   setDrillAutoNote("兵營無可撥兵力：先去軍營徵兵")
@@ -4349,8 +4390,8 @@ export function CityScreen() {
                 saveRoster(result.state)
                 setDrillAutoNote(`已為該將補入 ${result.added ?? 0} 兵（按統率上限）`)
                 notify(`補兵 ${result.added ?? 0}`)
-              }}
-              onFillUnit={(id, unit) => {
+              },
+              onFillUnit: (id: string, unit: string) => {
                 const result = fillUnitForGeneral(roster, GENERAL_CONFIG, id, unit, progression, facilityLevel(internalRef.current.levels, "drill"))
                 if (!result.ok) {
                   setDrillAutoNote(
@@ -4370,8 +4411,8 @@ export function CityScreen() {
                 saveRoster(result.state)
                 setDrillAutoNote(`已補滿 ${unit}: +${result.added ?? 0}（上限 ${result.cap ?? 0}）`)
                 notify(`補滿一隊：+${result.added ?? 0}`)
-              }}
-              onTrainStart={(id, hours) => {
+              },
+              onTrainStart: (id: string, hours: number) => {
                 const cost = trainCost(hours)
                 const current = internalRef.current
                 if (current.resources.food < cost.food || current.resources.coin < cost.coin) {
@@ -4392,8 +4433,8 @@ export function CityScreen() {
                 saveRoster(result.state)
                 markSaved()
                 notify(`已派遣修煉 ${hours} 小時，耗 ${cost.food} 糧、${cost.coin} 刀幣`)
-              }}
-              onTrainCollect={(id) => {
+              },
+              onTrainCollect: (id: string) => {
                 const record = roster.generals.find((item) => item.id === id)
                 const result = trainCollect(
                   roster,
@@ -4410,18 +4451,26 @@ export function CityScreen() {
                 setRoster(result.state)
                 saveRoster(result.state)
                 notify(`${record?.name ?? "武將"} 修煉 ${result.hours} 小時，+${result.exp} 經驗`)
-              }}
-              onPref={(pref) => {
+              },
+              onPref: (pref: "balance" | "spear" | "guard") => {
                 const result = applyFormationPref(roster, pref, { cols: GRID_COLS, rows: GRID_ROWS })
                 setRoster(result.state)
                 saveRoster(result.state)
                 markSaved()
                 setDrillAutoNote(result.placed > 0 ? `已套用陣勢並排定 ${result.placed} 人出發位` : "已記下陣勢；未有麾下兵力，出征前先補兵")
                 notify("已套用陣勢")
-              }}
-            />
-          </CityModal>
-          ) : null}
+              },
+            }
+            return (
+            <CityModal label="drill" frame={{ left: leftW, bottom: barH }} hideModalClose={uiSkin.parchmentUpgradeUi} onClose={() => setDrillOpen(false)}>
+              {uiSkin.parchmentUpgradeUi ? (
+                <SanguoDrillPanel {...drillProps} mustFillAll={tutorialActive && tutorialStep === 8} onFillUnit={drillProps.onFillUnit} scale={scale} />
+              ) : (
+                <DrillPanel {...drillProps} mustFillAll={tutorialActive && tutorialStep === 8} onFillUnit={drillProps.onFillUnit} />
+              )}
+            </CityModal>
+            )
+          })() : null}
           {cancelRecruitId !== null ? (() => {
             const job = recruitJobs.find((item) => item.id === cancelRecruitId)
             if (!job) return null
@@ -4438,27 +4487,26 @@ export function CityScreen() {
               />
             )
           })() : null}
-          {recruitUnit !== null ? (
-          <CityModal label="recruit" onClose={() => setRecruitUnit(null)}>
-            <RecruitPanel
-              roster={roster}
-              levels={internal.levels}
-              progression={progression}
-              internal={internal}
-              barrackLevel={facilityLevel(internal.levels, "barrack")}
-              drillLevel={facilityLevel(internal.levels, "drill")}
-              season={effectSeason}
-              eventRecruitTimeMult={activeEventBuffs.recruitTimeMult}
-              notice={recruitNotice}
-              jobs={recruitJobView}
-              pending={recruitJobView.length}
-              pendingReady={recruitJobView.filter((job) => job.seconds === 0).length}
-              onUpgradeBarrack={() => {
+          {recruitUnit !== null ? (() => {
+            const recruitProps = {
+              roster,
+              levels: internal.levels,
+              progression,
+              internal,
+              barrackLevel: facilityLevel(internal.levels, "barrack"),
+              drillLevel: facilityLevel(internal.levels, "drill"),
+              season: effectSeason,
+              eventRecruitTimeMult: activeEventBuffs.recruitTimeMult,
+              notice: recruitNotice,
+              jobs: recruitJobView,
+              pending: recruitJobView.length,
+              pendingReady: recruitJobView.filter((job) => job.seconds === 0).length,
+              onUpgradeBarrack: () => {
                 setRecruitUnit(null)
                 setUpgradeKind("barrack")
-              }}
-              onCancelJob={(id) => setCancelRecruitId(id)}
-              onRecruit={(unit, amount) => {
+              },
+              onCancelJob: (id: string) => setCancelRecruitId(id),
+              onRecruit: (unit: string, amount: number) => {
                 const barrack = facilityLevel(internal.levels, "barrack")
                 const pop = internal.resources.pop
                 // P0：人口只作正面加成（上限＋工期），不再扣除、不再鎖死徵兵。
@@ -4482,15 +4530,23 @@ export function CityScreen() {
                 markSaved()
                 setRecruitNotice(`已下單 ${result.added} 兵（點兵場 Lv.${drill} 工期 ${Math.round(job.seconds / 60 * 10) / 10} 分，人口加速 -${Math.round(popSpeedReduction(pop) * 100)}%），完成後入兵額；扣刀幣 ${result.cost?.coin}／糧 ${result.cost?.food}`)
                 notify(`徵兵 ${unit} ×${result.added ?? 0} 已入隊列（${job.seconds}s）`)
-              }}
-              onClose={() => setRecruitUnit(null)}
-            />
-          </CityModal>
-          ) : null}
+              },
+              onClose: () => setRecruitUnit(null),
+            }
+            return (
+            <CityModal label="recruit" frame={{ left: leftW, bottom: barH }} hideModalClose={uiSkin.parchmentUpgradeUi} onClose={() => setRecruitUnit(null)}>
+              {uiSkin.parchmentUpgradeUi ? <SanguoRecruitPanel {...recruitProps} onCancelJob={(id) => setCancelRecruitId(id)} scale={scale} /> : <RecruitPanel {...recruitProps} onCancelJob={(id) => setCancelRecruitId(id)} />}
+            </CityModal>
+            )
+          })() : null}
           {upgradeBuilding ? (
           <CityModal
             label="upgrade"
             frame={{ left: leftW, bottom: barH }}
+            hideModalClose={
+              uiSkin.parchmentUpgradeUi &&
+              (upgradeBuilding.kind === "gov" || isSanguoFacilityKind(upgradeBuilding.kind))
+            }
             onClose={() => {
               // WP-66：引導第 1–6 步的升級中，點背景不關面板（面板右上「關閉」仍可自願收）。
               // 否則玩家在世界層亂點一下，面板就消失，等於整步白教。
@@ -4580,7 +4636,7 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {marketOpen ? (
-          <CityModal label="market" frame={{ left: leftW, bottom: barH }} onClose={() => setMarketOpen(false)}>
+          <CityModal label="market" frame={{ left: leftW, bottom: barH }} hideModalClose={uiSkin.parchmentUpgradeUi} onClose={() => setMarketOpen(false)}>
             {uiSkin.parchmentUpgradeUi ? (
               <SanguoMarketPanel
                 levels={internal.levels}

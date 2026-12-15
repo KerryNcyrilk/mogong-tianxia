@@ -17,9 +17,10 @@ const gateCss = readFileSync(new URL("../src/sanguoGateExpedition.css", import.m
 describe("北門塔戰鬥選擇：三國寫實水墨宣紙卷（白日淡墨版）", () => {
   it("CityScreen 於 parchmentUpgradeUi 開啟時切換銅龍橫額四頁籤與 SanguoStageMap，保留原版 StageMap 回退", () => {
     expect(screenSource).toContain('import { SanguoStageMap } from "../expedition/SanguoStageMap.tsx"')
-    expect(screenSource).toContain('<CityModal label="expedition" frame={{ left: leftW, bottom: barH }} onClose={() => setMapOpen(false)}>')
+    expect(screenSource).toContain('<CityModal label="expedition" frame={{ left: leftW, bottom: barH }} hideModalClose={uiSkin.parchmentUpgradeUi} onClose={() => setMapOpen(false)}>')
     expect(screenSource).toContain('data-ui-id="gate_modal"')
-    expect(screenSource).toContain("width: Math.round(780 * Math.min(scale, 1))")
+    expect(screenSource).toContain("width: Math.round(940 * Math.min(scale, 1))")
+    expect(screenSource).toContain('data-ui-id="expedition_modal_close"')
     expect(screenSource).toContain("<SanguoStageMap")
     expect(screenSource).toContain("<StageMap")
     expect(screenSource).toContain("sg-gate-banner")
@@ -54,7 +55,7 @@ describe("北門塔戰鬥選擇：三國寫實水墨宣紙卷（白日淡墨版�
   it("預設選中第一關 s_yecun，並完整保留全部 stage_* data-ui-id 與共用素材引用", () => {
     expect(stageMapSource).toContain('data-skin="sanguo-ink"')
     expect(stageMapSource).toContain("const s = Math.min(scale, 1)")
-    expect(stageMapSource).toContain("maxWidth: Math.round(780 * s)")
+    expect(stageMapSource).toContain("maxWidth: Math.round(940 * s)")
     expect(stageMapSource).toContain('(file.stages[0]?.id ?? "s_yecun")')
     expect(stageMapSource).toContain("../city/skins/parchment/assets/sanguo-ink-scroll-light.webp")
     expect(stageMapSource).toContain("../city/skins/parchment/assets/sanguo-brush-stroke.webp")
