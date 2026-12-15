@@ -239,6 +239,9 @@ export function RecruitPanel({
         const rowLocked = Boolean(job)
         const shortAny = shortCoin || shortFood || shortIron || shortWood || shortStone || shortJade
         // WP-77：引導第 7 步的刀兵行，未拉到最右（可徵上限）一律不准徵兵——硬規定。
+        // WP-80：只有「新手引導第 7 步徵刀兵」這一輪，取消鍵才收暗；
+        // 平時徵兵仍為硃紅，不影響玩家自行取消。
+        const dimCancel = tutorialStep7 && troupe.id === "blade"
         const mustMax = tutorialStep7 && troupe.id === "blade" && limits.max > 0
         const notMaxed = mustMax && picked < limits.max
         const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortAny || limits.max <= 0 || notMaxed
@@ -328,11 +331,11 @@ export function RecruitPanel({
                     transform: "translateY(-50%)",
                     minWidth: 56,
                     minHeight: 22,
-                    // WP-80：倒數進行中「取消」降為次要操作——由硃紅實心收成暗底灰字，
+                    // WP-80：引導徵兵期間「取消」降為次要操作——暗底灰字，
                     // 免得搶走進度條與倒數的視線；仍可點（退款流程照舊）。
-                    background: STYLE.queued,
-                    color: STYLE.textMuted,
-                    border: `1px solid ${STYLE.border}`,
+                    background: dimCancel ? STYLE.queued : STYLE.cinnabar,
+                    color: dimCancel ? STYLE.textMuted : STYLE.border,
+                    border: `1px solid ${dimCancel ? STYLE.border : STYLE.gold}`,
                     fontFamily: STYLE.fontTitle,
                     fontSize: 11,
                     letterSpacing: 1,
