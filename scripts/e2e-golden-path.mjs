@@ -188,7 +188,7 @@ async function flow1NewGame() {
     // 升級官府：扣 250 刀幣並入營造隊列
     await tapZone(page, "gov")
     await page.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 })
-    await tap(page, "upgrade_confirm")
+    await tapWhenReady(page, "upgrade_confirm")
     await sleep(700)
     const queue = await text(page, "works_queue")
     if (!/官府 0 → 1/.test(queue)) throw new Error(`營建未入隊：${queue.slice(0, 40)}`)
@@ -519,6 +519,14 @@ async function waitQueueIdle(page, timeout = 20000) {
   throw new Error(`建造隊列未完工：${(await text(page, "works_queue")).slice(0, 40)}`)
 }
 
+/** 等元素出現再點（慢機上卷宗先出框、確認鍵後一步渲染，直接點會誤報「找不到」）。 */
+async function tapWhenReady(page, id, timeout = 8000) {
+  await page
+    .waitForSelector(`[data-ui-id="${id}"]`, { state: "visible", timeout })
+    .catch(() => {})
+  await tap(page, id)
+}
+
 /** 點熱區並等營建卷宗（慢機重試；CI 上單次 8 秒不夠）。 */
 async function openUpgradeByZone(page, zone, timeout = 15000) {
   const started = Date.now()
@@ -567,7 +575,7 @@ async function flow5TutorialEightSteps() {
     ]
     for (const row of firstSix) {
       await openUpgradeByZone(page, row.zone)
-      await tap(page, "upgrade_confirm")
+      await tapWhenReady(page, "upgrade_confirm")
       await sleep(400)
       await waitQueueIdle(page)
       await page.keyboard.press("Escape").catch(() => {})
@@ -577,7 +585,7 @@ async function flow5TutorialEightSteps() {
 
     // ⑦ 徵兵營：先由空地營建至 Lv.1，落成後徵召 80 刀兵（引導期 3 秒工期），兩件都做完才推進
     await openUpgradeByZone(page, "barrack")
-    await tap(page, "upgrade_confirm")
+    await tapWhenReady(page, "upgrade_confirm")
     await sleep(400)
     await waitQueueIdle(page)
     await page.keyboard.press("Escape").catch(() => {})
@@ -602,7 +610,7 @@ async function flow5TutorialEightSteps() {
 
     // ⑧ 點兵校場：先營建至 Lv.1，再開面板點兵（與玩家自行點熱區同一路徑）
     await openUpgradeByZone(page, "drill")
-    await tap(page, "upgrade_confirm")
+    await tapWhenReady(page, "upgrade_confirm")
     await sleep(400)
     await waitQueueIdle(page)
     await page.keyboard.press("Escape").catch(() => {})
