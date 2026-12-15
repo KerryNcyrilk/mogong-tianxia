@@ -494,8 +494,19 @@ async function flow3AltarLateGame() {
     await context.close()
   }
 }
-/** 八步標題（引導條已不列步數，改用標題判定當前步）。 */
-const STEP_TITLES = ["營建官府", "開墾農田", "闢建林場", "開鑿石窟", "開採礦山", "安民收稅", "開營徵兵", "點兵入伍"]
+/** 十步標題（引導條已不列步數，改用標題判定當前步）。WP-85 起「營造」「操作」分步。 */
+const STEP_TITLES = [
+  "營建官府",
+  "開墾農田",
+  "闢建林場",
+  "開鑿石窟",
+  "開採礦山",
+  "安民收稅",
+  "營建徵兵營",
+  "徵召刀兵",
+  "營建點兵校場",
+  "點兵入伍",
+]
 
 /** 等引導條推進到第 n 步。 */
 async function expectStep(page, n, timeout = 12000) {
@@ -583,13 +594,16 @@ async function flow5TutorialEightSteps() {
       await expectStep(page, row.step + 1)
     }
 
-    // ⑦ 徵兵營：先由空地營建至 Lv.1，落成後徵召 80 刀兵（引導期 3 秒工期），兩件都做完才推進
+    // ⑦ 營建徵兵營：只做營造，落成即推進到第 8 步（WP-85 拆步）
     await openUpgradeByZone(page, "barrack")
     await tapWhenReady(page, "upgrade_confirm")
     await sleep(400)
     await waitQueueIdle(page)
     await page.keyboard.press("Escape").catch(() => {})
     await sleep(400)
+    await expectStep(page, 8)
+
+    // ⑧ 徵召刀兵：玩家自己拉滿、確認徵召、倒數入營、按關閉
     await tapZone(page, "barrack")
     await page.waitForSelector('[data-ui-id="recruit_panel"]', { state: "visible", timeout: 15000 })
     // WP-77：面板不再預填，玩家要自己把滑桿拉到最右；未拉滿「徵兵」也是灰的。
@@ -606,15 +620,18 @@ async function flow5TutorialEightSteps() {
     await sleep(1200)
     await tap(page, "recruit_close").catch(() => {})
     await sleep(400)
-    await expectStep(page, 8)
+    await expectStep(page, 9)
 
-    // ⑧ 點兵校場：先營建至 Lv.1，再開面板點兵（與玩家自行點熱區同一路徑）
+    // ⑨ 營建點兵校場：只做營造，落成即推進到第 10 步
     await openUpgradeByZone(page, "drill")
     await tapWhenReady(page, "upgrade_confirm")
     await sleep(400)
     await waitQueueIdle(page)
     await page.keyboard.press("Escape").catch(() => {})
     await sleep(400)
+    await expectStep(page, 10)
+
+    // ⑩ 點兵入伍：開面板，玩家自己拉滿再按「補兵」（與玩家自行點熱區同一路徑）
     // 熱區點擊與步驟推進之間有競態窗口：面板未開就再點一次（玩家亦會重試）。
     let drillOpened = false
     for (let attempt = 0; attempt < 6 && !drillOpened; attempt += 1) {
@@ -652,10 +669,10 @@ async function flow5TutorialEightSteps() {
     const bar = page.locator('[data-ui-id="modi_tutorial_bar"]').first()
     const hidden = !(await bar.isVisible().catch(() => false))
     const barText = hidden ? "" : await text(page, "modi_tutorial_bar")
-    if (!hidden && /點兵入伍/.test(barText)) throw new Error(`第 8 步完成後引導條仍在：${barText.slice(0, 24)}`)
+    if (!hidden && /點兵入伍/.test(barText)) throw new Error(`第 10 步完成後引導條仍在：${barText.slice(0, 24)}`)
     await shot(page, "05_tutorial_complete.png")
 
-    // ⑨ 收尾接首關：八步做完不丟死文字，青禾留最後一段並把玩家帶去出征地圖
+    // ⑪ 收尾接首關：十步做完不丟死文字，青禾留最後一段並把玩家帶去出征地圖
     await page.waitForSelector('[data-ui-id="modi_outbound_bar"]', { state: "visible", timeout: 8000 })
     // 收合開發控制台，讓終章卡片與出征按鈕完整入鏡
     await page.evaluate(() => {
@@ -745,7 +762,7 @@ async function main() {
     await flow("② 徵兵→校場→戰棋", flow2RecruitDrillBattle)
     await flow("③ 起神壇與後期系統", flow3AltarLateGame)
     await flow("④ 寬幅校準器", flow4WideCalibrator)
-    await flow("⑤ 八步引導逐步", flow5TutorialEightSteps)
+    await flow("⑤ 十步引導逐步", flow5TutorialEightSteps)
   } finally {
     if (browser) await browser.close().catch(() => {})
     if (preview) {

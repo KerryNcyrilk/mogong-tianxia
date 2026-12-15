@@ -1,7 +1,11 @@
 /**
- * 八步墨翟輕量新手引導（純邏輯，無 UI／無存檔副作用）。
+ * 十步墨翟輕量新手引導（純邏輯，無 UI／無存檔副作用）。
  *
- * 次序（WP-53C 拍板）：① 官府 → ② 農田 → ③ 森林 → ④ 石窟 → ⑤ 礦山 → ⑥ 民居 → ⑦ 徵兵營 → ⑧ 點兵校場。
+ * 次序（WP-53C 定序；WP-85 把徵兵營／點兵校場各自拆成「先營造、後操作」兩步）：
+ * ① 官府 → ② 農田 → ③ 森林 → ④ 石窟 → ⑤ 礦山 → ⑥ 民居 → ⑦ 營建徵兵營 → ⑧ 徵召刀兵
+ * → ⑨ 營建點兵校場 → ⑩ 點兵入伍。
+ * 拆步理由：第 7、8 步原本把「營造」與「徵兵／編隊」壓在同一步，玩家一開步就見到
+ * 「點此開徵兵介面」，會以為不必先建；現在先講營造，落成才講操作。
  * 由 `src/general/startProfile.ts` 初始化 `tutorial`，`CityScreen` 每步自動偵測條件、
  * 發放賞賜並推進；`src/ui/city/MoDiTutorialBar.tsx` 只負責女俠對話顯示與「前往目標」（不設跳過，玩家須完成八步）。
  *
@@ -23,7 +27,7 @@ export interface TutorialReward {
 }
 
 export interface TutorialStepDef {
-  step: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+  step: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
   /** 步驟標題（例：安民收稅）。 */
   title: string
   /** 目標說明（正式書面繁體中文）。 */
@@ -94,20 +98,38 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
   },
   {
     step: 7,
-    title: "開營徵兵",
-    goal: "先營建徵兵營至 Lv.1，再徵召刀兵 80，看完結果按「關閉」回城",
+    title: "營建徵兵營",
+    goal: "由空地營建徵兵營至 Lv.1，兵營落成方可徵兵",
     targets: ["barrack"],
-    hint: "點徵兵營空地營建（刀幣 250、木材 150）→ 落成後開介面，刀兵條拖到盡（80）→ 按「確認徵召」→ 按「關閉」回城",
-    dialogue: "徵兵營把刀幣與糧換成兵：條拖得越長徵得越多，拖到盡即補滿；數字轉紅代表刀幣或糧不足（刀兵不吃木材）。營建只需刀幣 250、木材 150，落成後才徵得動兵。\n先點徵兵營空地，開啟營造卷宗按「確認營造」；落成後再點它開介面，刀兵條拖到盡，按「確認徵召」，看完結果按右上「關閉」回城。",
-    reward: { coin: 500, food: 250, wood: 200 },
+    hint: "點徵兵營空地 → 開啟營造卷宗 → 確認營造（新手特惠：刀幣 250、木材 150）",
+    dialogue: "徵兵營把刀幣與糧換成兵。這一步只做營造：點徵兵營空地，開啟營造卷宗，按「確認營造」，隊列完成即落成 Lv.1。\n落成之後，下一步才教你徵兵。",
+    reward: { coin: 300, wood: 200 },
   },
   {
     step: 8,
-    title: "點兵入伍",
-    goal: "先營建點兵校場至 Lv.1，再把 80 刀兵全撥給將領，看完結果按「關閉」回城",
+    title: "徵召刀兵",
+    goal: "開徵兵介面，刀兵條自己拖到最右徵滿，按「確認徵召」，看完結果按「關閉」回城",
+    targets: ["barrack"],
+    hint: "點徵兵營開介面 → 刀兵條自己拖到盡（80）→ 按「確認徵召」→ 按「關閉」回城",
+    dialogue: "徵兵營已經落成。點它開介面：刀兵那條由你自己拖到最右，拖到盡即補滿；數字轉紅代表刀幣或糧不足（刀兵不吃木材），補足再拖。拖滿按「確認徵召」，引導期間不能中途取消。看完結果按右上「關閉」回城，這一步才算做完。",
+    reward: { coin: 500, food: 250 },
+  },
+  {
+    step: 9,
+    title: "營建點兵校場",
+    goal: "由空地營建點兵校場至 Lv.1，兵方編得入隊",
     targets: ["drill"],
-    hint: "點點兵校場空地營建（刀幣 250、木材 150）→ 落成後開介面，刀兵那行向右拖到盡（80）→ 按「補兵」→ 按「關閉」回城",
-    dialogue: "點兵校場把徵回的兵編入將領麾下——不編隊，兵便出不了城。校場同樣要由空地建起，落成後才編得動兵。\n先點點兵校場空地按「確認營造」；落成後再開介面，把刀兵那行向右拖到盡，按「補兵」；編好按右上「關閉」回城，我還有一句話要說。",
+    hint: "點點兵校場空地 → 開啟營造卷宗 → 確認營造（新手特惠：刀幣 250、木材 150）",
+    dialogue: "點兵校場把徵回的兵編入將領麾下——不編隊，兵便出不了城。這一步同樣只做營造：點點兵校場空地，開啟營造卷宗，按「確認營造」；落成之後才編得動兵。",
+    reward: { coin: 350, wood: 200 },
+  },
+  {
+    step: 10,
+    title: "點兵入伍",
+    goal: "開點兵校場介面，把 80 刀兵全撥給將領，看完結果按「關閉」回城",
+    targets: ["drill"],
+    hint: "點點兵校場開介面 → 刀兵那行向右拖到最盡（80）→ 按「補兵」→ 按「關閉」回城",
+    dialogue: "點兵校場已落成。點它開介面，把刀兵那行向右拖到盡，按「補兵」編入將領；編好按右上「關閉」回城，我還有一句話要說。",
     reward: { coin: 800, food: 400, wood: 300, iron: 150, stone: 150, prestige: 30 },
   },
 ] as const
@@ -143,7 +165,7 @@ function active(snapshot: TutorialSnapshot | null | undefined): boolean {
   return snapshot.completed !== true && snapshot.skipped !== true
 }
 
-export const TUTORIAL_LAST_STEP = 8
+export const TUTORIAL_LAST_STEP = 10
 
 export function tutorialStepDef(step: number): TutorialStepDef | null {
   return TUTORIAL_STEPS.find((def) => def.step === Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(step)))) ?? null
@@ -162,12 +184,12 @@ export function tutorialBuildSpec(
   return spec ? { cost: { ...spec.cost }, seconds: spec.seconds } : null
 }
 
-/** 引導第 5 步徵召刀兵工期上限（3 秒）；其餘情況回 null。 */
+/** 引導徵兵步（第 8 步起）徵召刀兵工期上限 3 秒；其餘情況回 null。 */
 export function tutorialRecruitCapSeconds(snapshot: TutorialSnapshot | null | undefined): number | null {
   if (!active(snapshot)) return null
   const step = Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(snapshot?.step ?? 1)))
-  // 第 7 步起（徵兵營）壓縮至 3 秒，第 8 步點兵時仍保留。
-  return step >= 7 ? 3 : null
+  // WP-85：營建徵兵營（第 7 步）未涉及徵召，故由第 8 步「徵召刀兵」起才壓縮至 3 秒。
+  return step >= 8 ? 3 : null
 }
 
 /** 每步完成條件（純看建築等級與名冊編隊）。 */
@@ -177,7 +199,7 @@ export function tutorialGoalMet(
   roster: RosterState,
 ): boolean {
   const lv = (id: string) => Math.max(0, Math.round(levels[id] ?? 0))
-  switch (Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(step))) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8) {
+  switch (Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(step))) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10) {
     case 1:
       return lv("gov") >= 1
     case 2:
@@ -191,9 +213,14 @@ export function tutorialGoalMet(
     case 6:
       return lv("house") >= 1
     case 7:
-      // WP-76：徵兵營要先由空地建起，落成後徵到兵才算完。
-      return lv("barrack") >= 1 && Object.values(roster.troops ?? {}).some((count) => (count ?? 0) > 0)
+      // WP-85：第 7 步只要求徵兵營落成，徵兵獨立成第 8 步。
+      return lv("barrack") >= 1
     case 8:
+      return lv("barrack") >= 1 && Object.values(roster.troops ?? {}).some((count) => (count ?? 0) > 0)
+    case 9:
+      // WP-85：第 9 步只要求校場落成，編隊獨立成第 10 步。
+      return lv("drill") >= 1
+    case 10:
       return lv("drill") >= 1 && roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
   }
 }

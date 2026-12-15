@@ -913,7 +913,7 @@ export function CityScreen() {
   function expeditionDenied(): boolean {
     const live = liveProgression()
     if (live.tutorialCompleted !== false || live.testUnlockAll === true) return false
-    notify("🔒 出征選關未解鎖：請先完成新手引導第 8 步「點兵入伍」")
+    notify("🔒 出征選關未解鎖：請先完成新手引導第 10 步「點兵入伍」")
     playSfx("ui_denied")
     return true
   }
@@ -2492,6 +2492,9 @@ export function CityScreen() {
 
   // 青禾對話卡是否正顯示：卡在講話時，世界層不再「只亮當前目標」，
   // 因為卡與背景高亮同時搶視線會令玩家不知看哪裡；改為背景全亮，只留點擊鎖定與卡上的「前往目標」。
+  // WP-85：十步引導。第 1–7、9 步是「營造」步（7＝徵兵營、9＝點兵校場），第 8 步徵兵、第 10 步編隊。
+  // 拆步理由：玩家要在第 7 步先把營建完，第 8 步才見徵兵介面，不會一開步就被叫去徵兵。
+  const tutorialBuildStep = tutorialStep <= 7 || tutorialStep === 9
   const tutorialBarShown =
     tutorialActive && tutorialDef !== null && !inBattle && !buildInProgress && !tutorialAcked && (!anyModalOpen || barrackOpen || drillOpen)
 
@@ -2500,11 +2503,11 @@ export function CityScreen() {
   useEffect(() => {
     if (!tutorialActive || tutorialAcked) return
     const panelOpenForStep =
-      (upgradeKind !== null && tutorialStep <= 6) ||
-      (barrackOpen && tutorialStep === 7) ||
-      (drillOpen && tutorialStep === 8)
+      (upgradeKind !== null && tutorialBuildStep) ||
+      (barrackOpen && tutorialStep === 8) ||
+      (drillOpen && tutorialStep === 10)
     if (panelOpenForStep) ackTutorialStep()
-  }, [tutorialActive, tutorialAcked, upgradeKind, barrackOpen, drillOpen, tutorialStep])
+  }, [tutorialActive, tutorialAcked, upgradeKind, barrackOpen, drillOpen, tutorialStep, tutorialBuildStep])
   useEffect(() => {
     if (startOpen || inBattle || anyModalOpen || defeatGuideOpen) return
     try {
@@ -2529,10 +2532,10 @@ export function CityScreen() {
 
   // 新手引導 P1：第 7 步徵兵、第 8 步編隊達標後，女俠改為指著「關閉」，
   // 玩家收起面板才推進——把「看完結果、按關閉回城」也教一遍。
-  const tutorialRecruited = tutorialStep === 7 && Object.values(roster.troops ?? {}).some((count) => (count ?? 0) > 0)
+  const tutorialRecruited = tutorialStep === 8 && Object.values(roster.troops ?? {}).some((count) => (count ?? 0) > 0)
   // WP-78：刀兵已下單、仍在倒數——此時滑桿與確認鍵已被進度條取代，金框要改跟倒數條。
-  const bladeRecruiting = tutorialStep === 7 && recruitJobView.some((job) => job.unit === "blade" && job.seconds > 0)
-  const tutorialAssigned = tutorialStep === 8 && roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
+  const bladeRecruiting = tutorialStep === 8 && recruitJobView.some((job) => job.unit === "blade" && job.seconds > 0)
+  const tutorialAssigned = tutorialStep === 10 && roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
   const tutorialCloseAsk = (tutorialRecruited && barrackOpen) || (tutorialAssigned && drillOpen)
   // WP-81：徵兵營／點兵校場可能早已 Lv.1（舊存檔或玩家先建過），引導不能再叫他「營建空地」，
   // 否則玩家照字面去開卷宗，只會見到 Lv.2 升級價，付不起就卡死。
@@ -2543,7 +2546,7 @@ export function CityScreen() {
   const tutorialFocus =
     !tutorialActive || !tutorialDef || startOpen || inBattle
       ? null
-      : barrackOpen && tutorialStep === 7
+      : barrackOpen && tutorialStep === 8
         ? tutorialRecruited
           ? { selector: '[data-ui-id="recruit_close"]', hint: "按「關閉」回城" }
           : bladeRecruiting
@@ -2553,7 +2556,7 @@ export function CityScreen() {
                 hint: "自己拉到最右",
                 hints: ["自己拉到最右", "確認徵召"],
               }
-        : drillOpen && tutorialStep === 8
+        : drillOpen && tutorialStep === 10
           ? tutorialAssigned
             ? { selector: '[data-ui-id="drill_close"]', hint: "按「關閉」回城" }
             : {
@@ -2561,7 +2564,7 @@ export function CityScreen() {
                 hint: "自己拉到最右",
                 hints: ["自己拉到最右", "按「補兵」編入"],
               }
-          : upgradeKind !== null && tutorialStep <= 6
+          : upgradeKind !== null && tutorialBuildStep
             ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認營造" }
             // WP-70：有營造工程施工中就不再用聚光燈催點建築——此刻點下去只有升級面板，
             // 同一棟亦不能再入隊；等工程完成、卡彈回再接下一步，玩家視線才不會被亂帶。
@@ -2569,9 +2572,9 @@ export function CityScreen() {
               ? {
                   targetId: tutorialDef.targets[0] ?? null,
                   hint:
-                    tutorialStep === 7 && barrackBuilt
+                    tutorialStep === 8 && barrackBuilt
                       ? "點此開徵兵介面"
-                      : tutorialStep === 8 && drillBuilt
+                      : tutorialStep === 10 && drillBuilt
                         ? "點此開點兵介面"
                         : "點此營建",
                 }
@@ -2582,10 +2585,10 @@ export function CityScreen() {
     ? tutorialRecruited
       ? "兵已入冊。面板還開著——按右上「關閉」回到城中，這一步才算做完。"
       : "編隊已成。按面板右上「關閉」回到城中，我還有一句話要說。"
-    : tutorialActive && tutorialStep === 7 && barrackBuilt && tutorialDef
-      ? "徵兵營已經落成，不用再營建。點它開介面，刀兵那條拖到最右，按「確認徵召」；引導期間不能中途取消。徵完按右上「關閉」回城，這一步才算做完。"
-      : tutorialActive && tutorialStep === 8 && drillBuilt && tutorialDef
-        ? "點兵校場已經落成，不用再營建。點它開介面，刀兵那行向右拖到最右，按「補兵」編入將領；編好按右上「關閉」回城，我還有一句話要說。"
+    : tutorialActive && tutorialStep === 8 && barrackBuilt && tutorialDef
+      ? "徵兵營已落成。點它開介面，刀兵那條由你自己拖到最右，按「確認徵召」；引導期間不能中途取消。徵完按右上「關閉」回城，這一步才算做完。"
+      : tutorialActive && tutorialStep === 10 && drillBuilt && tutorialDef
+        ? "點兵校場已落成。點它開介面，刀兵那行向右拖到最盡，按「補兵」編入將領；編好按右上「關閉」回城，我還有一句話要說。"
         : tutorialDef?.dialogue ?? ""
 
   // 回城偵測：戰鬥結束返回主城時標記一次奇遇檢核。
@@ -3522,7 +3525,7 @@ export function CityScreen() {
               season: effectSeason,
               eventRecruitTimeMult: activeEventBuffs.recruitTimeMult,
               notice: recruitNotice,
-              tutorialStep7: tutorialActive && tutorialStep === 7,
+              tutorialStep7: tutorialActive && tutorialStep === 8,
               jobs: recruitJobView,
               pending: recruitJobView.length,
               pendingReady: recruitJobView.filter((job) => job.seconds === 0).length,
@@ -3551,7 +3554,7 @@ export function CityScreen() {
                 const drill = facilityLevel(internal.levels, "drill")
                 // P0 主公可見化：墨翟首批徵兵額外 +10 刀兵（只限引導第 7 步、只派一次，突破上限顯示加成）。
                 let bonusMen = 0
-                if (unit === "blade" && tutorialActive && tutorialStep === 7 && loadMonarch()?.avatarId === "g75_01") {
+                if (unit === "blade" && tutorialActive && tutorialStep === 8 && loadMonarch()?.avatarId === "g75_01") {
                   try {
                     if (!localStorage.getItem("mogong.monarchBladeBonus.v1")) {
                       bonusMen = 10
@@ -4479,9 +4482,9 @@ export function CityScreen() {
             return (
             <CityModal label="drill" frame={{ left: leftW, bottom: barH }} hideModalClose={uiSkin.parchmentUpgradeUi} onClose={() => setDrillOpen(false)}>
               {uiSkin.parchmentUpgradeUi ? (
-                <SanguoDrillPanel {...drillProps} mustFillAll={tutorialActive && tutorialStep === 8} onFillUnit={drillProps.onFillUnit} scale={scale} />
+                <SanguoDrillPanel {...drillProps} mustFillAll={tutorialActive && tutorialStep === 10} onFillUnit={drillProps.onFillUnit} scale={scale} />
               ) : (
-                <DrillPanel {...drillProps} mustFillAll={tutorialActive && tutorialStep === 8} onFillUnit={drillProps.onFillUnit} />
+                <DrillPanel {...drillProps} mustFillAll={tutorialActive && tutorialStep === 10} onFillUnit={drillProps.onFillUnit} />
               )}
             </CityModal>
             )
@@ -4565,7 +4568,7 @@ export function CityScreen() {
             onClose={() => {
               // WP-66：引導第 1–6 步的升級中，點背景不關面板（面板右上「關閉」仍可自願收）。
               // 否則玩家在世界層亂點一下，面板就消失，等於整步白教。
-              if (tutorialActive && tutorialStep <= 6) {
+              if (tutorialActive && tutorialBuildStep) {
                 notify("先按「確認升級」，別處先別動")
                 return
               }
@@ -4626,7 +4629,7 @@ export function CityScreen() {
               />
             ) : (
             <UpgradeDialog
-              guideText={tutorialActive && tutorialStep <= 6 ? tutorialDialogue.split("\n")[0] : undefined}
+              guideText={tutorialActive && tutorialBuildStep ? tutorialDialogue.split("\n")[0] : undefined}
               building={upgradeBuilding}
               internal={upgradePreview ?? internal}
               scale={scale}

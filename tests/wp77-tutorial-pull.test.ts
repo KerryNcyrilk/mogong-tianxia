@@ -29,14 +29,14 @@ describe("WP-77 引導第 7／8 步：不代玩家拉滿，硬規定玩家自己
     expect(src).toContain("data-ui-id={`drill_pull_max_${row.id}`}")
   })
 
-  it("主城在第 8 步把 mustFillAll 傳給點兵校場", () => {
+  it("WP-85：主城在第 10 步（點兵入伍）把 mustFillAll 傳給點兵校場", () => {
     const src = read("src/ui/city/CityScreen.tsx")
-    expect(src).toContain("mustFillAll={tutorialActive && tutorialStep === 8}")
+    expect(src).toContain("mustFillAll={tutorialActive && tutorialStep === 10}")
   })
 
   it("WP-78：徵兵倒數中，金框改指刀兵進度條與倒數", () => {
     const src = read("src/ui/city/CityScreen.tsx")
-    expect(src).toContain('const bladeRecruiting = tutorialStep === 7 && recruitJobView.some((job) => job.unit === "blade" && job.seconds > 0)')
+    expect(src).toContain('const bladeRecruiting = tutorialStep === 8 && recruitJobView.some((job) => job.unit === "blade" && job.seconds > 0)')
     expect(src).toContain('hint: "等倒數完，刀兵自動入營"')
     expect(src).toContain('[data-ui-id="recruit-progress-blade"]')
   })

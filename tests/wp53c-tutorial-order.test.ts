@@ -6,9 +6,9 @@ import { GENERAL_CONFIG } from "../src/general/config.ts"
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8")
 
-describe("WP-53C 引導八步重排＋未解鎖隱藏", () => {
-  it("八步次序：官府→農田→森林→石窟→礦山→民居→徵兵營→點兵校場", () => {
-    expect(TUTORIAL_LAST_STEP).toBe(8)
+describe("WP-53C 引導十步重排（WP-85 再拆營造／操作）＋未解鎖隱藏", () => {
+  it("十步次序：官府→農田→森林→石窟→礦山→民居→營建徵兵營→徵召刀兵→營建校場→點兵入伍", () => {
+    expect(TUTORIAL_LAST_STEP).toBe(10)
     expect(TUTORIAL_STEPS.map((def) => def.targets[0])).toEqual([
       "gov",
       "farm",
@@ -17,10 +17,12 @@ describe("WP-53C 引導八步重排＋未解鎖隱藏", () => {
       "mine",
       "house",
       "barrack",
+      "barrack",
+      "drill",
       "drill",
     ])
-    expect(TUTORIAL_STEPS).toHaveLength(8)
-    expect(tutorialStepDef(9)?.step).toBe(8)
+    expect(TUTORIAL_STEPS).toHaveLength(10)
+    expect(tutorialStepDef(11)?.step).toBe(10)
   })
 
   it("第 2 步之後如果第 3 步條件早已達成，會直接追趕推進（唔會卡 2→3）", () => {
@@ -30,14 +32,14 @@ describe("WP-53C 引導八步重排＋未解鎖隱藏", () => {
     expect(city).toContain("nextStep = candidate")
   })
 
-  it("存檔正規化放寬到 8 步，舊存檔（step 5）仍可讀", () => {
+  it("存檔正規化放寬到 10 步，舊存檔（step 5）仍可讀", () => {
     const raw = JSON.stringify({
       version: 1,
       troops: { blade: 0, halberd: 0, bow: 0, shield: 0, cavalry: 0, scholar: 0, beast: 0 },
-      tutorial: { step: 9, completed: false, skipped: false, claimedSteps: [1, 2, 9] },
+      tutorial: { step: 11, completed: false, skipped: false, claimedSteps: [1, 2, 11] },
     })
     const row = deserialize(raw, GENERAL_CONFIG)
-    expect(row?.tutorial?.step).toBe(8)
+    expect(row?.tutorial?.step).toBe(10)
     expect(row?.tutorial?.claimedSteps).toEqual([1, 2])
     void serialize
   })
@@ -59,18 +61,27 @@ describe("WP-53C 引導八步重排＋未解鎖隱藏", () => {
     const bar = src("src/ui/city/MoDiTutorialBar.tsx")
     expect(bar).not.toContain("步｜")
     expect(bar).toContain("compact")
-    expect(src("src/ui/city/CityScreen.tsx")).toContain("第 8 步「點兵入伍」")
-    expect(src("src/ui/city/CityScreen.tsx")).toContain('guideText={tutorialActive && tutorialStep <= 6 ? tutorialDialogue.split("\\n")[0] : undefined}')
+    expect(src("src/ui/city/CityScreen.tsx")).toContain("第 10 步「點兵入伍」")
+    expect(src("src/ui/city/CityScreen.tsx")).toContain('guideText={tutorialActive && tutorialBuildStep ? tutorialDialogue.split("\\n")[0] : undefined}')
     expect(src("src/ui/city/UpgradeDialog.tsx")).toContain('data-ui-id="upgrade_guide"')
   })
 
-  it("第 6 步民居落成即過，第 7／8 步要建築落成＋兵員與編隊判定", () => {
+  it("第 6 步民居落成即過；WP-85 第 7／9 步只看營造，第 8／10 步才看兵員與編隊", () => {
     const roster = { troops: { blade: 100 }, formation: [{ generalId: "g1", unit: "blade", count: 100 }] } as never
+    const noTroops = { troops: {}, formation: [] } as never
     // WP-76：目標一律由空地建成 Lv.1。
     expect(tutorialGoalMet(6, { house: 1 }, roster)).toBe(true)
-    expect(tutorialGoalMet(7, { barrack: 1 }, { troops: { blade: 100 }, formation: [] } as never)).toBe(true)
-    expect(tutorialGoalMet(7, { barrack: 0 }, { troops: { blade: 100 }, formation: [] } as never)).toBe(false)
-    expect(tutorialGoalMet(8, { drill: 1 }, roster)).toBe(true)
-    expect(tutorialGoalMet(8, { drill: 0 }, roster)).toBe(false)
+    // 第 7 步：徵兵營落成即過，未徵兵亦可推進（徵兵是第 8 步的事）
+    expect(tutorialGoalMet(7, { barrack: 1 }, noTroops)).toBe(true)
+    expect(tutorialGoalMet(7, { barrack: 0 }, noTroops)).toBe(false)
+    // 第 8 步：要有兵
+    expect(tutorialGoalMet(8, { barrack: 1 }, { troops: { blade: 100 }, formation: [] } as never)).toBe(true)
+    expect(tutorialGoalMet(8, { barrack: 1 }, noTroops)).toBe(false)
+    // 第 9 步：校場落成即過
+    expect(tutorialGoalMet(9, { drill: 1 }, noTroops)).toBe(true)
+    expect(tutorialGoalMet(9, { drill: 0 }, noTroops)).toBe(false)
+    // 第 10 步：要有編隊
+    expect(tutorialGoalMet(10, { drill: 1 }, roster)).toBe(true)
+    expect(tutorialGoalMet(10, { drill: 1 }, { troops: { blade: 100 }, formation: [] } as never)).toBe(false)
   })
 })

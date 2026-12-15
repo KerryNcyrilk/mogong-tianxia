@@ -159,7 +159,7 @@ describe("3. 舊存檔向下相容（缺 tutorial 欄）", () => {
     const withoutTutorial = Object.fromEntries(Object.entries(legacy).filter(([key]) => key !== "tutorial"))
     const restored = deserializeRoster(JSON.stringify({ version: 1, state: withoutTutorial }), GENERAL_CONFIG)
     expect(restored).not.toBeNull()
-    expect(restored!.tutorial).toEqual({ step: 8, completed: true, skipped: false, claimedSteps: [] })
+    expect(restored!.tutorial).toEqual({ step: 10, completed: true, skipped: false, claimedSteps: [] })
     expect(restored!.troops.cavalry).toBe(240)
     expect(restored!.troops.blade).toBe(900)
     const input = buildProgressionInput(createState(INTERNAL_CONFIG, T0), restored!, 0, false)
@@ -332,7 +332,7 @@ describe("5. 未解鎖建築硬性互動守衛", () => {
   })
 })
 
-describe("6. 八步墨翟引導端對端模擬", () => {
+describe("6. 十步墨翟引導端對端模擬（WP-85 再拆營造／操作）", () => {
   it("每步造價／工期／賞賜精確，總工期 < 180 秒，零卡死", () => {
     let { roster, internal } = freshBoot()
     const elapsed: string[] = []
@@ -360,9 +360,14 @@ describe("6. 八步墨翟引導端對端模擬", () => {
       claimed.push(t.step)
       roster = {
         ...roster,
-        tutorial: t.step >= 8
-          ? { step: 8, completed: true, skipped: false, claimedSteps: [...t.claimedSteps, 8] }
-          : { step: (t.step + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7, completed: false, skipped: false, claimedSteps: [...t.claimedSteps, t.step] },
+        tutorial: t.step >= 10
+          ? { step: 10, completed: true, skipped: false, claimedSteps: [...t.claimedSteps, 10] }
+          : {
+              step: (t.step + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10,
+              completed: false,
+              skipped: false,
+              claimedSteps: [...t.claimedSteps, t.step],
+            },
       }
     }
 
@@ -428,11 +433,11 @@ describe("6. 八步墨翟引導端對端模擬", () => {
     expect(facilityUnlockInfo("barrack", prog()).unlocked).toBe(true)
     expect(facilityUnlockInfo("drill", prog()).unlocked).toBe(true)
 
-    // 第 7 步之一：由空地營建徵兵營 Lv.1（90／65，6 秒）
+    // WP-85 第 7 步：只做營造——由空地營建徵兵營 Lv.1（90／65，6 秒），落成即推進到第 8 步
     construct("barrack", { coin: 90, wood: 65 }, 6)
-    expect(roster.tutorial?.step).toBe(7)
+    expect(roster.tutorial?.step).toBe(8)
     expect(internal.levels.barrack).toBe(1)
-    // 第 7 步之二：徵召 100 刀兵（工期壓縮至 3 秒）
+    // 第 8 步：徵召 100 刀兵（工期壓縮至 3 秒）
     expect(tutorialRecruitCapSeconds(roster.tutorial)).toBe(3)
     const recruited = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100, 1, 150, prog())
     expect(recruited.ok).toBe(true)
@@ -442,24 +447,24 @@ describe("6. 八步墨翟引導端對端模擬", () => {
     totalSeconds += 3
     expect(roster.troops.blade).toBe(100)
     settle()
-    expect(roster.tutorial?.step).toBe(8)
+    expect(roster.tutorial?.step).toBe(9)
 
-    // 第 8 步之一：由空地營建點兵校場 Lv.1（90／65，6 秒）
+    // WP-85 第 9 步：只做營造——由空地營建點兵校場 Lv.1（90／65，6 秒），落成即推進到第 10 步
     construct("drill", { coin: 90, wood: 65 }, 6)
-    expect(roster.tutorial?.step).toBe(8)
+    expect(roster.tutorial?.step).toBe(10)
     expect(internal.levels.drill).toBe(1)
-    // 第 8 步之二：編入墨翟麾下
+    // 第 10 步：編入墨翟麾下
     const generalId = roster.generals[0]!.id
     const formed = setFormation(roster, GENERAL_CONFIG, 0, generalId, "blade", 100)
     expect(formed.ok).toBe(true)
     roster = formed.state
     settle()
 
-    expect(roster.tutorial).toEqual({ step: 8, completed: true, skipped: false, claimedSteps: [1, 2, 3, 4, 5, 6, 7, 8] })
-    expect(claimed).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(roster.tutorial).toEqual({ step: 10, completed: true, skipped: false, claimedSteps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] })
+    expect(claimed).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     expect(roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)).toBe(true)
     expect(totalSeconds).toBeLessThan(180)
-    // WP-76：八棟都由空地建起，六次營造＋兩次兵員操作。
+    // WP-76／WP-85：八棟都由空地建起（elapsed 只記營造），再加徵兵、編隊兩次操作＝十步。
     expect(elapsed.length).toBe(8)
 
     // 引導完成後：中期目標可出征（gate 入口條件已滿足）
@@ -470,10 +475,10 @@ describe("6. 八步墨翟引導端對端模擬", () => {
     // 持久化：序列化再反序列化仍為已完成，賞賜清單保留
     const restored = deserializeRoster(serializeRoster(roster), GENERAL_CONFIG)
     expect(restored?.tutorial).toEqual({
-      step: 8,
+      step: 10,
       completed: true,
       skipped: false,
-      claimedSteps: [1, 2, 3, 4, 5, 6, 7, 8],
+      claimedSteps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
       // WP-53D：名冊正規化後一律帶空引導清單。
       guidedBuildings: [],
     })
@@ -510,7 +515,7 @@ describe("6. 八步墨翟引導端對端模擬", () => {
     expect(tutorialBuildSpec("house", 2, { step: 1, completed: false })).toBeNull()
     expect(tutorialBuildSpec("house", 1, { step: 1, completed: true })).toBeNull()
     expect(tutorialBuildSpec("farm", 1, { step: 2, completed: true })).toBeNull()
-    expect(tutorialRewardText(TUTORIAL_STEPS[7]!.reward)).toContain("聲望 30")
+    expect(tutorialRewardText(TUTORIAL_STEPS[9]!.reward)).toContain("聲望 30")
   })
 })
 
@@ -531,7 +536,7 @@ describe("7. 測試全開切換與靜態檢核", () => {
     unsub()
     resetTestUnlockAllForTest()
 
-    expect(tutorialForProfile("dev")).toEqual({ step: 8, completed: true, skipped: false, claimedSteps: [] })
+    expect(tutorialForProfile("dev")).toEqual({ step: 10, completed: true, skipped: false, claimedSteps: [] })
     const seeded = seedStartProfile("dev", GENERAL_CONFIG, INTERNAL_CONFIG, memStore())
     expect(seeded.roster.tutorial?.completed).toBe(true)
     expect(seeded.roster.troops.blade).toBe(1200)
