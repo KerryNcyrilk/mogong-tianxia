@@ -34,7 +34,7 @@ import { ParchmentPagodaPanel } from "./skins/parchment/ParchmentPagodaPanel.tsx
 import { SanguoGovUpgradePanel } from "./skins/parchment/SanguoGovUpgradePanel.tsx"
 import { SanguoFacilityUpgradePanel, isSanguoFacilityKind } from "./skins/parchment/SanguoFacilityUpgradePanel.tsx"
 import { SanguoMarketPanel } from "./skins/parchment/SanguoMarketPanel.tsx"
-import { useUiSkinFlags } from "../../config/uiSkinFlags.ts"
+import { isSanguoHudActive, useUiSkinFlags } from "../../config/uiSkinFlags.ts"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
 import { RealtimeSiegeView } from "../battle/RealtimeSiegeView.tsx"
 import { addDrops, lootOf, salvageItem, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
@@ -2900,6 +2900,7 @@ export function CityScreen() {
             <button
               type="button"
               data-ui-id="sect_dock"
+              className={isSanguoHudActive(uiSkin) ? "sg-sect-dock" : undefined}
               onClick={() => {
                 setSectOpen(true)
                 localStorage.removeItem("mogong.sect.v1")
@@ -2922,7 +2923,8 @@ export function CityScreen() {
                 cursor: "pointer",
               }}
             >
-              墨門卷宗
+              <span>墨門卷宗</span>
+              {isSanguoHudActive(uiSkin) ? <span className="sg-mini-chop" aria-hidden="true">卷</span> : null}
             </button>
           ) : null}
           {!inBattle && sectOpen && !anyModalOpen ? (

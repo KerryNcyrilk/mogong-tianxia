@@ -1,8 +1,18 @@
-import type { FormEvent } from "react"
+import { useRef, type FormEvent } from "react"
 import { VISIBLE_CHAT_TABS, formatHMS, queueTitle, type MockQueueSlot, type RecruitCard } from "./mock.ts"
 import { SKIN, STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 import { jadeRushCost } from "../../config/jadeSink.ts"
+import { useSanguoHudActive } from "../../config/uiSkinFlags.ts"
+import { SANGUO_HUD_VARS } from "./skins/hud/hudSkinAssets.ts"
+
+function formatPeekTime(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds))
+  if (safe >= 3600) return formatHMS(safe)
+  const m = Math.floor(safe / 60)
+  const s = safe % 60
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+}
 
 function barColor(slot: MockQueueSlot): string {
   if (slot.status === "building" && slot.seconds === 0) return STYLE.complete
@@ -35,6 +45,7 @@ export function BottomBar({
   onJadeRushRecruit,
   queueCap = 1,
   onUnlockQueue,
+  sanguoHud,
 }: {
   scale: number
   chatTab: string
@@ -66,7 +77,14 @@ export function BottomBar({
   queueCap?: number
   /** WP-39C：100 玉永久增開第 2 條佇列。 */
   onUnlockQueue?: () => void
+  /** 可選覆寫：是否啟用三國水墨雙分卷 HUD；關閉或 `?skin=classic` 回退經典原版。 */
+  sanguoHud?: boolean
 }) {
+  const skinActive = useSanguoHudActive()
+  const isSanguo = sanguoHud ?? skinActive
+  const buildListRef = useRef<HTMLDivElement | null>(null)
+  const recruitListRef = useRef<HTMLDivElement | null>(null)
+
   /** 玉石速成小鈕（沿用底欄既有字級，唔搶版面）。 */
   const jadeBtn = (enabled: boolean, size: number) => ({
     background: "transparent" as const,
@@ -84,6 +102,414 @@ export function BottomBar({
   function submit(event: FormEvent) {
     event.preventDefault()
     onSend()
+  }
+
+  if (isSanguo) {
+    const sortedJobs = [...jobs].sort((a, b) => a.seconds - b.seconds)
+    const sortedRecruits = [...recruits].sort((a, b) => a.seconds - b.seconds)
+    const buildFull = sortedJobs.length >= queueCap && sortedJobs.length > 0
+    const buildBadge = buildFull ? `${sortedJobs.length}/${queueCap} 滿` : `${sortedJobs.length}/${queueCap}`
+    const recruitBadge =
+      sortedRecruits.length === 0 ? "空閒" : sortedRecruits.length === 1 ? "1 批" : `${sortedRecruits.length} 批並行`
+
+    const scrollPane = (ref: { current: HTMLDivElement | null }) => {
+      const el = ref.current
+      if (!el) return
+      const nextTop = el.scrollTop + el.clientHeight * 0.5 >= el.scrollHeight - el.clientHeight ? 0 : el.scrollTop + Math.max(40, Math.round(el.clientHeight / 2))
+      el.scrollTo({ top: nextTop, behavior: "smooth" })
+    }
+
+    const renderBuildFooter = () => (
+      <div className="sg-wt-idle-slot" data-ui-id="works_build_footer">
+        <span>{queueCap < 2 ? "佇列 2：尚未開啟" : "佇列 2：空閒待命"}</span>
+        {onUnlockQueue && queueCap < 2 ? (
+          <button
+            type="button"
+            data-ui-id="works_queue_unlock"
+            className="sg-wt-idle-cta"
+            onClick={onUnlockQueue}
+            title="以 100 玉永久增開第 2 條營造佇列，可同時升級兩座建築"
+          >
+            + 100玉 擴列
+          </button>
+        ) : (
+          <span>雙工並行已開啟</span>
+        )}
+      </div>
+    )
+
+    const renderBuildCompactRow = (job: MockQueueSlot) => {
+      const pct = Math.round((job.fraction ?? 0) * 100)
+      const cost = jadeRushCost(job.seconds)
+      return (
+        <div key={job.id} data-ui-id={`works_${job.kind ?? job.id}`} className="sg-wt-row-compact">
+          <div className="sg-wt-row-top">
+            <img src={HUD.buildingBadge} alt="" className="sg-w-ico is-sm" />
+            <span className="sg-wt-row-title">
+              {job.name} {job.from ?? job.level - 1} → {job.level}
+            </span>
+            <span className="sg-wt-row-time">{formatHMS(job.seconds)}</span>
+            <span className="sg-wt-row-pct">{pct}%</span>
+            {onJadeRush && job.seconds > 0 ? (
+              <button
+                type="button"
+                data-ui-id={`works_jade_${job.id}`}
+                className="sg-jade-rush-chip"
+                title={`玉石速成：按剩餘 ${formatHMS(job.seconds)} 計 ${cost} 玉（每 10 分鐘 2 玉，未滿 10 分鐘仍計 2 玉）`}
+                disabled={jade < cost}
+                onClick={() => onJadeRush(job.slotId ?? job.id, job.seconds)}
+              >
+                玉 {cost}
+              </button>
+            ) : null}
+          </div>
+          <div className="sg-w-bar-track">
+            <div className="sg-w-bar-fill" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      )
+    }
+
+    const renderRecruitCompactRow = (card: RecruitCard) => {
+      const pct = Math.round(card.fraction * 100)
+      const cost = jadeRushCost(card.seconds)
+      return (
+        <div key={card.id} data-ui-id={`recruit_${card.unit}`} className="sg-wt-row-compact is-recruit">
+          <div className="sg-wt-row-top">
+            <img src={HUD.unit[card.unit]} alt="" className="sg-w-ico is-sm" />
+            <span className="sg-wt-row-title">
+              {card.label} ×{card.men}
+            </span>
+            <span className="sg-wt-row-time">{formatHMS(card.seconds)}</span>
+            <span className="sg-wt-row-pct">{pct}%</span>
+            {onJadeRushRecruit && card.seconds > 0 ? (
+              <button
+                type="button"
+                data-ui-id={`recruit_jade_${card.id}`}
+                className="sg-jade-rush-chip"
+                title={`玉石速成：按剩餘 ${formatHMS(card.seconds)} 計 ${cost} 玉（每 10 分鐘 2 玉，未滿 10 分鐘仍計 2 玉）`}
+                disabled={jade < cost}
+                onClick={() => onJadeRushRecruit(card.id, card.seconds)}
+              >
+                玉 {cost}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              data-ui-id={`recruit_cancel_${card.id}`}
+              className="sg-cancel-txt-chip"
+              title="取消·按比例退：已得兵力即時入列，未徵部分退還刀幣／糧／鐵"
+              onClick={() => onCancelRecruit?.(card.id)}
+            >
+              取消
+            </button>
+          </div>
+          <div className="sg-w-bar-track">
+            <div className="sg-w-bar-fill" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div className="sg-hud-bottom" data-skin="sanguo-ink" style={SANGUO_HUD_VARS}>
+        {/* 左側聊天區（37%） */}
+        <div data-ui-id="bottom_chat" className="sg-bottom-chat">
+          <div
+            data-ui-id="chat_tabs"
+            className="sg-chat-tabs"
+            style={{ gridTemplateColumns: `repeat(${VISIBLE_CHAT_TABS.length}, minmax(0, 1fr))` }}
+          >
+            {VISIBLE_CHAT_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                data-ui-id={tab.id}
+                className={chatTab === tab.id ? "sg-chat-tab is-active" : "sg-chat-tab"}
+                onClick={() => onChatTab(tab.id)}
+                style={{
+                  height: Math.max(20, Math.round(22 * scale)),
+                  fontSize: Math.max(10, Math.round(10.5 * scale)),
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <div data-ui-id="chat_log" aria-label={`${activeLabel}頻道訊息`} className="sg-chat-log">
+            {(messages.length > 0 ? messages.slice(-8) : ["（暫無訊息）"]).map((line, index) => (
+              <div
+                key={`${index}_${line.slice(0, 6)}`}
+                className={index === messages.length - 1 && messages.length > 0 ? "sg-chat-line is-hl" : "sg-chat-line"}
+                style={{ fontSize: Math.max(10, Math.round(10.5 * scale)) }}
+              >
+                {line}
+              </div>
+            ))}
+          </div>
+          <form onSubmit={submit} className="sg-chat-form">
+            <input
+              aria-label={`${activeLabel}輸入`}
+              className="sg-chat-input"
+              value={draft}
+              placeholder="輸入訊息…"
+              onChange={(event) => onDraft(event.target.value)}
+              style={{
+                height: Math.max(22, Math.round(24 * scale)),
+                fontSize: Math.max(10, Math.round(11 * scale)),
+              }}
+            />
+            <button
+              type="submit"
+              data-ui-id="chat_send"
+              className="sg-chat-send"
+              onClick={onSend}
+              style={{
+                minWidth: Math.max(52, Math.round(58 * scale)),
+                height: Math.max(22, Math.round(24 * scale)),
+                fontSize: Math.max(10, Math.round(11 * scale)),
+              }}
+            >
+              發送
+            </button>
+          </form>
+        </div>
+
+        {/* 右側工部雙分卷（63%・方案 2 去令台・去一鍵全收・50%/50%） */}
+        <div data-ui-id="works_queue" className="sg-works-twin">
+          {/* 左卷：營造工程 */}
+          <div data-ui-id="works_pane_build" className="sg-wt-pane">
+            <div className="sg-wt-head">
+              <div className="sg-wt-head-l">
+                <span className="sg-mini-chop" aria-hidden="true">工</span>
+                <span className="sg-wt-title">營造工程</span>
+                <span data-ui-id="works_build_badge" className={buildFull ? "sg-wt-badge is-full" : "sg-wt-badge"}>
+                  {buildBadge}
+                </span>
+              </div>
+              <div className="sg-wt-head-r">
+                {onRush ? (
+                  <button
+                    type="button"
+                    data-ui-id="works_rush"
+                    className={rushCount > 0 ? "sg-wt-chip is-ready" : "sg-wt-chip is-empty"}
+                    onClick={onRush}
+                    title="對進行中的營造工程施用一枚急築令（-15 分鐘）"
+                  >
+                    急築 ×{rushCount}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {sortedJobs.length === 0 ? (
+              <>
+                <div data-ui-id="works_build_empty" className="sg-wt-empty">
+                  <span className="sg-wt-empty-main">營造隊列空閒待命</span>
+                  <span className="sg-wt-empty-sub">點擊主城設施升級後即在此倒數</span>
+                </div>
+                {renderBuildFooter()}
+              </>
+            ) : sortedJobs.length === 1 ? (
+              (() => {
+                const job = sortedJobs[0]!
+                const pct = Math.round((job.fraction ?? 0) * 100)
+                const cost = jadeRushCost(job.seconds)
+                return (
+                  <>
+                    <div data-ui-id={`works_${job.kind ?? job.id}`} className="sg-w-card">
+                      <div className="sg-w-card-head">
+                        <img src={HUD.buildingBadge} alt="" className="sg-w-ico" />
+                        <span className="sg-w-card-title">
+                          {job.name} {job.from ?? job.level - 1} → {job.level}
+                        </span>
+                        <span className="sg-w-card-pct">{pct}%</span>
+                      </div>
+                      <div className="sg-w-bar-track">
+                        <div className="sg-w-bar-fill" style={{ width: `${pct}%` }} />
+                      </div>
+                      <div className="sg-w-card-foot">
+                        <span className="sg-w-foot-time">剩餘 {formatHMS(job.seconds)}</span>
+                        <div className="sg-w-foot-btns">
+                          {onJadeRush && job.seconds > 0 ? (
+                            <button
+                              type="button"
+                              data-ui-id={`works_jade_${job.id}`}
+                              className="sg-jade-rush-chip"
+                              title={`玉石速成：按剩餘 ${formatHMS(job.seconds)} 計 ${cost} 玉（每 10 分鐘 2 玉，未滿 10 分鐘仍計 2 玉）`}
+                              disabled={jade < cost}
+                              onClick={() => onJadeRush(job.slotId ?? job.id, job.seconds)}
+                            >
+                              玉 {cost} 速成
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                    {renderBuildFooter()}
+                  </>
+                )
+              })()
+            ) : sortedJobs.length === 2 ? (
+              <>
+                <div data-ui-id="works_build_list" className="sg-wt-compact-list">
+                  {sortedJobs.map(renderBuildCompactRow)}
+                </div>
+                <div data-ui-id="works_build_status" className="sg-wt-peek-bar">
+                  <span className="sg-wt-peek-left">雙佇列同步營造中</span>
+                  <span className="sg-wt-peek-cue">
+                    {sortedJobs.length}/{queueCap} 列
+                  </span>
+                </div>
+              </>
+            ) : (
+              (() => {
+                const third = sortedJobs[2]!
+                return (
+                  <>
+                    <div ref={buildListRef} data-ui-id="works_build_list" className="sg-wt-compact-list is-scrollable">
+                      {sortedJobs.map(renderBuildCompactRow)}
+                    </div>
+                    <button
+                      type="button"
+                      data-ui-id="works_build_scroll_peek"
+                      className="sg-wt-peek-bar is-scroll"
+                      onClick={() => scrollPane(buildListRef)}
+                      title="捲動檢視其餘營造工程"
+                    >
+                      <span className="sg-wt-peek-left">
+                        <img src={HUD.buildingBadge} alt="" className="sg-w-ico is-sm" />
+                        <span>
+                          {third.name} {third.from ?? third.level - 1} → {third.level} · 餘 {formatPeekTime(third.seconds)}
+                        </span>
+                      </span>
+                      <span className="sg-wt-peek-cue">↕ 共 {sortedJobs.length} 列可捲動</span>
+                    </button>
+                  </>
+                )
+              })()
+            )}
+          </div>
+
+          {/* 右卷：軍營徵兵（右側留空，不放一鍵全收鈕） */}
+          <div data-ui-id="works_pane_recruit" className="sg-wt-pane">
+            <div className="sg-wt-head">
+              <div className="sg-wt-head-l">
+                <span className="sg-mini-chop" aria-hidden="true">兵</span>
+                <span className="sg-wt-title">軍營徵兵</span>
+                <span
+                  data-ui-id="works_recruit_badge"
+                  className={sortedRecruits.length >= 2 ? "sg-wt-badge is-multi" : "sg-wt-badge"}
+                >
+                  {recruitBadge}
+                </span>
+              </div>
+            </div>
+
+            {sortedRecruits.length === 0 ? (
+              <>
+                <div data-ui-id="works_recruit_empty" className="sg-wt-empty">
+                  <span className="sg-wt-empty-main">軍營徵兵空閒待命</span>
+                  <span className="sg-wt-empty-sub">前往徵兵營即可下單多兵種練兵</span>
+                </div>
+                <div className="sg-wt-idle-slot">
+                  <span>多兵種並行倒數</span>
+                  <span>可隨時按比例退還</span>
+                </div>
+              </>
+            ) : sortedRecruits.length === 1 ? (
+              (() => {
+                const card = sortedRecruits[0]!
+                const pct = Math.round(card.fraction * 100)
+                const cost = jadeRushCost(card.seconds)
+                return (
+                  <>
+                    <div data-ui-id={`recruit_${card.unit}`} className="sg-w-card is-recruit">
+                      <div className="sg-w-card-head">
+                        <img src={HUD.unit[card.unit]} alt="" className="sg-w-ico" />
+                        <span className="sg-w-card-title">
+                          {card.label} ×{card.men}
+                        </span>
+                        <span className="sg-w-card-pct">{pct}%</span>
+                      </div>
+                      <div className="sg-w-bar-track">
+                        <div className="sg-w-bar-fill" style={{ width: `${pct}%` }} />
+                      </div>
+                      <div className="sg-w-card-foot">
+                        <span className="sg-w-foot-time">剩餘 {formatHMS(card.seconds)}</span>
+                        <div className="sg-w-foot-btns">
+                          {onJadeRushRecruit && card.seconds > 0 ? (
+                            <button
+                              type="button"
+                              data-ui-id={`recruit_jade_${card.id}`}
+                              className="sg-jade-rush-chip"
+                              title={`玉石速成：按剩餘 ${formatHMS(card.seconds)} 計 ${cost} 玉（每 10 分鐘 2 玉，未滿 10 分鐘仍計 2 玉）`}
+                              disabled={jade < cost}
+                              onClick={() => onJadeRushRecruit(card.id, card.seconds)}
+                            >
+                              玉 {cost} 速成
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            data-ui-id={`recruit_cancel_${card.id}`}
+                            className="sg-cancel-txt-chip"
+                            title="取消·按比例退：已得兵力即時入列，未徵部分退還刀幣／糧／鐵"
+                            onClick={() => onCancelRecruit?.(card.id)}
+                          >
+                            取消
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="sg-wt-idle-slot">
+                      <span>多兵種並行倒數</span>
+                      <span>可隨時按比例退還</span>
+                    </div>
+                  </>
+                )
+              })()
+            ) : sortedRecruits.length === 2 ? (
+              <>
+                <div data-ui-id="works_recruit_list" className="sg-wt-compact-list">
+                  {sortedRecruits.map(renderRecruitCompactRow)}
+                </div>
+                <div data-ui-id="works_recruit_status" className="sg-wt-peek-bar">
+                  <span className="sg-wt-peek-left">雙線並行徵兵中 · 可按比例退還</span>
+                  <span className="sg-wt-peek-cue">2 批並行</span>
+                </div>
+              </>
+            ) : (
+              (() => {
+                const third = sortedRecruits[2]!
+                return (
+                  <>
+                    <div ref={recruitListRef} data-ui-id="works_recruit_list" className="sg-wt-compact-list is-scrollable">
+                      {sortedRecruits.map(renderRecruitCompactRow)}
+                    </div>
+                    <button
+                      type="button"
+                      data-ui-id="works_recruit_scroll_peek"
+                      className="sg-wt-peek-bar is-scroll"
+                      onClick={() => scrollPane(recruitListRef)}
+                      title="捲動檢視其餘徵兵批次"
+                    >
+                      <span className="sg-wt-peek-left">
+                        <img src={HUD.unit[third.unit]} alt="" className="sg-w-ico is-sm" />
+                        <span>
+                          {third.label} ×{third.men} · 餘 {formatPeekTime(third.seconds)}
+                        </span>
+                      </span>
+                      <span className="sg-wt-peek-cue">↕ 共 {sortedRecruits.length} 批可捲動</span>
+                    </button>
+                  </>
+                )
+              })()
+            )}
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (

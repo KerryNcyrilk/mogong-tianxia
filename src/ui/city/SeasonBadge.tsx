@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react"
 import { SEASON_META, getNextSeasonCountdown, type Season } from "../../config/seasons.ts"
+import { useSanguoHudActive } from "../../config/uiSkinFlags.ts"
 import { STYLE } from "./tokens.ts"
 
 const ACCENT: Readonly<Record<Season, string>> = {
@@ -20,6 +21,7 @@ export function SeasonBadge({
   compact = false,
   overridden = false,
   altarBuilt = false,
+  sanguoHud,
 }: {
   season: Season
   nowMs: number
@@ -28,7 +30,10 @@ export function SeasonBadge({
   overridden?: boolean
   /** WP-55B：起神壇未建成時，任何季節加成數值一律不顯示。 */
   altarBuilt?: boolean
+  sanguoHud?: boolean
 }) {
+  const skinActive = useSanguoHudActive()
+  const isSanguo = sanguoHud ?? skinActive
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
   const expanded = hovered || pinned
@@ -54,6 +59,7 @@ export function SeasonBadge({
           data-ui-id="season_badge"
           data-season={season}
           data-static="true"
+          className={isSanguo ? "sg-season-plaque" : undefined}
           style={{
             display: "flex",
             alignItems: "center",
@@ -72,6 +78,7 @@ export function SeasonBadge({
         >
           <span
             aria-hidden="true"
+            className={isSanguo ? `sg-season-glyph is-${season}` : undefined}
             style={{
               display: "inline-grid",
               placeItems: "center",
@@ -102,6 +109,7 @@ export function SeasonBadge({
         type="button"
         data-ui-id="season_badge"
         data-season={season}
+        className={isSanguo ? "sg-season-plaque" : undefined}
         aria-expanded={expanded}
         aria-label={`${meta.title}，${countdown.label}`}
         onClick={() => setPinned((value) => !value)}
@@ -124,6 +132,7 @@ export function SeasonBadge({
       >
         <span
           aria-hidden="true"
+          className={isSanguo ? `sg-season-glyph is-${season}` : undefined}
           style={{
             display: "inline-grid",
             placeItems: "center",
@@ -153,6 +162,7 @@ export function SeasonBadge({
       {expanded ? (
         <div
           data-ui-id="season_badge_detail"
+          className={isSanguo ? "sg-season-detail" : undefined}
           style={{
             minWidth: Math.round(236 * scale),
             maxWidth: Math.round(290 * scale),

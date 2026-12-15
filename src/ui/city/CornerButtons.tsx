@@ -2,7 +2,7 @@ import { useState } from "react"
 import type { CSSProperties, ReactNode } from "react"
 import { BGM_CREDITS, BGM_SCENES } from "../../audio/audioManager.ts"
 import { ExitIcon, ExploreIcon, IntelIcon, SoundIcon } from "./cornerIcons.tsx"
-import { toggleParchmentUpgradeUi, useUiSkinFlags } from "../../config/uiSkinFlags.ts"
+import { isSanguoHudActive, toggleParchmentUpgradeUi, useUiSkinFlags } from "../../config/uiSkinFlags.ts"
 import { STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 
@@ -29,6 +29,7 @@ export function CornerButtons({
   stageTitle,
   testUnlockAll = false,
   onToggleTestUnlock,
+  sanguoHud,
 }: {
   scale: number
   outside: boolean
@@ -46,8 +47,10 @@ export function CornerButtons({
   /** 測試一鍵全開狀態（預設關）。 */
   testUnlockAll?: boolean
   onToggleTestUnlock?: () => void
+  sanguoHud?: boolean
 }) {
   const skin = useUiSkinFlags()
+  const isSanguo = sanguoHud ?? isSanguoHudActive(skin)
   const size = Math.round(40 * scale)
   const iconSize = Math.round(24 * scale)
   const [open, setOpen] = useState(false)
@@ -94,7 +97,7 @@ export function CornerButtons({
   const ring = (id: string, label: string, button: ReactNode, extra?: ReactNode) => (
     <div style={slot}>
       {button}
-      <span data-ui-id={`${id}_label`} style={caption}>
+      <span data-ui-id={`${id}_label`} className={isSanguo ? "sg-ring-caption" : undefined} style={caption}>
         {label}
       </span>
       {extra}
@@ -106,6 +109,7 @@ export function CornerButtons({
       {stageTitle ? (
         <div
           data-ui-id="progression_stage_badge"
+          className={isSanguo ? "sg-stage-badge" : undefined}
           title="四階段成長進度（官府＋烽火／主線里程碑）"
           style={{
             background: STYLE.panel,
@@ -125,6 +129,7 @@ export function CornerButtons({
         <button
           type="button"
           data-ui-id="test_unlock_all_toggle"
+          className={isSanguo ? (testUnlockAll ? "sg-test-toggle is-on" : "sg-test-toggle") : undefined}
           aria-pressed={testUnlockAll}
           aria-label={testUnlockAll ? "關閉測試全開" : "開啟測試全開"}
           title={testUnlockAll ? "測試全開：開（七兵種／全設施／4 武將位）· 點此關閉" : "測試全開：關 · 點此一鍵全開（驗收用）"}
@@ -165,21 +170,21 @@ export function CornerButtons({
       {ring(
         "ring_exit",
         exitLabel,
-        <button type="button" data-ui-id="ring_exit" aria-label={exitLabel} title={exitLabel} onClick={onToggleExit} style={style(outside)}>
+        <button type="button" data-ui-id="ring_exit" className={isSanguo ? (outside ? "sg-ring-btn is-active" : "sg-ring-btn") : undefined} aria-label={exitLabel} title={exitLabel} onClick={onToggleExit} style={style(outside)}>
           <ExitIcon size={iconSize} returning={outside} />
         </button>,
       )}
       {ring(
         "ring_explore",
         "探險",
-        <button type="button" data-ui-id="ring_explore" aria-label="探險" title="探險" onClick={onExplore} style={style(false)}>
+        <button type="button" data-ui-id="ring_explore" className={isSanguo ? "sg-ring-btn" : undefined} aria-label="探險" title="探險" onClick={onExplore} style={style(false)}>
           <ExploreIcon size={iconSize} />
         </button>,
       )}
       {ring(
         "ring_intel",
         "情報",
-        <button type="button" data-ui-id="ring_intel" aria-label="情報" title="情報" onClick={onIntel} style={style(false)}>
+        <button type="button" data-ui-id="ring_intel" className={isSanguo ? "sg-ring-btn" : undefined} aria-label="情報" title="情報" onClick={onIntel} style={style(false)}>
           <IntelIcon size={iconSize} />
         </button>,
       )}
@@ -189,6 +194,7 @@ export function CornerButtons({
         <button
           type="button"
           data-ui-id="ring_sound"
+          className={isSanguo ? (open ? "sg-ring-btn is-active" : "sg-ring-btn") : undefined}
           aria-label={muted ? "開啟音效" : "靜音"}
           title={muted ? "開啟音效" : "靜音"}
           onClick={() => setOpen((value) => !value)}
@@ -199,6 +205,7 @@ export function CornerButtons({
         open ? (
           <div
             data-ui-id="audio_card"
+            className={isSanguo ? "sg-audio-card" : undefined}
             style={{
               position: "absolute",
               right: size + Math.round(6 * scale),

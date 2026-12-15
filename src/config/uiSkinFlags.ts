@@ -68,7 +68,26 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** 檢查網址是否顯式指定 `?skin=classic` 經典回退。 */
+export function isClassicSkinSearch(search?: string): boolean {
+  const raw = search ?? (typeof window !== "undefined" ? window.location.search : "")
+  if (!raw) return false
+  return new URLSearchParams(raw).get("skin") === "classic"
+}
+
+/** 三國寫實水墨 HUD 是否啟用：受 `parchmentUpgradeUi` 與 `?skin=classic` 雙重控制。 */
+export function isSanguoHudActive(flags?: UiSkinFlags, search?: string): boolean {
+  if (isClassicSkinSearch(search)) return false
+  return (flags ?? readUiSkinFlags()).parchmentUpgradeUi
+}
+
 /** 感知皮膚開關的 hook；切換即時重繪，不需重整。 */
 export function useUiSkinFlags(): UiSkinFlags {
   return useSyncExternalStore(subscribe, readUiSkinFlags, readUiSkinFlags)
+}
+
+/** 感知三國水墨 HUD 狀態的 hook；關閉 `parchmentUpgradeUi` 或掛 `?skin=classic` 即回退經典原版。 */
+export function useSanguoHudActive(): boolean {
+  const flags = useUiSkinFlags()
+  return isSanguoHudActive(flags)
 }
