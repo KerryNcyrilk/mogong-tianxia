@@ -291,6 +291,16 @@ function ManualBoard({
     return () => window.clearInterval(timer)
   }, [foeTurn, speed])
 
+  // WP-82：保險——我方回合卻已無任何可動部隊時，重新結算持方，
+  // 避免棋盤停在「可移動」但點任何部隊都無反應的死局。
+  useEffect(() => {
+    if (board.auto || board.over || board.side !== "attacker") return
+    if (activeUnitId(board)) return
+    setBoard((current) =>
+      current.auto || current.over || current.side !== "attacker" || activeUnitId(current) ? current : settleSides(current),
+    )
+  }, [board])
+
   // WP-31：入場戰鬥鼓一次，唔跟回合重播。
   useEffect(() => {
     playSfx("battle_start")
@@ -359,6 +369,23 @@ function ManualBoard({
         setNotice(skillLockedNotice(command.skillId, targetSkill?.name))
         return false
       }
+      // WP-82：兩步制下 walking 失敗有兩種成因，逐一分開講清楚，不再只回一句「走不過去」。
+      if (command.type === "move") {
+        const pend = board.pendingMove
+        if (pend && pend.unitId !== command.unitId) {
+          const pendUnit = board.units.find((unit) => unit.id === pend.unitId)
+          setNotice(
+            `${pendUnit ? UNIT_LABEL[pendUnit.type] ?? "上一支部隊" : "上一支部隊"} 已移動、仍待出手：先點它出手，或按「待機」／「復原移動」讓出，才輪到其他部隊。`,
+          )
+          return false
+        }
+        const mover = board.units.find((unit) => unit.id === command.unitId)
+        const steps = reachable(board, command.unitId).get(cellKey(command.to.x, command.to.y))
+        if (steps == null && mover) {
+          setNotice(`走不到這一格：這支部隊本回合最多走 ${mover.move} 格，路線不可被其他部隊或地形擋住。`)
+          return false
+        }
+      }
       setNotice(REASON_TEXT[result.reason ?? ""] ?? "這一步不成立。")
       return false
     }
@@ -417,6 +444,21 @@ function ManualBoard({
     const ally = board.units.find((unit) => unit.hp > 0 && unit.side === "attacker" && unit.x === cell.x && unit.y === cell.y)
     const foe = board.units.find((unit) => unit.hp > 0 && unit.side !== "attacker" && unit.x === cell.x && unit.y === cell.y)
     if (ally) {
+      // WP-82：上一支部隊已移動、未出手時改點另一支，代表放棄它的出手：直接代為待機交棒。
+      // 否則兩步制的單一 pendingMove 會鎖住全軍，玩家點任何格都只回「走不過去」。
+      const held = board.pendingMove
+      if (held && held.unitId !== ally.id) {
+        const released = applyCommand(board, { type: "wait", unitId: held.unitId })
+        if (released.ok) {
+          const heldUnit = board.units.find((unit) => unit.id === held.unitId)
+          setBoard(adjustBoardHit(board, released))
+          setSelected(ally.id)
+          setSkillMode(null)
+          setUltimateMode(false)
+          setNotice(`${heldUnit ? UNIT_LABEL[heldUnit.type] ?? "上一支部隊" : "上一支部隊"}已移動，代為待機；現在輪到這支部隊行動。`)
+          return
+        }
+      }
       if (board.acted.includes(ally.id)) {
         setNotice("呢支部隊本回合已行動，換第二支。")
         return
@@ -512,7 +554,13 @@ function ManualBoard({
   boardRef.current = board
   const settleTimerRef = useRef<number | null>(null)
   useEffect(() => {
-    if (!board.over || settledRef.current) return
+    // WP-82：重新開局／再打一場時 board 會由「已戰畢」回到進行中，此處要解除結算鎖，
+    // 否則第二場戰畢不會再結算，畫面停在空棋盤。
+    if (!board.over) {
+      settledRef.current = false
+      return
+    }
+    if (settledRef.current) return
     settledRef.current = true
     // 留 460ms 讓最後一擊的震動／飄字播完，再推結算畫面。
     settleTimerRef.current = window.setTimeout(() => {
@@ -1214,6 +1262,15 @@ function ManualBoard({
               可移動
             </span>
           )}
+          {!pendingOwn && board.pendingMove ? (
+            <span
+              data-ui-id="battle_pending_hint"
+              style={{ fontSize: 11, color: "#C8A96B", whiteSpace: "nowrap", padding: "1px 6px", boxShadow: "inset 0 0 0 1px #6E8B4F" }}
+              title="上一支部隊已移動，仍等出手：點它出手，或按「待機」讓出"
+            >
+              上一支待出手
+            </span>
+          ) : null}
           {shown && ultimateSkill(shown) ? (
             <button
               type="button"

@@ -10,7 +10,8 @@ const NOW = 1_000
 describe("P0b-1 自動結算唔再卡死", () => {
   it("結算 effect 只依賴 board.over，timer 存 ref（唔怕父層換 onFinish 引用）", () => {
     expect(battleViewSource).toMatch(/const settleTimerRef = useRef<number \| null>\(null\)/)
-    expect(battleViewSource).toMatch(/if \(!board\.over \|\| settledRef\.current\) return/)
+    // WP-82：非 over 時解除結算鎖，over 時仍只結算一次。
+    expect(battleViewSource).toMatch(/if \(!board\.over\) \{\s*settledRef\.current = false/)
     expect(battleViewSource).toMatch(/\}, \[board\.over\]\)/)
     expect(battleViewSource).toMatch(/settleTimerRef\.current = window\.setTimeout/)
     expect(battleViewSource).not.toMatch(/\}, \[board, onFinish\]\)/)
