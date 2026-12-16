@@ -1,0 +1,579 @@
+{
+  "frames": {
+    "enemy_scholar_idle_0": {
+      "frame": {
+        "x": 3,
+        "y": 3,
+        "w": 273,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 60,
+        "y": 32,
+        "w": 273,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_idle_1": {
+      "frame": {
+        "x": 280,
+        "y": 3,
+        "w": 273,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 60,
+        "y": 32,
+        "w": 273,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_idle_2": {
+      "frame": {
+        "x": 557,
+        "y": 3,
+        "w": 274,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 59,
+        "y": 32,
+        "w": 274,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_idle_3": {
+      "frame": {
+        "x": 835,
+        "y": 3,
+        "w": 274,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 59,
+        "y": 32,
+        "w": 274,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_move_0": {
+      "frame": {
+        "x": 1113,
+        "y": 3,
+        "w": 273,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 60,
+        "y": 33,
+        "w": 273,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_move_1": {
+      "frame": {
+        "x": 3,
+        "y": 308,
+        "w": 274,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 60,
+        "y": 33,
+        "w": 274,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_move_2": {
+      "frame": {
+        "x": 281,
+        "y": 308,
+        "w": 274,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 59,
+        "y": 33,
+        "w": 274,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_move_3": {
+      "frame": {
+        "x": 559,
+        "y": 308,
+        "w": 274,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 59,
+        "y": 33,
+        "w": 274,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_move_4": {
+      "frame": {
+        "x": 837,
+        "y": 308,
+        "w": 274,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 60,
+        "y": 33,
+        "w": 274,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_move_5": {
+      "frame": {
+        "x": 1115,
+        "y": 308,
+        "w": 284,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 60,
+        "y": 33,
+        "w": 284,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_attack_0": {
+      "frame": {
+        "x": 3,
+        "y": 613,
+        "w": 288,
+        "h": 314
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 63,
+        "y": 20,
+        "w": 288,
+        "h": 314
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_attack_1": {
+      "frame": {
+        "x": 295,
+        "y": 613,
+        "w": 293,
+        "h": 314
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 62,
+        "y": 20,
+        "w": 293,
+        "h": 314
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_attack_2": {
+      "frame": {
+        "x": 592,
+        "y": 613,
+        "w": 294,
+        "h": 312
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 64,
+        "y": 22,
+        "w": 294,
+        "h": 312
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_attack_3": {
+      "frame": {
+        "x": 890,
+        "y": 613,
+        "w": 326,
+        "h": 311
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 63,
+        "y": 23,
+        "w": 326,
+        "h": 311
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_attack_4": {
+      "frame": {
+        "x": 1220,
+        "y": 613,
+        "w": 344,
+        "h": 307
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 27,
+        "w": 344,
+        "h": 307
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_attack_5": {
+      "frame": {
+        "x": 3,
+        "y": 931,
+        "w": 273,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 60,
+        "y": 32,
+        "w": 273,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_hit_0": {
+      "frame": {
+        "x": 280,
+        "y": 931,
+        "w": 286,
+        "h": 307
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 62,
+        "y": 26,
+        "w": 286,
+        "h": 307
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_hit_1": {
+      "frame": {
+        "x": 570,
+        "y": 931,
+        "w": 280,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 63,
+        "y": 41,
+        "w": 280,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_die_0": {
+      "frame": {
+        "x": 854,
+        "y": 931,
+        "w": 312,
+        "h": 311
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 57,
+        "y": 20,
+        "w": 312,
+        "h": 311
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_die_1": {
+      "frame": {
+        "x": 1170,
+        "y": 931,
+        "w": 325,
+        "h": 261
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 47,
+        "y": 79,
+        "w": 325,
+        "h": 261
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_die_2": {
+      "frame": {
+        "x": 3,
+        "y": 1246,
+        "w": 339,
+        "h": 222
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 35,
+        "y": 122,
+        "w": 339,
+        "h": 222
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_scholar_die_3": {
+      "frame": {
+        "x": 346,
+        "y": 1246,
+        "w": 364,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 20,
+        "y": 220,
+        "w": 364,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    }
+  },
+  "animations": {
+    "idle": [
+      "enemy_scholar_idle_0",
+      "enemy_scholar_idle_1",
+      "enemy_scholar_idle_2",
+      "enemy_scholar_idle_3"
+    ],
+    "move": [
+      "enemy_scholar_move_0",
+      "enemy_scholar_move_1",
+      "enemy_scholar_move_2",
+      "enemy_scholar_move_3",
+      "enemy_scholar_move_4",
+      "enemy_scholar_move_5"
+    ],
+    "attack": [
+      "enemy_scholar_attack_0",
+      "enemy_scholar_attack_1",
+      "enemy_scholar_attack_2",
+      "enemy_scholar_attack_3",
+      "enemy_scholar_attack_4",
+      "enemy_scholar_attack_5"
+    ],
+    "hit": [
+      "enemy_scholar_hit_0",
+      "enemy_scholar_hit_1"
+    ],
+    "die": [
+      "enemy_scholar_die_0",
+      "enemy_scholar_die_1",
+      "enemy_scholar_die_2",
+      "enemy_scholar_die_3"
+    ]
+  },
+  "meta": {
+    "app": "MOGONG-WP61B-Packer",
+    "version": "1.0",
+    "image": "enemy_scholar.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1567,
+      "h": 1471
+    },
+    "scale": "1",
+    "unit_name_zh": "敵方墨家學者",
+    "palette": "opt2_deep_indigo"
+  }
+}

@@ -1,0 +1,579 @@
+{
+  "frames": {
+    "enemy_shield_idle_0": {
+      "frame": {
+        "x": 3,
+        "y": 3,
+        "w": 268,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 74,
+        "y": 28,
+        "w": 268,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_idle_1": {
+      "frame": {
+        "x": 275,
+        "y": 3,
+        "w": 266,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 76,
+        "y": 27,
+        "w": 266,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_idle_2": {
+      "frame": {
+        "x": 545,
+        "y": 3,
+        "w": 267,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 74,
+        "y": 28,
+        "w": 267,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_idle_3": {
+      "frame": {
+        "x": 816,
+        "y": 3,
+        "w": 268,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 74,
+        "y": 27,
+        "w": 268,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_move_0": {
+      "frame": {
+        "x": 1088,
+        "y": 3,
+        "w": 269,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 73,
+        "y": 27,
+        "w": 269,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_move_1": {
+      "frame": {
+        "x": 3,
+        "y": 310,
+        "w": 286,
+        "h": 300
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 55,
+        "y": 30,
+        "w": 286,
+        "h": 300
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_move_2": {
+      "frame": {
+        "x": 293,
+        "y": 310,
+        "w": 286,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 55,
+        "y": 29,
+        "w": 286,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_move_3": {
+      "frame": {
+        "x": 583,
+        "y": 310,
+        "w": 281,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 58,
+        "y": 29,
+        "w": 281,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_move_4": {
+      "frame": {
+        "x": 868,
+        "y": 310,
+        "w": 282,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 60,
+        "y": 29,
+        "w": 282,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_move_5": {
+      "frame": {
+        "x": 1154,
+        "y": 310,
+        "w": 272,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 71,
+        "y": 28,
+        "w": 272,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_attack_0": {
+      "frame": {
+        "x": 3,
+        "y": 616,
+        "w": 286,
+        "h": 304
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 73,
+        "y": 26,
+        "w": 286,
+        "h": 304
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_attack_1": {
+      "frame": {
+        "x": 293,
+        "y": 616,
+        "w": 295,
+        "h": 304
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 73,
+        "y": 26,
+        "w": 295,
+        "h": 304
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_attack_2": {
+      "frame": {
+        "x": 592,
+        "y": 616,
+        "w": 324,
+        "h": 305
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 55,
+        "y": 25,
+        "w": 324,
+        "h": 305
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_attack_3": {
+      "frame": {
+        "x": 920,
+        "y": 616,
+        "w": 325,
+        "h": 304
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 56,
+        "y": 26,
+        "w": 325,
+        "h": 304
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_attack_4": {
+      "frame": {
+        "x": 1249,
+        "y": 616,
+        "w": 271,
+        "h": 304
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 74,
+        "y": 26,
+        "w": 271,
+        "h": 304
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_attack_5": {
+      "frame": {
+        "x": 3,
+        "y": 925,
+        "w": 271,
+        "h": 304
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 73,
+        "y": 26,
+        "w": 271,
+        "h": 304
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_hit_0": {
+      "frame": {
+        "x": 278,
+        "y": 925,
+        "w": 271,
+        "h": 304
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 73,
+        "y": 27,
+        "w": 271,
+        "h": 304
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_hit_1": {
+      "frame": {
+        "x": 553,
+        "y": 925,
+        "w": 285,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 60,
+        "y": 28,
+        "w": 285,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_die_0": {
+      "frame": {
+        "x": 842,
+        "y": 925,
+        "w": 298,
+        "h": 298
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 57,
+        "y": 32,
+        "w": 298,
+        "h": 298
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_die_1": {
+      "frame": {
+        "x": 1144,
+        "y": 925,
+        "w": 312,
+        "h": 284
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 44,
+        "y": 51,
+        "w": 312,
+        "h": 284
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_die_2": {
+      "frame": {
+        "x": 3,
+        "y": 1233,
+        "w": 341,
+        "h": 259
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 75,
+        "w": 341,
+        "h": 259
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_shield_die_3": {
+      "frame": {
+        "x": 348,
+        "y": 1233,
+        "w": 357,
+        "h": 180
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 20,
+        "y": 160,
+        "w": 357,
+        "h": 180
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    }
+  },
+  "animations": {
+    "idle": [
+      "enemy_shield_idle_0",
+      "enemy_shield_idle_1",
+      "enemy_shield_idle_2",
+      "enemy_shield_idle_3"
+    ],
+    "move": [
+      "enemy_shield_move_0",
+      "enemy_shield_move_1",
+      "enemy_shield_move_2",
+      "enemy_shield_move_3",
+      "enemy_shield_move_4",
+      "enemy_shield_move_5"
+    ],
+    "attack": [
+      "enemy_shield_attack_0",
+      "enemy_shield_attack_1",
+      "enemy_shield_attack_2",
+      "enemy_shield_attack_3",
+      "enemy_shield_attack_4",
+      "enemy_shield_attack_5"
+    ],
+    "hit": [
+      "enemy_shield_hit_0",
+      "enemy_shield_hit_1"
+    ],
+    "die": [
+      "enemy_shield_die_0",
+      "enemy_shield_die_1",
+      "enemy_shield_die_2",
+      "enemy_shield_die_3"
+    ]
+  },
+  "meta": {
+    "app": "MOGONG-WP61B-Packer",
+    "version": "1.0",
+    "image": "enemy_shield.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1523,
+      "h": 1495
+    },
+    "scale": "1",
+    "unit_name_zh": "敵方盾兵",
+    "palette": "opt2_deep_indigo"
+  }
+}

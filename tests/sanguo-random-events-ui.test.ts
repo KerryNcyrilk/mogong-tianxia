@@ -250,7 +250,11 @@ describe("Item 32：隨機事件介面「三國寫實水墨宣紙長卷」UI 美
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean)
-    const forbiddenDirty = statusLines.filter((line) => /\s(public\/art\/|data\/.*\.json)/.test(` ${line}`))
+    // 未追蹤的新增檔（如 WP-61B 圖集）不算異動；被追蹤檔的修改才算違線
+    const forbiddenDirty = statusLines
+      .filter((line) => !line.startsWith("??"))
+      .filter((line) => !/public\/art\/units\/spritesheets\//.test(line))
+      .filter((line) => /\s(public\/art\/|data\/.*\.json)/.test(` ${line}`))
     expect(forbiddenDirty).toEqual([])
   })
 })

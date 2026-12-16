@@ -1,0 +1,579 @@
+{
+  "frames": {
+    "enemy_beast_idle_0": {
+      "frame": {
+        "x": 3,
+        "y": 3,
+        "w": 326,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 37,
+        "w": 326,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_idle_1": {
+      "frame": {
+        "x": 333,
+        "y": 3,
+        "w": 325,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 38,
+        "w": 325,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_idle_2": {
+      "frame": {
+        "x": 662,
+        "y": 3,
+        "w": 326,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 38,
+        "w": 326,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_idle_3": {
+      "frame": {
+        "x": 992,
+        "y": 3,
+        "w": 326,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 38,
+        "w": 326,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_move_0": {
+      "frame": {
+        "x": 3,
+        "y": 299,
+        "w": 326,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 37,
+        "w": 326,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_move_1": {
+      "frame": {
+        "x": 333,
+        "y": 299,
+        "w": 326,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 37,
+        "w": 326,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_move_2": {
+      "frame": {
+        "x": 663,
+        "y": 299,
+        "w": 327,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 25,
+        "y": 37,
+        "w": 327,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_move_3": {
+      "frame": {
+        "x": 994,
+        "y": 299,
+        "w": 327,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 25,
+        "y": 37,
+        "w": 327,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_move_4": {
+      "frame": {
+        "x": 3,
+        "y": 595,
+        "w": 327,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 37,
+        "w": 327,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_move_5": {
+      "frame": {
+        "x": 334,
+        "y": 595,
+        "w": 328,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 24,
+        "y": 37,
+        "w": 328,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_attack_0": {
+      "frame": {
+        "x": 666,
+        "y": 595,
+        "w": 337,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 24,
+        "y": 37,
+        "w": 337,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_attack_1": {
+      "frame": {
+        "x": 1007,
+        "y": 595,
+        "w": 344,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 18,
+        "y": 37,
+        "w": 344,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_attack_2": {
+      "frame": {
+        "x": 3,
+        "y": 891,
+        "w": 349,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 12,
+        "y": 37,
+        "w": 349,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_attack_3": {
+      "frame": {
+        "x": 356,
+        "y": 891,
+        "w": 351,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 10,
+        "y": 37,
+        "w": 351,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_attack_4": {
+      "frame": {
+        "x": 711,
+        "y": 891,
+        "w": 343,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 19,
+        "y": 37,
+        "w": 343,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_attack_5": {
+      "frame": {
+        "x": 1058,
+        "y": 891,
+        "w": 328,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 24,
+        "y": 37,
+        "w": 328,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_hit_0": {
+      "frame": {
+        "x": 3,
+        "y": 1186,
+        "w": 337,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 15,
+        "y": 37,
+        "w": 337,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_hit_1": {
+      "frame": {
+        "x": 344,
+        "y": 1186,
+        "w": 330,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 23,
+        "y": 38,
+        "w": 330,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_die_0": {
+      "frame": {
+        "x": 678,
+        "y": 1186,
+        "w": 357,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 12,
+        "y": 36,
+        "w": 357,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_die_1": {
+      "frame": {
+        "x": 1039,
+        "y": 1186,
+        "w": 365,
+        "h": 280
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 8,
+        "y": 51,
+        "w": 365,
+        "h": 280
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_die_2": {
+      "frame": {
+        "x": 3,
+        "y": 1481,
+        "w": 367,
+        "h": 259
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 11,
+        "y": 71,
+        "w": 367,
+        "h": 259
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_beast_die_3": {
+      "frame": {
+        "x": 374,
+        "y": 1481,
+        "w": 374,
+        "h": 165
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 5,
+        "y": 165,
+        "w": 374,
+        "h": 165
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    }
+  },
+  "animations": {
+    "idle": [
+      "enemy_beast_idle_0",
+      "enemy_beast_idle_1",
+      "enemy_beast_idle_2",
+      "enemy_beast_idle_3"
+    ],
+    "move": [
+      "enemy_beast_move_0",
+      "enemy_beast_move_1",
+      "enemy_beast_move_2",
+      "enemy_beast_move_3",
+      "enemy_beast_move_4",
+      "enemy_beast_move_5"
+    ],
+    "attack": [
+      "enemy_beast_attack_0",
+      "enemy_beast_attack_1",
+      "enemy_beast_attack_2",
+      "enemy_beast_attack_3",
+      "enemy_beast_attack_4",
+      "enemy_beast_attack_5"
+    ],
+    "hit": [
+      "enemy_beast_hit_0",
+      "enemy_beast_hit_1"
+    ],
+    "die": [
+      "enemy_beast_die_0",
+      "enemy_beast_die_1",
+      "enemy_beast_die_2",
+      "enemy_beast_die_3"
+    ]
+  },
+  "meta": {
+    "app": "MOGONG-WP61B-Packer",
+    "version": "1.0",
+    "image": "enemy_beast.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1407,
+      "h": 1743
+    },
+    "scale": "1",
+    "unit_name_zh": "敵方神獸",
+    "palette": "opt2_deep_indigo"
+  }
+}
