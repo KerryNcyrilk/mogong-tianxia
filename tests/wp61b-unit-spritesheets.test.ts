@@ -118,3 +118,15 @@ describe("WP-61B 圖集落位與規格", () => {
     expect(SQUAD_ANIM.die.clamp).toBe(true)
   })
 })
+
+describe("WP-61C 棋盤除錯殘留清除", () => {
+  const canvas = read("src/ui/BattleCanvas.tsx")
+  it("有正式場地背景時不再畫佔位地面與「缺槽」提示", () => {
+    expect(canvas).not.toContain("缺槽 ${ground.key}")
+    expect(canvas).toContain("if (!fieldTexture)")
+  })
+  it("陣地帥旗（左上綠三角／右上黑三角）已移除", () => {
+    expect(canvas).not.toContain("bannerWave")
+    expect(canvas).not.toContain("0x6e8b4f, alpha: 0.72")
+  })
+})

@@ -23,7 +23,7 @@ import { footAnchoredPosition } from "../vfx/motion.ts"
 import { PROJECTILE_BY_TYPE, arcPoint, arrayPose, cubicPoint, inkDrops, quakeRings, shockRadius, slashCurve } from "../vfx/projectile.ts"
 import { TIER_STYLE } from "../vfx/damageTier.ts"
 import { decalAlpha, type Decal } from "../vfx/decals.ts"
-import { AMBIENT_COUNT, bannerWave, emberAt, smokeAt, terrainFx, warFrameAlpha } from "../vfx/atmosphere.ts"
+import { AMBIENT_COUNT, emberAt, smokeAt, terrainFx, warFrameAlpha } from "../vfx/atmosphere.ts"
 import { flagAlive, flagPose } from "../vfx/flag.ts"
 import type { Squad, UnitType } from "../combat/types.ts"
 import "../battlePathWave.css"
@@ -695,17 +695,8 @@ export function BattleCanvas({
           const puff = smokeAt(index, now, W, H)
           flash.circle(PAD + puff.x, PAD + puff.y, puff.r).fill({ color: 0x6b625a, alpha: puff.alpha })
         }
-        for (const side of ["attacker", "defender"] as const) {
-          const wave = bannerWave(now, side)
-          const poleX = side === "attacker" ? PAD + 6 : PAD + W - 6
-          const poleTop = PAD + CELL * 0.35
-          flash.moveTo(poleX, PAD + H - 8).lineTo(poleX, poleTop).stroke({ width: 2, color: 0x9c8f78, alpha: 0.75 })
-          flash
-            .moveTo(poleX, poleTop)
-            .lineTo(poleX + wave.tipX, poleTop + 14 + wave.tipY)
-            .lineTo(poleX, poleTop + 26)
-            .fill({ color: side === "attacker" ? 0x6e8b4f : 0x1b1712, alpha: 0.72 })
-        }
+        // WP-61C：陣地帥旗（左上綠三角、右上黑三角）已按驗收要求移除，
+        // 免得與敵我精靈圖集及場地背景混淆；如需還原，恢復原 pole/旗面兩段繪製即可。
         for (const [index, cell] of (terrainCellsRef.current ?? []).entries()) {
           if (cell.kind !== "oil" && cell.kind !== "river" && cell.kind !== "forest") continue
           const fxState = terrainFx(cell.kind, now, index)
@@ -1210,19 +1201,22 @@ function paint(
   }
 
   const ground = artManifest.board.ground
-  const groundTexture = fieldTexture ? undefined : textures.get(ground.key)
-  if (groundTexture) {
-    const field = new Sprite(groundTexture)
-    field.x = PAD
-    field.y = PAD
-    field.width = CELL * GRID_COLS
-    field.height = CELL * GRID_ROWS
-    world.addChild(field)
-  } else {
-    const missing = new Graphics()
-    missing.rect(PAD, PAD, CELL * GRID_COLS, CELL * GRID_ROWS).stroke({ width: 2, color: 0x7c312c })
-    world.addChild(missing)
-    world.addChild(labelAt(PAD + 12, PAD + 28, `缺槽 ${ground.key}`))
+  // WP-61C：有正式場地背景（fieldTexture）時不再疊佔位地面、亦不再畫「缺槽」提示，
+  // 否則會在棋盤左上角留下紅框與「缺槽 board.ground」除錯殘留。
+  if (!fieldTexture) {
+    const groundTexture = textures.get(ground.key)
+    if (groundTexture) {
+      const field = new Sprite(groundTexture)
+      field.x = PAD
+      field.y = PAD
+      field.width = CELL * GRID_COLS
+      field.height = CELL * GRID_ROWS
+      world.addChild(field)
+    } else {
+      const missing = new Graphics()
+      missing.rect(PAD, PAD, CELL * GRID_COLS, CELL * GRID_ROWS).stroke({ width: 2, color: 0x7c312c })
+      world.addChild(missing)
+    }
   }
 
   const grid = new Graphics()
