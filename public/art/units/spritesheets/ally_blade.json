@@ -1,0 +1,578 @@
+{
+  "frames": {
+    "ally_blade_idle_0": {
+      "frame": {
+        "x": 3,
+        "y": 3,
+        "w": 225,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 84,
+        "y": 33,
+        "w": 225,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_idle_1": {
+      "frame": {
+        "x": 232,
+        "y": 3,
+        "w": 225,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 85,
+        "y": 33,
+        "w": 225,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_idle_2": {
+      "frame": {
+        "x": 461,
+        "y": 3,
+        "w": 225,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 84,
+        "y": 33,
+        "w": 225,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_idle_3": {
+      "frame": {
+        "x": 690,
+        "y": 3,
+        "w": 226,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 84,
+        "y": 33,
+        "w": 226,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_move_0": {
+      "frame": {
+        "x": 920,
+        "y": 3,
+        "w": 226,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 84,
+        "y": 35,
+        "w": 226,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_move_1": {
+      "frame": {
+        "x": 1150,
+        "y": 3,
+        "w": 229,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 84,
+        "y": 34,
+        "w": 229,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_move_2": {
+      "frame": {
+        "x": 3,
+        "y": 310,
+        "w": 225,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 84,
+        "y": 35,
+        "w": 225,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_move_3": {
+      "frame": {
+        "x": 232,
+        "y": 310,
+        "w": 222,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 84,
+        "y": 35,
+        "w": 222,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_move_4": {
+      "frame": {
+        "x": 458,
+        "y": 310,
+        "w": 232,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 85,
+        "y": 35,
+        "w": 232,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_move_5": {
+      "frame": {
+        "x": 694,
+        "y": 310,
+        "w": 227,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 84,
+        "y": 35,
+        "w": 227,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_attack_0": {
+      "frame": {
+        "x": 925,
+        "y": 310,
+        "w": 227,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 84,
+        "y": 35,
+        "w": 227,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_attack_1": {
+      "frame": {
+        "x": 1156,
+        "y": 310,
+        "w": 224,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 85,
+        "y": 35,
+        "w": 224,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_attack_2": {
+      "frame": {
+        "x": 3,
+        "y": 616,
+        "w": 282,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 83,
+        "y": 36,
+        "w": 282,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_attack_3": {
+      "frame": {
+        "x": 289,
+        "y": 616,
+        "w": 280,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 85,
+        "y": 36,
+        "w": 280,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_attack_4": {
+      "frame": {
+        "x": 573,
+        "y": 616,
+        "w": 228,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 85,
+        "y": 35,
+        "w": 228,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_attack_5": {
+      "frame": {
+        "x": 805,
+        "y": 616,
+        "w": 227,
+        "h": 301
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 84,
+        "y": 35,
+        "w": 227,
+        "h": 301
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_hit_0": {
+      "frame": {
+        "x": 1036,
+        "y": 616,
+        "w": 247,
+        "h": 300
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 83,
+        "y": 36,
+        "w": 247,
+        "h": 300
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_hit_1": {
+      "frame": {
+        "x": 1287,
+        "y": 616,
+        "w": 251,
+        "h": 298
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 78,
+        "y": 39,
+        "w": 251,
+        "h": 298
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_die_0": {
+      "frame": {
+        "x": 3,
+        "y": 921,
+        "w": 248,
+        "h": 300
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 83,
+        "y": 35,
+        "w": 248,
+        "h": 300
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_die_1": {
+      "frame": {
+        "x": 255,
+        "y": 921,
+        "w": 289,
+        "h": 267
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 55,
+        "y": 68,
+        "w": 289,
+        "h": 267
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_die_2": {
+      "frame": {
+        "x": 548,
+        "y": 921,
+        "w": 305,
+        "h": 235
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 47,
+        "y": 107,
+        "w": 305,
+        "h": 235
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "ally_blade_die_3": {
+      "frame": {
+        "x": 857,
+        "y": 921,
+        "w": 360,
+        "h": 104
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 17,
+        "y": 233,
+        "w": 360,
+        "h": 104
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    }
+  },
+  "animations": {
+    "idle": [
+      "ally_blade_idle_0",
+      "ally_blade_idle_1",
+      "ally_blade_idle_2",
+      "ally_blade_idle_3"
+    ],
+    "move": [
+      "ally_blade_move_0",
+      "ally_blade_move_1",
+      "ally_blade_move_2",
+      "ally_blade_move_3",
+      "ally_blade_move_4",
+      "ally_blade_move_5"
+    ],
+    "attack": [
+      "ally_blade_attack_0",
+      "ally_blade_attack_1",
+      "ally_blade_attack_2",
+      "ally_blade_attack_3",
+      "ally_blade_attack_4",
+      "ally_blade_attack_5"
+    ],
+    "hit": [
+      "ally_blade_hit_0",
+      "ally_blade_hit_1"
+    ],
+    "die": [
+      "ally_blade_die_0",
+      "ally_blade_die_1",
+      "ally_blade_die_2",
+      "ally_blade_die_3"
+    ]
+  },
+  "meta": {
+    "app": "MOGONG-WP61A-Packer",
+    "version": "1.0",
+    "image": "ally_blade.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1541,
+      "h": 1224
+    },
+    "scale": "1",
+    "unit_name_zh": "我方刀兵"
+  }
+}

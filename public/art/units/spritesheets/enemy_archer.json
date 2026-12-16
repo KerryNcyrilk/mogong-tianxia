@@ -1,0 +1,579 @@
+{
+  "frames": {
+    "enemy_archer_idle_0": {
+      "frame": {
+        "x": 3,
+        "y": 3,
+        "w": 303,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 36,
+        "w": 303,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_idle_1": {
+      "frame": {
+        "x": 310,
+        "y": 3,
+        "w": 303,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 46,
+        "y": 36,
+        "w": 303,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_idle_2": {
+      "frame": {
+        "x": 617,
+        "y": 3,
+        "w": 303,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 36,
+        "w": 303,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_idle_3": {
+      "frame": {
+        "x": 924,
+        "y": 3,
+        "w": 303,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 46,
+        "y": 36,
+        "w": 303,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_move_0": {
+      "frame": {
+        "x": 1231,
+        "y": 3,
+        "w": 304,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 36,
+        "w": 304,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_move_1": {
+      "frame": {
+        "x": 3,
+        "y": 298,
+        "w": 303,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 46,
+        "y": 36,
+        "w": 303,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_move_2": {
+      "frame": {
+        "x": 310,
+        "y": 298,
+        "w": 301,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 46,
+        "y": 36,
+        "w": 301,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_move_3": {
+      "frame": {
+        "x": 615,
+        "y": 298,
+        "w": 301,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 36,
+        "w": 301,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_move_4": {
+      "frame": {
+        "x": 920,
+        "y": 298,
+        "w": 302,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 46,
+        "y": 36,
+        "w": 302,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_move_5": {
+      "frame": {
+        "x": 1226,
+        "y": 298,
+        "w": 304,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 44,
+        "y": 36,
+        "w": 304,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_attack_0": {
+      "frame": {
+        "x": 3,
+        "y": 593,
+        "w": 319,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 35,
+        "w": 319,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_attack_1": {
+      "frame": {
+        "x": 326,
+        "y": 593,
+        "w": 321,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 36,
+        "w": 321,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_attack_2": {
+      "frame": {
+        "x": 651,
+        "y": 593,
+        "w": 320,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 36,
+        "w": 320,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_attack_3": {
+      "frame": {
+        "x": 975,
+        "y": 593,
+        "w": 327,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 36,
+        "w": 327,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_attack_4": {
+      "frame": {
+        "x": 3,
+        "y": 887,
+        "w": 318,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 46,
+        "y": 36,
+        "w": 318,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_attack_5": {
+      "frame": {
+        "x": 325,
+        "y": 887,
+        "w": 304,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 44,
+        "y": 36,
+        "w": 304,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_hit_0": {
+      "frame": {
+        "x": 633,
+        "y": 887,
+        "w": 311,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 33,
+        "w": 311,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_hit_1": {
+      "frame": {
+        "x": 948,
+        "y": 887,
+        "w": 310,
+        "h": 304
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 37,
+        "y": 21,
+        "w": 310,
+        "h": 304
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_die_0": {
+      "frame": {
+        "x": 3,
+        "y": 1195,
+        "w": 336,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 43,
+        "y": 21,
+        "w": 336,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_die_1": {
+      "frame": {
+        "x": 343,
+        "y": 1195,
+        "w": 348,
+        "h": 273
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 29,
+        "y": 63,
+        "w": 348,
+        "h": 273
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_die_2": {
+      "frame": {
+        "x": 695,
+        "y": 1195,
+        "w": 354,
+        "h": 220
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 10,
+        "y": 114,
+        "w": 354,
+        "h": 220
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_archer_die_3": {
+      "frame": {
+        "x": 1053,
+        "y": 1195,
+        "w": 370,
+        "h": 165
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 8,
+        "y": 177,
+        "w": 370,
+        "h": 165
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    }
+  },
+  "animations": {
+    "idle": [
+      "enemy_archer_idle_0",
+      "enemy_archer_idle_1",
+      "enemy_archer_idle_2",
+      "enemy_archer_idle_3"
+    ],
+    "move": [
+      "enemy_archer_move_0",
+      "enemy_archer_move_1",
+      "enemy_archer_move_2",
+      "enemy_archer_move_3",
+      "enemy_archer_move_4",
+      "enemy_archer_move_5"
+    ],
+    "attack": [
+      "enemy_archer_attack_0",
+      "enemy_archer_attack_1",
+      "enemy_archer_attack_2",
+      "enemy_archer_attack_3",
+      "enemy_archer_attack_4",
+      "enemy_archer_attack_5"
+    ],
+    "hit": [
+      "enemy_archer_hit_0",
+      "enemy_archer_hit_1"
+    ],
+    "die": [
+      "enemy_archer_die_0",
+      "enemy_archer_die_1",
+      "enemy_archer_die_2",
+      "enemy_archer_die_3"
+    ]
+  },
+  "meta": {
+    "app": "MOGONG-WP61B-Packer",
+    "version": "1.0",
+    "image": "enemy_archer.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1538,
+      "h": 1501
+    },
+    "scale": "1",
+    "unit_name_zh": "敵方弓兵",
+    "palette": "opt2_deep_indigo"
+  }
+}

@@ -1,0 +1,579 @@
+{
+  "frames": {
+    "enemy_halberd_idle_0": {
+      "frame": {
+        "x": 3,
+        "y": 3,
+        "w": 290,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 58,
+        "y": 31,
+        "w": 290,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_idle_1": {
+      "frame": {
+        "x": 297,
+        "y": 3,
+        "w": 291,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 58,
+        "y": 31,
+        "w": 291,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_idle_2": {
+      "frame": {
+        "x": 592,
+        "y": 3,
+        "w": 290,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 57,
+        "y": 31,
+        "w": 290,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_idle_3": {
+      "frame": {
+        "x": 886,
+        "y": 3,
+        "w": 290,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 57,
+        "y": 31,
+        "w": 290,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_move_0": {
+      "frame": {
+        "x": 1180,
+        "y": 3,
+        "w": 314,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 58,
+        "y": 29,
+        "w": 314,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_move_1": {
+      "frame": {
+        "x": 3,
+        "y": 310,
+        "w": 317,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 57,
+        "y": 30,
+        "w": 317,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_move_2": {
+      "frame": {
+        "x": 324,
+        "y": 310,
+        "w": 318,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 56,
+        "y": 29,
+        "w": 318,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_move_3": {
+      "frame": {
+        "x": 646,
+        "y": 310,
+        "w": 320,
+        "h": 304
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 56,
+        "y": 29,
+        "w": 320,
+        "h": 304
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_move_4": {
+      "frame": {
+        "x": 970,
+        "y": 310,
+        "w": 319,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 57,
+        "y": 30,
+        "w": 319,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_move_5": {
+      "frame": {
+        "x": 3,
+        "y": 618,
+        "w": 318,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 57,
+        "y": 30,
+        "w": 318,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_attack_0": {
+      "frame": {
+        "x": 325,
+        "y": 618,
+        "w": 329,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 48,
+        "y": 29,
+        "w": 329,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_attack_1": {
+      "frame": {
+        "x": 658,
+        "y": 618,
+        "w": 337,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 47,
+        "y": 29,
+        "w": 337,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_attack_2": {
+      "frame": {
+        "x": 999,
+        "y": 618,
+        "w": 352,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 37,
+        "y": 30,
+        "w": 352,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_attack_3": {
+      "frame": {
+        "x": 3,
+        "y": 925,
+        "w": 389,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 30,
+        "w": 389,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_attack_4": {
+      "frame": {
+        "x": 396,
+        "y": 925,
+        "w": 385,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 29,
+        "w": 385,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_attack_5": {
+      "frame": {
+        "x": 785,
+        "y": 925,
+        "w": 329,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 48,
+        "y": 29,
+        "w": 329,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_hit_0": {
+      "frame": {
+        "x": 1118,
+        "y": 925,
+        "w": 327,
+        "h": 304
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 50,
+        "y": 29,
+        "w": 327,
+        "h": 304
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_hit_1": {
+      "frame": {
+        "x": 3,
+        "y": 1233,
+        "w": 323,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 50,
+        "y": 31,
+        "w": 323,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_die_0": {
+      "frame": {
+        "x": 330,
+        "y": 1233,
+        "w": 341,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 43,
+        "y": 31,
+        "w": 341,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_die_1": {
+      "frame": {
+        "x": 675,
+        "y": 1233,
+        "w": 355,
+        "h": 277
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 30,
+        "y": 56,
+        "w": 355,
+        "h": 277
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_die_2": {
+      "frame": {
+        "x": 1034,
+        "y": 1233,
+        "w": 355,
+        "h": 242
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 101,
+        "w": 355,
+        "h": 242
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_halberd_die_3": {
+      "frame": {
+        "x": 3,
+        "y": 1539,
+        "w": 365,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 12,
+        "y": 171,
+        "w": 365,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    }
+  },
+  "animations": {
+    "idle": [
+      "enemy_halberd_idle_0",
+      "enemy_halberd_idle_1",
+      "enemy_halberd_idle_2",
+      "enemy_halberd_idle_3"
+    ],
+    "move": [
+      "enemy_halberd_move_0",
+      "enemy_halberd_move_1",
+      "enemy_halberd_move_2",
+      "enemy_halberd_move_3",
+      "enemy_halberd_move_4",
+      "enemy_halberd_move_5"
+    ],
+    "attack": [
+      "enemy_halberd_attack_0",
+      "enemy_halberd_attack_1",
+      "enemy_halberd_attack_2",
+      "enemy_halberd_attack_3",
+      "enemy_halberd_attack_4",
+      "enemy_halberd_attack_5"
+    ],
+    "hit": [
+      "enemy_halberd_hit_0",
+      "enemy_halberd_hit_1"
+    ],
+    "die": [
+      "enemy_halberd_die_0",
+      "enemy_halberd_die_1",
+      "enemy_halberd_die_2",
+      "enemy_halberd_die_3"
+    ]
+  },
+  "meta": {
+    "app": "MOGONG-WP61B-Packer",
+    "version": "1.0",
+    "image": "enemy_halberd.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1497,
+      "h": 1710
+    },
+    "scale": "1",
+    "unit_name_zh": "敵方戟兵",
+    "palette": "opt2_deep_indigo"
+  }
+}

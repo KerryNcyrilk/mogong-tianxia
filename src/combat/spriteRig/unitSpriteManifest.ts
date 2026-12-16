@@ -119,34 +119,64 @@ const status = new Map<string, LoadState>()
 const missingCodes = new Set<string>()
 const inflight = new Map<string, Promise<UnitSpriteSet | null>>()
 
+interface SheetFrameMeta {
+  frame: SpriteFrameDesc
+  trimmed?: boolean
+  spriteSourceSize?: SpriteFrameDesc
+  sourceSize?: { w?: number; h?: number }
+}
+
 interface SpritesheetJson {
-  frames?: Record<string, { frame: SpriteFrameDesc }>
+  frames?: Record<string, SheetFrameMeta>
+  /** WP-61B 打包規格：`{ idle: [...], move: [...], attack: [...], hit: [...], die: [...] }`。 */
+  animations?: Record<string, string[]>
   meta?: { size?: { w?: number; h?: number }; scale?: string | number }
 }
 
-/** 由 JSON 的 frame 名取格：支援 `r{row}c{col}` 與 `<state>_<index>` 兩種命名。 */
-function collectFrames(json: SpritesheetJson): Map<string, SpriteFrameDesc> {
-  const out = new Map<string, SpriteFrameDesc>()
-  const rows = json.frames ?? {}
-  for (const [name, value] of Object.entries(rows)) {
-    if (!value || !value.frame) continue
-    out.set(name, value.frame)
-  }
-  return out
+/** 已解析的一幀：矩形＋未裁剪原格尺寸＋裁剪偏移。 */
+interface ResolvedFrame extends SpriteFrameDesc {
+  originWidth: number
+  originHeight: number
+  trimX: number
+  trimY: number
 }
 
-function pickFrame(
-  table: Map<string, SpriteFrameDesc>,
-  state: SquadAnimState,
-  index: number,
-): SpriteFrameDesc | null {
-  const row = SQUAD_ANIM_ROWS[state]
-  const candidates = [`${state}_${index}`, `r${row}c${index}`, `row${row}col${index}`]
-  for (const key of candidates) {
-    const hit = table.get(key)
-    if (hit) return hit
+function resolveFrame(table: Record<string, SheetFrameMeta>, name: string): ResolvedFrame | null {
+  const row = table[name]
+  if (!row || !row.frame) return null
+  const src = row.sourceSize
+  const ss = row.spriteSourceSize
+  return {
+    ...row.frame,
+    originWidth: Math.max(1, Math.round(src?.w ?? row.frame.w)),
+    originHeight: Math.max(1, Math.round(src?.h ?? row.frame.h)),
+    // 逐格 Trim 後的偏移：origin 還原到 sourceSize，anchor(0.5, 0.88) 才對得上腳底。
+    trimX: Math.max(0, Math.round(ss?.x ?? 0)),
+    trimY: Math.max(0, Math.round(ss?.y ?? 0)),
   }
-  return null
+}
+
+/**
+ * 某狀態的幀名序列。優先讀 `animations[state]`（WP-61B 圖集直接定義），
+ * 其次支援 `<code>_<state>_<idx>`（如 `ally_blade_idle_0`），最後相容舊 `r{row}c{col}`。
+ */
+function stateFrameNames(json: SpritesheetJson, code: string, state: SquadAnimState): string[] | null {
+  const table = json.frames ?? {}
+  const total = SQUAD_ANIM[state].frames
+  const listed = json.animations?.[state]
+  if (Array.isArray(listed) && listed.length >= total) {
+    const names = listed.slice(0, total).map(String)
+    if (names.every((name) => name in table)) return names
+  }
+  const row = SQUAD_ANIM_ROWS[state]
+  const out: string[] = []
+  for (let index = 0; index < total; index += 1) {
+    const candidates = [`${code}_${state}_${index}`, `${state}_${index}`, `r${row}c${index}`, `row${row}col${index}`]
+    const hit = candidates.find((name) => name in table)
+    if (!hit) return null
+    out.push(hit)
+  }
+  return out
 }
 
 async function loadSet(code: string): Promise<UnitSpriteSet | null> {
@@ -164,20 +194,20 @@ async function loadSet(code: string): Promise<UnitSpriteSet | null> {
     status.set(code, "missing")
     return null
   }
-  if (!json || !json.frames || Object.keys(json.frames).length === 0) {
+  const table = json?.frames
+  if (!json || !table || Object.keys(table).length === 0) {
     status.set(code, "missing")
     return null
   }
-  const table = collectFrames(json)
-  const needed: Array<[SquadAnimState, number]> = []
+
+  const planned: Array<[SquadAnimState, string[]]> = []
   for (const state of Object.keys(SQUAD_ANIM) as SquadAnimState[]) {
-    for (let index = 0; index < SQUAD_ANIM[state].frames; index += 1) needed.push([state, index])
-  }
-  for (const [state, index] of needed) {
-    if (!pickFrame(table, state, index)) {
+    const names = stateFrameNames(json, code, state)
+    if (!names) {
       status.set(code, "missing")
       return null
     }
+    planned.push([state, names])
   }
 
   let base: Texture | null = null
@@ -194,19 +224,21 @@ async function loadSet(code: string): Promise<UnitSpriteSet | null> {
 
   const frames = {} as Record<SquadAnimState, Texture[]>
   let cell: { width: number; height: number } = { width: SPRITE_GRID.cellWidth, height: SPRITE_GRID.cellHeight }
-  for (const state of Object.keys(SQUAD_ANIM) as SquadAnimState[]) {
+  for (const [state, names] of planned) {
     const list: Texture[] = []
-    for (let index = 0; index < SQUAD_ANIM[state].frames; index += 1) {
-      const desc = pickFrame(table, state, index)
+    for (let index = 0; index < names.length; index += 1) {
+      const desc = resolveFrame(table, names[index]!)
       if (!desc) {
         status.set(code, "missing")
         return null
       }
-      if (state === "idle" && index === 0) cell = { width: desc.w, height: desc.h }
+      if (state === "idle" && index === 0) cell = { width: desc.originWidth, height: desc.originHeight }
       list.push(
         new Texture({
           source: base.source,
           frame: new Rectangle(desc.x, desc.y, desc.w, desc.h),
+          orig: new Rectangle(0, 0, desc.originWidth, desc.originHeight),
+          trim: new Rectangle(desc.trimX, desc.trimY, desc.w, desc.h),
         }),
       )
     }

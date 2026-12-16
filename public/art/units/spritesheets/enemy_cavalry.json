@@ -1,0 +1,579 @@
+{
+  "frames": {
+    "enemy_cavalry_idle_0": {
+      "frame": {
+        "x": 3,
+        "y": 3,
+        "w": 273,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 59,
+        "y": 37,
+        "w": 273,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_idle_1": {
+      "frame": {
+        "x": 280,
+        "y": 3,
+        "w": 277,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 62,
+        "y": 37,
+        "w": 277,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_idle_2": {
+      "frame": {
+        "x": 561,
+        "y": 3,
+        "w": 273,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 60,
+        "y": 37,
+        "w": 273,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_idle_3": {
+      "frame": {
+        "x": 838,
+        "y": 3,
+        "w": 273,
+        "h": 290
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 60,
+        "y": 37,
+        "w": 273,
+        "h": 290
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_move_0": {
+      "frame": {
+        "x": 1115,
+        "y": 3,
+        "w": 313,
+        "h": 291
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 40,
+        "y": 38,
+        "w": 313,
+        "h": 291
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_move_1": {
+      "frame": {
+        "x": 3,
+        "y": 298,
+        "w": 321,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 35,
+        "y": 37,
+        "w": 321,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_move_2": {
+      "frame": {
+        "x": 328,
+        "y": 298,
+        "w": 323,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 34,
+        "y": 37,
+        "w": 323,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_move_3": {
+      "frame": {
+        "x": 655,
+        "y": 298,
+        "w": 324,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 33,
+        "y": 37,
+        "w": 324,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_move_4": {
+      "frame": {
+        "x": 983,
+        "y": 298,
+        "w": 324,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 34,
+        "y": 37,
+        "w": 324,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_move_5": {
+      "frame": {
+        "x": 3,
+        "y": 594,
+        "w": 318,
+        "h": 292
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 37,
+        "y": 37,
+        "w": 318,
+        "h": 292
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_attack_0": {
+      "frame": {
+        "x": 325,
+        "y": 594,
+        "w": 313,
+        "h": 294
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 44,
+        "y": 36,
+        "w": 313,
+        "h": 294
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_attack_1": {
+      "frame": {
+        "x": 642,
+        "y": 594,
+        "w": 325,
+        "h": 294
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 34,
+        "y": 36,
+        "w": 325,
+        "h": 294
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_attack_2": {
+      "frame": {
+        "x": 971,
+        "y": 594,
+        "w": 330,
+        "h": 294
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 30,
+        "y": 36,
+        "w": 330,
+        "h": 294
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_attack_3": {
+      "frame": {
+        "x": 3,
+        "y": 892,
+        "w": 321,
+        "h": 294
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 38,
+        "y": 36,
+        "w": 321,
+        "h": 294
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_attack_4": {
+      "frame": {
+        "x": 328,
+        "y": 892,
+        "w": 312,
+        "h": 293
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 47,
+        "y": 37,
+        "w": 312,
+        "h": 293
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_attack_5": {
+      "frame": {
+        "x": 644,
+        "y": 892,
+        "w": 298,
+        "h": 293
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 56,
+        "y": 37,
+        "w": 298,
+        "h": 293
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_hit_0": {
+      "frame": {
+        "x": 946,
+        "y": 892,
+        "w": 320,
+        "h": 296
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 38,
+        "y": 35,
+        "w": 320,
+        "h": 296
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_hit_1": {
+      "frame": {
+        "x": 1270,
+        "y": 892,
+        "w": 307,
+        "h": 294
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 37,
+        "w": 307,
+        "h": 294
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 351
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_die_0": {
+      "frame": {
+        "x": 3,
+        "y": 1192,
+        "w": 332,
+        "h": 289
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 41,
+        "w": 332,
+        "h": 289
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_die_1": {
+      "frame": {
+        "x": 339,
+        "y": 1192,
+        "w": 389,
+        "h": 247
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 1,
+        "y": 83,
+        "w": 389,
+        "h": 247
+      },
+      "sourceSize": {
+        "w": 390,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_die_2": {
+      "frame": {
+        "x": 732,
+        "y": 1192,
+        "w": 369,
+        "h": 217
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 115,
+        "w": 369,
+        "h": 217
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    },
+    "enemy_cavalry_die_3": {
+      "frame": {
+        "x": 1105,
+        "y": 1192,
+        "w": 369,
+        "h": 140
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 11,
+        "y": 197,
+        "w": 369,
+        "h": 140
+      },
+      "sourceSize": {
+        "w": 389,
+        "h": 350
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      }
+    }
+  },
+  "animations": {
+    "idle": [
+      "enemy_cavalry_idle_0",
+      "enemy_cavalry_idle_1",
+      "enemy_cavalry_idle_2",
+      "enemy_cavalry_idle_3"
+    ],
+    "move": [
+      "enemy_cavalry_move_0",
+      "enemy_cavalry_move_1",
+      "enemy_cavalry_move_2",
+      "enemy_cavalry_move_3",
+      "enemy_cavalry_move_4",
+      "enemy_cavalry_move_5"
+    ],
+    "attack": [
+      "enemy_cavalry_attack_0",
+      "enemy_cavalry_attack_1",
+      "enemy_cavalry_attack_2",
+      "enemy_cavalry_attack_3",
+      "enemy_cavalry_attack_4",
+      "enemy_cavalry_attack_5"
+    ],
+    "hit": [
+      "enemy_cavalry_hit_0",
+      "enemy_cavalry_hit_1"
+    ],
+    "die": [
+      "enemy_cavalry_die_0",
+      "enemy_cavalry_die_1",
+      "enemy_cavalry_die_2",
+      "enemy_cavalry_die_3"
+    ]
+  },
+  "meta": {
+    "app": "MOGONG-WP61B-Packer",
+    "version": "1.0",
+    "image": "enemy_cavalry.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1580,
+      "h": 1484
+    },
+    "scale": "1",
+    "unit_name_zh": "敵方騎兵",
+    "palette": "opt2_deep_indigo"
+  }
+}
