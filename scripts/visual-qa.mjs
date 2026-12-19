@@ -1203,8 +1203,10 @@ async function main() {
       const shouldBeLocked = ["market", "drill", "academy", "stable", "altar", "shrine", "tavern", "workshop"]
       const leaked = shouldBeLocked.filter((id) => zoneIds.includes(id))
       if (leaked.length) throw new Error(`官府 Lv.1 時熱區漏出未解鎖建築：${leaked.join("、")}`)
-      // 官府 Lv.1 應同時見到官府與民居：若日後有人把 revealedIds 改回「只亮當前目標」，這裡會紅。
-      if (!zoneIds.includes("gov") || !zoneIds.includes("house")) throw new Error(`熱區缺官府／民居（疑似只亮當前目標）：${zoneIds.join("/")}`)
+      // WP-85：第 1 步只開放官府（民居第 6 步「安民收稅」才解鎖）。
+      if (!zoneIds.includes("gov") || zoneIds.includes("house")) {
+        throw new Error(`第 1 步熱區異常（應僅開 gov、未開 house）：${zoneIds.join("/")}`)
+      }
       const guided = await wp62Page.locator('[data-ui-id^="tutorial_zone_"]').count()
       if (guided !== 1) throw new Error(`引導金框應只標 1 個目標，實得 ${guided}`)
       await shot(wp62Page, "20_tutorial_no_spotlight.png", "⑱ 引導卡在時：背景零聚光燈、只亮已解鎖熱區")
@@ -1241,8 +1243,10 @@ async function main() {
       const step2Zones = await wp62Page.evaluate(() =>
         [...document.querySelectorAll("[data-zone-id]")].map((el) => el.getAttribute("data-zone-id")),
       )
-      // 官府 Lv.2 之後已解鎖多棟：若有人把 revealedIds 改回「只亮當前目標」，這裡只會剩 1 個。
-      if (step2Zones.length < 3) throw new Error(`第 2 步熱區只剩 ${step2Zones.length} 個（疑似只亮當前目標）：${step2Zones.join("/")}`)
+      // WP-85：第 2 步解鎖官府與農田（2 個熱區）；若日後把 revealedIds 改回「只亮當前目標」，這裡只會剩 farm。
+      if (step2Zones.length < 2 || !step2Zones.includes("gov") || !step2Zones.includes("farm")) {
+        throw new Error(`第 2 步熱區異常（應含 gov 與 farm，實得 ${step2Zones.length} 個）：${step2Zones.join("/")}`)
+      }
       await shot(wp62Page, "21_tutorial_step2_all_unlocked.png", "⑱ 第 2 步：卡在、熱區仍全亮、零聚光燈")
       record("⑱ 引導期背景不引導", true, `第 1 步熱區 ${zoneIds.join("／")}；聚光燈 0；金框 ${guided}；施工中聚光燈 0；第 2 步熱區 ${step2Zones.length} 個仍全亮`)
     } catch (error) {
