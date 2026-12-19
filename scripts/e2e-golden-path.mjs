@@ -124,6 +124,19 @@ async function shot(page, name) {
  * dev 模式有「略過（測試）」直接以墨翟立號（無加成，對 ②③④ 的數值斷言影響最小）；
  * 非 dev（例如 ① 的新局流程）由呼叫方自行 pickLord + 立號。
  */
+async function skipPrologueIfShown(page, { waitTutorial = false } = {}) {
+  // 立號後 lazy 載入開場序章（MochengChuliCutscene）；播放期間 anyModalOpen=true 會隱藏引導條。
+  const skip = page.locator('[data-ui-id="mocheng_prologue_skip"]').first()
+  await skip.waitFor({ state: "visible", timeout: 5000 }).catch(() => {})
+  if (await skip.isVisible().catch(() => false)) {
+    await skip.click({ timeout: 5000 }).catch(() => {})
+    await skip.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {})
+  }
+  if (waitTutorial) {
+    await page.waitForSelector('[data-ui-id="modi_tutorial_bar"]', { state: "visible", timeout: 8000 }).catch(() => {})
+  }
+}
+
 async function clearStartPanel(page) {
   await page.waitForSelector('[data-ui-id="game_start_panel"], [data-zone-id="gov"]', { timeout: 30000 }).catch(() => {})
   if (!(await visible(page, "game_start_panel"))) return
@@ -133,6 +146,7 @@ async function clearStartPanel(page) {
   } else {
     await pickLord(page)
     await tap(page, "game_start_confirm")
+    await skipPrologueIfShown(page)
   }
   await sleep(500)
 }
@@ -204,6 +218,7 @@ async function flow1NewGame() {
     await pickLord(page)
     await page.click('[data-ui-id="game_start_confirm"]', { force: true })
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
+    await skipPrologueIfShown(page, { waitTutorial: true })
     await sleep(400)
 
     // 8 步引導第 1 步：營建官府（已不列步數，改以標題判定）
@@ -606,6 +621,7 @@ async function flow5TutorialEightSteps() {
     await pickLord(page)
     await page.click('[data-ui-id="game_start_confirm"]', { force: true })
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 20000 })
+    await skipPrologueIfShown(page, { waitTutorial: true })
     await sleep(600)
     await expectStep(page, 1)
 
@@ -650,8 +666,9 @@ async function flow5TutorialEightSteps() {
       const target = [...document.querySelectorAll("button")].find((node) => node.textContent?.includes("完成徵兵隊列"))
       target?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     })
-    // 無控制台時（正式開局）徵兵工期已壓到 3 秒，等它自然入營。
-    await sleep(1200)
+    // 無控制台時（正式開局）徵兵工期已壓到 3 秒，等它自然入營（避免固定 1.2s 截斷）。
+    await page.locator('[data-ui-id="recruit-cancel-blade"]').waitFor({ state: "hidden", timeout: 5000 }).catch(() => {})
+    await sleep(200)
     await tap(page, "recruit_close").catch(() => {})
     await sleep(400)
     await expectStep(page, 9)
