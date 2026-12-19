@@ -33,14 +33,15 @@ class MemStore {
 describe("WP-41A-0 演出開關底座（雙層回退防護）", () => {
   beforeEach(() => resetVfxFlagsForTest())
 
-  it("五個開關齊備且預設全開", () => {
-    expect(VFX_FLAGS).toHaveLength(5)
+  it("六個開關齊備且預設全開", () => {
+    expect(VFX_FLAGS).toHaveLength(6)
     expect(VFX_FLAGS).toEqual([
       "battleMotionVfx",
       "battleProjectileVfx",
       "battleCinemaVfx",
       "cityAtmosphereVfx",
       "uiJuiceVfx",
+      "tutorialFocusVfx",
     ])
     expect(Object.values(DEFAULT_VFX_FLAGS).every(Boolean)).toBe(true)
     expect(isAllVfxOn(getVfxFlags())).toBe(true)

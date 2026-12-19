@@ -3,7 +3,7 @@ import { SANDBOX_UNITS } from "../sandbox/scenario.ts"
 import type { GeneralConfig, RosterState } from "../general/types.ts"
 import type { InternalConfig, InternalState } from "../internal/types.ts"
 import { EMPTY_SLOT, gainExp } from "../general/engine.ts"
-import { capOf } from "../internal/engine.ts"
+import { addResourceClamped } from "../internal/engine.ts"
 import { overridesIdle, winExpPerEnemyOf } from "../dev/devOverrides.ts"
 import { WIN_COIN_PER_ENEMY, WIN_EXP_PER_ENEMY_BY_STAGE } from "../balance/wp13.ts"
 import type { DeployedSlot, SettleOutcome, SettleReport, StageFile } from "./types.ts"
@@ -146,16 +146,14 @@ export function settleBattle(input: {
       Math.min(internalConfig.morale.max, moraleFrom + (outcome === "win" ? rules.moraleWin : rules.moraleLose)),
     ),
   )
-  const coinDef = internalConfig.resources.find((def) => def.key === "coin")
-  const coinCap = coinDef ? capOf(coinDef) : Number.POSITIVE_INFINITY
+  const withLoot = addResourceClamped(internal, { coin: lootCoin }, internalConfig)
   const nextInternal: InternalState = {
-    ...internal,
-    resources: { ...internal.resources, coin: Math.min(coinCap, internal.resources.coin + lootCoin) },
+    ...withLoot,
     morale: moraleTo,
     eventLog: [
-      ...(internal.eventLog ?? []),
+      ...(withLoot.eventLog ?? []),
       {
-        at: internal.clock,
+        at: withLoot.clock,
         id: "battle",
         label: `${stage.name} ${outcome === "win" ? "大勝" : outcome === "retreat" ? "撤退" : "敗退"}　殲敵 ${enemyKilled}　回兵 ${returned}`,
       },

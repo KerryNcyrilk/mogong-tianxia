@@ -46,6 +46,75 @@ async function shot(page, file, name) {
   record(name, true, file)
 }
 
+async function checkBrokenImages(page, label) {
+  const broken = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("img"))
+      .filter((img) => {
+        const src = img.getAttribute("src")
+        return Boolean(src && src.trim()) && img.complete && img.naturalWidth === 0
+      })
+      .map((img) => img.getAttribute("src") || "(empty)")
+      .slice(0, 5),
+  )
+  if (broken.length > 0) {
+    record(label, false, `破圖 ${broken.length} 張：${broken.slice(0, 3).join(" | ")}`)
+    return false
+  }
+  record(label, true, "img.naturalWidth > 0")
+  return true
+}
+
+/** 透過 canvas.screenshot() 採樣實際合成像素，避免 PixiJS preserveDrawingBuffer:false 誤讀空白。 */
+async function checkBattleCanvasLiveness(page, selector = '[data-ui-id="expedition-board"] canvas') {
+  const canvas = page.locator(selector).first()
+  await canvas.waitFor({ state: "visible", timeout: 5000 })
+  const box = await canvas.boundingBox()
+  if (!box || box.width < 100 || box.height < 100) {
+    return { ok: false, note: `canvas 尺寸異常：${Math.round(box?.width ?? 0)}×${Math.round(box?.height ?? 0)}` }
+  }
+  const buf = await canvas.screenshot({ animations: "disabled" })
+  const b64 = buf.toString("base64")
+  const stats = await page.evaluate(async (pngB64) => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${pngB64}`
+    await img.decode()
+    const c = document.createElement("canvas")
+    const sw = Math.min(128, img.naturalWidth || 1)
+    const sh = Math.min(96, img.naturalHeight || 1)
+    c.width = sw
+    c.height = sh
+    const ctx = c.getContext("2d")
+    ctx.drawImage(img, 0, 0, sw, sh)
+    const data = ctx.getImageData(0, 0, sw, sh).data
+    let opaque = 0
+    let rMin = 255, rMax = 0, gMin = 255, gMax = 0, bMin = 255, bMax = 0
+    const buckets = new Set()
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3]
+      if (a > 10) opaque += 1
+      if (r < rMin) rMin = r
+      if (r > rMax) rMax = r
+      if (g < gMin) gMin = g
+      if (g > gMax) gMax = g
+      if (b < bMin) bMin = b
+      if (b > bMax) bMax = b
+      if (i % 16 === 0) buckets.add(((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4))
+    }
+    const total = sw * sh
+    const spread = Math.max(rMax - rMin, gMax - gMin, bMax - bMin)
+    return {
+      ok: opaque >= total * 0.25 && spread >= 12 && buckets.size >= 4,
+      opaquePct: Math.round((opaque / total) * 100),
+      spread,
+      buckets: buckets.size,
+    }
+  }, b64)
+  return {
+    ok: stats.ok,
+    note: `${Math.round(box.width)}×${Math.round(box.height)} · 不透明 ${stats.opaquePct}% · 色差 ${stats.spread} · 色桶 ${stats.buckets}`,
+  }
+}
+
 async function openVia(page, panelSelector, attempts) {
   for (const attempt of attempts) {
     try {
@@ -217,6 +286,7 @@ async function main() {
       record("① 天時節氣牌", false, String(error).slice(0, 160))
     }
     await shot(page, "01_city_main.png", "① 主城全景（左欄／兵力帶／底欄）")
+    await checkBrokenImages(page, "① 主城圖片載入（naturalWidth > 0）")
 
     // ── ② 徵兵營彈窗 ──
     try {
@@ -490,6 +560,9 @@ async function main() {
       await sleep(700)
       await sleep(300)
       await shot(page, "07_battle_board.png", "⑦ 第 1 關戰場棋盤")
+      await checkBrokenImages(page, "⑦ 戰場圖片載入（naturalWidth > 0）")
+      const canvasLive = await checkBattleCanvasLiveness(page)
+      record("⑦ 戰場畫布像素存活（非空白／非單色）", canvasLive.ok, canvasLive.note)
 
       // 技能未選目標：點空格不得誤移動；再按同一技能可取消。
       const skill = page.locator('[data-ui-id^="skill_"]:not([disabled])').first()

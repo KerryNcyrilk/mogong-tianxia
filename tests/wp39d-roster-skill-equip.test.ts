@@ -105,12 +105,13 @@ describe("WP-39D-B 裝備行囊與分解", () => {
     expect(out.ok).toBe(true)
     expect(lootOf(out.state).items.length).toBe(1)
 
-    // 穿戴一件後，同款（同 eid）不可分解。
+    // 穿戴一件後，行囊中同款（同 eid）的未穿戴備份件可正常分解，已穿戴件不受影響。
     const worn = wearGear(state, state.generals[0]!.id, gear.eid)
     const sameEid = lootOf(worn).items.find((item) => item.eid === gear.eid)!
-    const blocked = salvageItem(worn, sameEid.uid)
-    expect(blocked.ok).toBe(false)
-    expect(blocked.reason).toBe("equipped")
+    const spared = salvageItem(worn, sameEid.uid)
+    expect(spared.ok).toBe(true)
+    expect(spared.state.gear?.[state.generals[0]!.id]?.weapon ?? spared.state.gear?.[state.generals[0]!.id]?.armor ?? spared.state.gear?.[state.generals[0]!.id]?.book ?? spared.state.gear?.[state.generals[0]!.id]?.mount).toBe(gear.eid)
+    expect(lootOf(spared.state).items).toHaveLength(0)
   })
 
   it("分解不存在 uid 回 no-item，不改 state", () => {

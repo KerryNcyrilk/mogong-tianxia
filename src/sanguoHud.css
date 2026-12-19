@@ -1112,3 +1112,26 @@
   font-weight: 700;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.62) !important;
 }
+
+/* ══════ 390×844 窄屏防重疊與自適應折行 ══════ */
+@media (max-width: 480px) {
+  .sg-season-wrap {
+    left: 8px !important;
+    top: 54px !important;
+    max-width: calc(100vw - 16px) !important;
+  }
+
+  .sg-season-detail {
+    min-width: 0 !important;
+    max-width: calc(100vw - 20px) !important;
+  }
+
+  .sg-tower-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .sg-treasury-detail {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+}

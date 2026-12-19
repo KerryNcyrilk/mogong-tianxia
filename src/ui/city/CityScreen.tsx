@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { sysLog } from "@syslog"
 import { BottomBar } from "./BottomBar.tsx"
 import { CornerButtons } from "./CornerButtons.tsx"
@@ -26,7 +26,9 @@ import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { RecruitCancelConfirm } from "./RecruitCancelConfirm.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
-import { MochengChuliCutscene } from "./MochengChuliCutscene.tsx"
+const MochengChuliCutscene = lazy(() =>
+  import("./MochengChuliCutscene.tsx").then((mod) => ({ default: mod.MochengChuliCutscene })),
+)
 import { prologueSeen } from "./mochengPrologue.ts"
 import { ParchmentAcademyPanel } from "./skins/parchment/ParchmentAcademyPanel.tsx"
 import { ParchmentNorthGatePanel } from "./skins/parchment/ParchmentNorthGatePanel.tsx"
@@ -39,7 +41,9 @@ import { SanguoDrillPanel } from "./skins/parchment/SanguoDrillPanel.tsx"
 import { SanguoTavernPanel } from "./skins/parchment/SanguoTavernPanel.tsx"
 import { isSanguoHudActive, useUiSkinFlags } from "../../config/uiSkinFlags.ts"
 import { ExpeditionView } from "../expedition/ExpeditionView.tsx"
-import { RealtimeSiegeView } from "../battle/RealtimeSiegeView.tsx"
+const RealtimeSiegeView = lazy(() =>
+  import("../battle/RealtimeSiegeView.tsx").then((mod) => ({ default: mod.RealtimeSiegeView })),
+)
 import { addDrops, lootOf, salvageItem, salvageUnequipped, takeOffGear, wearGear } from "../../engine/lootTable.ts"
 import { TECH_TREE, applyTech, techCost, techLevelOf, techUnlockLevel } from "../../config/techTree.ts"
 import { FORGE_MAX, forgeCost, forgeOnce, rollTargeted, TARGET_TIER_COST, type ForgeOutcome, type ForgeTier } from "../../config/forge.ts"
@@ -92,7 +96,7 @@ import { resetNewGameProgress } from "./newGameReset.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
 import { popSpeedReduction } from "../../config/troopCaps.ts"
-import { addPrestige, capFor, FACILITIES, facilityLevel, productionPerHour, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
+import { addPrestige, capFor, FACILITIES, facilityLevel, readPrestige, subscribePrestige, upgradePrestige } from "../../config/facilities.ts"
 import {
   ALTAR,
   ALTAR_MAX_LEVEL,
@@ -127,7 +131,7 @@ import {
 import { TUTORIAL_LAST_STEP, TUTORIAL_NEXT_GOAL, TUTORIAL_STEPS, tutorialGoalMet, tutorialRecruitCapSeconds, tutorialRewardText } from "../../config/tutorial.ts"
 import { MoDiTutorialBar } from "./MoDiTutorialBar.tsx"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
-import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, takeReadyRecruits, withRecruitSeason } from "../../config/recruitQueue.ts"
+import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, withRecruitSeason } from "../../config/recruitQueue.ts"
 import { marketTick, pairRate, rotateQuotes, tradePrestige, tradeReceive, type MarketKey } from "../../config/market.ts"
 import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
 import { applyWoodCost, loadMonarch, resolveMonarch, saveMonarch, type Monarch } from "../../config/monarch.ts"
@@ -154,7 +158,7 @@ import {
   towerBest,
 } from "../../city/scenic.ts"
 import { consoleRequested, currentSeason, readOverrides, subscribeOverrides } from "../../dev/devOverrides.ts"
-import { canPay, capOf, claim, createState, enqueue, load, moraleMultiplier, resourceCapFor, resourceRateFor, rollEvents, save, seasonYieldOf, setTax, tick, taxRate } from "../../internal/engine.ts"
+import { canPay, claim, createState, enqueue, load, moraleMultiplier, resourceCapFor, resourceRateFor, rollEvents, save, seasonYieldOf, setTax, tick, taxRate } from "../../internal/engine.ts"
 import { SEASON_DURATION_MS, getSeasonAt, shiftSeason, type Season } from "../../config/seasons.ts"
 import type { InternalState, TaxRate } from "../../internal/types.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
@@ -181,7 +185,6 @@ import { slotsToDeploy } from "../../demo/squads.ts"
 import { TreasuryPanel } from "./TreasuryPanel.tsx"
 import { consumableOf } from "../../config/itemsConsumable.ts"
 import { grantItems, itemCount, takeItems } from "../../general/treasury.ts"
-import { collectSummaryText, emptySummary, garrisonTotal, hasAnything } from "../../general/collectAll.ts"
 import { CityAtmosphereCanvas } from "../../vfx/CityAtmosphereCanvas.tsx"
 import { CityEventVfxOverlay } from "../../vfx/CityEventVfxOverlay.tsx"
 import { resolveCityEventPresentation } from "../../vfx/cityEventVfx.ts"
@@ -265,6 +268,15 @@ export function CityScreen() {
   const [stageId, setStageId] = useState<string | null>(null)
   // P0：結算「再戰此關」用 key 重開同一關（重算陣容，唔會沿用舊快照）。
   const [stageNonce, setStageNonce] = useState(0)
+  const stageRetryTimerRef = useRef<number | null>(null)
+  useEffect(() => {
+    return () => {
+      if (stageRetryTimerRef.current !== null) {
+        window.clearTimeout(stageRetryTimerRef.current)
+        stageRetryTimerRef.current = null
+      }
+    }
+  }, [])
   /** WP-37A：本輪是否一鍵掃蕩（不入棋盤，直出戰報）。 */
   const [stageSweep, setStageSweep] = useState(false)
   /** 北門烽火：獨立軍情彈窗＋守城戰役計畫（支援 WP-49B 即時馳援守城戰）。 */
@@ -955,52 +967,58 @@ export function CityScreen() {
       return whole
     }
     const timer = window.setInterval(() => {
-      setInternal((current) => {
-        const seconds = scaledTickSeconds(INTERNAL_CONFIG.tickSeconds)
-        // 未解鎖資源設施產率歸 0：每次 tick 以最新存檔重建 progression（閉包內不得用舊值）。
-        const live = buildProgressionInput(current, rosterRef.current, readPrestige(), isTestUnlockAll())
-        let next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech), live, currentSeason(), liveEventBuffs())
-        ticks += 1
-        for (const slot of next.slots) {
-          if (slot.status === "done") {
-            const result = claim(next, slot.id)
-            if (result.ok) {
-              next = result.state
-              const gained = upgradePrestige(slot.levelAtStart + 1)
-              addPrestige(gained)
-              notify(`${slot.label} 升至 Lv.${slot.levelAtStart + 1}　聲望 +${gained}`)
-            }
+      const current = internalRef.current
+      const seconds = scaledTickSeconds(INTERNAL_CONFIG.tickSeconds)
+      // 未解鎖資源設施產率歸 0：每次 tick 以最新存檔重建 progression（閉包內不得用舊值）。
+      const live = buildProgressionInput(current, rosterRef.current, readPrestige(), isTestUnlockAll())
+      let next = tick(current, INTERNAL_CONFIG, seconds, aggregateTech(rosterRef.current.tech), live, currentSeason(), liveEventBuffs())
+      ticks += 1
+      let prestigeGained = 0
+      const claimedNotes: string[] = []
+      for (const slot of next.slots) {
+        if (slot.status === "done") {
+          const result = claim(next, slot.id)
+          if (result.ok) {
+            next = result.state
+            const gained = upgradePrestige(slot.levelAtStart + 1)
+            prestigeGained += gained
+            claimedNotes.push(`${slot.label} 升至 Lv.${slot.levelAtStart + 1}　聲望 +${gained}`)
           }
         }
-        const pulses = seconds === INTERNAL_CONFIG.tickSeconds ? (ticks % 60 === 0 ? 1 : 0) : takeMinutes(seconds)
-        if (pulses > 0) {
-          // WP-13：點兵校場列陣經驗按 B6 規格每小時 +12，唔再係每分鐘 +12。
-          expBank += pulses
-          const grants = Math.floor(expBank / 60)
-          if (grants > 0) expBank -= grants * 60
-          const grant = drillExpOf(12) * grants
-          if (grant > 0) {
-            setRoster((roster) => {
-              let grown = roster
-              for (const slot of roster.formation) {
-                if (slot.generalId) grown = gainExp(grown, slot.generalId, grant, GENERAL_CONFIG).state
-              }
-              saveRoster(grown)
-              return grown
-            })
-          }
-          const rolled = rollEvents(next, INTERNAL_CONFIG, pulses)
-          next = rolled.state
-          if (__SYSLOG__) {
-            for (const event of rolled.events) sysLog.warn("internal", "internal.event.fire", event)
-            sysLog.info("internal", "internal.tick", { clock: next.clock, morale: next.morale, tax: next.tax })
-          }
+      }
+      const pulses = seconds === INTERNAL_CONFIG.tickSeconds ? (ticks % 60 === 0 ? 1 : 0) : takeMinutes(seconds)
+      let expGrant = 0
+      let rolledEvents: { id: string; label: string; at: number }[] = []
+      if (pulses > 0) {
+        // WP-13：點兵校場列陣經驗按 B6 規格每小時 +12，唔再係每分鐘 +12。
+        expBank += pulses
+        const grants = Math.floor(expBank / 60)
+        if (grants > 0) expBank -= grants * 60
+        expGrant = drillExpOf(12) * grants
+        const rolled = rollEvents(next, INTERNAL_CONFIG, pulses)
+        next = rolled.state
+        rolledEvents = rolled.events
+      }
+      internalRef.current = next
+      setInternal(next)
+      if (prestigeGained > 0) addPrestige(prestigeGained)
+      for (const msg of claimedNotes) notify(msg)
+      if (expGrant > 0) {
+        let grown = rosterRef.current
+        for (const slot of grown.formation) {
+          if (slot.generalId) grown = gainExp(grown, slot.generalId, expGrant, GENERAL_CONFIG).state
         }
-        if (ticks % 15 === 0) {
-          persistPlayState(next, rosterRef.current)
-        }
-        return next
-      })
+        rosterRef.current = grown
+        setRoster(grown)
+        saveRoster(grown)
+      }
+      if (__SYSLOG__ && pulses > 0) {
+        for (const event of rolledEvents) sysLog.warn("internal", "internal.event.fire", event)
+        sysLog.info("internal", "internal.tick", { clock: next.clock, morale: next.morale, tax: next.tax })
+      }
+      if (ticks % 15 === 0) {
+        persistPlayState(next, rosterRef.current)
+      }
     }, 1000)
     return () => window.clearInterval(timer)
   }, [])
@@ -1069,6 +1087,10 @@ export function CityScreen() {
         markSaved()
       },
       newGame: () => {
+        if (stageRetryTimerRef.current !== null) {
+          window.clearTimeout(stageRetryTimerRef.current)
+          stageRetryTimerRef.current = null
+        }
         // WP-55A：先徹底清上一局進度（聲望、三景、時鐘、徵兵隊列、北門／關卡紀錄等），
         // 只保留音量／皮膚／特效／手繪熱區等純設定。
         resetNewGameProgress()
@@ -1077,11 +1099,24 @@ export function CityScreen() {
         const base = applyStartProfile(createRoster(GENERAL_CONFIG), createState(INTERNAL_CONFIG), "formal")
         const fresh = base.internal
         const nextRoster = refreshTavern(base.roster, GENERAL_CONFIG, Date.now(), facilityLevel(fresh.levels, "tavern"))
+        internalRef.current = fresh
+        rosterRef.current = nextRoster
         setInternal(fresh)
         setRoster(nextRoster)
         save(fresh)
         saveRoster(nextRoster)
         markSaved()
+        setHeldEvents([])
+        setCityEventFlow(null)
+        setOffline(null)
+        setDefeatGuideOpen(false)
+        setOutboundOpen(false)
+        setOutboundArmed(false)
+        setEpilogueOpen(false)
+        setPrologue(null)
+        setSiegeRun(null)
+        setStageId(null)
+        closeModals()
         // WP-39C：重開新檔同樣走一次「開局立號」。
         // WP-69／WP-84：重開局要重播開場燃燒轉場（dev 版不再被「不自動播」擋掉）。
         setIntroReplay((n) => n + 1)
@@ -1181,27 +1216,90 @@ export function CityScreen() {
     return () => window.clearInterval(timer)
   }, [])
 
-  /** 把到期批次入兵額；silent=false 時逐批 toast（手動收兵用）。 */
+  function addClampedResource(state: InternalState, key: keyof InternalState["resources"], delta: number): InternalState {
+    if (!Number.isFinite(delta) || delta <= 0) return state
+    const cap = resourceCapFor(state, INTERNAL_CONFIG, key)
+    const before = Number(state.resources[key] ?? 0)
+    const after = Number.isFinite(cap) ? Math.min(cap, before + delta) : before + delta
+    return { ...state, resources: { ...state.resources, [key]: after } }
+  }
+
+  const MONARCH_BLADE_BONUS_KEY = "mogong.monarchBladeBonus.v1"
+
+  function readPendingBladeBonus(jobId: string): number {
+    try {
+      const raw = localStorage.getItem(MONARCH_BLADE_BONUS_KEY) ?? ""
+      if (!raw.startsWith("pending:")) return 0
+      const parts = raw.split(":")
+      if (parts[1] !== jobId) return 0
+      const bonus = Number(parts[2])
+      return Number.isFinite(bonus) && bonus > 0 ? Math.floor(bonus) : 0
+    } catch {
+      return 0
+    }
+  }
+
+  /** 把到期批次入兵額；先檢查兵種上限再移出隊列，滿額保留或退還溢額資源，絕不靜默吞兵。 */
   function collectReadyIntoRoster(silent: boolean): number {
-    const ready = takeReadyRecruits()
+    const nowMs = Date.now()
+    const ready = listRecruitQueue().filter((job) => job.status === "building" && remainingOf(job, nowMs) === 0)
     if (ready.length === 0) return 0
     let collected = 0
-    setRoster((current) => {
-      let next = current
-      for (const job of ready) {
-        const cap = troopCapOf(GENERAL_CONFIG, job.unit, facilityLevel(internalRef.current.levels, "barrack"))
-        const have = Math.floor(next.troops[job.unit] ?? 0)
-        const room = Number.isFinite(cap) ? Math.max(0, cap - have) : job.men
-        const add = Math.min(job.men, room)
-        if (add <= 0) continue
-        next = { ...next, troops: { ...next.troops, [job.unit]: have + add } }
-        collected += add
-        if (!silent) notify(`已收兵：${job.unit} +${add}`)
+    let nextRoster = rosterRef.current
+    let nextInternal = internalRef.current
+    let rosterChanged = false
+    let internalChanged = false
+    for (const job of ready) {
+      const cap = troopCapOf(
+        GENERAL_CONFIG,
+        job.unit,
+        facilityLevel(nextInternal.levels, "barrack"),
+        nextInternal.resources.pop,
+      )
+      const have = Math.floor(nextRoster.troops[job.unit] ?? 0)
+      const room = Number.isFinite(cap) ? Math.max(0, Math.floor(cap) - have) : job.men
+      if (room <= 0) {
+        if (!silent) notify(`兵種上限已滿：${job.unit} ×${job.men} 暫留徵兵隊列`)
+        continue
       }
-      saveRoster(next)
-      return next
-    })
-    markSaved()
+      const taken = cancelRecruitJob(job.id)
+      if (!taken) continue
+      const add = Math.min(taken.men, room)
+      const overflow = Math.max(0, taken.men - add)
+      // 墨翟首批 +10 刀兵加成突破基礎上限，不觸發溢額截斷與誤退費。
+      const bonus = taken.unit === "blade" ? readPendingBladeBonus(taken.id) : 0
+      if (bonus > 0) {
+        try { localStorage.setItem(MONARCH_BLADE_BONUS_KEY, "1") } catch { /* 忽略 */ }
+      }
+      nextRoster = { ...nextRoster, troops: { ...nextRoster.troops, [taken.unit]: have + add + bonus } }
+      rosterChanged = true
+      collected += add + bonus
+      if (overflow > 0 && taken.men > 0) {
+        const ratio = overflow / taken.men
+        const keys = ["coin", "food", "iron", "wood", "stone", "jade"] as const
+        for (const key of keys) {
+          const refundVal = Math.round((taken.cost?.[key] ?? 0) * ratio)
+          if (refundVal > 0) {
+            nextInternal = addClampedResource(nextInternal, key, refundVal)
+            internalChanged = true
+          }
+        }
+        notify(`已收兵：${taken.unit} +${add}${bonus > 0 ? ` +${bonus}（墨翟加成）` : ""}（兵種上限，溢額 ${overflow} 已按比例退費）`)
+      } else if (!silent || bonus > 0) {
+        notify(`已收兵：${taken.unit} +${add}${bonus > 0 ? ` +${bonus}（墨翟加成）` : ""}`)
+      }
+    }
+    if (rosterChanged) {
+      rosterRef.current = nextRoster
+      setRoster(nextRoster)
+      saveRoster(nextRoster)
+    }
+    if (internalChanged) {
+      internalRef.current = nextInternal
+      setInternal(nextInternal)
+      save(nextInternal)
+    }
+    if (rosterChanged || internalChanged) markSaved()
     return collected
   }
 
@@ -1287,10 +1385,10 @@ export function CityScreen() {
     if (isTestUnlockAll()) return
     if (state.claimedSteps.includes(state.step)) return
     if (!tutorialGoalMet(state.step, internalRef.current.levels, row)) return
-    // 新手引導 P1：第 7、8 步達標後不即時推進，要等玩家按面板「關閉」回城才算完成——
-    // 讓「徵兵 → 關閉」「編隊 → 關閉」成為引導的一部分，避免玩家按完確認就卡在面板裡。
-    if (state.step === 7 && barrackOpen) return
-    if (state.step === 8 && drillOpen) return
+    // 新手引導 WP-85：第 8 步（徵召刀兵）與第 10 步（點兵入伍）達標後不即時推進，
+    // 要等玩家按面板「關閉」回城才算完成，避免玩家按完確認就卡在面板裡。
+    if (state.step === 8 && barrackOpen) return
+    if (state.step === 10 && drillOpen) return
     const def = TUTORIAL_STEPS[state.step - 1]
     if (!def) return
     let nextInternal = internalRef.current
@@ -1299,35 +1397,55 @@ export function CityScreen() {
       if (amount > 0) nextInternal = withResource(nextInternal, INTERNAL_CONFIG, key, nextInternal.resources[key] + amount)
     }
     const claimed = [...state.claimedSteps, state.step]
-    // WP-53C：完成即連續追趕——若下一步條件早已達成（玩家提前建造），同一輪直接推進，
-    // 不再卡在第 2→3 步之間等待下一次狀態變化。
+    let totalPrestige = def.reward.prestige ?? 0
+    // WP-53C：完成即連續追趕——有界於 TUTORIAL_LAST_STEP（10），並發放跳過步賞賜。
     let nextStep: number = state.step
     let nextClaimed = claimed
     let nextCompleted = state.step >= TUTORIAL_LAST_STEP
     while (!nextCompleted) {
       const candidate = nextStep + 1
-      if (!tutorialGoalMet(candidate, internalRef.current.levels, { ...row, troops: row.troops })) {
+      if (candidate > TUTORIAL_LAST_STEP) {
+        nextCompleted = true
+        break
+      }
+      if (!tutorialGoalMet(candidate, nextInternal.levels, { ...row, troops: row.troops })) {
         nextStep = candidate
         break
       }
       nextStep = candidate
-      nextClaimed = [...nextClaimed, candidate]
+      if (!nextClaimed.includes(candidate)) {
+        nextClaimed = [...nextClaimed, candidate]
+        const skippedDef = TUTORIAL_STEPS[candidate - 1]
+        if (skippedDef) {
+          for (const key of ["coin", "food", "wood", "iron", "stone"] as const) {
+            const amount = skippedDef.reward[key] ?? 0
+            if (amount > 0) nextInternal = withResource(nextInternal, INTERNAL_CONFIG, key, nextInternal.resources[key] + amount)
+          }
+          totalPrestige += skippedDef.reward.prestige ?? 0
+        }
+      }
+      if (candidate >= TUTORIAL_LAST_STEP) {
+        nextCompleted = true
+        break
+      }
     }
     const nextTutorial = nextCompleted
-      ? { step: 8 as const, completed: true, skipped: false, claimedSteps: nextClaimed }
+      ? { step: 10 as const, completed: true, skipped: false, claimedSteps: nextClaimed }
       : {
-          step: nextStep as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8,
+          step: nextStep as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10,
           completed: false,
           skipped: false,
           claimedSteps: nextClaimed,
         }
     const nextRoster: RosterState = { ...row, tutorial: nextTutorial }
+    internalRef.current = nextInternal
+    rosterRef.current = nextRoster
     setInternal(nextInternal)
     save(nextInternal)
     setRoster(nextRoster)
     saveRoster(nextRoster)
     markSaved()
-    if (def.reward.prestige) addPrestige(def.reward.prestige)
+    if (totalPrestige > 0) addPrestige(totalPrestige)
     playSfx("quest_complete")
     // P1 引導減負：完成一步只關掉舊面板，女俠對話框隨即彈回並提示下一步；
     // 下一步的目標面板改由玩家按「前往目標」或自行點建築開啟——若在此自動開窗，
@@ -1340,7 +1458,7 @@ export function CityScreen() {
     }, 350)
     notify(
       state.step >= TUTORIAL_LAST_STEP
-        ? `第 8 步「${def.title}」完成：${tutorialRewardText(def.reward)}`
+        ? `第 10 步「${def.title}」完成：${tutorialRewardText(def.reward)}`
         : `第 ${state.step} 步「${def.title}」完成：賞賜 ${tutorialRewardText(def.reward)}`,
     )
   }, [internal, roster, barrackOpen, drillOpen])
@@ -1376,8 +1494,11 @@ export function CityScreen() {
     if (step === 6) return `進度：民居 ${goal("house")}（人口上限 20 → 80）`
     const bladeInArmy = Math.floor(roster.troops.blade ?? 0)
     const bladeInLine = roster.formation.reduce((sum, slot) => (slot.generalId && slot.unit === "blade" ? sum + slot.count : sum), 0)
-    if (step === 7) return `進度：徵兵營 ${goal("barrack")}　已徵刀兵 ${bladeInArmy}／首批 50–100`
-    return `進度：點兵校場 ${goal("drill")}　麾下刀兵 ${bladeInLine}／已徵刀兵 ${bladeInArmy}（於點兵校場編入墨翟麾下）`
+    const leaderName = monarch?.name ?? "主將"
+    if (step === 7) return `進度：徵兵營 ${goal("barrack")}`
+    if (step === 8) return `進度：已徵刀兵 ${bladeInArmy}／100（於徵兵營拉滿徵召）`
+    if (step === 9) return `進度：點兵校場 ${goal("drill")}`
+    return `進度：麾下刀兵 ${bladeInLine}／已徵刀兵 ${bladeInArmy}（於點兵校場編入${leaderName}麾下）`
   }
 
   // WP-53D：步進播金光破霧、完成播印章；後期建築解鎖自動單步引導（每座只教一次）。
@@ -1425,16 +1546,23 @@ export function CityScreen() {
     const next = nextUnitGuide(fresh, roster.tutorial?.unlockedUnits ?? [])
     if (!next) return
     setUnitGuide(next)
+  }, [tutorialActive, progression, roster.tutorial?.unlockedUnits])
+
+  function dismissUnitGuide() {
+    const guide = unitGuide
+    if (!guide) return
+    setUnitGuide(null)
     const row = rosterRef.current
     if (!row.tutorial) return
     const saved: RosterState = {
       ...row,
-      tutorial: { ...row.tutorial, unlockedUnits: [...(row.tutorial.unlockedUnits ?? []), next.id] },
+      tutorial: { ...row.tutorial, unlockedUnits: Array.from(new Set([...(row.tutorial.unlockedUnits ?? []), guide.id])) },
     }
+    rosterRef.current = saved
     setRoster(saved)
     saveRoster(saved)
     markSaved()
-  }, [tutorialActive, progression, roster.tutorial?.unlockedUnits])
+  }
 
   function dismissBuildingGuide() {
     const guide = buildingGuide
@@ -1496,37 +1624,40 @@ export function CityScreen() {
     if (__SYSLOG__) sysLog.info("city", "camera.move", { skin, vw, vh })
   }, [skin, vw, vh])
 
-  // WP-53E：確認後才真正取消——按時間比例入列，未徵部分連同木／石／玉一併退還。
+  // WP-53E：確認後才真正取消——按時間比例入列，未徵／溢額部分連同木／石／玉按倉容上限退還。
   function performCancelRecruit(id: string) {
     setCancelRecruitId(null)
     const job = cancelRecruitJob(id)
     if (!job) return
+    if (readPendingBladeBonus(job.id) > 0) {
+      try { localStorage.removeItem(MONARCH_BLADE_BONUS_KEY) } catch { /* 忽略 */ }
+    }
+    const curRoster = rosterRef.current
+    const curInternal = internalRef.current
     const plan = planRecruitCancel(job)
-    const barrack = facilityLevel(internal.levels, "barrack")
-    const cap = troopCapOf(GENERAL_CONFIG, job.unit, barrack)
-    const have = Math.floor(roster.troops[job.unit] ?? 0)
+    const barrack = facilityLevel(curInternal.levels, "barrack")
+    const cap = troopCapOf(GENERAL_CONFIG, job.unit, barrack, curInternal.resources.pop)
+    const have = Math.floor(curRoster.troops[job.unit] ?? 0)
     const add = Math.min(plan.completed, Math.max(0, Number.isFinite(cap) ? Math.floor(cap) - have : plan.completed))
     const refund = (value?: number) => Math.round((value ?? 0) * plan.refundRatio)
-    const coin = refund(job.cost?.coin)
-    const food = refund(job.cost?.food)
-    const iron = refund(job.cost?.iron)
-    const wood = refund(job.cost?.wood)
-    const stone = refund(job.cost?.stone)
-    const jade = refund(job.cost?.jade)
+    const extraRatio = job.men > 0 ? Math.max(0, plan.completed - add) / job.men : 0
+    const extraRefund = (value?: number) => (extraRatio > 0 ? Math.round((value ?? 0) * extraRatio) : 0)
+    const coin = refund(job.cost?.coin) + extraRefund(job.cost?.coin)
+    const food = refund(job.cost?.food) + extraRefund(job.cost?.food)
+    const iron = refund(job.cost?.iron) + extraRefund(job.cost?.iron)
+    const wood = refund(job.cost?.wood) + extraRefund(job.cost?.wood)
+    const stone = refund(job.cost?.stone) + extraRefund(job.cost?.stone)
+    const jade = refund(job.cost?.jade) + extraRefund(job.cost?.jade)
+    let nextInternal = curInternal
+    nextInternal = addClampedResource(nextInternal, "coin", coin)
+    nextInternal = addClampedResource(nextInternal, "food", food)
+    nextInternal = addClampedResource(nextInternal, "iron", iron)
+    nextInternal = addClampedResource(nextInternal, "wood", wood)
+    nextInternal = addClampedResource(nextInternal, "stone", stone)
+    nextInternal = addClampedResource(nextInternal, "jade", jade)
     applySettlement({
-      roster: add > 0 ? { ...roster, troops: { ...roster.troops, [job.unit]: have + add } } : roster,
-      internal: {
-        ...internal,
-        resources: {
-          ...internal.resources,
-          coin: internal.resources.coin + coin,
-          food: internal.resources.food + food,
-          iron: internal.resources.iron + iron,
-          wood: internal.resources.wood + wood,
-          stone: internal.resources.stone + stone,
-          jade: internal.resources.jade + jade,
-        },
-      },
+      roster: add > 0 ? { ...curRoster, troops: { ...curRoster.troops, [job.unit]: have + add } } : curRoster,
+      internal: nextInternal,
     })
     markSaved()
     const extra = [
@@ -1997,82 +2128,12 @@ export function CityScreen() {
     notify(result.summaryText)
   }
 
-  /** WP-35A-C：主城一鍵全收——城稅／俸祿／駐守產出／已滿修煉經驗一次結算。 */
-  function collectEverything() {
-    const now = Date.now()
-    const summary = emptySummary()
-    const house = facilityLevel(internal.levels, "house")
-    const tax = collectTax(house, now, effectSeason, activeEventBuffs.coinTaxMult)
-    summary.taxCoin = tax.coin
-    summary.taxBatches = tax.batches
-    const rank = peerageOf(prestige)
-    const salary = claimSalary(rank.rank)
-    summary.salaryOk = salary.ok
-    summary.salaryCoin = salary.coin
-    summary.salaryJade = salary.jade
-    const garrison = garrisonTotal(world, rosterRef.current.claims ?? {}, now)
-    summary.garrison = garrison
-
-    let nextInternal = internalRef.current
-    const addRes = (key: "coin" | "food" | "wood" | "iron" | "stone" | "jade", value: number) => {
-      if (!value) return
-      nextInternal = withResource(nextInternal, INTERNAL_CONFIG, key, (nextInternal.resources[key] ?? 0) + value)
-    }
-    addRes("coin", tax.coin + salary.coin + garrison.coin)
-    addRes("jade", salary.jade)
-    addRes("food", garrison.food)
-    addRes("wood", garrison.wood)
-    addRes("iron", garrison.iron)
-    addRes("stone", garrison.stone)
-
-    let nextRoster = rosterRef.current
-    if (garrison.tiles > 0) {
-      const claims = { ...(nextRoster.claims ?? {}) }
-      for (const key of Object.keys(claims)) claims[key] = now
-      nextRoster = { ...nextRoster, claims }
-    }
-    for (const id of Object.keys(nextRoster.training ?? {})) {
-      const result = trainCollect(
-        nextRoster,
-        id,
-        GENERAL_CONFIG,
-        facilityLevel(nextInternal.levels, "drill"),
-        now,
-        facilityLevel(nextInternal.levels, "pavilion"),
-      )
-      if (!result.ok) continue
-      nextRoster = result.state
-      summary.trainExp += result.exp ?? 0
-      summary.trainGenerals += 1
-    }
-
-    if (!hasAnything(summary)) {
-      notify("暫無可收：稅、俸祿、駐守、修煉皆未就緒")
-      return
-    }
-    applySettlement({ roster: nextRoster, internal: nextInternal })
-    playSfx("city_coin")
-    // WP-42：一鍵全收同樣噴金飛糧，按實際入帳分鍵噴。
-    const fromGov = centerOf('[data-ui-id="works_collect_all"]') ?? centerOf('[data-zone-id="gov"]') ?? undefined
-    const burst: { kind: "coin" | "food" | "wood" | "iron" | "stone" | "jade"; amount: number }[] = [
-      { kind: "coin", amount: tax.coin + salary.coin + garrison.coin },
-      { kind: "jade", amount: salary.jade },
-      { kind: "food", amount: garrison.food },
-      { kind: "wood", amount: garrison.wood },
-      { kind: "iron", amount: garrison.iron },
-      { kind: "stone", amount: garrison.stone },
-    ]
-    for (const item of burst) {
-      if (item.amount > 0) emitJuice({ ...item, from: fromGov })
-    }
-    notify(collectSummaryText(summary))
-  }
-
   /** WP-39C：扣玉（不足即回 false，不扣任何資源）。 */
   const spendJade = (amount: number): boolean => {
     const current = internalRef.current
     if (current.resources.jade < amount) return false
     const next: InternalState = { ...current, resources: { ...current.resources, jade: current.resources.jade - amount } }
+    internalRef.current = next
     setInternal(next)
     save(next)
     markSaved()
@@ -2087,43 +2148,71 @@ export function CityScreen() {
       notify(`玉不足：速成需 ${cost} 玉（現 ${Math.floor(internalRef.current.resources.jade)}）`)
       return
     }
-    setInternal((current) => {
-      const slots = current.slots.map((slot) =>
-        slot.id === slotId && slot.status !== "done"
-          ? { ...slot, remaining: 0, elapsed: slot.seconds, status: "done" as const }
-          : slot,
-      )
-      const next: InternalState = { ...current, slots }
-      save(next)
-      return next
-    })
+    const current = internalRef.current
+    const nowMs = Date.now()
+    const slots = current.slots.map((slot) =>
+      slot.id === slotId && slot.status !== "done"
+        ? { ...slot, remaining: 0, elapsed: slot.seconds, endsAt: nowMs, status: "done" as const }
+        : slot,
+    )
+    const next: InternalState = { ...current, slots }
+    internalRef.current = next
+    setInternal(next)
+    save(next)
     playSfx("city_build")
     notify(`玉石速成：營造即時完工（-${cost} 玉）`)
   }
 
-  /** WP-39C ①：玉石速成——徵兵批次按剩餘秒計價，全數入列（受兵種上限約束）。 */
+  /** WP-39C ①：玉石速成——徵兵批次按剩餘秒計價，先檢兵種上限再扣玉移隊，溢額按比例退費。 */
   const jadeRushRecruit = (jobId: string, seconds: number) => {
     const cost = jadeRushCost(seconds)
     if (cost <= 0) return
-    const job = recruitJobs.find((item) => item.id === jobId)
+    const job = listRecruitQueue().find((item) => item.id === jobId)
     if (!job) return
+    const curInternal = internalRef.current
+    const curRoster = rosterRef.current
+    const cap = troopCapOf(
+      GENERAL_CONFIG,
+      job.unit,
+      facilityLevel(curInternal.levels, "barrack"),
+      curInternal.resources.pop,
+    )
+    const have = Math.floor(curRoster.troops[job.unit] ?? 0)
+    const room = Number.isFinite(cap) ? Math.max(0, Math.floor(cap) - have) : job.men
+    if (room <= 0) {
+      notify(`兵種上限已滿：${job.unit} 暫不可速成（未扣玉）`)
+      return
+    }
     if (!spendJade(cost)) {
       notify(`玉不足：速成需 ${cost} 玉（現 ${Math.floor(internalRef.current.resources.jade)}）`)
       return
     }
     const taken = cancelRecruitJob(jobId)
     if (!taken) return
-    const cap = troopCapOf(GENERAL_CONFIG, taken.unit, facilityLevel(internalRef.current.levels, "barrack"))
-    const have = Math.floor(rosterRef.current.troops[taken.unit] ?? 0)
-    const add = Math.min(taken.men, Number.isFinite(cap) ? Math.max(0, Math.floor(cap) - have) : taken.men)
-    if (add > 0) {
-      const next: RosterState = { ...rosterRef.current, troops: { ...rosterRef.current.troops, [taken.unit]: have + add } }
-      setRoster(next)
-      saveRoster(next)
-      markSaved()
+    const add = Math.min(taken.men, room)
+    const overflow = Math.max(0, taken.men - add)
+    const bonus = taken.unit === "blade" ? readPendingBladeBonus(taken.id) : 0
+    if (bonus > 0) {
+      try { localStorage.setItem(MONARCH_BLADE_BONUS_KEY, "1") } catch { /* 忽略 */ }
     }
+    const nextRoster: RosterState = { ...curRoster, troops: { ...curRoster.troops, [taken.unit]: have + add + bonus } }
+    let nextInternal = internalRef.current
+    if (overflow > 0 && taken.men > 0) {
+      const ratio = overflow / taken.men
+      for (const key of ["coin", "food", "iron", "wood", "stone", "jade"] as const) {
+        const refundVal = Math.round((taken.cost?.[key] ?? 0) * ratio)
+        if (refundVal > 0) nextInternal = addClampedResource(nextInternal, key, refundVal)
+      }
+      internalRef.current = nextInternal
+      setInternal(nextInternal)
+      save(nextInternal)
+    }
+    rosterRef.current = nextRoster
+    setRoster(nextRoster)
+    saveRoster(nextRoster)
+    markSaved()
     playSfx("city_recruit")
-    notify(`玉石速成徵兵：${taken.unit} +${add}${add < taken.men ? `（兵種上限，其餘 ${taken.men - add} 未入列）` : ""}（-${cost} 玉）`)
+    notify(`玉石速成徵兵：${taken.unit} +${add}${bonus > 0 ? ` +${bonus}（墨翟加成）` : ""}${overflow > 0 ? `（兵種上限，溢額 ${overflow} 已按比例退費）` : ""}（-${cost} 玉）`)
   }
 
   /** WP-39C ③：100 玉永久增開第 2 條建造佇列。 */
@@ -2165,16 +2254,19 @@ export function CityScreen() {
     if (good.id === "spirit_pill") {
       // 回神丹：清空精神力記錄＝全員回滿（spiritOf 缺項視為滿值）。
       const next: RosterState = { ...rosterRef.current, spirit: {} }
+      rosterRef.current = next
       setRoster(next)
       saveRoster(next)
       markSaved()
     } else if (good.id === "forge_favor") {
       const next: RosterState = { ...rosterRef.current, forgeFavor: (rosterRef.current.forgeFavor ?? 0) + 1 }
+      rosterRef.current = next
       setRoster(next)
       saveRoster(next)
       markSaved()
     } else {
       const next = grantItems(rosterRef.current, good.id, 1)
+      rosterRef.current = next
       setRoster(next)
       saveRoster(next)
       markSaved()
@@ -2193,12 +2285,13 @@ export function CityScreen() {
     consumeTreasuryItem("item_rush_order", 1)
   }
 
-  /** WP-36A：寶庫使用道具——資源箱入庫、經驗書發經驗、急築令扣營造工期。 */
+  /** WP-36A：寶庫使用道具——資源箱入庫（按倉容封頂）、經驗書發經驗、急築令扣營造工期並同步 endsAt。 */
   function consumeTreasuryItem(id: string, count: number) {
     const def = consumableOf(id)
     if (!def) return
+    const curInternal = internalRef.current
     if (def.rushSeconds) {
-      const busy = internal.slots.filter((slot) => slot.status === "building")
+      const busy = curInternal.slots.filter((slot) => slot.status === "building")
       if (busy.length === 0) {
         notify("營造隊列暫無工程，急築令無處施用")
         return
@@ -2209,30 +2302,53 @@ export function CityScreen() {
         return
       }
       const rush = def.rushSeconds
+      const nowMs = Date.now()
       let left = taken.taken * rush
-      const slots = internal.slots.map((slot) => {
+      const slots = curInternal.slots.map((slot) => {
         if (left <= 0 || slot.status !== "building") return slot
         const used = Math.min(left, slot.remaining)
         left -= used
-        return { ...slot, remaining: slot.remaining - used, elapsed: slot.elapsed + used }
+        const nextRemaining = Math.max(0, slot.remaining - used)
+        const nextEndsAt =
+          typeof slot.endsAt === "number"
+            ? Math.max(nowMs, slot.endsAt - used * 1000)
+            : nowMs + nextRemaining * 1000
+        return {
+          ...slot,
+          remaining: nextRemaining,
+          elapsed: slot.elapsed + used,
+          endsAt: nextEndsAt,
+          status: nextRemaining <= 0 ? ("done" as const) : slot.status,
+        }
       })
-      applySettlement({ roster: taken.state, internal: { ...internal, slots } })
+      applySettlement({ roster: taken.state, internal: { ...curInternal, slots } })
+      markSaved()
       playSfx("city_build")
       notify(`急築令 ×${taken.taken}：工期扣減 ${Math.round((taken.taken * rush) / 60)} 分鐘`)
       return
     }
     if (def.grant) {
+      const grant = def.grant
+      const rowDef = INTERNAL_CONFIG.resources.find((row) => row.key === grant.resource)
+      const cap = resourceCapFor(curInternal, INTERNAL_CONFIG, grant.resource)
+      const before = curInternal.resources[grant.resource] ?? 0
+      if (Number.isFinite(cap) && before >= cap) {
+        notify(`${rowDef?.name ?? grant.resource}倉容已滿，暫不可開啟 ${def.name}`)
+        return
+      }
       const taken = takeItems(rosterRef.current, id, count)
       if (taken.taken <= 0) {
         notify("寶庫已無此物")
         return
       }
-      const grant = def.grant
-      const rowDef = INTERNAL_CONFIG.resources.find((row) => row.key === grant.resource)
-      const cap = rowDef ? capOf(rowDef) : Number.POSITIVE_INFINITY
-      const before = internal.resources[grant.resource] ?? 0
-      const after = Math.min(cap, before + grant.amount * taken.taken)
-      applySettlement({ roster: taken.state, internal: { ...internal, resources: { ...internal.resources, [grant.resource]: after } } })
+      const after = Number.isFinite(cap)
+        ? Math.min(cap, before + grant.amount * taken.taken)
+        : before + grant.amount * taken.taken
+      applySettlement({
+        roster: taken.state,
+        internal: { ...curInternal, resources: { ...curInternal.resources, [grant.resource]: after } },
+      })
+      markSaved()
       playSfx("city_build")
       notify(`開啟 ${def.name} ×${taken.taken}：${rowDef?.name ?? grant.resource} +${Math.max(0, Math.round(after - before))}`)
       return
@@ -2250,7 +2366,8 @@ export function CityScreen() {
         return
       }
       const gained = gainExp(taken.state, target, def.exp * taken.taken, GENERAL_CONFIG)
-      applySettlement({ roster: gained.state, internal })
+      applySettlement({ roster: gained.state, internal: curInternal })
+      markSaved()
       playSfx("city_build")
       const name = row.generals.find((item) => item.id === target)?.id ?? target
       notify(`經驗書 ×${taken.taken}：${name} 經驗 +${def.exp * taken.taken}${gained.levels > 0 ? ` · 升 ${gained.levels} 級` : ""}`)
@@ -2271,12 +2388,13 @@ export function CityScreen() {
       notify("同一種資源不可互兌")
       return
     }
-    const level = facilityLevel(internal.levels, "market")
+    const curInternal = internalRef.current
+    const level = facilityLevel(curInternal.levels, "market")
     const quotes = rotateQuotes(marketTick(Date.now()), marketNonceState)
     // WP-83：與面板同一條成對匯率，避免 UI 顯示 1.70 而實際按 2.00 結算。
     const rate = pairRate(from, to, quotes, level, effectSeason, activeEventBuffs.marketRateMult)
     const receive = tradeReceive(amount, rate)
-    const stock = Math.floor(internal.resources[from] ?? 0)
+    const stock = Math.floor(curInternal.resources[from] ?? 0)
     if (amount < 10 || receive <= 0) {
       notify("兌換量太低，最少 10 單位")
       return
@@ -2285,13 +2403,20 @@ export function CityScreen() {
       notify("付出資源不足")
       return
     }
-    const resources = { ...internal.resources, [from]: stock - amount, [to]: internal.resources[to] + receive }
-    // WP-60C：刀幣倉容跟官府等級。
-    if (to === "coin") resources.coin = Math.min(coinCapFor(facilityLevel(internal.levels, "gov")), resources.coin)
-    applySettlement({ roster, internal: { ...internal, resources } })
+    const toCap = resourceCapFor(curInternal, INTERNAL_CONFIG, to)
+    const toBefore = Number(curInternal.resources[to] ?? 0)
+    if (Number.isFinite(toCap) && toBefore >= toCap) {
+      notify("目標資源倉容已滿，請先消耗後再兌換")
+      return
+    }
+    const toAfter = Number.isFinite(toCap) ? Math.min(toCap, toBefore + receive) : toBefore + receive
+    const actualGain = Math.max(0, Math.round(toAfter - toBefore))
+    const resources = { ...curInternal.resources, [from]: stock - amount, [to]: toAfter }
+    applySettlement({ roster: rosterRef.current, internal: { ...curInternal, resources } })
+    markSaved()
     addPrestige(tradePrestige(amount))
     playSfx("city_coin")
-    notify(`市集兌換 ${amount} → ${receive}（${rate.toFixed(2)}:1）`)
+    notify(`市集兌換 ${amount} → ${actualGain}${actualGain < receive ? "（倉容封頂）" : ""}（${rate.toFixed(2)}:1）`)
   }
 
   function doFish() {
@@ -2375,7 +2500,7 @@ export function CityScreen() {
   const { compact, scale, leftW, barH, mapW, mapH, drawerScale } = cityFrame(vw, vh)
   // 任何彈窗開住時，入口掣一律讓位（唔好浮在彈窗上面擋住左上角）。
   const anyModalOpen =
-    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || startOpen || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen || altarOpen
+    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || startOpen || prologue !== null || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen || altarOpen
   //  wp65 引導讓位：有任何營造工程施工中，女俠對話框暫時收起，待工程完成才彈回，
   //  避免對話框壓住升級彈窗下方的成本列與「確認升級」按鈕。
   const buildInProgress = internal.slots.some((slot) => slot.kind !== "" && slot.remaining > 0)
@@ -2424,12 +2549,13 @@ export function CityScreen() {
   // 放行：當前步驟目標熱區、開局選角面板、引導卡、升級／徵兵／點兵校場／音量／開發台等面板內操作。
   const lastBlockedAtRef = useRef(0)
   useEffect(() => {
-    if (!tutorialActive || inBattle) return
+    if (!tutorialActive || inBattle || prologue !== null) return
     // WP-66：面板開着（升級／徵兵／點兵校場）時，世界層熱區一個都不放行——連本步目標那棟也鎖，
     // 玩家只能先完成面板內這一步，避免亂點別處把流程帶歪。
     const zones = anyModalOpen ? [] : tutorialTargets.map((id) => `[data-zone-id="${id}"]`)
     const ALLOW_PREFIX = [
       "game_start_",
+      "mocheng_prologue",
       "upgrade",
       "recruit",
       "drill",
@@ -2443,6 +2569,12 @@ export function CityScreen() {
       "queue_live",
       "bottom_chat",
       "chat_",
+      "gov_claim_salary",
+      "house_collect_tax",
+      "test_unlock_all_toggle",
+      "city_left_toggle",
+      "city_left_drawer",
+      "city_left_close",
     ]
 
     const allowed = (element: HTMLElement) => {
@@ -2467,7 +2599,7 @@ export function CityScreen() {
       window.removeEventListener("click", block, true)
       window.removeEventListener("pointerdown", block, true)
     }
-  }, [tutorialActive, tutorialTargets, anyModalOpen, inBattle])
+  }, [tutorialActive, tutorialTargets, anyModalOpen, inBattle, prologue])
 
   // 戰敗整軍指引：結算頁按下「回城整軍」時寫入 pending，回城由青禾接住。
   // 只引路一次（關卡即記 seen），勝／撤退不觸發。
@@ -2554,7 +2686,7 @@ export function CityScreen() {
             : {
                 selector: ['[data-ui-id="recruit-slider-blade"]', '[data-ui-id="recruit-confirm-blade"]'],
                 hint: "自己拉到最右",
-                hints: ["自己拉到最右", "確認徵召"],
+                hints: ["自己拉到最右", "徵兵 ×100"],
               }
         : drillOpen && tutorialStep === 10
           ? tutorialAssigned
@@ -2586,9 +2718,9 @@ export function CityScreen() {
       ? "兵已入冊。面板還開著——按右上「關閉」回到城中，這一步才算做完。"
       : "編隊已成。按面板右上「關閉」回到城中，我還有一句話要說。"
     : tutorialActive && tutorialStep === 8 && barrackBuilt && tutorialDef
-      ? "徵兵營已落成。點它開介面，刀兵那條由你自己拖到最右，按「確認徵召」；引導期間不能中途取消。徵完按右上「關閉」回城，這一步才算做完。"
+      ? "徵兵營已落成。點它開介面，刀兵那條由你自己拖到最右（100），按「徵兵 ×100」；引導期間不能中途取消。徵完按右上「關閉」回城，這一步才算做完。"
       : tutorialActive && tutorialStep === 10 && drillBuilt && tutorialDef
-        ? "點兵校場已落成。點它開介面，刀兵那行向右拖到最盡，按「補兵」編入將領；編好按右上「關閉」回城，我還有一句話要說。"
+        ? "點兵校場已落成。點它開介面，刀兵那行向右拖到最盡（100），按「補兵」編入將領；編好按右上「關閉」回城，我還有一句話要說。"
         : tutorialDef?.dialogue ?? ""
 
   // 回城偵測：戰鬥結束返回主城時標記一次奇遇檢核。
@@ -2831,7 +2963,7 @@ export function CityScreen() {
               <TutorialGuideCard title={buildingGuide.title} lines={[buildingGuide.body]} onClose={dismissBuildingGuide} />
             ) : null}
             {unitGuide && !startOpen && !inBattle && !anyModalOpen && !tutorialBarShown ? (
-              <TutorialGuideCard title={unitGuide.title} lines={[unitGuide.body]} onClose={() => setUnitGuide(null)} />
+              <TutorialGuideCard title={unitGuide.title} lines={[unitGuide.body]} onClose={dismissUnitGuide} />
             ) : null}
             <TutorialUnlockBurst trigger={burstKey} />
             <TutorialCompleteSeal trigger={sealKey} />
@@ -2844,24 +2976,26 @@ export function CityScreen() {
                 rewardText={tutorialRewardText(tutorialDef.reward)}
                 progressText={tutorialProgressText(tutorialStep)}
                 scale={scale}
+                compact={vw <= 480}
                 ctaLabel="明白"
                 onGo={ackTutorialStep}
                 dialogue={tutorialDialogue}
               />
             ) : null}
-            {!tutorialActive && outboundOpen && tutorial?.completed && !yecunCleared && !inBattle && !startOpen && !anyModalOpen ? (
+            {!tutorialActive && outboundOpen && !offline && !defeatGuideOpen && tutorial?.completed && !yecunCleared && !inBattle && !startOpen && !anyModalOpen ? (
               <MoDiTutorialBar
                 final
-                step={8}
+                step={10}
                 title="出城"
                 goal="出征野村"
                 hint=""
                 rewardText=""
                 progressText={TUTORIAL_NEXT_GOAL}
                 scale={scale}
+                compact={vw <= 480}
                 dataUiId="modi_outbound_bar"
                 ctaLabel="出征野村"
-                dialogue={"八件事都做完了，城也算立住了。只是還有一件事沒交代——野村的糧道上，有一支散兵在搶糧。\n跟我走一趟。打完這第一仗，我才好把老師留下的圖卷交給你。"}
+                dialogue={"十步引導已畢，八處基業皆立。只是還有一件事沒交代——野村的糧道上，有一支散兵在搶糧。\n跟我走一趟。打完這第一仗，我才好把老師留下的圖卷交給你。"}
                 onGo={() => {
                   localStorage.setItem(OUTBOUND_KEY, "armed")
                   setOutboundOpen(false)
@@ -2873,18 +3007,20 @@ export function CityScreen() {
             {!tutorialActive && epilogueOpen && tutorial?.completed && yecunCleared && !inBattle && !startOpen && !anyModalOpen ? (
               <MoDiTutorialBar
                 final
-                step={8}
+                step={10}
                 title="終章・城已立"
                 goal="開啟墨門宗卷"
                 hint=""
                 rewardText=""
                 progressText=""
                 scale={scale}
+                compact={vw <= 480}
                 dataUiId="modi_epilogue_bar"
                 ctaLabel="開啟墨門宗卷"
                 dialogue={"野村打完了。第一仗贏得不漂亮，但夠了——今晚城裡的人，能睡得著。\n老師的圖，我收好了。往後的路，主公自己走；這一卷，該由你來翻。"}
                 onGo={() => {
                   localStorage.setItem(EPILOGUE_KEY, "seen")
+                  localStorage.removeItem("mogong.sect.v1")
                   setEpilogueOpen(false)
                   setSectOpen(true)
                   setSealKey((key) => key + 1)
@@ -2894,7 +3030,7 @@ export function CityScreen() {
             {defeatGuideOpen && !inBattle && !startOpen && !anyModalOpen && !tutorialActive ? (
               <MoDiTutorialBar
                 final
-                step={8}
+                step={10}
                 title="惜敗・整軍"
                 goal="升資源、開兵種"
                 hint=""
@@ -2902,6 +3038,7 @@ export function CityScreen() {
                 footerNote="整軍一事，主公自決"
                 progressText={`農田 Lv.${facilityLevel(internal.levels, "farm")} · 徵兵營 Lv.${facilityLevel(internal.levels, "barrack")}`}
                 scale={scale}
+                compact={vw <= 480}
                 dataUiId="modi_defeat_bar"
                 dialogue={"輸得不冤——糧只夠養兩輪兵，兵種又只有刀兵一種。\n先把農田升一級，木場、礦山跟著補；再把徵兵營往上推：Lv.2 出盾兵，Lv.3 出弓兵。\n下次再來，對面就不是這個打法了。"}
                 actions={[
@@ -2912,19 +3049,6 @@ export function CityScreen() {
                 onGo={closeDefeatGuide}
               />
             ) : null}
-          {!inBattle && !anyModalOpen && !tutorialActive && tutorial?.completed && !outboundOpen && !epilogueOpen ? (
-            <div
-              data-ui-id="production_panel"
-              style={{ position: "absolute", left: 10, bottom: 10, zIndex: 46, maxWidth: "92vw", background: STYLE.panel, color: STYLE.textMuted, border: `2px solid ${STYLE.border}`, boxShadow: `inset 0 0 0 1px ${STYLE.gold}`, fontFamily: STYLE.fontTitle, fontSize: 12, padding: 10, lineHeight: 1.7 }}
-            >
-              <span data-ui-id="production_rate">
-                產出／時：糧 {productionPerHour("farm", facilityLevel(internal.levels, "farm"))} · 木 {productionPerHour("forest", facilityLevel(internal.levels, "forest"))} · 石 {productionPerHour("quarry", facilityLevel(internal.levels, "quarry"))} · 鐵 {productionPerHour("mine", facilityLevel(internal.levels, "mine"))}
-                <button type="button" data-ui-id="production_collect" onClick={collectEverything} style={{ marginLeft: 8, background: STYLE.panelRaise, color: STYLE.gold, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "2px 10px" }}>
-                  一鍵收取
-                </button>
-              </span>
-            </div>
-          ) : null}
           {!inBattle && !sectOpen && !anyModalOpen && !tutorialActive ? (
             <button
               type="button"
@@ -3078,17 +3202,7 @@ export function CityScreen() {
             testUnlockAll={testUnlockAll}
             onToggleTestUnlock={() => {
               const next = toggleTestUnlockAll()
-              if (next) {
-                // 測試全開：引導即刻視為完成（可隨時跳過，設施即時全解鎖）。
-                const row = rosterRef.current
-                if (row.tutorial && !row.tutorial.completed) {
-                  const done = { ...row, tutorial: { ...row.tutorial, completed: true, skipped: true } }
-                  setRoster(done)
-                  saveRoster(done)
-                  markSaved()
-                }
-              }
-              notify(next ? "🔓 測試全開：已開啟（設施／兵種／武將位全解鎖）" : "測試全開：已關閉（恢復四階段真實判定）")
+              notify(next ? "🔓 測試全開：已開啟（設施／兵種／武將位全解鎖，不覆寫引導存檔）" : "測試全開：已關閉（恢復四階段真實判定）")
             }}
             onToggleExit={() => {
               if (!mapOpen && expeditionDenied()) return
@@ -3552,17 +3666,21 @@ export function CityScreen() {
                   return
                 }
                 const drill = facilityLevel(internal.levels, "drill")
-                // P0 主公可見化：墨翟首批徵兵額外 +10 刀兵（只限引導第 7 步、只派一次，突破上限顯示加成）。
+                // P0 主公可見化：墨翟首批徵兵額外 +10 刀兵（只限引導第 8 步、只派一次，突破基礎上限不觸發溢額退費）。
                 let bonusMen = 0
+                let canRecordBonus = false
                 if (unit === "blade" && tutorialActive && tutorialStep === 8 && loadMonarch()?.avatarId === "g75_01") {
                   try {
-                    if (!localStorage.getItem("mogong.monarchBladeBonus.v1")) {
+                    if (!localStorage.getItem(MONARCH_BLADE_BONUS_KEY)) {
                       bonusMen = 10
-                      localStorage.setItem("mogong.monarchBladeBonus.v1", "1")
+                      canRecordBonus = true
                     }
                   } catch { bonusMen = 0 }
                 }
-                const job = withRecruitSeason(effectSeason, () => pushRecruitQueue(unit, (result.added ?? 0) + bonusMen, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined), liveEventBuffs().recruitTimeMult)
+                const job = withRecruitSeason(effectSeason, () => pushRecruitQueue(unit, result.added ?? 0, drill, barrack, Date.now(), popSpeedReduction(pop), result.cost, tutorialRecruitCapSeconds(roster.tutorial) ?? undefined), liveEventBuffs().recruitTimeMult)
+                if (canRecordBonus && bonusMen > 0) {
+                  try { localStorage.setItem(MONARCH_BLADE_BONUS_KEY, `pending:${job.id}:${bonusMen}`) } catch { /* 忽略 */ }
+                }
                 applySettlement({ roster, internal: result.internal })
                 playSfx("city_recruit")
                 markSaved()
@@ -3622,17 +3740,19 @@ export function CityScreen() {
             )
           ) : null}
           {prologue ? (
-            <MochengChuliCutscene
-              lord={prologue.lord}
-              backdrop={wideArt}
-              onDone={() => {
-                const name = prologue.lord.name
-                setPrologue(null)
-                notify(`已立號：${name}`)
-              }}
-            />
+            <Suspense fallback={<div style={{ position: "fixed", inset: 0, zIndex: 9001, background: STYLE.border }} />}>
+              <MochengChuliCutscene
+                lord={prologue.lord}
+                backdrop={wideArt}
+                onDone={() => {
+                  const name = prologue.lord.name
+                  setPrologue(null)
+                  notify(`已立號：${name}`)
+                }}
+              />
+            </Suspense>
           ) : null}
-          {offline && !tutorialActive && !startOpen ? (
+          {offline && !tutorialActive && !startOpen && !outboundOpen && !epilogueOpen && !defeatGuideOpen ? (
             <div
               data-ui-id="offline_report"
               style={{
@@ -3733,7 +3853,7 @@ export function CityScreen() {
         </div>
       {inBattle ? null : (
       <div data-ui-id="city_bottom_bar" style={{ position: "absolute", left: leftW, bottom: 0, width: mapW, height: barH }}>
-        {!tutorialActive && outboundArmed && tutorial?.completed && !yecunCleared && !inBattle && !startOpen && !anyModalOpen ? (
+        {!tutorialActive && outboundArmed && !offline && !defeatGuideOpen && tutorial?.completed && !yecunCleared && !inBattle && !startOpen && !anyModalOpen ? (
           <div
             data-ui-id="modi_outbound_hint"
             style={{
@@ -3860,7 +3980,6 @@ export function CityScreen() {
           }}
           onDraft={(value) => setDrafts((current) => ({ ...current, [chatTab]: value }))}
           onSend={sendChat}
-          onCollectAll={collectEverything}
           onRush={rushFirstJob}
           rushCount={itemCount(roster, "item_rush_order")}
           jade={internal.resources.jade}
@@ -3880,9 +3999,14 @@ export function CityScreen() {
               return
             }
             if (message.startsWith("MOCK_加刀幣")) {
-              const index = TAX_ORDER.indexOf(internal.tax)
+              const curInternal = internalRef.current
+              const index = TAX_ORDER.indexOf(curInternal.tax)
               const next = TAX_ORDER[(index + 1) % TAX_ORDER.length]
-              setInternal((current) => setTax(current, next))
+              const nextInternal = setTax(curInternal, next)
+              internalRef.current = nextInternal
+              setInternal(nextInternal)
+              save(nextInternal)
+              markSaved()
               notify(`稅率切至 ${INTERNAL_CONFIG.tax.rates.find((item) => item.id === next)?.label ?? next}`)
               return
             }
@@ -3917,32 +4041,34 @@ export function CityScreen() {
       {siegeRun ? (
         <div data-ui-id="battle_fullscreen_host" style={{ position: "absolute", inset: 0, zIndex: 100 }}>
           {siegeRun.mode === "realtime" ? (
-            <RealtimeSiegeView
-              key={`rt-siege-${siegeRun.waveNumber ?? 1}-${siegeRun.nonce}`}
-              waveNumber={siegeRun.waveNumber ?? 1}
-              gateLevel={facilityLevel(internal.levels, "gate_n")}
-              season={effectSeason}
-              eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
-              roster={roster}
-              internal={internal}
-              generalConfig={GENERAL_CONFIG}
-              internalConfig={INTERNAL_CONFIG}
-              getLatestRoster={() => rosterRef.current}
-              getLatestInternal={() => internalRef.current}
-              onApply={(settled) => {
-                applySettlement(settled)
-                markSaved()
-              }}
-              onGoMoshouForge={() => {
-                setSiegeRun(null)
-                openMoshouForge()
-              }}
-              onClose={() => {
-                setSiegeRun(null)
-                notify("北門守城戰結束，已返回主城")
-              }}
-              onLog={setLog}
-            />
+            <Suspense fallback={<div style={{ position: "absolute", inset: 0, background: STYLE.panel, color: STYLE.text, display: "grid", placeItems: "center", fontFamily: STYLE.fontTitle }}>載入北門守城戰中…</div>}>
+              <RealtimeSiegeView
+                key={`rt-siege-${siegeRun.waveNumber ?? 1}-${siegeRun.nonce}`}
+                waveNumber={siegeRun.waveNumber ?? 1}
+                gateLevel={facilityLevel(internal.levels, "gate_n")}
+                season={effectSeason}
+                eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
+                roster={roster}
+                internal={internal}
+                generalConfig={GENERAL_CONFIG}
+                internalConfig={INTERNAL_CONFIG}
+                getLatestRoster={() => rosterRef.current}
+                getLatestInternal={() => internalRef.current}
+                onApply={(settled) => {
+                  applySettlement(settled)
+                  markSaved()
+                }}
+                onGoMoshouForge={() => {
+                  setSiegeRun(null)
+                  openMoshouForge()
+                }}
+                onClose={() => {
+                  setSiegeRun(null)
+                  notify("北門守城戰結束，已返回主城")
+                }}
+                onLog={setLog}
+              />
+            </Suspense>
           ) : (
           <ExpeditionView
             key={`siege-${siegeRun.plan.wave.wave}-${siegeRun.nonce}`}
@@ -3955,7 +4081,8 @@ export function CityScreen() {
             wallReduce={siegeWallReduce}
             season={effectSeason}
             onRetry={(freshRoster) => {
-              // P0：先落實上一場戰後殘兵，再用同一份 roster 重開，嚴禁沿用開戰前快照。
+              // P0：先落實上一場戰後殘兵並同步 ref，再用同一份 roster 重開，嚴禁沿用開戰前快照。
+              rosterRef.current = freshRoster
               setRoster(freshRoster)
               saveRoster(freshRoster)
               const fresh = buildSiegePlan() ?? siegeRun.plan
@@ -3989,22 +4116,35 @@ export function CityScreen() {
             onApply={applySettlement}
             season={effectSeason}
             onRetry={(freshRoster) => {
-              // P0：再戰只可用戰後真實殘兵；先寫回 roster，再用新 key 重開。
+              // P0：再戰只可用戰後真實殘兵；先寫回 roster 與 ref，並以 ref 管轄重開 timer。
+              rosterRef.current = freshRoster
               setRoster(freshRoster)
               saveRoster(freshRoster)
               const id = stageId
               setStageId(null)
               setStageSweep(false)
               setStageNonce((value) => value + 1)
-              window.setTimeout(() => setStageId(id), 0)
+              if (stageRetryTimerRef.current !== null) window.clearTimeout(stageRetryTimerRef.current)
+              stageRetryTimerRef.current = window.setTimeout(() => {
+                stageRetryTimerRef.current = null
+                setStageId(id)
+              }, 0)
             }}
             onGoDrill={() => {
               if (facilityDenied("drill")) return
+              if (stageRetryTimerRef.current !== null) {
+                window.clearTimeout(stageRetryTimerRef.current)
+                stageRetryTimerRef.current = null
+              }
               setStageId(null)
               setDrillOpen(true)
               notify("回城：點兵校場已開，按「一鍵自動編隊」即刻入陣")
             }}
             onClose={() => {
+              if (stageRetryTimerRef.current !== null) {
+                window.clearTimeout(stageRetryTimerRef.current)
+                stageRetryTimerRef.current = null
+              }
               setStageId(null)
               notify("出征結束 回城")
             }}
@@ -4013,7 +4153,7 @@ export function CityScreen() {
         </div>
       ) : null}
           {rosterOpen ? (
-            <CityModal label="roster" onClose={() => setRosterOpen(false)}>
+            <CityModal label="roster" hideModalClose onClose={() => setRosterOpen(false)}>
               <RosterPanel
                 roster={roster}
                 prestige={prestige}
@@ -4066,7 +4206,7 @@ export function CityScreen() {
             </CityModal>
           ) : null}
           {skillOpen ? (
-            <CityModal label="skill" onClose={() => setSkillOpen(false)}>
+            <CityModal label="skill" hideModalClose onClose={() => setSkillOpen(false)}>
               <SkillPanel
                 roster={roster}
                 config={GENERAL_CONFIG}
@@ -4080,7 +4220,7 @@ export function CityScreen() {
             </CityModal>
           ) : null}
           {equipOpen ? (
-            <CityModal label="equip" onClose={() => setEquipOpen(false)}>
+            <CityModal label="equip" hideModalClose onClose={() => setEquipOpen(false)}>
               <EquipPanel
                 roster={roster}
                 config={GENERAL_CONFIG}
@@ -4134,7 +4274,7 @@ export function CityScreen() {
             </CityModal>
           ) : null}
           {panel ? (
-          <CityModal label="general" onClose={() => setPanel(false)}>
+          <CityModal label="general" hideModalClose onClose={() => setPanel(false)}>
             <GeneralPanel
               roster={roster}
               config={GENERAL_CONFIG}
@@ -4288,34 +4428,61 @@ export function CityScreen() {
                   notify(`🔒 未解鎖：${gate.reason}`)
                   return
                 }
-                const result = recruit(roster, GENERAL_CONFIG, id, wallet)
+                const curRoster = rosterRef.current
+                const curInternal = internalRef.current
+                const liveWallet = { coin: curInternal.resources.coin, jade: curInternal.resources.jade }
+                const result = recruit(curRoster, GENERAL_CONFIG, id, liveWallet)
                 if (!result.ok) {
                   notify(`酒館招募失敗：${result.reason ?? "unknown"}`)
                   return
                 }
-                setRoster(result.state ?? roster)
-                saveRoster(result.state)
+                const cost = result.cost ?? { coin: 0, jade: 0 }
+                const nextInternal: InternalState = {
+                  ...curInternal,
+                  resources: {
+                    ...curInternal.resources,
+                    coin: Math.max(0, curInternal.resources.coin - cost.coin),
+                    jade: Math.max(0, curInternal.resources.jade - cost.jade),
+                  },
+                }
+                applySettlement({ roster: result.state ?? curRoster, internal: nextInternal })
+                markSaved()
                 notify("成功招募武將")
               },
               onDismiss: (id: string) => {
-                const result = dismiss(roster, id, GENERAL_CONFIG)
+                const curRoster = rosterRef.current
+                const result = dismiss(curRoster, id, GENERAL_CONFIG)
                 if (!result.ok) {
                   notify(result.reason === "last-general" ? "至少保留一名武將" : `解僱失敗：${result.reason}`)
                   return
                 }
+                rosterRef.current = result.state
                 setRoster(result.state)
                 saveRoster(result.state)
+                markSaved()
                 notify("已解僱武將")
               },
               onFeast: (id: string) => {
-                const record = roster.generals.find((item) => item.id === id)
-                const result = feast(roster, id, GENERAL_CONFIG, wallet)
+                const curRoster = rosterRef.current
+                const curInternal = internalRef.current
+                const liveWallet = { coin: curInternal.resources.coin, jade: curInternal.resources.jade }
+                const record = curRoster.generals.find((item) => item.id === id)
+                const result = feast(curRoster, id, GENERAL_CONFIG, liveWallet)
                 if (!result.ok) {
                   notify(result.reason === "spirit-full" ? `${record?.name ?? "武將"} 精神力已滿` : result.reason === "not-enough-coin" ? "刀幣不足" : `設宴失敗：${result.reason}`)
                   return
                 }
-                setRoster(result.state)
-                saveRoster(result.state)
+                const cost = result.cost ?? { coin: 0, jade: 0 }
+                const nextInternal: InternalState = {
+                  ...curInternal,
+                  resources: {
+                    ...curInternal.resources,
+                    coin: Math.max(0, curInternal.resources.coin - cost.coin),
+                    jade: Math.max(0, curInternal.resources.jade - cost.jade),
+                  },
+                }
+                applySettlement({ roster: result.state, internal: nextInternal })
+                markSaved()
                 notify(`${record?.name ?? "武將"} 設宴回滿精神力（+${result.filled}）`)
               },
             }
@@ -4563,13 +4730,13 @@ export function CityScreen() {
             frame={{ left: leftW, bottom: barH }}
             hideModalClose={
               uiSkin.parchmentUpgradeUi &&
-              (upgradeBuilding.kind === "gov" || isSanguoFacilityKind(upgradeBuilding.kind))
+              (upgradeBuilding.kind === "gov" || upgradeBuilding.kind === "gate_n" || isSanguoFacilityKind(upgradeBuilding.kind))
             }
             onClose={() => {
               // WP-66：引導第 1–6 步的升級中，點背景不關面板（面板右上「關閉」仍可自願收）。
               // 否則玩家在世界層亂點一下，面板就消失，等於整步白教。
               if (tutorialActive && tutorialBuildStep) {
-                notify("先按「確認升級」，別處先別動")
+                notify("先按「確認營造」，別處先別動")
                 return
               }
               setUpgradeKind(null)
@@ -4701,7 +4868,7 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {treasuryOpen ? (
-          <CityModal label="treasury" onClose={() => setTreasuryOpen(false)}>
+          <CityModal label="treasury" hideModalClose onClose={() => setTreasuryOpen(false)}>
             <TreasuryPanel
               roster={roster}
               onUse={consumeTreasuryItem}
@@ -4729,7 +4896,7 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {stableOpen ? (
-            <CityModal label="stable" onClose={() => setStableOpen(false)}>
+            <CityModal label="stable" hideModalClose onClose={() => setStableOpen(false)}>
               <StablePanel
                 level={facilityLevel(internal.levels, "stable")}
                 drawLeft={stableDrawLeft(now)}
@@ -4777,7 +4944,7 @@ export function CityScreen() {
             </CityModal>
           ) : null}
           {scenicKind ? (
-          <CityModal label="scenic" frame={{ left: leftW, bottom: barH }} onClose={() => setScenicKind(null)}>
+          <CityModal label="scenic" frame={{ left: leftW, bottom: barH }} hideModalClose onClose={() => setScenicKind(null)}>
             {scenicKind === "shrine" && uiSkin.parchmentUpgradeUi ? (
               <ParchmentPagodaPanel
                 building={INTERNAL_CONFIG.buildings.find((item) => item.kind === "shrine") ?? INTERNAL_CONFIG.buildings[0]!}
@@ -4828,7 +4995,7 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {altarOpen ? (
-            <CityModal label="altar" frame={{ left: leftW, bottom: barH }} onClose={() => setAltarOpen(false)}>
+            <CityModal label="altar" frame={{ left: leftW, bottom: barH }} hideModalClose onClose={() => setAltarOpen(false)}>
               <AltarPanel
                 internal={internal}
                 season={activeSeason}
@@ -4885,7 +5052,7 @@ export function CityScreen() {
             </CityModal>
           ) : null}
           {techOpen ? (
-          <CityModal label="tech" frame={{ left: leftW, bottom: barH }} onClose={() => setTechOpen(false)}>
+          <CityModal label="tech" frame={{ left: leftW, bottom: barH }} hideModalClose onClose={() => setTechOpen(false)}>
             {uiSkin.parchmentUpgradeUi ? (
               <ParchmentAcademyPanel
                 building={INTERNAL_CONFIG.buildings.find((item) => item.kind === "academy") ?? INTERNAL_CONFIG.buildings[0]!}
@@ -4923,7 +5090,7 @@ export function CityScreen() {
           </CityModal>
           ) : null}
           {forgeOpen ? (
-          <CityModal label="forge" onClose={() => setForgeOpen(false)}>
+          <CityModal label="forge" hideModalClose onClose={() => setForgeOpen(false)}>
             <ForgePanel
               items={(roster.loot?.items ?? []).filter((item) => Boolean(gearOf(item.eid)))}
               forge={roster.forge ?? {}}

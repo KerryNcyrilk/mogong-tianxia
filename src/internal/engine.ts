@@ -7,6 +7,7 @@ import type {
   ResourceKey,
   TaxRate,
 } from "./types.ts"
+import { INTERNAL_CONFIG } from "./config.ts"
 import { buildCostForLevel } from "../balance/wp13.ts"
 import { applyBuildSeconds, applyWoodCost, loadMonarchBonus } from "../config/monarch.ts"
 import { FACILITIES, capForKind, facilityLevel, isUnlocked, popCapacity, productionPerHour } from "../config/facilities.ts"
@@ -39,9 +40,39 @@ function nextRandom(source: number): { value: number; seed: number } {
   return { value: seed / 2147483648, seed }
 }
 
-export function capOf(def: InternalConfig["resources"][number]): number {
+export function capOf(def: InternalConfig["resources"][number], state?: InternalState): number {
+  if (state) return resourceCapFor(state, INTERNAL_CONFIG, def.key)
   if (!def.cap) return Number.POSITIVE_INFINITY
   return def.cap.base + def.cap.unit * def.cap.levels
+}
+
+/**
+ * WP-52 / WP-60C：統一資源入帳封頂（以 `resourceCapFor` 為單一真相）。
+ * 既有存量已高於上限時保留原值（不增不減、不截斷舊存檔）；正增量夾至上限，負扣除不低於 0。
+ */
+export function addResourceClamped(
+  state: InternalState,
+  delta: Partial<Record<ResourceKey, number>>,
+  config: InternalConfig = INTERNAL_CONFIG,
+): InternalState {
+  const resources = { ...state.resources }
+  for (const [rawKey, rawAmount] of Object.entries(delta)) {
+    const key = rawKey as ResourceKey
+    const amount = typeof rawAmount === "number" && Number.isFinite(rawAmount) ? rawAmount : 0
+    if (amount === 0) continue
+    const before = typeof resources[key] === "number" && Number.isFinite(resources[key]) ? resources[key] : 0
+    if (amount > 0) {
+      const cap = resourceCapFor(state, config, key)
+      if (!Number.isFinite(cap)) {
+        resources[key] = Math.max(0, before + amount)
+      } else {
+        resources[key] = before > cap ? before : Math.min(cap, Math.max(0, before + amount))
+      }
+    } else {
+      resources[key] = Math.max(0, before + amount)
+    }
+  }
+  return { ...state, resources }
 }
 
 /**
@@ -502,9 +533,20 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
     const state: InternalState = { ...merged, ...parsed.state, schema: SAVE_VERSION }
     // WP-36B：舊存檔缺 buildings.academy 時補 1 級（書院為獨立第 17 區，開局即可用）。
     // 四階段：舊存檔缺任何資源／等級鍵時沿用預設，既有數值一律原封保留，不崩潰、不清空。
-    const levels: Record<string, number> = { ...merged.levels, ...(state.levels ?? {}) }
+    const rawLevels = state.levels && typeof state.levels === "object" && !Array.isArray(state.levels) ? state.levels : {}
+    const levels: Record<string, number> = { ...merged.levels }
+    for (const [key, value] of Object.entries(rawLevels)) {
+      if (typeof value === "number" && Number.isFinite(value)) levels[key] = Math.max(0, Math.floor(value))
+    }
     if (levels.academy === undefined) levels.academy = 1
-    const resources = { ...merged.resources, ...(state.resources ?? {}) }
+    const rawResources: Partial<Record<ResourceKey, unknown>> =
+      state.resources && typeof state.resources === "object" && !Array.isArray(state.resources) ? state.resources : {}
+    const resources = { ...merged.resources }
+    for (const def of config.resources) {
+      if (!(def.key in rawResources)) continue
+      const val = rawResources[def.key]
+      resources[def.key] = typeof val === "number" && Number.isFinite(val) ? Math.max(0, val) : 0
+    }
     // WP-52 舊存檔回壓：舊版 withResource 曾按溢出庫存反抬資源等級鏡像，
     // 令倉庫上限被撐高；這裡先把異常膨脹的資源等級鏡像還原至定義預設，
     // 再把超出糧食上限兩倍以上的異常庫存安全回壓到上限（正常遊玩的庫存唔會受影響）。
@@ -513,18 +555,24 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
     }
     // WP-55A：以存檔內的牆鐘完工時間重算營造倒數；離線期間已到期者即時完工待領。
     const nowMs = Date.now()
-    const slots = (state.slots ?? merged.slots).map((slot) => {
-      if (!slot || (slot.status !== "building" && slot.status !== "queued")) return slot
-      if (!Number.isFinite(slot.endsAt)) {
+    const rawSlots = Array.isArray(state.slots) ? state.slots : merged.slots
+    const slots = rawSlots.map((slot) => {
+      if (!slot || typeof slot !== "object") return slot
+      const safeSeconds = typeof slot.seconds === "number" && Number.isFinite(slot.seconds) ? Math.max(0, slot.seconds) : 0
+      const safeRemaining = typeof slot.remaining === "number" && Number.isFinite(slot.remaining) ? Math.max(0, slot.remaining) : 0
+      const safeElapsed = typeof slot.elapsed === "number" && Number.isFinite(slot.elapsed) ? Math.max(0, slot.elapsed) : 0
+      const cleanSlot = { ...slot, seconds: safeSeconds, remaining: safeRemaining, elapsed: safeElapsed }
+      if (cleanSlot.status !== "building" && cleanSlot.status !== "queued") return cleanSlot
+      if (!Number.isFinite(cleanSlot.endsAt)) {
         // 舊存檔無 endsAt：以下次讀檔時間為起點接續剩餘秒，避免突然完成或歸零。
-        return { ...slot, endsAt: nowMs + Math.max(0, slot.remaining ?? 0) * 1000 }
+        return { ...cleanSlot, endsAt: nowMs + cleanSlot.remaining * 1000 }
       }
-      const remaining = Math.max(0, Math.ceil(((slot.endsAt as number) - nowMs) / 1000))
+      const remaining = Math.max(0, Math.ceil(((cleanSlot.endsAt as number) - nowMs) / 1000))
       return {
-        ...slot,
+        ...cleanSlot,
         remaining,
-        elapsed: Math.max(0, (slot.seconds ?? 0) - remaining),
-        status: remaining === 0 ? ("done" as const) : slot.status,
+        elapsed: Math.max(0, cleanSlot.seconds - remaining),
+        status: remaining === 0 ? ("done" as const) : cleanSlot.status,
       }
     })
     // WP-57A：回壓門檻沿用舊版定義上限（capOf），避免新公式（Lv.1 = 12,000）把正常舊存檔的
@@ -533,8 +581,32 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
     const legacyFoodCap = foodDef ? capOf(foodDef) : Number.POSITIVE_INFINITY
     if (Number.isFinite(legacyFoodCap) && resources.food > legacyFoodCap * 2) resources.food = legacyFoodCap
     const normalizedNorthGate = normalizeNorthGateDefense(state.northGateDefense, undefined, state.defenseMedal)
+    const safeMorale = typeof state.morale === "number" && Number.isFinite(state.morale)
+      ? Math.max(config.morale.min, Math.min(config.morale.max, state.morale))
+      : config.morale.start
+    const safeClock = typeof state.clock === "number" && Number.isFinite(state.clock) && state.clock >= 0 ? state.clock : 0
+    const safeQueueCap = typeof state.buildQueueCap === "number" && Number.isFinite(state.buildQueueCap) && state.buildQueueCap >= 1
+      ? Math.floor(state.buildQueueCap)
+      : 1
+    const safeTax = config.tax.rates.some((rate) => rate.id === state.tax) ? state.tax : config.tax.default
+    const safeAltarLevel = typeof state.altarLevel === "number" && Number.isFinite(state.altarLevel)
+      ? Math.min(ALTAR_MAX_LEVEL, Math.max(0, Math.floor(state.altarLevel)))
+      : (state.altarBuilt === true ? 1 : 0)
+    const safeAltarShift = typeof state.altarSeasonShift === "number" && Number.isFinite(state.altarSeasonShift)
+      ? Math.max(0, Math.floor(state.altarSeasonShift))
+      : 0
+    const safeAltarIncense = typeof state.altarIncense === "number" && Number.isFinite(state.altarIncense)
+      ? Math.max(0, Math.floor(state.altarIncense))
+      : 0
     return {
       ...state,
+      clock: safeClock,
+      morale: safeMorale,
+      tax: safeTax,
+      buildQueueCap: safeQueueCap,
+      altarLevel: safeAltarLevel,
+      altarSeasonShift: safeAltarShift,
+      altarIncense: safeAltarIncense,
       levels,
       resources,
       slots,

@@ -20,8 +20,24 @@ const OUT = process.env.QA_E2E_OUT ?? "docs/evidence/WP58C"
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const results = []
+const pageErrors = []
+const consoleErrors = []
+const requestFailures = []
 let browser
 let preview
+
+function attachRuntimeGuards(page, label) {
+  page.on("pageerror", (error) => pageErrors.push(`${label}: ${String(error).slice(0, 160)}`))
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(`${label}: ${message.text().slice(0, 160)}`)
+  })
+  page.on("requestfailed", (request) => {
+    const reason = request.failure()?.errorText ?? "unknown"
+    // 頁面重載／切換時瀏覽器主動取消的請求屬正常現象，避免 CI 偶發誤紅。
+    if (/ERR_ABORTED/i.test(reason)) return
+    requestFailures.push(`${label}: ${reason} ${request.url().slice(0, 120)}`)
+  })
+}
 
 async function waitServer(url, timeout = 30000) {
   const started = Date.now()
@@ -157,6 +173,7 @@ async function pickLord(page) {
 async function flow1NewGame() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1 })
   const page = await context.newPage()
+  attachRuntimeGuards(page, "①新局")
   // 全新 context 首開會播 5.6 秒開場動畫，全屏幕會攔住立號掣；本鏈路驗的是新局持久化，先標記已看過。
   await page.addInitScript(() => {
     try {
@@ -178,14 +195,14 @@ async function flow1NewGame() {
     const tutorial = await text(page, "modi_tutorial_bar")
     if (!/營建官府/.test(tutorial)) throw new Error(`引導未從第 1 步（營建官府）起：${tutorial.slice(0, 30)}`)
 
-    // WP-60C 正式開局資源：刀幣 2,400／4,500、糧食 1,200／2,000（四資源倉容 2,000）
+    // WP-60C／P0 平衡正式開局資源：刀幣 800／4,500、糧食 900／2,000（四資源倉容 2,000）
     const res = await text(page, "city_left_panel")
     // P1：刀兵改吃糧，開局糧食由 500 提到 900 免得徵兵卡死。
     for (const expect of ["800/4,500", "900/2,000"]) {
       if (!res.includes(expect)) throw new Error(`開局資源未見 ${expect}`)
     }
 
-    // 升級官府：扣 250 刀幣並入營造隊列
+    // 升級官府：扣 140 刀幣並入營造隊列（WP-76 新手起步特惠）
     await tapZone(page, "gov")
     await page.waitForSelector('[data-ui-id="upgrade_dialog"]', { state: "visible", timeout: 8000 })
     await tapWhenReady(page, "upgrade_confirm")
@@ -194,7 +211,7 @@ async function flow1NewGame() {
     if (!/官府 0 → 1/.test(queue)) throw new Error(`營建未入隊：${queue.slice(0, 40)}`)
     if (!/00:0\d/.test(queue)) throw new Error(`營造未見倒數：${queue.slice(0, 40)}`)
     const after = await text(page, "city_left_panel")
-    // 每小時收入會按執行時間微量增加（+1200/時 ≈ 每秒 0.33）；P0 開局 800 刀，扣 250 後落 5xx。
+    // 每小時收入會按執行時間微量增加（+1200/時 ≈ 每秒 0.33）；P0 開局 800 刀，扣 140 後落 6xx。
     if (!/6\d{2}\/4,500/.test(after)) throw new Error(`營建未扣 140 刀幣：${after.slice(0, 60)}`)
 
     // reload 續建：倒數與隊列仍在
@@ -270,6 +287,7 @@ async function waitMovePhase(page, timeout = 20000) {
 async function flow2RecruitDrillBattle() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1 })
   const page = await context.newPage()
+  attachRuntimeGuards(page, "②徵兵戰棋")
   try {
     await bootDev(page)
 
@@ -424,6 +442,7 @@ async function finishBuildQueue(page) {
 async function flow3AltarLateGame() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1 })
   const page = await context.newPage()
+  attachRuntimeGuards(page, "③神壇後期")
   try {
     // 本條鏈路要留開發控制台（「完成建造隊列」按鈕在面板內），故自行開局不折疊
     await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
@@ -556,6 +575,7 @@ async function openUpgradeByZone(page, zone, timeout = 15000) {
 async function flow5TutorialEightSteps() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1 })
   const page = await context.newPage()
+  attachRuntimeGuards(page, "⑤十步引導")
   // 與 flow1 一致：先標記開場動畫已看，免得 5.6 秒全屏層壓住立號與引導條判定。
   await page.addInitScript(() => {
     try {
@@ -706,7 +726,6 @@ async function flow5TutorialEightSteps() {
     await page.waitForSelector('[data-ui-id="settle-back"]', { state: "visible", timeout: 240000 })
     await sleep(800)
     await shot(page, "05f0_first_battle_settle.png")
-    const settleText = await page.locator('[data-ui-id="settle-back"]').innerText().catch(() => "")
     await tap(page, "settle-back")
     await page.waitForSelector('[data-ui-id="modi_epilogue_bar"]', { state: "visible", timeout: 20000 })
     await sleep(800)
@@ -725,6 +744,7 @@ async function flow5TutorialEightSteps() {
 async function flow4WideCalibrator() {
   const context = await browser.newContext({ viewport: { width: 4096, height: 2000 }, deviceScaleFactor: 1 })
   const page = await context.newPage()
+  attachRuntimeGuards(page, "④寬幅校準")
   try {
     await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
     await clearStartPanel(page)
@@ -769,10 +789,29 @@ async function main() {
       try {
         process.kill(-preview.pid, "SIGKILL")
       } catch {
-        /* 已退出 */
+        try {
+          preview.kill("SIGKILL")
+        } catch {
+          /* 已退出 */
+        }
       }
     }
   }
+  results.push(
+    pageErrors.length === 0
+      ? { name: "零 pageerror", ok: true }
+      : { name: "零 pageerror", ok: false, error: pageErrors.slice(0, 3).join(" | ") },
+  )
+  results.push(
+    consoleErrors.length === 0
+      ? { name: "零 console.error", ok: true }
+      : { name: "零 console.error", ok: false, error: consoleErrors.slice(0, 3).join(" | ") },
+  )
+  results.push(
+    requestFailures.length === 0
+      ? { name: "零非中止 requestfailed", ok: true }
+      : { name: "零非中止 requestfailed", ok: false, error: requestFailures.slice(0, 3).join(" | ") },
+  )
   const passed = results.filter((row) => row.ok).length
   console.log(`\ne2e-golden-path：${passed}/${results.length} PASS`)
   for (const row of results.filter((item) => !item.ok)) console.log(`  ✕ ${row.name} — ${row.error}`)

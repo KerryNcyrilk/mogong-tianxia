@@ -5,6 +5,26 @@ export const VOLUME_KEY = "mogong.sfx.volume"
 let ctx: AudioContext | null = null
 /** 測試用。正式路徑保持 null，仍走 localStorage。 */
 let memory: { muted: boolean; volume: number } | null = null
+const pendingTimers = new Set<number>()
+
+function clearPendingTimers(): void {
+  if (typeof window === "undefined") {
+    pendingTimers.clear()
+    return
+  }
+  for (const id of pendingTimers) window.clearTimeout(id)
+  pendingTimers.clear()
+}
+
+function scheduleTone(fn: () => void, delayMs: number): void {
+  if (typeof window === "undefined") return
+  if (muted() || heardGain(1) <= 0) return
+  const id = window.setTimeout(() => {
+    pendingTimers.delete(id)
+    if (!muted()) fn()
+  }, delayMs)
+  pendingTimers.add(id)
+}
 
 function clampVolume(value: number): number {
   if (!Number.isFinite(value)) return 1
@@ -36,6 +56,7 @@ export function muted(): boolean {
 }
 
 export function setMuted(value: boolean): void {
+  if (value) clearPendingTimers()
   if (memory) {
     memory.muted = value
     return
@@ -129,13 +150,13 @@ export function sfxClick(): void {
 /** 升級完成：清脆鐘聲（雙音）。 */
 export function sfxBell(): void {
   tone({ freq: 660, duration: 0.35, type: "sine", gain: 0.18 })
-  window.setTimeout(() => tone({ freq: 990, duration: 0.5, type: "sine", gain: 0.14 }), 120)
+  scheduleTone(() => tone({ freq: 990, duration: 0.5, type: "sine", gain: 0.14 }), 120)
 }
 
 /** 招兵：號角聲。 */
 export function sfxHorn(): void {
   tone({ freq: 220, duration: 0.5, type: "sawtooth", gain: 0.1 })
-  window.setTimeout(() => tone({ freq: 330, duration: 0.6, type: "sawtooth", gain: 0.08 }), 90)
+  scheduleTone(() => tone({ freq: 330, duration: 0.6, type: "sawtooth", gain: 0.08 }), 90)
 }
 
 /** 戰鬥攻擊：刀劍交擊。 */
@@ -148,13 +169,13 @@ export function sfxClash(): void {
 export function sfxCrit(): void {
   noise(0.12, 0.1, 4200)
   tone({ freq: 1320, duration: 0.09, type: "triangle", gain: 0.09 })
-  window.setTimeout(() => tone({ freq: 660, duration: 0.08, type: "square", gain: 0.05 }), 40)
+  scheduleTone(() => tone({ freq: 660, duration: 0.08, type: "square", gain: 0.05 }), 40)
 }
 
 /** 戰勝：戰鼓兩擊。 */
 export function sfxDrum(): void {
   noise(0.25, 0.2, 500)
-  window.setTimeout(() => noise(0.3, 0.16, 420), 260)
+  scheduleTone(() => noise(0.3, 0.16, 420), 260)
 }
 
 /** WP-31B：供多層次擬音引擎（`src/audio/richBattleSfx.ts`）共用同一個 AudioContext 與音量閘門。 */

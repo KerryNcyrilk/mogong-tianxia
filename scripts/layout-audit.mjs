@@ -238,7 +238,8 @@ async function main() {
           const { problems, warnings, panels } = await measure(page, vp.desktop)
           if (warnings.length) console.log(`WARN  ${label} — ${warnings.slice(0, 2).join("；")}`)
           if (!panels.length) {
-            record(label, true, "無彈窗（熱區直接操作）")
+            record(label, false, "預期彈窗未渲染（熱區點擊後未出現 *_modal）")
+            await page.screenshot({ path: `${OUT}/fail_${vp.label}_${zone}.png`, animations: "disabled" }).catch(() => {})
           } else if (problems.length) {
             record(label, false, problems.slice(0, 3).join("；"))
             await page.screenshot({ path: `${OUT}/fail_${vp.label}_${zone}.png`, animations: "disabled" }).catch(() => {})
@@ -291,7 +292,11 @@ async function main() {
     try {
       process.kill(-preview.pid, "SIGKILL")
     } catch {
-      /* 已退出 */
+      try {
+        preview.kill("SIGKILL")
+      } catch {
+        /* 已退出 */
+      }
     }
   }
 

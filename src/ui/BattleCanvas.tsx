@@ -104,6 +104,17 @@ interface RangeCellMeta {
 const rangeCellMetaOf = new WeakMap<Container, RangeCellMeta>()
 const rangeLayerMetaOf = new WeakMap<Container, { startMs: number; coreRing?: Graphics }>()
 
+function clearRangeWaveTextureCache(): void {
+  for (const texture of rangeWaveTextureCache.values()) {
+    try {
+      if (!texture.destroyed) texture.destroy(true)
+    } catch {
+      /* Renderer 可能已釋放，忽略銷毀錯誤 */
+    }
+  }
+  rangeWaveTextureCache.clear()
+}
+
 /** 程序生成一格無縫波紋貼圖（64×64、三條正弦線），按顏色快取，避免每次重繪都新建 GPU 紋理。 */
 function rangeWaveTexture(app: Application, color: number): Texture | null {
   const cached = rangeWaveTextureCache.get(color)
@@ -301,6 +312,16 @@ export function BattleCanvas({
       initialized = false
       // P0-TICKER-NULL：先立旗標，令所有 ticker 相關 cleanup 知難而退，再 destroy。
       destroyedRef.current = true
+      for (const sprite of rigMapRef.current.values()) sprite.destroy()
+      rigMapRef.current.clear()
+      for (const sprite of rigDeadSpritesRef.current.values()) sprite.destroy()
+      rigDeadSpritesRef.current.clear()
+      rigSnapshotRef.current.clear()
+      rigDeadRef.current.clear()
+      fxNodesRef.current.clear()
+      fxLayerRef.current = null
+      flashRef.current = null
+      clearRangeWaveTextureCache()
       try {
         app.destroy(true)
       } catch {
@@ -357,6 +378,7 @@ export function BattleCanvas({
       })
       .catch((error: unknown) => {
         // 失敗亦要釋放，否則每入一次戰鬥就浪費一個 WebGL context，越玩越易起唔到。
+        clearRangeWaveTextureCache()
         try {
           app.destroy(true)
         } catch {
@@ -1168,7 +1190,22 @@ function paint(
 ): Map<string, Container> {
   const stage = app.stage
   const layers = new Map<string, Container>()
-  stage.removeChildren()
+  // 先將持續複用的序列幀容器自舊場景樹卸下，避免隨舊節點被 destroy；貼圖資源保留給快取。
+  if (rig) {
+    for (const sprite of rig.registry.values()) {
+      if (sprite.container.parent) sprite.container.parent.removeChild(sprite.container)
+    }
+    for (const sprite of rig.deadSprites.values()) {
+      if (sprite.container.parent) sprite.container.parent.removeChild(sprite.container)
+    }
+  }
+  for (const child of stage.removeChildren()) {
+    try {
+      child.destroy({ children: true, texture: false, textureSource: false })
+    } catch {
+      /* 忽略已銷毀節點 */
+    }
+  }
   const world = new Container()
   stage.addChild(world)
   if (!rig?.enabled) {
@@ -1587,6 +1624,12 @@ function paint(
 
   // WP-61A：陣亡殘留——播完 die 才消失；位置與兵種取自陣亡瞬間快照。
   if (rig?.enabled) {
+    const aliveRigIds = new Set(squads.filter((squad) => isAlive(squad)).map((squad) => squad.id))
+    for (const [id, sprite] of [...rig.registry]) {
+      if (aliveRigIds.has(id)) continue
+      sprite.destroy()
+      rig.registry.delete(id)
+    }
     const keep = new Set<string>()
     for (const entry of rig.dead) {
       const set = getUnitSpriteSet(unitCodeForType(entry.type, entry.side))

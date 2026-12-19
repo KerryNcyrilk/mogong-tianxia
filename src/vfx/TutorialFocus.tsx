@@ -5,8 +5,17 @@
  * 由 CityScreen 按引導狀態掛載；`vfxFlags.cityAtmosphereVfx` 无关，另受 `tutorialFocusVfx` 開關。
  */
 
-import { useEffect, useId, useMemo, useState } from "react"
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
+import { subscribeVfxFlags, vfxOn } from "../config/vfxFlags.ts"
+
+function useTutorialFocusVfx(): boolean {
+  return useSyncExternalStore(
+    subscribeVfxFlags,
+    () => vfxOn("tutorialFocusVfx"),
+    () => true,
+  )
+}
 
 interface Box {
   x: number
@@ -43,9 +52,11 @@ function useTargetBoxes(selectors: readonly string[]): (Box | null)[] {
     measure()
     const timer = window.setInterval(measure, 250)
     window.addEventListener("resize", measure)
+    window.addEventListener("scroll", measure, true)
     return () => {
       window.clearInterval(timer)
       window.removeEventListener("resize", measure)
+      window.removeEventListener("scroll", measure, true)
     }
   }, [key])
   return boxes
@@ -69,18 +80,19 @@ export function TutorialSpotlight({
   hint: string
   hints?: readonly string[]
 }) {
+  const enabled = useTutorialFocusVfx()
   const selectors = useMemo(() => {
     const list: string[] = []
     if (targetId) list.push(`[data-zone-id="${targetId}"]`)
     if (selector) list.push(...(typeof selector === "string" ? [selector] : selector))
     return list
   }, [targetId, selector])
-  const boxes = useTargetBoxes(selectors)
+  const boxes = useTargetBoxes(enabled ? selectors : [])
   const maskId = useId().replace(/[^a-zA-Z0-9]/g, "")
   const visible = boxes
     .map((box, index) => (box ? { box, label: hints?.[index] ?? (index === 0 ? hint : "") } : null))
     .filter((item): item is { box: Box; label: string } => item !== null)
-  if (!visible.length) return null
+  if (!enabled || !visible.length) return null
   return createPortal(
     <div data-ui-id="tutorial_spotlight" style={{ position: "fixed", inset: 0, zIndex: 72, pointerEvents: "none" }}>
       <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, pointerEvents: "none" }} aria-hidden="true">
@@ -124,7 +136,7 @@ export function TutorialSpotlight({
                 className="mg-spotlight-arrow"
                 style={{
                   position: "absolute",
-                  left: Math.max(6, left + box.w / 2 - 80),
+                  left: Math.min(Math.max(6, left + box.w / 2 - 80), Math.max(6, window.innerWidth - 166)),
                   top: labelTop,
                   width: 160,
                   textAlign: "center",
@@ -151,15 +163,16 @@ export function TutorialSpotlight({
 
 /** 每步解鎖時的金光破霧：一圈旋轉光線＋中心閃光，1.2 秒自動收。 */
 export function TutorialUnlockBurst({ trigger }: { trigger: number }) {
+  const enabled = useTutorialFocusVfx()
   const [on, setOn] = useState(false)
   useEffect(() => {
-    if (!trigger) return
+    if (!trigger || !enabled) return
     setOn(true)
     const timer = window.setTimeout(() => setOn(false), 1200)
     return () => window.clearTimeout(timer)
-  }, [trigger])
+  }, [trigger, enabled])
   const rays = useMemo(() => Array.from({ length: 12 }, (_, index) => index * 30), [])
-  if (!on) return null
+  if (!enabled || !on) return null
   return createPortal(
     <div data-ui-id="tutorial_unlock_burst" className="mg-unlock-burst" style={{ position: "fixed", inset: 0, zIndex: 73, pointerEvents: "none" }}>
       <div style={{ position: "absolute", left: "50%", top: "50%", width: 0, height: 0 }}>
@@ -197,14 +210,15 @@ export function TutorialUnlockBurst({ trigger }: { trigger: number }) {
 
 /** 八步全部完成：古風印章壓印＋飛金，2.4 秒後自行退場。 */
 export function TutorialCompleteSeal({ trigger }: { trigger: number }) {
+  const enabled = useTutorialFocusVfx()
   const [on, setOn] = useState(false)
   useEffect(() => {
-    if (!trigger) return
+    if (!trigger || !enabled) return
     setOn(true)
     const timer = window.setTimeout(() => setOn(false), 2000)
     return () => window.clearTimeout(timer)
-  }, [trigger])
-  if (!on) return null
+  }, [trigger, enabled])
+  if (!enabled || !on) return null
   return createPortal(
     <div data-ui-id="tutorial_complete_seal" style={{ position: "fixed", inset: 0, zIndex: 74, pointerEvents: "none" }}>
       <div

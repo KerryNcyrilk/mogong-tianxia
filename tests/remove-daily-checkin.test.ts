@@ -55,7 +55,7 @@ describe("取消每日簽到", () => {
     expect(screen).toContain("onClaimSalary={claimDailySalary}")
     expect(screen).toContain("今日俸祿已領，明日再來")
     expect(screen).toContain("claimSalary(row.rank)")
-    expect(screen).toContain("const salary = claimSalary(rank.rank)")
+    expect(screen).not.toContain("collectEverything")
 
     resetEconomyForTest()
     const rank = peerageOf(1200)

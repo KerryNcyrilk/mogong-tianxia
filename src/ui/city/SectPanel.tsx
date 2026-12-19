@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { SKIN, STYLE } from "./tokens.ts"
 import { DEFAULT_SECT_POS, SECT_POS_KEY, decodePanelPos, dragPanelPos, encodePanelPos, type PanelPos } from "./panelDrag.ts"
 import {
@@ -28,6 +28,8 @@ const wrap: CSSProperties = {
   left: DEFAULT_SECT_POS.x,
   top: DEFAULT_SECT_POS.y,
   width: PANEL_W,
+  maxWidth: "calc(100vw - 16px)",
+  boxSizing: "border-box",
   background: SKIN.wood,
   boxShadow: `inset 0 0 0 1px ${SKIN.woodHighlight}, 0 6px 0 ${STYLE.border}`,
   color: STYLE.text,
@@ -92,6 +94,14 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
     }
   })
   const dragRef = useRef<{ startX: number; startY: number; origin: PanelPos } | null>(null)
+  const cleanupDragRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    return () => {
+      cleanupDragRef.current?.()
+      cleanupDragRef.current = null
+    }
+  }, [])
 
   const savePos = (next: PanelPos) => {
     setPos(next)
@@ -104,8 +114,9 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
 
   const beginDrag = (event: React.PointerEvent) => {
     if (pos.pinned) return
+    cleanupDragRef.current?.()
     dragRef.current = { startX: event.clientX, startY: event.clientY, origin: pos }
-    const size = { width: PANEL_W, height: open ? 520 : 46 }
+    const size = { width: Math.min(PANEL_W, Math.max(0, window.innerWidth - 16)), height: open ? 520 : 46 }
     const move = (ev: PointerEvent) => {
       const start = dragRef.current
       if (!start) return
@@ -117,11 +128,16 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
       )
       setPos(next)
     }
+    const detach = () => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+      cleanupDragRef.current = null
+    }
     const up = () => {
       const start = dragRef.current
       dragRef.current = null
-      window.removeEventListener("pointermove", move)
-      window.removeEventListener("pointerup", up)
+      detach()
       if (!start) return
       setPos((current) => {
         const clamped = dragPanelPos(current, { dx: 0, dy: 0 }, size, { width: window.innerWidth, height: window.innerHeight })
@@ -133,8 +149,10 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
         return clamped
       })
     }
+    cleanupDragRef.current = detach
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
   }
 
   const togglePin = () => savePos({ ...pos, pinned: !pos.pinned })

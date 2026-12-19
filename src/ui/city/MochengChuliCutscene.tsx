@@ -170,18 +170,18 @@ export function MochengChuliCutscene({
   }
 
   // 主城層有大量熱區 handler，React 的冒泡容易被上面的層吃掉；
-  // 序章用 document 的 capture 階段自行判斷「點在序章範圍內」，確保任何位置都推得動。
+  // 序章改由單一 window capture click 統一推進，避免 mousedown+onClick 雙重跳幕；並放過跳過鈕。
   advanceRef.current = advance
   useEffect(() => {
-    const onDown = (event: Event) => {
+    const onCaptureClick = (event: Event) => {
       const target = event.target as Element | null
-      if (target?.closest('[data-ui-id="mocheng_prologue"]')) advanceRef.current()
+      if (!target?.closest('[data-ui-id="mocheng_prologue"]')) return
+      if (target.closest('[data-ui-id="mocheng_prologue_skip"]')) return
+      advanceRef.current()
     }
-    window.addEventListener("mousedown", onDown, true)
-    window.addEventListener("touchstart", onDown, true)
+    window.addEventListener("click", onCaptureClick, true)
     return () => {
-      window.removeEventListener("mousedown", onDown, true)
-      window.removeEventListener("touchstart", onDown, true)
+      window.removeEventListener("click", onCaptureClick, true)
     }
   }, [])
 
@@ -191,7 +191,6 @@ export function MochengChuliCutscene({
     <div
       data-ui-id="mocheng_prologue"
       data-step={index}
-      onClick={advance}
       style={{
         position: "fixed",
         inset: 0,
@@ -282,6 +281,12 @@ export function MochengChuliCutscene({
         type="button"
         data-ui-id="mocheng_prologue_skip"
         onPointerDown={(event) => {
+          event.stopPropagation()
+        }}
+        onMouseDown={(event) => {
+          event.stopPropagation()
+        }}
+        onTouchStart={(event) => {
           event.stopPropagation()
         }}
         onClick={(event) => {

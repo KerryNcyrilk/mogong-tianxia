@@ -38,7 +38,6 @@ export class MogongSquadSprite {
 
     this.sprite = new Sprite(this.set.frames.idle[0])
     this.sprite.anchor.set(SPRITE_GRID.anchorX, SPRITE_GRID.anchorY)
-    if (this.mirrored) this.sprite.scale.x *= -1
     this.applySize()
 
     this.container = new Container()
@@ -50,7 +49,7 @@ export class MogongSquadSprite {
     const ratio = cell.width > 0 && cell.height > 0 ? cell.width / cell.height : SPRITE_GRID.cellWidth / SPRITE_GRID.cellHeight
     this.sprite.height = this.displayHeight
     this.sprite.width = this.displayHeight * ratio
-    if (this.mirrored) this.sprite.scale.x *= -1
+    this.sprite.scale.x = Math.abs(this.sprite.scale.x) * (this.mirrored ? -1 : 1)
   }
 
   get state(): SquadAnimState {

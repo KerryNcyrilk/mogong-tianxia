@@ -41,6 +41,14 @@ export function dayKey(now = Date.now()): string {
   return `${year}${month}${day}`
 }
 
+/** 統一酒館日期格式為 YYYYMMDD，相容舊存檔的 YYYY-MM-DD。 */
+export function normalizeTavernDay(day: string | null | undefined): string {
+  if (!day) return ""
+  const trimmed = day.trim()
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed)
+  return match ? `${match[1]}${match[2]}${match[3]}` : trimmed
+}
+
 export function expToNext(level: number, config: GeneralConfig): number {
   return Math.round(config.level.expBase * Math.pow(config.level.expGrow, Math.max(0, level - 1)))
 }
@@ -190,7 +198,7 @@ export function unequip(state: RosterState, id: string, slot: "weapon" | "armor"
 export function refreshTavern(state: RosterState, config: GeneralConfig, now = Date.now(), tavernLevel = 0): RosterState {
   const day = dayKey(now)
   const next = clone(state)
-  if (next.tavern.day === day && next.tavern.offers.length === config.tavern.slots) return next
+  if (normalizeTavernDay(next.tavern.day) === day && next.tavern.offers.length === config.tavern.slots) return next
   const taken = new Set(next.generals.map((item) => item.id))
   const takenNames = new Set(next.generals.map((item) => item.name))
   const legacy = config.pool.filter((item) => !taken.has(item.id) && !takenNames.has(item.name)).map((item) => item.id)
@@ -237,8 +245,10 @@ export function recruit(
   return { state: next, ok: true, cost }
 }
 
-export function setActive(state: RosterState, id: string): { state: RosterState; ok: boolean } {
-  if (!state.generals.some((item) => item.id === id)) return { state, ok: false }
+export function setActive(state: RosterState, id: string): { state: RosterState; ok: boolean; reason?: string } {
+  if (!state.generals.some((item) => item.id === id)) return { state, ok: false, reason: "unknown-general" }
+  if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
+  if (state.training?.[id]) return { state, ok: false, reason: "in-training" }
   const next = clone(state)
   next.activeId = id
   return { state: next, ok: true }
@@ -258,6 +268,10 @@ export function setFormation(
   const next = clone(state)
   const target = next.formation[slotIndex]
   if (!target) return { state, ok: false, reason: "no-slot" }
+  if (id !== null) {
+    if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
+    if (state.training?.[id]) return { state, ok: false, reason: "in-training" }
+  }
   if (slot.generalId) next.troops[slot.unit ?? ""] = (next.troops[slot.unit ?? ""] ?? 0) + slot.count
   target.generalId = null
   target.unit = null
@@ -395,6 +409,22 @@ function asRecord(value: unknown): Unknown | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Unknown) : null
 }
 
+function sanitizeNumberRecord(
+  raw: unknown,
+  opts?: { floor?: boolean; positiveOnly?: boolean },
+): Record<string, number> {
+  const row = asRecord(raw)
+  if (!row) return {}
+  const out: Record<string, number> = {}
+  for (const [key, value] of Object.entries(row)) {
+    if (typeof value !== "number" || !Number.isFinite(value)) continue
+    const clean = Math.max(0, opts?.floor ? Math.floor(value) : value)
+    if (opts?.positiveOnly && clean <= 0) continue
+    out[key] = clean
+  }
+  return out
+}
+
 /**
  * 新手引導存檔正規化：缺欄（舊存檔）一律補成「已完成」，有欄則逐項洗成安全值。
  * 舊存檔只會多一個 `tutorial` 欄，既有資源／兵力／建築一個都唔會被截斷。
@@ -518,12 +548,12 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     generals: finalGenerals,
     activeId: activeId && finalGenerals.some((row) => row.id === activeId) ? activeId : finalGenerals[0]?.id ?? null,
     tavern: {
-      day: asString(tavern?.day) ?? merged.tavern.day,
+      day: normalizeTavernDay(asString(tavern?.day)) || merged.tavern.day,
       offers: Array.isArray(tavern?.offers) ? (tavern?.offers as string[]).filter((item) => typeof item === "string") : merged.tavern.offers,
       // WP-35A：舊存檔無此三欄 → 0（即「可免費尋訪／未計過付費／未累計保底」）。
-      nextFreeAt: typeof tavern?.nextFreeAt === "number" && Number.isFinite(tavern.nextFreeAt) ? tavern.nextFreeAt : 0,
-      paid: typeof tavern?.paid === "number" && Number.isFinite(tavern.paid) ? tavern.paid : 0,
-      pity: typeof tavern?.pity === "number" && Number.isFinite(tavern.pity) ? tavern.pity : 0,
+      nextFreeAt: Math.max(0, asNumber(tavern?.nextFreeAt, 0)),
+      paid: Math.max(0, Math.floor(asNumber(tavern?.paid, 0))),
+      pity: Math.max(0, Math.floor(asNumber(tavern?.pity, 0))),
     },
     troops,
     formation,
@@ -537,11 +567,11 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
       return last ? { last, streak } : merged.checkin ?? { last: "", streak: 0 }
     })(),
     grid,
-    spirit: asRecord(body.spirit) ? (body.spirit as Record<string, number>) : {},
-    training: asRecord(body.training) ? (body.training as Record<string, number>) : {},
+    spirit: sanitizeNumberRecord(body.spirit, { floor: true }),
+    training: sanitizeNumberRecord(body.training, { positiveOnly: true }),
     // WP-33：舊存檔無 trainPlan → 補空（結算時回退按實際時間）。
-    trainPlan: asRecord(body.trainPlan) ? (body.trainPlan as Record<string, number>) : {},
-    clock: asNumber(body.clock, merged.clock),
+    trainPlan: sanitizeNumberRecord(body.trainPlan, { floor: true, positiveOnly: true }),
+    clock: Math.max(0, asNumber(body.clock, merged.clock)),
     // WP-21B／WP-27C：舊存檔保留行囊與四格穿戴（`ensureLoot` 再逐件驗證），掉落唔會因遷移蒸發。
     loot: asRecord(body.loot) ? (body.loot as unknown as RosterState["loot"]) : undefined,
     gear: asRecord(body.gear) ? (body.gear as unknown as RosterState["gear"]) : undefined,
@@ -550,15 +580,25 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
       ? (body.clearedStages as unknown[]).filter((item): item is string => typeof item === "string")
       : [...(merged.clearedStages ?? [])],
     // WP-28A：舊存檔無此四欄 → 補空，唔會清走已存嘅科技／強化。
-    tech: asRecord(body.tech) ? (body.tech as Record<string, number>) : { ...(merged.tech ?? {}) },
-    forge: asRecord(body.forge) ? (body.forge as Record<string, number>) : { ...(merged.forge ?? {}) },
-    bless: asRecord(body.bless) ? (body.bless as Record<string, number>) : { ...(merged.bless ?? {}) },
-    shards: asNumber(body.shards, merged.shards ?? 0),
-    claims: asRecord(body.claims) ? (body.claims as Record<string, number>) : { ...(merged.claims ?? {}) },
+    tech: sanitizeNumberRecord(body.tech, { floor: true }),
+    forge: sanitizeNumberRecord(body.forge, { floor: true }),
+    bless: sanitizeNumberRecord(body.bless, { floor: true }),
+    shards: Math.max(0, Math.floor(asNumber(body.shards, merged.shards ?? 0))),
+    ...(body.forgeFavor !== undefined
+      ? { forgeFavor: Math.max(0, Math.floor(asNumber(body.forgeFavor, 0))) }
+      : {}),
+    claims: sanitizeNumberRecord(body.claims, { positiveOnly: true }),
     claimedQuests: Array.isArray(body.claimedQuests)
       ? (body.claimedQuests as unknown[]).filter((item): item is string => typeof item === "string")
       : [...(merged.claimedQuests ?? [])],
-    siege: asRecord(body.siege) ? (body.siege as RosterState["siege"]) : merged.siege,
+    siege: (() => {
+      const rawSiege = asRecord(body.siege)
+      if (!rawSiege) return merged.siege
+      return {
+        clearedWaves: Math.max(0, Math.floor(asNumber(rawSiege.clearedWaves, 0))),
+        lastAt: Math.max(0, asNumber(rawSiege.lastAt, 0)),
+      }
+    })(),
     // WP-36A：舊存檔無寶庫欄 → 補空字典；精鐵碎片沿用 `shards`，唔會因遷移蒸發。
     inventory: asRecord(body.inventory) ? { ...(body.inventory as Record<string, number>) } : { ...(merged.inventory ?? {}) },
     // 新手引導：舊存檔缺 `tutorial` 欄 → 一律視為已完成，絕不清空或截斷既有資源／兵力／建築。

@@ -399,7 +399,8 @@ export function SanguoRecruitPanel({
                       type="button"
                       data-ui-id={`recruit-cancel-${troupe.id}`}
                       data-dim-cancel={dimCancel ? "true" : undefined}
-                      disabled={!onCancelJob}
+                      disabled={!onCancelJob || dimCancel}
+                      title={dimCancel ? "引導期間不可取消徵兵" : undefined}
                       onClick={() => onCancelJob?.(job.id)}
                       className={dimCancel ? "sgm-cancel-btn is-dim" : "sgm-cancel-btn"}
                     >

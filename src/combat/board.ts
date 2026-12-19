@@ -28,6 +28,8 @@ export interface BoardUnit {
    * 傷害按此數縮放，故損兵後攻擊力自然下降。
    */
   count: number
+  /** 初始出戰兵數（供兼愛非攻等治療回兵封頂）。 */
+  initial?: number
   /** 每兵生命。`hp = 初始人數 × hpPer` 是總血池，`count` 只記當前存活兵數。 */
   hpPer: number
   x: number
@@ -355,6 +357,7 @@ function unitFromSquad(squad: Squad, index: number): BoardUnit {
     range: squad.range,
     move: MOVE_BY_TYPE[squad.type] ?? 2,
     count,
+    initial: count,
     hpPer,
     x: squad.x,
     y: squad.y,
@@ -716,7 +719,7 @@ function spawnAmbush(state: BoardState): BoardState {
     { x: 9, y: 0 },
   ].find((cell) => !occupied.has(cellKey(cell.x, cell.y)))
   if (!spot) return { ...state, ambushSpawned: true }
-  const per = Math.max(1, Math.round(template.maxHp / Math.max(1, template.count)))
+  const per = Math.max(1, Math.round(template.hpPer))
   const count = 20
   const reinforcement: BoardUnit = {
     ...template,
@@ -725,6 +728,7 @@ function spawnAmbush(state: BoardState): BoardState {
     x: spot.x,
     y: spot.y,
     count,
+    initial: count,
     hp: count * per,
     maxHp: count * per,
     hpPer: per,
@@ -759,19 +763,20 @@ export function hasAttackTarget(state: BoardState, unitId: string): boolean {
   const unit = state.units.find((item) => item.id === unitId)
   if (!unit || unit.hp <= 0) return false
   const range = effectiveRange(state, unit)
-  for (const foe of state.units) {
-    if (foe.hp <= 0 || foe.side === unit.side) continue
+  const foes = state.units.filter((foe) => foe.hp > 0 && foe.side !== unit.side)
+  for (const foe of foes) {
     if (manhattan(unit, foe) <= range) return true
   }
   const spirit = unit.general?.spirit ?? 0
   for (const skill of unit.skills ?? []) {
     if ((skill.kind ?? "active") !== "active") continue
-    // 只計無須敵方目標嘅自輔（鐵壁）／友輔（兼愛非攻）。
-    if (skill.effect !== "tiebi" && skill.effect !== "jianai") continue
     if ((unit.cd[skill.id] ?? 0) > 0) continue
     if (!isUnitSkillUnlocked(unit.general?.level, skill.id)) continue
     if ((skill.mp ?? 0) > spirit) continue
-    return true
+    // 無須敵方目標嘅自輔（鐵壁）／友輔（兼愛非攻）。
+    if (skill.effect === "tiebi" || skill.effect === "jianai") return true
+    // 可施放嘅遠程攻擊／干擾主動技，只要射程內有敵軍亦算有效後續。
+    if (foes.some((foe) => manhattan(unit, foe) <= skill.range)) return true
   }
   return false
 }
@@ -831,7 +836,7 @@ export function settleSides(state: BoardState): BoardState {
     if (!live.every((unit) => current.acted.includes(unit.id) || (unit.confused ?? 0) > 0)) return current
     const next = advance(current)
     if (next === current) return current
-    current = next
+    current = checkOver(next)
   }
   return current
 }
@@ -885,7 +890,7 @@ export function critRoll(state: BoardState, attacker: BoardUnit, defender: Board
  * - 物理（奮迅／陷陣）：以 `boardDamage` 同一條公式（乘人數、克制、士氣、武將光環）再乘技能倍率；
  * - 計策（火攻／連環）：智力 × 倍率 × 人數 ×0.35，唔食兵種克制，食墨家謀略 +10%。
  */
-function hitDamage(state: BoardState, attacker: BoardUnit, defender: BoardUnit, coef: number, magic: boolean): number {
+function hitDamage(state: BoardState, attacker: BoardUnit, defender: BoardUnit, coef: number, magic: boolean, forceCrit = false): number {
   const guard = takenMul(state, defender) * shieldMul(state, defender)
   if (magic) {
     const int = attacker.general?.int ?? 10
@@ -900,7 +905,7 @@ function hitDamage(state: BoardState, attacker: BoardUnit, defender: BoardUnit, 
     attackerBonusMul: monarchAttackMul(attacker),
   })
   let damage = Math.max(1, Math.round(raw * coef * (attacker.skillBoost ?? 1) * attackerMul(state, attacker) * guard))
-  if (critRoll(state, attacker, defender)) damage = Math.round(damage * 1.5)
+  if (forceCrit || critRoll(state, attacker, defender)) damage = Math.round(damage * 1.5)
   return damage
 }
 
@@ -959,12 +964,12 @@ function computeStrike(state: BoardState, attacker: BoardUnit, target: BoardUnit
     takenTraitMultiplier(target.type, dist, effectiveRange(state, attacker))
   let damage = boardDamage(
     { id: attacker.type, atk: attacker.atk, def: attacker.def, spd: attacker.spd, range: effectiveRange(state, attacker), hp: attacker.hp, side: attacker.side },
-    { id: target.type, atk: target.atk, def: pierce ? 0 : target.def, spd: target.spd, range: target.range, hp: target.hp, side: target.side },
+    { id: target.type, atk: target.atk, def: pierce ? 0 : defenseNow(target), spd: target.spd, range: target.range, hp: target.hp, side: target.side },
     {
       count: aliveTroops(attacker),
       morale: moraleFor(state, attacker.side),
       attackerAtk: attacker.generalAtk,
-      defenderDef: target.generalDef,
+      defenderDef: 0,
       attackerBonusMul: monarchAttackMul(attacker),
     },
   )
@@ -1079,6 +1084,8 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
           if (ally.side !== moving.side || ally.hp <= 0) continue
           const before = ally.hp
           ally.hp = Math.min(ally.maxHp, ally.hp + Math.round(ally.maxHp * 0.25))
+          const cap = ally.initial ?? Math.ceil(ally.maxHp / Math.max(1, ally.hpPer))
+          ally.count = Math.max(ally.count, Math.min(cap, Math.ceil(ally.hp / Math.max(1, ally.hpPer))))
           const gain = ally.hp - before
           healed += gain
           logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: ally.id, skillId: skill.id, damage: 0, heal: gain })
@@ -1089,8 +1096,8 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
         break
       }
       case "shashen": {
-        // WP-34 白起「殺神降臨」：單體重擊且必定暴擊。
-        const damage = hitDamage(next, moving, target, skill.power ?? 2.8, true)
+        // WP-34 白起「殺神降臨」：物理單體重擊（skill.power ?? 2.8）且必定暴擊（1.5×，避免雙重暴擊）。
+        const damage = hitDamage(next, moving, target, skill.power ?? 2.8, false, true)
         const applied = applyDamage(moving, target, damage)
         logs.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "skill", targetId: target.id, skillId: skill.id, damage: applied.hp, loss: applied.loss, crit: true })
         break
@@ -1281,7 +1288,8 @@ export function autoCommands(state: BoardState): Command[] {
         }
       }
     }
-    const inRange = enemies.filter((enemy) => manhattan(unit, enemy) <= unit.range)
+    const range = effectiveRange(working, unit)
+    const inRange = enemies.filter((enemy) => manhattan(unit, enemy) <= range)
     if (inRange.length > 0) {
       inRange.sort((a, b) => (a.hp !== b.hp ? a.hp - b.hp : a.id < b.id ? -1 : 1))
       const target = inRange[0]

@@ -54,7 +54,7 @@ export function SeasonBadge({
   // WP-56A：未建神壇時純靜態季節牌——無後綴、無箭咀、無 hover／點擊展開。
   if (!altarBuilt) {
     return (
-      <div style={wrapStyle}>
+      <div className="sg-season-wrap" style={wrapStyle}>
         <div
           data-ui-id="season_badge"
           data-season={season}
@@ -101,6 +101,7 @@ export function SeasonBadge({
 
   return (
     <div
+      className="sg-season-wrap"
       style={wrapStyle}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}

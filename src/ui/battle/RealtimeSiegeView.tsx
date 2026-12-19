@@ -70,11 +70,13 @@ export function RealtimeSiegeView({
   const [settled, setSettled] = useState<RealtimeSiegeSettlement | null>(null)
   const entrySnapshotRef = useRef({ roster, internal })
   const simRef = useRef(sim)
-  simRef.current = sim
   const settledDoneRef = useRef(false)
 
   useEffect(() => {
     playBgm("boss_siege")
+    return () => {
+      playBgm("city")
+    }
   }, [])
 
   useEffect(() => {
@@ -96,48 +98,69 @@ export function RealtimeSiegeView({
       return
     }
 
+    const FIXED_DT = 1 / 60
+    const MAX_SUBSTEPS = 5
+    const COMMIT_MS = 50
     let rafId = 0
     let lastTs = performance.now()
+    let acc = 0
+    let lastCommitTs = lastTs
     const loop = (nowTs: number) => {
-      const dt = Math.min(0.1, Math.max(0.016, (nowTs - lastTs) / 1000))
+      const dt = Math.min(0.05, Math.max(0, (nowTs - lastTs) / 1000))
       lastTs = nowTs
-      setSim((current) => {
-        if (current.status !== "fighting") return current
-        return stepRealtimeSiege(current, dt)
-      })
-      rafId = window.requestAnimationFrame(loop)
+      acc += dt
+      let state = simRef.current
+      let stepped = false
+      let substeps = 0
+      while (acc >= FIXED_DT && substeps < MAX_SUBSTEPS && state.status === "fighting") {
+        state = stepRealtimeSiege(state, FIXED_DT)
+        acc -= FIXED_DT
+        substeps += 1
+        stepped = true
+      }
+      if (acc > FIXED_DT * MAX_SUBSTEPS) acc = 0
+      if (stepped) {
+        simRef.current = state
+        if (state.status !== "fighting" || nowTs - lastCommitTs >= COMMIT_MS) {
+          lastCommitTs = nowTs
+          setSim(state)
+        }
+      }
+      if (state.status === "fighting") {
+        rafId = window.requestAnimationFrame(loop)
+      }
     }
     rafId = window.requestAnimationFrame(loop)
     return () => window.cancelAnimationFrame(rafId)
   }, [sim.status, internalConfig, onApply, onLog])
 
   const handleDispatch = (unit: string) => {
-    setSim((current) => {
-      const res = dispatchReinforcement(current, unit)
-      if (!res.ok) {
-        playSfx("ui_denied")
-        return current
-      }
-      playSfx("city_recruit")
-      return res.state
-    })
+    const res = dispatchReinforcement(simRef.current, unit)
+    if (!res.ok) {
+      playSfx("ui_denied")
+      return
+    }
+    playSfx("city_recruit")
+    simRef.current = res.state
+    setSim(res.state)
   }
 
   const handleMechanism = (id: SiegeMechanismId) => {
-    setSim((current) => {
-      const res = triggerSiegeMechanism(current, id)
-      if (!res.ok) {
-        playSfx("ui_denied")
-        return current
-      }
-      playSfx("forge_hit")
-      return res.state
-    })
+    const res = triggerSiegeMechanism(simRef.current, id)
+    if (!res.ok) {
+      playSfx("ui_denied")
+      return
+    }
+    playSfx("forge_hit")
+    simRef.current = res.state
+    setSim(res.state)
   }
 
   const handleRetreat = () => {
     if (simRef.current.status !== "fighting") return
-    setSim((current) => retreatRealtimeSiege(current))
+    const next = retreatRealtimeSiege(simRef.current)
+    simRef.current = next
+    setSim(next)
   }
 
   const exitToCity = () => {

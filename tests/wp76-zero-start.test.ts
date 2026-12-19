@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { FACILITIES, capFor, facilityLevel, popCapacity, productionPerHour } from "../src/config/facilities.ts"
+import { facilityUnlockInfo } from "../src/config/progression.ts"
 import { FORMAL_START, DEV_START } from "../src/general/startProfile.ts"
 import {
   TUTORIAL_STEPS,
@@ -66,7 +67,8 @@ describe("WP-76 零建築開局", () => {
       const def = FACILITIES.find((item) => item.id === id)
       expect(def?.unlockGov).toBe(1)
     }
-    expect(src("src/config/progression.ts")).toContain('if (gov < 1)')
+    expect(facilityUnlockInfo("mine", { govLevel: 1, tutorialCompleted: true }).unlocked).toBe(true)
+    expect(facilityUnlockInfo("quarry", { govLevel: 1, tutorialCompleted: true }).unlocked).toBe(true)
   })
 
   it("UI 文案：官府卷宗寫「營建官府／確認營造」，熱區牌寫「待建」", () => {

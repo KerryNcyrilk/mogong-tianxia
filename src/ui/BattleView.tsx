@@ -8,6 +8,7 @@ import {
   autoCommands,
   aliveTroops,
   createBoard,
+  effectiveRange,
   pathTo,
   reachable,
   retreat,
@@ -125,7 +126,13 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
   const [dismissed, setDismissed] = useState(() => {
     try { return Boolean(window.localStorage.getItem(COMBAT_TUTORIAL_KEY)) } catch { return false }
   })
-  if (dismissed || stageId !== "s_yecun" || board.over) return null
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth <= 480)
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const onResize = () => setNarrow(window.innerWidth <= 480)
+    window.addEventListener("resize", onResize)
+    return () => window.removeEventListener("resize", onResize)
+  }, [])
   const mine = board.log.filter((entry) => entry.side === "attacker")
   // 第三步兼容「無技能可用」：按「待機」令全軍休整亦算完成，不會卡死教學。
   const skilled = mine.some((entry) => entry.kind === "skill") || mine.some((entry) => entry.kind === "wait")
@@ -136,10 +143,12 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
       : !skilled
         ? 2
         : 3
-  if (step >= 3) {
+  const active = !dismissed && stageId === "s_yecun" && !board.over
+  useEffect(() => {
+    if (!active || step < 3) return
     try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 私隱模式忽略 */ }
-    return null
-  }
+  }, [active, step])
+  if (!active || step >= 3) return null
   const lines = [
     "第一步・移動：先點我方那一隊，腳下會亮起金框虛線——那是這回合走得到的格。點金框格，部隊便行軍。",
     "第二步・普攻：流寇有兩隊，先打人數少那隊。敵軍進到一格之內，直接點它便開戰，我方先手。",
@@ -147,14 +156,78 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
   ]
   return (
     // bottom 抬到底部操作列之上：卡放大後不得壓住技能／攻擊／待機，否則點不到。
-    <div data-ui-id="heroine_combat_tutorial" style={{ position: "fixed", left: 12, bottom: "clamp(64px, 9vh, 104px)", zIndex: 140, display: "flex", alignItems: "flex-end", gap: 10, pointerEvents: "none", maxWidth: "92vw" }}>
-      {/* WP-72：青禾戰鬥教學放大一檔（立繪與字級跟隨視口），棋盤邊上不再要瞇眼讀。 */}
-      <img src={TUTORIAL_HEROINE} alt="墨氏·青禾" style={{ width: "clamp(104px, 9vw, 148px)", height: "auto", objectFit: "contain" }} />
-      <div style={{ background: STYLE.panel, color: STYLE.text, border: `2px solid ${STYLE.gold}`, padding: "13px 16px", fontFamily: STYLE.fontTitle, fontSize: "clamp(14px, 1.5vw, 17px)", lineHeight: 1.75, maxWidth: "clamp(360px, 34vw, 470px)", pointerEvents: "auto" }}>
-        <b style={{ color: STYLE.gold, fontSize: "clamp(15px, 1.6vw, 18px)" }}>墨氏·青禾（戰鬥教學 {step + 1}／3）</b>
-        <div style={{ color: STYLE.textMuted, fontSize: "clamp(12px, 1.2vw, 14px)" }}>打贏這一場，我才好把老師的圖卷交給你。</div>
+    <div
+      data-ui-id="heroine_combat_tutorial"
+      style={
+        narrow
+          ? {
+              position: "fixed",
+              left: 8,
+              right: 8,
+              bottom: "clamp(58px, 8vh, 88px)",
+              zIndex: 140,
+              display: "flex",
+              alignItems: "flex-end",
+              gap: 6,
+              pointerEvents: "none",
+              maxWidth: "calc(100vw - 16px)",
+            }
+          : {
+              position: "fixed",
+              left: 12,
+              bottom: "clamp(64px, 9vh, 104px)",
+              zIndex: 140,
+              display: "flex",
+              alignItems: "flex-end",
+              gap: 10,
+              pointerEvents: "none",
+              maxWidth: "92vw",
+            }
+      }
+    >
+      {/* WP-72：青禾戰鬥教學放大一檔（立繪與字級跟隨視口），窄屏（≤480px）縮為精簡佈局以免遮擋棋盤。 */}
+      <img
+        src={TUTORIAL_HEROINE}
+        alt="墨氏·青禾"
+        style={
+          narrow
+            ? { width: 64, flex: "0 0 64px", height: "auto", objectFit: "contain" }
+            : { width: "clamp(104px, 9vw, 148px)", height: "auto", objectFit: "contain" }
+        }
+      />
+      <div
+        style={
+          narrow
+            ? {
+                background: STYLE.panel,
+                color: STYLE.text,
+                border: `2px solid ${STYLE.gold}`,
+                padding: "8px 10px",
+                fontFamily: STYLE.fontTitle,
+                fontSize: 12,
+                lineHeight: 1.45,
+                flex: 1,
+                minWidth: 0,
+                maxWidth: "100%",
+                pointerEvents: "auto",
+              }
+            : {
+                background: STYLE.panel,
+                color: STYLE.text,
+                border: `2px solid ${STYLE.gold}`,
+                padding: "13px 16px",
+                fontFamily: STYLE.fontTitle,
+                fontSize: "clamp(14px, 1.5vw, 17px)",
+                lineHeight: 1.75,
+                maxWidth: "clamp(360px, 34vw, 470px)",
+                pointerEvents: "auto",
+              }
+        }
+      >
+        <b style={{ color: STYLE.gold, fontSize: narrow ? 13 : "clamp(15px, 1.6vw, 18px)" }}>墨氏·青禾（戰鬥教學 {step + 1}／3）</b>
+        <div style={{ color: STYLE.textMuted, fontSize: narrow ? 11 : "clamp(12px, 1.2vw, 14px)" }}>打贏這一場，我才好把老師的圖卷交給你。</div>
         <div>{lines[step]}</div>
-        <button type="button" data-ui-id="heroine_combat_tutorial_close" onClick={() => { setDismissed(true); try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 忽略 */ } }} style={{ marginTop: 6, background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "2px 10px" }}>
+        <button type="button" data-ui-id="heroine_combat_tutorial_close" onClick={() => { setDismissed(true); try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 忽略 */ } }} style={{ marginTop: narrow ? 4 : 6, background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "2px 10px" }}>
           知悉
         </button>
       </div>
@@ -185,6 +258,8 @@ function ManualBoard({
   onBoardFail?: (reason: string) => void
 } = {}) {
   const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads, stageId, siege) : boardWithGeneral()))
+  const boardRef = useRef(board)
+  boardRef.current = board
   const [selected, setSelected] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
   // WP-22D：讓「剛出手」的部隊換攻擊姿態（300ms 後回待機）。
@@ -199,6 +274,15 @@ function ManualBoard({
     if (actingTimer.current) window.clearTimeout(actingTimer.current)
     actingTimer.current = window.setTimeout(() => setActing(new Set()), 300)
   }
+  useEffect(
+    () => () => {
+      if (actingTimer.current) {
+        window.clearTimeout(actingTimer.current)
+        actingTimer.current = null
+      }
+    },
+    [],
+  )
   // WP-59B：撤退改為二次確認，避免誤按一鍵散陣。
   const [retreatAsk, setRetreatAsk] = useState(false)
   const [skillMode, setSkillMode] = useState<string | null>(null)
@@ -239,19 +323,19 @@ function ManualBoard({
   useEffect(() => {
     if (!board.auto || board.over) return
     const timer = window.setInterval(() => {
-      setBoard((current) => {
-        if (current.over) return current
-        const next = stepAutoBoard(current)
-        for (const entry of next.log.slice(current.log.length)) {
-          if (entry.kind !== "move" || !entry.to) continue
-          const before = current.units.find((item) => item.id === entry.unitId)
-          if (before) window.setTimeout(() => boardTrail({ x: before.x, y: before.y }, entry.to!), 0)
-        }
-        const fresh = next.log.slice(current.log.length).filter((entry) => entry.kind === "attack" || entry.kind === "skill")
-        const last = fresh[fresh.length - 1]
-        if (last) window.setTimeout(() => flashActing(last.unitId), 0)
-        return next
-      })
+      const current = boardRef.current
+      if (current.over || !current.auto) return
+      const next = stepAutoBoard(current)
+      boardRef.current = next
+      setBoard(next)
+      for (const entry of next.log.slice(current.log.length)) {
+        if (entry.kind !== "move" || !entry.to) continue
+        const before = current.units.find((item) => item.id === entry.unitId)
+        if (before) boardTrail({ x: before.x, y: before.y }, entry.to)
+      }
+      const fresh = next.log.slice(current.log.length).filter((entry) => entry.kind === "attack" || entry.kind === "skill")
+      const last = fresh[fresh.length - 1]
+      if (last) flashActing(last.unitId)
     }, autoStepMs(speed))
     return () => window.clearInterval(timer)
   }, [board.auto, board.over, speed])
@@ -265,27 +349,38 @@ function ManualBoard({
   useEffect(() => {
     if (!foeTurn) return
     const tick = () => {
-      setBoard((current) => {
-        if (current.over || current.auto || current.side !== "defender") return current
-        const command = autoCommands(current)[0]
-        if (!command) return settleSides(current)
-        const result = applyCommand(current, command)
-        if (!result.ok) return settleSides(current)
-        if (command.type === "move") {
-          const before = current.units.find((item) => item.id === command.unitId)
-          if (before) window.setTimeout(() => boardTrail({ x: before.x, y: before.y }, command.to), 0)
-        }
-        const fresh = result.state.log.slice(current.log.length)
-        const hit = fresh.find((entry) => entry.kind === "attack" || entry.kind === "skill")
-        if (hit) {
-          // WP-31B：按出手兵種發聲，唔再全兵種共用 atk_blade。
-          const actor = current.units.find((unit) => unit.id === hit.unitId)
-          playBattleStrike(actor?.type, "atk")
-          window.setTimeout(() => flashActing(hit.unitId), 0)
-        }
-        if (result.state.over) playSfx("unit_down")
-        return adjustBoardHit(current, result)
-      })
+      const current = boardRef.current
+      if (current.over || current.auto || current.side !== "defender") return
+      const command = autoCommands(current)[0]
+      if (!command) {
+        const settled = settleSides(current)
+        boardRef.current = settled
+        setBoard(settled)
+        return
+      }
+      const result = applyCommand(current, command)
+      if (!result.ok) {
+        const settled = settleSides(current)
+        boardRef.current = settled
+        setBoard(settled)
+        return
+      }
+      const adjusted = adjustBoardHit(current, result)
+      boardRef.current = adjusted
+      setBoard(adjusted)
+      if (command.type === "move") {
+        const before = current.units.find((item) => item.id === command.unitId)
+        if (before) boardTrail({ x: before.x, y: before.y }, command.to)
+      }
+      const fresh = result.state.log.slice(current.log.length)
+      const hit = fresh.find((entry) => entry.kind === "attack" || entry.kind === "skill")
+      if (hit) {
+        // WP-31B：按出手兵種發聲，唔再全兵種共用 atk_blade。
+        const actor = current.units.find((unit) => unit.id === hit.unitId)
+        playBattleStrike(actor?.type, "atk")
+        flashActing(hit.unitId)
+      }
+      if (result.state.over) playSfx("unit_down")
     }
     const timer = window.setInterval(tick, foeStepMs(speed))
     return () => window.clearInterval(timer)
@@ -334,11 +429,12 @@ function ManualBoard({
   const attackCells = useMemo(() => {
     if (!mine || board.auto || board.acted.includes(mine.id)) return new Set<string>()
     const set = new Set<string>()
+    const skill = mine.skills.find((item) => item.id === skillMode && (item.kind ?? "active") === "active")
+    const range = skill ? skill.range : effectiveRange(board, mine)
     for (const unit of board.units) {
       if (unit.hp <= 0 || unit.side === mine.side) continue
       const dist = Math.abs(unit.x - mine.x) + Math.abs(unit.y - mine.y)
-      const skill = mine.skills.find((item) => item.id === skillMode && (item.kind ?? "active") === "active")
-      if (dist <= (skill?.range ?? mine.range)) set.add(cellKey(unit.x, unit.y))
+      if (dist <= range) set.add(cellKey(unit.x, unit.y))
     }
     return set
   }, [board, mine, skillMode])
@@ -452,9 +548,16 @@ function ManualBoard({
         if (released.ok) {
           const heldUnit = board.units.find((unit) => unit.id === held.unitId)
           setBoard(adjustBoardHit(board, released))
-          setSelected(ally.id)
           setSkillMode(null)
           setUltimateMode(false)
+          const nextFront = frontlinePendingId(released.state)
+          if (nextFront && nextFront !== ally.id && !isFrontlineUnit(ally)) {
+            const frontUnit = released.state.units.find((unit) => unit.id === nextFront)
+            setSelected(nextFront)
+            setNotice(`${heldUnit ? UNIT_LABEL[heldUnit.type] ?? "上一支部隊" : "上一支部隊"}已移動，代為待機；先動前排：${frontUnit ? UNIT_LABEL[frontUnit.type] ?? "刀兵／盾兵" : "刀兵／盾兵"} 尚未行動。`)
+            return
+          }
+          setSelected(ally.id)
           setNotice(`${heldUnit ? UNIT_LABEL[heldUnit.type] ?? "上一支部隊" : "上一支部隊"}已移動，代為待機；現在輪到這支部隊行動。`)
           return
         }
@@ -535,13 +638,15 @@ function ManualBoard({
     run({ type: "move", unitId: moverId, to: cell })
   }
 
+  const runRef = useRef(run)
+  runRef.current = run
   /** WP-53F：右鍵撤銷移動——只在 ACT 相、未出手時生效。 */
   useEffect(() => {
     const target = board.pendingMove
     if (!target || board.auto || board.over || board.side !== "attacker") return
     const onContextMenu = (event: MouseEvent) => {
       event.preventDefault()
-      run({ type: "undoMove", unitId: target.unitId })
+      runRef.current({ type: "undoMove", unitId: target.unitId })
     }
     window.addEventListener("contextmenu", onContextMenu)
     return () => window.removeEventListener("contextmenu", onContextMenu)
@@ -550,8 +655,6 @@ function ManualBoard({
   /** 戰畢即結算：只依賴 `over` 布林，timer 存 ref。
    * 舊版依賴 [board, onFinish]——父層每秒 re-render 就換 `onFinish` 引用，
    * cleanup 會清走 timer，而 settledRef 已 true，結果「自動結算中」永遠卡住。 */
-  const boardRef = useRef(board)
-  boardRef.current = board
   const settleTimerRef = useRef<number | null>(null)
   useEffect(() => {
     // WP-82：重新開局／再打一場時 board 會由「已戰畢」回到進行中，此處要解除結算鎖，
