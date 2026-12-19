@@ -17,6 +17,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -27,8 +28,22 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
+      - name: Typecheck
+        run: npx tsc -b --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: City check
+        run: npm run city-check
+      - name: UI check
+        run: npm run ui-check
+      - name: V3 check
+        run: npm run v3-check
       - name: Build
         run: npm run build -- --base=/mogong-tianxia/
+      - name: Check no syslog
+        run: npm run check-no-syslog
       - name: Setup Pages
         uses: actions/configure-pages@v6
       - name: Upload artifact

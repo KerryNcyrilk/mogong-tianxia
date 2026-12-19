@@ -119,16 +119,16 @@ describe("2. tick(..., progression)：未解鎖資源設施產率歸 0", () => {
     expect(after.resources.jade).toBe(0)
   })
 
-  it("官府 Lv.1、礦山石窟已建至 Lv.1 且第 4 步後正常產出；未建（Lv.0）零產出", () => {
+  it("官府 Lv.1、礦山石窟已建至 Lv.1 且第 5 步後正常產出；未建（Lv.0）零產出", () => {
     const boot = freshBoot()
     // WP-76：未建（Lv.0）資源田零產出，就算官府已建也不白送產能。
-    const zero: ProgressionInput = { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 4 }
+    const zero: ProgressionInput = { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 5 }
     const stillZero = tick(boot.internal, INTERNAL_CONFIG, 3600, undefined, zero)
     expect(stillZero.resources.iron).toBe(boot.internal.resources.iron)
     expect(stillZero.resources.stone).toBe(boot.internal.resources.stone)
 
     const built = { ...boot.internal, levels: { ...boot.internal.levels, gov: 1, mine: 1, quarry: 1 } }
-    const unlocked: ProgressionInput = { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 4 }
+    const unlocked: ProgressionInput = { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 5 }
     const after = tick(built, INTERNAL_CONFIG, 3600, undefined, unlocked)
     expect(after.resources.iron).toBeGreaterThan(built.resources.iron)
     expect(after.resources.stone).toBeGreaterThan(built.resources.stone)
@@ -138,16 +138,16 @@ describe("2. tick(..., progression)：未解鎖資源設施產率歸 0", () => {
     expect(legacy.resources.iron).toBeGreaterThan(built.resources.iron)
   })
 
-  it("引導第 1 步農田／森林未開：糧木產率為 0；第 2 步建起後恢復", () => {
+  it("引導第 1 步農田／森林未開：糧木產率為 0；第 2／3 步建起後恢復", () => {
     const boot = freshBoot()
     const step1 = tick(boot.internal, INTERNAL_CONFIG, 3600, undefined, { ...TUTORIAL_BASE, tutorialStep: 1 })
     expect(step1.resources.food).toBe(boot.internal.resources.food)
     expect(step1.resources.wood).toBe(boot.internal.resources.wood)
-    // WP-76：Lv.0 未建不出糧木；建到 Lv.1 並到第 2 步才產。
+    // WP-76／WP-85：Lv.0 未建不出糧木；農田第 2 步、林場第 3 步開放。
     const built = { ...boot.internal, levels: { ...boot.internal.levels, gov: 1, farm: 1, forest: 1 } }
-    const step2 = tick(built, INTERNAL_CONFIG, 3600, undefined, { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 2 })
-    expect(step2.resources.food).toBeGreaterThan(built.resources.food)
-    expect(step2.resources.wood).toBeGreaterThan(built.resources.wood)
+    const step3 = tick(built, INTERNAL_CONFIG, 3600, undefined, { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 3 })
+    expect(step3.resources.food).toBeGreaterThan(built.resources.food)
+    expect(step3.resources.wood).toBeGreaterThan(built.resources.wood)
   })
 })
 
@@ -188,18 +188,22 @@ describe("4. 基礎 8 棟 vs 後期 9 棟：三層階梯與雙守衛", () => {
     expect(BASIC_FACILITIES.map((item) => item.id).sort()).toEqual(["barrack", "drill", "farm", "forest", "gov", "house", "mine", "quarry"].sort())
   })
 
-  it("引導進行中逐步點亮：第 1 步民居、第 2 步糧木、官府 Lv.2＋第 4 步礦山石窟、第 5 步兵營校場", () => {
+  it("引導進行中逐步點亮（對齊 WP-85 十步）：官府 1、農田 2、林場 3、石窟 4、礦山 5、民居 6、兵營 7、校場 9", () => {
     expect(facilityUnlockInfo("gov", { ...TUTORIAL_BASE, tutorialStep: 1 }).unlocked).toBe(true)
-    expect(facilityUnlockInfo("house", { ...TUTORIAL_BASE, tutorialStep: 1 }).unlocked).toBe(true)
     expect(facilityUnlockInfo("farm", { ...TUTORIAL_BASE, tutorialStep: 1 }).unlocked).toBe(false)
     expect(facilityUnlockInfo("farm", { ...TUTORIAL_BASE, tutorialStep: 2 }).unlocked).toBe(true)
-    expect(facilityUnlockInfo("forest", { ...TUTORIAL_BASE, tutorialStep: 2 }).unlocked).toBe(true)
-    expect(facilityUnlockInfo("mine", { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 3 }).unlocked).toBe(false)
-    expect(facilityUnlockInfo("mine", { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 4 }).unlocked).toBe(true)
+    expect(facilityUnlockInfo("forest", { ...TUTORIAL_BASE, tutorialStep: 2 }).unlocked).toBe(false)
+    expect(facilityUnlockInfo("forest", { ...TUTORIAL_BASE, tutorialStep: 3 }).unlocked).toBe(true)
+    expect(facilityUnlockInfo("quarry", { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 3 }).unlocked).toBe(false)
     expect(facilityUnlockInfo("quarry", { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 4 }).unlocked).toBe(true)
-    expect(facilityUnlockInfo("barrack", { ...TUTORIAL_BASE, tutorialStep: 4 }).unlocked).toBe(false)
-    expect(facilityUnlockInfo("barrack", { ...TUTORIAL_BASE, tutorialStep: 5 }).unlocked).toBe(true)
-    expect(facilityUnlockInfo("drill", { ...TUTORIAL_BASE, tutorialStep: 5 }).unlocked).toBe(true)
+    expect(facilityUnlockInfo("mine", { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 4 }).unlocked).toBe(false)
+    expect(facilityUnlockInfo("mine", { ...TUTORIAL_BASE, govLevel: 1, tutorialStep: 5 }).unlocked).toBe(true)
+    expect(facilityUnlockInfo("house", { ...TUTORIAL_BASE, tutorialStep: 5 }).unlocked).toBe(false)
+    expect(facilityUnlockInfo("house", { ...TUTORIAL_BASE, tutorialStep: 6 }).unlocked).toBe(true)
+    expect(facilityUnlockInfo("barrack", { ...TUTORIAL_BASE, tutorialStep: 6 }).unlocked).toBe(false)
+    expect(facilityUnlockInfo("barrack", { ...TUTORIAL_BASE, tutorialStep: 7 }).unlocked).toBe(true)
+    expect(facilityUnlockInfo("drill", { ...TUTORIAL_BASE, tutorialStep: 8 }).unlocked).toBe(false)
+    expect(facilityUnlockInfo("drill", { ...TUTORIAL_BASE, tutorialStep: 9 }).unlocked).toBe(true)
     // 後期 9 棟在引導進行中一律鎖定
     for (const id of LATE_FACILITY_IDS) {
       expect(facilityUnlockInfo(id, { ...TUTORIAL_BASE, govLevel: 7, tutorialStep: 5 }).unlocked).toBe(false)
@@ -257,10 +261,11 @@ describe("4. 基礎 8 棟 vs 後期 9 棟：三層階梯與雙守衛", () => {
 describe("5. 未解鎖建築硬性互動守衛", () => {
   it("canOpenFacilityPanel／facilityLockNotice：未解鎖回 allowed=false 與 🔒 正式繁體通知", () => {
     const step1: ProgressionInput = { ...TUTORIAL_BASE, tutorialStep: 1 }
-    expect(canOpenFacilityPanel("house", step1)).toEqual({ allowed: true, notice: "" })
-    expect(canOpenFacilityPanel("farm", step1)).toEqual({ allowed: false, notice: "🔒 農田未解鎖：新手引導第 2 步「開墾糧木」時開放" })
+    expect(canOpenFacilityPanel("gov", step1)).toEqual({ allowed: true, notice: "" })
+    expect(canOpenFacilityPanel("house", step1).allowed).toBe(false)
+    expect(canOpenFacilityPanel("farm", step1)).toEqual({ allowed: false, notice: "🔒 農田未解鎖：新手引導第 2 步「開墾農田」時開放" })
     expect(canOpenFacilityPanel("barrack", step1).allowed).toBe(false)
-    expect(canOpenFacilityPanel("barrack", { ...step1, tutorialStep: 5 }).allowed).toBe(true)
+    expect(canOpenFacilityPanel("barrack", { ...step1, tutorialStep: 7 }).allowed).toBe(true)
     expect(canOpenFacilityPanel("academy", { ...TUTORIAL_BASE, govLevel: 3, tutorialCompleted: true }).notice).toContain("官府升至 Lv.5")
     expect(canOpenFacilityPanel("workshop", { ...TUTORIAL_BASE, govLevel: 3, tutorialCompleted: true }).allowed).toBe(true)
     expect(facilityDisplayName("barrack")).toBe("徵兵營")
@@ -431,7 +436,8 @@ describe("6. 十步墨翟引導端對端模擬（WP-85 再拆營造／操作）"
     // 官府 Lv.1 且民居 Lv.1 時人口上限 80（未建前只得 20）。
     expect(popCapForState(internal, INTERNAL_CONFIG)).toBeGreaterThanOrEqual(80)
     expect(facilityUnlockInfo("barrack", prog()).unlocked).toBe(true)
-    expect(facilityUnlockInfo("drill", prog()).unlocked).toBe(true)
+    // WP-85：第 7 步只開放徵兵營，點兵校場於第 9 步開放。
+    expect(facilityUnlockInfo("drill", prog()).unlocked).toBe(false)
 
     // WP-85 第 7 步：只做營造——由空地營建徵兵營 Lv.1（90／65，6 秒），落成即推進到第 8 步
     construct("barrack", { coin: 90, wood: 65 }, 6)
@@ -448,6 +454,7 @@ describe("6. 十步墨翟引導端對端模擬（WP-85 再拆營造／操作）"
     expect(roster.troops.blade).toBe(100)
     settle()
     expect(roster.tutorial?.step).toBe(9)
+    expect(facilityUnlockInfo("drill", prog()).unlocked).toBe(true)
 
     // WP-85 第 9 步：只做營造——由空地營建點兵校場 Lv.1（90／65，6 秒），落成即推進到第 10 步
     construct("drill", { coin: 90, wood: 65 }, 6)

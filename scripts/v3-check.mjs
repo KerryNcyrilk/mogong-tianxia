@@ -55,18 +55,72 @@ for (let a = 0; a < zones.length; a += 1) {
         if (inside(za, x, y) && inside(zb, x, y)) shared += 1
       }
     }
-    if (shared > 1) {
+    if (shared > 0) {
       overlaps += 1
       issues.push(`${za.id} × ${zb.id} overlap samples ${shared}`)
     }
   }
 }
 
+function readImageDimensions(bytes) {
+  if (bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return { format: "PNG", w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) }
+  }
+  if (bytes.length >= 30 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") {
+    const chunk = bytes.toString("ascii", 12, 16)
+    if (chunk === "VP8X") {
+      return { format: "WebP", w: 1 + bytes.readUIntLE(24, 3), h: 1 + bytes.readUIntLE(27, 3) }
+    }
+    if (chunk === "VP8L" && bytes[20] === 0x2f) {
+      const bits = bytes.readUInt32LE(21)
+      return { format: "WebP", w: (bits & 0x3fff) + 1, h: ((bits >> 14) & 0x3fff) + 1 }
+    }
+    if (chunk === "VP8 " && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
+      return { format: "WebP", w: bytes.readUInt16LE(26) & 0x3fff, h: bytes.readUInt16LE(28) & 0x3fff }
+    }
+  }
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let i = 2
+    while (i + 1 < bytes.length) {
+      if (bytes[i] !== 0xff) break
+      while (i < bytes.length && bytes[i] === 0xff) i += 1
+      if (i >= bytes.length) break
+      const marker = bytes[i]
+      i += 1
+      if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
+        if (marker === 0xd9) break
+        continue
+      }
+      if (marker === 0xda) break
+      if (i + 1 >= bytes.length) break
+      const len = bytes.readUInt16BE(i)
+      if (len < 2 || i + len > bytes.length) break
+      const isSof = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc
+      if (isSof && i + 7 <= bytes.length) {
+        return { format: "JPEG", h: bytes.readUInt16BE(i + 3), w: bytes.readUInt16BE(i + 5) }
+      }
+      i += len
+    }
+  }
+  return null
+}
+
 const artPath = resolve(root, "public", layout.art.src.replace(/^\//, ""))
+let artStatus = "missing"
 if (!existsSync(artPath)) issues.push(`art missing ${artPath}`)
 else {
   const bytes = readFileSync(artPath)
   if (bytes.length < 200_000) issues.push(`art too small ${bytes.length}B`)
+  const dims = readImageDimensions(bytes)
+  if (!dims) {
+    issues.push(`art dimensions unreadable ${artPath}`)
+    artStatus = "unreadable"
+  } else if (dims.w !== W || dims.h !== H) {
+    issues.push(`art dimensions ${dims.w}×${dims.h} !== layout ${W}×${H}`)
+    artStatus = `${dims.w}×${dims.h}!=${W}×${H}`
+  } else {
+    artStatus = `ok (${dims.format} ${dims.w}×${dims.h})`
+  }
 }
 
 const rows = zones.map((zone) => {
@@ -80,7 +134,7 @@ const rows = zones.map((zone) => {
 const pass = issues.length === 0
 process.stdout.write(`${rows.join("\n")}\n`)
 process.stdout.write(
-  `v3-layout: ${pass ? "PASS" : "FAIL"} (${zones.length} zones, ${W}×${H}, overlaps ${overlaps}, art ${existsSync(artPath) ? "ok" : "missing"})\n`,
+  `v3-layout: ${pass ? "PASS" : "FAIL"} (${zones.length} zones, ${W}×${H}, overlaps ${overlaps}, art ${artStatus})\n`,
 )
 if (!pass) {
   console.error(issues.join("\n"))

@@ -57,7 +57,6 @@ function renderBottom(overrides: Partial<Parameters<typeof BottomBar>[0]> = {}) 
       onDraft: () => {},
       onSend: () => {},
       onAction: () => {},
-      onCollectAll: () => {},
       onRush: () => {},
       rushCount: 2,
       jade: 200,
@@ -222,8 +221,8 @@ describe("主城 HUD 三國寫實水墨美術升級（Item 31）", () => {
     expect(isSanguoHudActive({ parchmentUpgradeUi: true }, "")).toBe(true)
 
     const classicBottom = renderBottom({ sanguoHud: false })
-    expect(classicBottom).toContain('data-ui-id="works_collect_all"')
-    expect(classicBottom).toContain("一鍵全收")
+    expect(classicBottom).not.toContain("works_collect_all")
+    expect(classicBottom).not.toContain("一鍵全收")
     expect(classicBottom).toContain('data-ui-id="queue_live"')
     expect(classicBottom).not.toContain("works_pane_build")
 

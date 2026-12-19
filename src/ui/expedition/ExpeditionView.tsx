@@ -1,8 +1,10 @@
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { STYLE } from "../city/tokens.ts"
 import { PaneBoundary } from "../PaneBoundary.tsx"
 import { playBgm } from "../../audio/audioManager.ts"
-import { ExpeditionBoard } from "../BattleView.tsx"
+const ExpeditionBoard = lazy(() =>
+  import("../BattleView.tsx").then((mod) => ({ default: mod.ExpeditionBoard })),
+)
 import type { FieldId } from "../../art/manifest.ts"
 import { fieldSprites } from "../../art/manifest.ts"
 import { InvasionCurtain, curtainTotal } from "../battle/InvasionCurtain.tsx"
@@ -589,23 +591,25 @@ export function ExpeditionView({
             alignItems: "stretch",
           }}
         >
-          <ExpeditionBoard
-            squads={built.squads}
-            onFinish={finish}
-            field={FIELD_OF_STAGE[stage.id] ?? "yecun"}
-            stageId={stage.id}
-            siege={siegeInit}
-            onBoardReady={() => {
-              setBoardFail(null)
-              setBoardReady(true)
-            }}
-            onBoardProgress={(ratio) => setBoardProgress((current) => (ratio > current ? ratio : current))}
-            onBoardFail={(reason) => {
-              // 畫布起唔到：收起黑幕，讓玩家見到原因與「重試整備」，唔會被困在黑幕。
-              setBoardFail(reason)
-              setBoardReady(true)
-            }}
-          />
+          <Suspense fallback={<div style={{ flex: 1, display: "grid", placeItems: "center", color: STYLE.gold, fontFamily: STYLE.fontTitle }}>載入戰場棋盤中…</div>}>
+            <ExpeditionBoard
+              squads={built.squads}
+              onFinish={finish}
+              field={FIELD_OF_STAGE[stage.id] ?? "yecun"}
+              stageId={stage.id}
+              siege={siegeInit}
+              onBoardReady={() => {
+                setBoardFail(null)
+                setBoardReady(true)
+              }}
+              onBoardProgress={(ratio) => setBoardProgress((current) => (ratio > current ? ratio : current))}
+              onBoardFail={(reason) => {
+                // 畫布起唔到：收起黑幕，讓玩家見到原因與「重試整備」，唔會被困在黑幕。
+                setBoardFail(reason)
+                setBoardReady(true)
+              }}
+            />
+          </Suspense>
         </div>
         </>
       )}

@@ -141,12 +141,13 @@ export function incenseValueOf(state: Pick<InternalState, "altarIncense"> | null
 /** 奉獻一次（1,000 單位）糧／木／石，累積香火值。 */
 export function offerIncense(state: InternalState, key: IncenseKey): { state: InternalState; ok: boolean; reason?: AltarReason; gained: number } {
   if (altarLevelOf(state) < ALTAR_INCENSE.unlockLevel) return { state, ok: false, reason: "locked", gained: 0 }
-  const amount = ALTAR_INCENSE.offer[key] ?? 0
-  if (amount <= 0) return { state, ok: false, reason: "not-enough-resource", gained: 0 }
-  if (state.resources[key] < amount) return { state, ok: false, reason: "not-enough-resource", gained: 0 }
   const before = incenseValueOf(state)
   const after = Math.min(ALTAR_INCENSE.full, before + ALTAR_INCENSE.gain)
   const gained = after - before
+  if (gained <= 0) return { state, ok: false, reason: "max-level", gained: 0 }
+  const amount = ALTAR_INCENSE.offer[key] ?? 0
+  if (amount <= 0) return { state, ok: false, reason: "not-enough-resource", gained: 0 }
+  if (state.resources[key] < amount) return { state, ok: false, reason: "not-enough-resource", gained: 0 }
   return {
     state: { ...state, resources: { ...state.resources, [key]: state.resources[key] - amount }, altarIncense: after },
     ok: true,

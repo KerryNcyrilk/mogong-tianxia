@@ -34,6 +34,50 @@ export function emptyGearRow(): GearRow {
   return { weapon: null, armor: null, book: null, mount: null }
 }
 
+type WornUidMap = Record<string, Partial<Record<GearSlot, string>>>
+type LootBagWithUids = LootBag & { wornUids?: WornUidMap }
+
+function cloneWornUids(loot: LootBag | undefined): WornUidMap {
+  const raw = (loot as LootBagWithUids | undefined)?.wornUids
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {}
+  const out: WornUidMap = {}
+  for (const [generalId, row] of Object.entries(raw)) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) continue
+    const clean: Partial<Record<GearSlot, string>> = {}
+    for (const slot of GEAR_SLOTS) {
+      const uid = row[slot]
+      if (typeof uid === "string" && uid.length > 0) clean[slot] = uid
+    }
+    if (Object.keys(clean).length > 0) out[generalId] = clean
+  }
+  return out
+}
+
+function attachWornUids(loot: LootBag, wornUids: WornUidMap): LootBag {
+  const clean: WornUidMap = {}
+  for (const [generalId, row] of Object.entries(wornUids)) {
+    const slots: Partial<Record<GearSlot, string>> = {}
+    for (const slot of GEAR_SLOTS) {
+      const uid = row?.[slot]
+      if (typeof uid === "string" && uid.length > 0) slots[slot] = uid
+    }
+    if (Object.keys(slots).length > 0) clean[generalId] = slots
+  }
+  const base: LootBag = { items: loot.items, pity: loot.pity, counter: loot.counter, seq: loot.seq }
+  return Object.keys(clean).length > 0 ? ({ ...base, wornUids: clean } as LootBagWithUids) : base
+}
+
+function wornUidSet(loot: LootBag | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const row of Object.values(cloneWornUids(loot))) {
+    for (const slot of GEAR_SLOTS) {
+      const uid = row[slot]
+      if (uid) set.add(uid)
+    }
+  }
+  return set
+}
+
 /** 舊存檔／缺欄一律補齊（schema 版本不變，純向前兼容）。 */
 export function ensureLoot(state: RosterState): RosterState {
   const raw = state.loot
@@ -58,7 +102,18 @@ export function ensureLoot(state: RosterState): RosterState {
       mount: gearOf(row?.mount)?.slot === "mount" ? row!.mount! : null,
     }
   }
-  return { ...state, loot, gear }
+  const rawWorn = cloneWornUids(raw)
+  const validWorn: WornUidMap = {}
+  for (const [generalId, row] of Object.entries(gear)) {
+    const src = rawWorn[generalId]
+    if (!src) continue
+    const kept: Partial<Record<GearSlot, string>> = {}
+    for (const slot of GEAR_SLOTS) {
+      if (row[slot] && src[slot]) kept[slot] = src[slot]
+    }
+    if (Object.keys(kept).length > 0) validWorn[generalId] = kept
+  }
+  return { ...state, loot: attachWornUids(loot, validWorn), gear }
 }
 
 export function lootOf(state: RosterState): LootBag {
@@ -230,74 +285,88 @@ export function addDrops(loot: LootBag, drops: readonly string[]): LootBag {
     seq += 1
     items.push({ uid: `${eid}#${seq}`, eid })
   }
-  return { ...loot, items, seq }
+  return attachWornUids({ ...loot, items, seq }, cloneWornUids(loot))
 }
 
 // —— 四格穿戴 ——
 
-/** 穿戴：同部位自動換裝（舊件回行囊），並從行囊扣一件。 */
+/** 穿戴：同部位自動換裝（舊件保留原 uid 回行囊，確保 forge/bless 不脫鉤），並從行囊扣一件。 */
 export function wearGear(state: RosterState, generalId: string, eid: string): RosterState {
   const gear = gearOf(eid)
-  const index = lootOf(state).items.findIndex((item) => item.eid === eid)
+  const loot = lootOf(state)
+  const index = loot.items.findIndex((item) => item.eid === eid)
   if (!gear || index < 0) return state
   if (!state.generals.some((row) => row.id === generalId)) return state
 
   const row = gearRowOf(state, generalId)
   if (row[gear.slot] === eid) return state
 
-  const items = lootOf(state).items.filter((_, at) => at !== index)
+  const picked = loot.items[index]!
+  const items = loot.items.filter((_, at) => at !== index)
+  const wornUids = cloneWornUids(loot)
+  const generalUids: Partial<Record<GearSlot, string>> = { ...(wornUids[generalId] ?? {}) }
   const replaced = row[gear.slot]
-  let seq = lootOf(state).seq
+  let seq = loot.seq
   if (replaced) {
     const old = gearOf(replaced)
     if (old) {
-      seq += 1
-      items.push({ uid: `${old.eid}#${seq}`, eid: old.eid })
+      const savedUid = generalUids[gear.slot]
+      if (savedUid) {
+        items.push({ uid: savedUid, eid: old.eid })
+      } else {
+        seq += 1
+        items.push({ uid: `${old.eid}#${seq}`, eid: old.eid })
+      }
     }
   }
+  generalUids[gear.slot] = picked.uid
+  wornUids[generalId] = generalUids
   return {
     ...state,
-    loot: { ...lootOf(state), items, seq },
+    loot: attachWornUids({ ...loot, items, seq }, wornUids),
     gear: { ...(state.gear ?? {}), [generalId]: { ...row, [gear.slot]: eid } },
   }
 }
 
-/** 卸下：回行囊。 */
+/** 卸下：保留原 uid 回行囊（確保 forge[uid]/bless[uid] 繼續關聯）。 */
 export function takeOffGear(state: RosterState, generalId: string, slot: GearSlot): RosterState {
   const row = gearRowOf(state, generalId)
   const eid = row[slot]
   if (!eid) return state
-  const seq = lootOf(state).seq + 1
+  const loot = lootOf(state)
+  const wornUids = cloneWornUids(loot)
+  const generalUids: Partial<Record<GearSlot, string>> = { ...(wornUids[generalId] ?? {}) }
+  const savedUid = generalUids[slot]
+  delete generalUids[slot]
+  if (Object.keys(generalUids).length > 0) wornUids[generalId] = generalUids
+  else delete wornUids[generalId]
+  const seq = savedUid ? loot.seq : loot.seq + 1
+  const returnUid = savedUid ?? `${eid}#${seq}`
   return {
     ...state,
-    loot: { ...lootOf(state), items: [...lootOf(state).items, { uid: `${eid}#${seq}`, eid }], seq },
+    loot: attachWornUids({ ...loot, items: [...loot.items, { uid: returnUid, eid }], seq }, wornUids),
     gear: { ...(state.gear ?? {}), [generalId]: { ...row, [slot]: null } },
   }
 }
 
 /**
- * 一鍵分解未穿戴的低階裝：只分解行囊內、且不在任何武將四格上的裝備。
- * 回傳回收量（刀幣／生鐵／精鐵碎片），由呼叫方入帳。
+ * 一鍵分解未穿戴的低階裝：只分解行囊內、且 uid 不在任何武將穿戴槽的裝備。
+ * 若另有同款 eid 副本在行囊中（未穿戴），可正常分解而不影響已穿戴件。
  */
 export function salvageUnequipped(
   state: RosterState,
   tiers: readonly GearTier[] = ["white", "green"],
 ): { state: RosterState; coin: number; iron: number; shard: number; count: number } {
-  const worn = new Set<string>()
-  for (const row of Object.values(state.gear ?? {})) {
-    for (const slot of GEAR_SLOTS) {
-      const eid = row[slot]
-      if (eid) worn.add(eid)
-    }
-  }
+  const loot = lootOf(state)
+  const wornUids = wornUidSet(loot)
   let coin = 0
   let iron = 0
   let shard = 0
   let count = 0
   const kept: LootItem[] = []
-  for (const item of lootOf(state).items) {
+  for (const item of loot.items) {
     const gear = gearOf(item.eid)
-    if (!gear || !tiers.includes(gear.tier) || worn.has(item.eid)) {
+    if (!gear || !tiers.includes(gear.tier) || wornUids.has(item.uid)) {
       kept.push(item)
       continue
     }
@@ -307,7 +376,7 @@ export function salvageUnequipped(
     shard += salvage.shard
     count += 1
   }
-  return { state: { ...state, loot: { ...lootOf(state), items: kept } }, coin, iron, shard, count }
+  return { state: { ...state, loot: attachWornUids({ ...loot, items: kept }, cloneWornUids(loot)) }, coin, iron, shard, count }
 }
 
 // —— 六維加成 ——
@@ -360,14 +429,15 @@ export function salvageItem(
   const loot = lootOf(state)
   const item = loot.items.find((row) => row.uid === uid)
   if (!item) return { state, ok: false, coin: 0, iron: 0, shard: 0, reason: "no-item" }
-  for (const row of Object.values(state.gear ?? {})) {
-    for (const slot of GEAR_SLOTS) {
-      if (row[slot] === item.eid) return { state, ok: false, coin: 0, iron: 0, shard: 0, reason: "equipped" }
-    }
+  if (wornUidSet(loot).has(uid)) {
+    return { state, ok: false, coin: 0, iron: 0, shard: 0, reason: "equipped" }
   }
   const back = salvageOf(item.eid)
   return {
-    state: { ...state, loot: { ...loot, items: loot.items.filter((row) => row.uid !== uid) } },
+    state: {
+      ...state,
+      loot: attachWornUids({ ...loot, items: loot.items.filter((row) => row.uid !== uid) }, cloneWornUids(loot)),
+    },
     ok: true,
     coin: back.coin,
     iron: back.iron,

@@ -230,6 +230,6 @@ export function getSeasonModifiers(season: Season): SeasonModifiers {
 /** 計算套用天時後的出征技能精神力消耗（正數保底 1，零消耗技能仍為 0）。 */
 export function calcExpeditionSpiritCost(baseCost: number, season?: Season | null): number {
   if (!Number.isFinite(baseCost) || baseCost <= 0) return 0
-  const mult = isSeason(season) ? SEASON_MODIFIERS[season].expeditionSpiritCostMult : 1
+  const mult = isSeason(season) ? getSeasonModifiers(season).expeditionSpiritCostMult : 1
   return Math.max(1, Math.round(baseCost * mult))
 }

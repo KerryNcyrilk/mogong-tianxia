@@ -5,9 +5,9 @@
  * （clearedStages、claimedQuests、prestige）＋新手引導進度（tutorialStep／tutorialCompleted）」
  * 驅動四階段漸進解鎖：
  *
- * - 基礎建築 8 棟（階段一・立基，新手引導內逐步點亮）：
- *   官府、民居（第 1 步）、農田／森林（第 2 步）、礦山／石窟（官府 Lv.2＋第 4 步）、
- *   徵兵營／點兵校場（第 5 步）。
+ * - 基礎建築 8 棟（階段一・立基，新手引導十步內逐步點亮）：
+ *   官府（第 1 步）、農田（第 2 步）、森林（第 3 步）、石窟（第 4 步）、礦山（第 5 步）、
+ *   民居（第 6 步）、徵兵營（第 7 步）、點兵校場（第 9 步）。
  * - 階段二・固城（官府 Lv.3–4）：市集、北門塔、墨家書院、池塘；盾兵、弓兵；2 個武將位。
  * - 階段三・強兵（官府 Lv.5–6）：工坊、馬廐、酒館、亭院；戟兵、騎兵；3 個武將位。
  * - 階段四・墨攻（官府 Lv.7+／晉爵）：寶塔、高階寶庫；神獸；4 個武將位。（學者已下放至書院 Lv.3，見 UNIT_BUILDING_UNLOCK。）
@@ -17,6 +17,7 @@
  */
 import type { RosterState } from "../general/types.ts"
 import type { InternalState } from "../internal/types.ts"
+import { TUTORIAL_LAST_STEP } from "./tutorial.ts"
 
 export type ProgressionStage = 1 | 2 | 3 | 4
 
@@ -292,8 +293,8 @@ function tutorialDone(input: ProgressionInput): boolean {
 }
 
 function tutorialStepOf(input: ProgressionInput): number {
-  const raw = Math.round(input.tutorialStep ?? 5)
-  return Math.min(5, Math.max(1, Number.isFinite(raw) ? raw : 5))
+  const raw = Math.round(input.tutorialStep ?? TUTORIAL_LAST_STEP)
+  return Math.min(TUTORIAL_LAST_STEP, Math.max(1, Number.isFinite(raw) ? raw : TUTORIAL_LAST_STEP))
 }
 
 function govMetOf(stage: ProgressionStage, input: ProgressionInput): boolean {
@@ -389,7 +390,6 @@ function basicUnlockInfo(id: string, input: ProgressionInput): UnlockInfo {
   const bypassed = unlockedFlag(input)
   const completed = tutorialDone(input) || bypassed
   const step = tutorialStepOf(input)
-  const gov = Math.max(1, Math.floor(input.govLevel || 0))
 
   if (bypassed) {
     return { unlocked: true, stage, stageTitle, reason: "", bypassed: true }
@@ -398,31 +398,34 @@ function basicUnlockInfo(id: string, input: ProgressionInput): UnlockInfo {
   switch (id) {
     case "gov":
       return { unlocked: true, stage: 1, stageTitle, reason: "", bypassed: false }
-    case "house":
-      return completed || step >= 1
-        ? { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
-        : { unlocked: false, stage, stageTitle, reason: "新手引導第 1 步「安民收稅」完成後開放", bypassed: false }
     case "farm":
-    case "forest":
       return completed || step >= 2
         ? { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
-        : { unlocked: false, stage, stageTitle, reason: "新手引導第 2 步「開墾糧木」時開放", bypassed: false }
+        : { unlocked: false, stage, stageTitle, reason: "新手引導第 2 步「開墾農田」時開放", bypassed: false }
+    case "forest":
+      return completed || step >= 3
+        ? { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
+        : { unlocked: false, stage, stageTitle, reason: "新手引導第 3 步「闢建林場」時開放", bypassed: false }
+    case "quarry":
+      return completed || step >= 4
+        ? { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
+        : { unlocked: false, stage, stageTitle, reason: "新手引導第 4 步「開鑿石窟」時開放", bypassed: false }
     case "mine":
-    case "quarry": {
-      // WP-76：全城由零起建，官府 Lv.1 即可開礦山／石窟；實際開放時機仍由引導步驟（第 4 步）掌握。
-      if (gov < 1) {
-        return { unlocked: false, stage, stageTitle, reason: "官府升至 Lv.1 後開放（新手引導第 4 步）", bypassed: false }
-      }
-      if (!completed && step < 4) {
-        return { unlocked: false, stage, stageTitle, reason: "新手引導第 4 步「開採鐵石」時開放", bypassed: false }
-      }
-      return { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
-    }
-    case "barrack":
-    case "drill":
       return completed || step >= 5
         ? { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
-        : { unlocked: false, stage, stageTitle, reason: "新手引導第 5 步「建營點兵」時開放", bypassed: false }
+        : { unlocked: false, stage, stageTitle, reason: "新手引導第 5 步「開採礦山」時開放", bypassed: false }
+    case "house":
+      return completed || step >= 6
+        ? { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
+        : { unlocked: false, stage, stageTitle, reason: "新手引導第 6 步「安民收稅」時開放", bypassed: false }
+    case "barrack":
+      return completed || step >= 7
+        ? { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
+        : { unlocked: false, stage, stageTitle, reason: "新手引導第 7 步「營建徵兵營」時開放", bypassed: false }
+    case "drill":
+      return completed || step >= 9
+        ? { unlocked: true, stage, stageTitle, reason: "", bypassed: false }
+        : { unlocked: false, stage, stageTitle, reason: "新手引導第 9 步「營建點兵校場」時開放", bypassed: false }
     default:
       return { unlocked: false, stage, stageTitle, reason: "尚未開放", bypassed: false }
   }
@@ -619,7 +622,7 @@ export function buildProgressionInput(
     prestige,
     testUnlockAll,
     // 舊存檔缺 tutorial 欄 → 視為已完成引導（向下相容）。
-    tutorialStep: tutorial?.step ?? 5,
+    tutorialStep: tutorial?.step ?? TUTORIAL_LAST_STEP,
     tutorialCompleted: tutorial ? tutorial.completed || tutorial.skipped : true,
     levels: internal.levels,
     altarLevel: internal.altarLevel ?? 0,
