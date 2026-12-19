@@ -46,6 +46,28 @@ async function shot(page, file, name) {
   record(name, true, file)
 }
 
+async function collapseDevConsole(page) {
+  // DevConsole 為 lazy chunk，必須先等待掛載，避免在點擊後才展開擋住熱區或彈窗按鈕。
+  await page.waitForSelector('[data-ui-id="dev_console"]', { timeout: 10000 }).catch(() => {})
+  const btn = page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
+  if (await btn.isVisible().catch(() => false)) {
+    await btn.click({ timeout: 4000 }).catch(() => {})
+    await sleep(150)
+  }
+}
+
+async function seedHighStock(page) {
+  await page.waitForSelector('[data-ui-id="dev_console"]', { timeout: 10000 }).catch(() => {})
+  const seed = page.locator('[data-ui-id="dev_seed_high_stock"]').first()
+  if (await seed.isVisible().catch(() => false)) {
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => {}),
+      seed.click({ timeout: 5000 }).catch(() => {}),
+    ])
+    await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+  }
+}
+
 async function checkBrokenImages(page, label) {
   const broken = await page.evaluate(() =>
     Array.from(document.querySelectorAll("img"))
@@ -244,19 +266,13 @@ async function main() {
       await sleep(600)
     }
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
-    const seed = page.locator('[data-ui-id="dev_seed_high_stock"]')
-    if (await seed.count()) {
-      await seed.first().click({ timeout: 5000 }).catch(() => {})
-      await page.waitForLoadState("domcontentloaded")
-      await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
-    }
+    await seedHighStock(page)
     // 收起任務卷宗浮窗（可拖曳面板，非 modal，Esc 關不掉）。
     const sectCollapse = page.locator('[data-ui-id="sect_collapse"]').first()
     if (await sectCollapse.isVisible().catch(() => false)) await sectCollapse.click({ force: true }).catch(() => {})
 
     // 收起開發控制台（?dev=1 會展開右側面板，遮住世界層與底欄）＋清走開場任務卷宗。
-    const collapse = page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
-    if (await collapse.isVisible().catch(() => false)) await collapse.click({ timeout: 4000 }).catch(() => {})
+    await collapseDevConsole(page)
     await clearModals(page)
     await sleep(600)
 
@@ -283,7 +299,7 @@ async function main() {
       await page.waitForSelector('[data-ui-id="season_badge_detail"]', { state: "hidden", timeout: 3000 }).catch(() => {})
       record("① 天時節氣牌", true)
     } catch (error) {
-      record("① 天時節氣牌", false, String(error).slice(0, 160))
+      record("① 天時節氣牌", false, String(error).slice(0, 400))
     }
     await shot(page, "01_city_main.png", "① 主城全景（左欄／兵力帶／底欄）")
     await checkBrokenImages(page, "① 主城圖片載入（naturalWidth > 0）")
@@ -301,7 +317,7 @@ async function main() {
       await closePanel(page, '[data-ui-id="recruit_panel"]', '[data-ui-id="recruit_close"]')
       await sleep(200)
     } catch (error) {
-      record("② 徵兵營彈窗", false, String(error).slice(0, 160))
+      record("② 徵兵營彈窗", false, String(error).slice(0, 400))
     }
 
     // ── ⑩ WP-56B：升級彈窗收窄並置中於主城底圖可視區 ──
@@ -415,7 +431,7 @@ async function main() {
       const farmNote = assertBox("農田", await measure(wp56bPage))
       record("⑩ 升級彈窗寬度與居中對位", true, `官府 ${govNote}；農田 ${farmNote}`)
     } catch (error) {
-      record("⑩ 升級彈窗寬度與居中對位", false, String(error).slice(0, 160))
+      record("⑩ 升級彈窗寬度與居中對位", false, String(error).slice(0, 400))
     } finally {
       if (wp56bPage) await wp56bPage.context().close().catch(() => {})
     }
@@ -445,7 +461,7 @@ async function main() {
       await closePanel(page, '[data-ui-id="treasury_panel"]', '[data-ui-id="treasury_close"]')
       await sleep(200)
     } catch (error) {
-      record("③ 墨城寶庫", false, String(error).slice(0, 160))
+      record("③ 墨城寶庫", false, String(error).slice(0, 400))
     }
 
     // ── ④ 武將裝備／技能／名冊 ──
@@ -461,7 +477,7 @@ async function main() {
       await closePanel(page, '[data-ui-id="equip_panel"]', '[data-ui-id="equip_close"]')
       await sleep(200)
     } catch (error) {
-      record("④ 武將裝備", false, String(error).slice(0, 160))
+      record("④ 武將裝備", false, String(error).slice(0, 400))
     }
 
     // ── ⑤ 北門塔選關情報（地形／詞綴／勝利／掉落預覽）──
@@ -497,7 +513,7 @@ async function main() {
         battleReady = !nowDisabled
       }
     } catch (error) {
-      record("⑤ 出征選關情報", false, String(error).slice(0, 160))
+      record("⑤ 出征選關情報", false, String(error).slice(0, 400))
     }
 
     // ── ⑥ 大勝同頁戰績冊：原棋盤保留、朱砂印與真實結算資料 ──
@@ -514,8 +530,7 @@ async function main() {
       await page.reload({ waitUntil: "domcontentloaded" })
       await page.waitForSelector('[data-zone-id="gov"]', { timeout: 15000 })
       await clearModals(page)
-      const collapseAgain = page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
-      if (await collapseAgain.isVisible().catch(() => false)) await collapseAgain.click({ force: true }).catch(() => {})
+      await collapseDevConsole(page)
       await page.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 6000 })
       await page.waitForSelector('[data-ui-id="stage_sweep_s_yecun"]', { timeout: 10000 })
       await page.locator('[data-ui-id="stage_sweep_s_yecun"]').first().click({ force: true, timeout: 5000 })
@@ -535,7 +550,7 @@ async function main() {
       await page.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 6000 })
       await page.waitForSelector('[data-ui-id="stage_go_s_yecun"]', { timeout: 8000 })
     } catch (error) {
-      record("⑥ 大勝同頁蓋印", false, String(error).slice(0, 160))
+      record("⑥ 大勝同頁蓋印", false, String(error).slice(0, 400))
       const back = page.locator('[data-ui-id="settle-back"]').first()
       if (await back.isVisible().catch(() => false)) await back.click({ force: true }).catch(() => {})
       await page.locator('[data-zone-id="gate_n"]').first().click({ force: true, timeout: 5000 }).catch(() => {})
@@ -580,7 +595,7 @@ async function main() {
       if (!cancelNotice.includes("已取消施放")) throw new Error(`技能再按取消失敗：${cancelNotice}`)
       record("⑧ 技能無目標不誤移動、再按可取消", true)
     } catch (error) {
-      record("⑦ 戰場棋盤", false, String(error).slice(0, 160))
+      record("⑦ 戰場棋盤", false, String(error).slice(0, 400))
     }
 
     // ── ⑨ WP-55A：page.reload() 後營造佇列與倒數仍在（不得清空歸零） ──
@@ -619,7 +634,7 @@ async function main() {
       if (!(kept.remaining > 0)) throw new Error(`重新載入後剩餘倒數歸零：${kept.remaining}`)
       record("⑨ 刷新後營造佇列與倒數保留", true, `farm · ${kept.status} · 剩 ${kept.remaining}s`)
     } catch (error) {
-      record("⑨ 刷新後營造佇列與倒數保留", false, String(error).slice(0, 160))
+      record("⑨ 刷新後營造佇列與倒數保留", false, String(error).slice(0, 400))
     }
 
     // ── ⑪ WP-57A：寶塔／墨家書院版面零橫向溢出（1440×810 與 1512×982 兩個 viewport）──
@@ -684,12 +699,7 @@ async function main() {
           await sleep(600)
         }
         await wp57Page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
-        const seed = wp57Page.locator('[data-ui-id="dev_seed_high_stock"]')
-        if (await seed.count()) {
-          await seed.first().click({ timeout: 5000 }).catch(() => {})
-          await wp57Page.waitForLoadState("domcontentloaded")
-          await wp57Page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
-        }
+        await seedHighStock(wp57Page)
         // DEV_START 沒有 shrine（寶塔）等級，世界熱區會判未解鎖而完全不掛；補上等級後重載，才量得到寶塔面板。
         await wp57Page.evaluate(() => {
           const key = "mogong.internal.v1"
@@ -701,8 +711,7 @@ async function main() {
         await wp57Page.reload({ waitUntil: "domcontentloaded" })
         await wp57Page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
         await sleep(700)
-        const collapse = wp57Page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
-        if (await collapse.isVisible().catch(() => false)) await collapse.click({ timeout: 4000 }).catch(() => {})
+        await collapseDevConsole(wp57Page)
         await clearModals(wp57Page)
         await sleep(500)
 
@@ -718,7 +727,7 @@ async function main() {
       }
       record("⑪ 寶塔／墨家書院版面零橫向溢出", true, notes.join("｜"))
     } catch (error) {
-      record("⑪ 寶塔／墨家書院版面零橫向溢出", false, String(error).slice(0, 200))
+      record("⑪ 寶塔／墨家書院版面零橫向溢出", false, String(error).slice(0, 400))
     } finally {
       if (wp57Page) await wp57Page.context().close().catch(() => {})
     }
@@ -763,7 +772,7 @@ async function main() {
       if (!leftText.includes("2,000") && !leftText.includes("2000")) throw new Error("左欄未顯示 Lv.1 倉容 2,000")
       record("⑫ 開新局初始資源與 Lv.1 倉容上限", true, `刀幣 ${res.coin}／糧 ${res.food}／四項倉容 2,000`)
     } catch (error) {
-      record("⑫ 開新局初始資源與 Lv.1 倉容上限", false, String(error).slice(0, 200))
+      record("⑫ 開新局初始資源與 Lv.1 倉容上限", false, String(error).slice(0, 400))
     } finally {
       if (wp57bPage) await wp57bPage.context().close().catch(() => {})
     }
@@ -782,12 +791,7 @@ async function main() {
       })
       await wp57cPage.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
       await wp57cPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
-      const seed = wp57cPage.locator('[data-ui-id="dev_seed_high_stock"]')
-      if (await seed.count()) {
-        await seed.first().click({ timeout: 5000 }).catch(() => {})
-        await wp57cPage.waitForLoadState("domcontentloaded")
-        await wp57cPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
-      }
+      await seedHighStock(wp57cPage)
       // 直接把存檔改成「神壇 Lv.5＋香火滿格」，驗收三段玩法齊備。
       await wp57cPage.evaluate(() => {
         const key = "mogong.internal.v1"
@@ -811,8 +815,7 @@ async function main() {
       await sleep(900)
       await clearModals(wp57cPage)
       // 開發主控台（?dev=1）會蓋住地圖右上角，收合後才驗收熱區可點。
-      const collapse57 = wp57cPage.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
-      if (await collapse57.isVisible().catch(() => false)) await collapse57.click({ timeout: 4000 }).catch(() => {})
+      await collapseDevConsole(wp57cPage)
       await sleep(400)
       const hotspotText = await wp57cPage.locator('[data-ui-id="v3_altar_hotspot"]').first().innerText()
       if (!hotspotText.includes("起神壇 Lv.5")) throw new Error(`熱區名牌未顯示等級：${hotspotText}`)
@@ -847,7 +850,7 @@ async function main() {
       await shot(wp57cPage, "11_altar_panel.png", "⑬ 起神壇面板（Lv.5）")
       record("⑬ 起神壇熱區對位與羊皮紙面板", true, `熱區 ${Math.round(box.width)}×${Math.round(box.height)} · 面板 ${panel.w}px · ${incense.replace(/\s+/g, " ")}`)
     } catch (error) {
-      record("⑬ 起神壇熱區對位與羊皮紙面板", false, String(error).slice(0, 200))
+      record("⑬ 起神壇熱區對位與羊皮紙面板", false, String(error).slice(0, 400))
     } finally {
       if (wp57cPage) await wp57cPage.context().close().catch(() => {})
     }
@@ -886,8 +889,7 @@ async function main() {
       await wp59aPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
       await sleep(900)
       await clearModals(wp59aPage)
-      const collapse59 = wp59aPage.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
-      if (await collapse59.isVisible().catch(() => false)) await collapse59.click({ timeout: 4000 }).catch(() => {})
+      await collapseDevConsole(wp59aPage)
       await sleep(400)
       // ① 官府 Lv.3＋測試全開：熱區必須亮出「可興建」並可開面板。
       const hotspot = wp59aPage.locator('[data-ui-id="v3_altar_hotspot"]').first()
@@ -900,7 +902,7 @@ async function main() {
       await clearModals(wp59aPage)
       record("⑭-A 測試全開見起神壇（官府 Lv.3）", true, `名牌「${label.replace(/\s+/g, " ")}」可點開興建確認`)
     } catch (error) {
-      record("⑭-A 測試全開見起神壇（官府 Lv.3）", false, String(error).slice(0, 200))
+      record("⑭-A 測試全開見起神壇（官府 Lv.3）", false, String(error).slice(0, 400))
     }
 
     try {
@@ -935,7 +937,7 @@ async function main() {
       await shot(wp59aPage, "13_pond_hover_wide.png", "⑭ 池塘寬幅 hover 完整高亮")
       record("⑭-B 寬幅 hover 零裁切", true, `提亮圖 ${hoverArt.w}×${hoverArt.h} @ (${hoverArt.x}, ${hoverArt.y}) · 池塘框 ${Math.round(pondBox.width)}px`)
     } catch (error) {
-      record("⑭-B 寬幅 hover 零裁切", false, String(error).slice(0, 200))
+      record("⑭-B 寬幅 hover 零裁切", false, String(error).slice(0, 400))
     }
 
     try {
@@ -954,7 +956,7 @@ async function main() {
       await shot(wp59aPage, "14_calibrator_draw_clean.png", "⑭ 校準器手繪零殘點")
       record("⑭-C 校準器手繪零殘點", true, `開手繪前 ${before} 點 → 之後 ${after} 點`)
     } catch (error) {
-      record("⑭-C 校準器手繪零殘點", false, String(error).slice(0, 200))
+      record("⑭-C 校準器手繪零殘點", false, String(error).slice(0, 400))
     }
 
     try {
@@ -977,7 +979,7 @@ async function main() {
       if (after !== before + 100) throw new Error(`玉石未 +100：${before} → ${after}`)
       record("⑭-D 控制台玉石快捷鍵", true, `玉石 ${before} → ${after}`)
     } catch (error) {
-      record("⑭-D 控制台玉石快捷鍵", false, String(error).slice(0, 200))
+      record("⑭-D 控制台玉石快捷鍵", false, String(error).slice(0, 400))
     } finally {
       if (wp59aPage) await wp59aPage.context().close().catch(() => {})
     }
@@ -1000,8 +1002,7 @@ async function main() {
         await wp59bPage.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
         await sleep(800)
         await clearModals(wp59bPage)
-        const collapse = wp59bPage.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
-        if (await collapse.isVisible().catch(() => false)) await collapse.click({ timeout: 4000 }).catch(() => {})
+        await collapseDevConsole(wp59bPage)
         await sleep(300)
       }
       await wp59bPage.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
@@ -1080,7 +1081,7 @@ async function main() {
       if (!stillBoard) throw new Error("按「繼續作戰」後棋盤消失")
       record("⑮-C 撤退二次確認", true, "一按只開確認框；「繼續作戰」可返回棋盤繼續打")
     } catch (error) {
-      record("⑮ WP-59B 戰棋手感與出戰防呆", false, String(error).slice(0, 200))
+      record("⑮ WP-59B 戰棋手感與出戰防呆", false, String(error).slice(0, 400))
     } finally {
       if (wp59bPage) await wp59bPage.context().close().catch(() => {})
     }
@@ -1131,7 +1132,7 @@ async function main() {
       await shot(wp59cPage, "17_drill_fill_full.png", "⑯ 校場 0 兵一鍵補滿")
       record("⑯-B 校場 0 兵補滿", true, `刀兵 0 → ${ownAfter}，單按一下即補滿，無需草稿兩步`)
     } catch (error) {
-      record("⑯ WP-59C 解鎖節奏與校場補滿", false, String(error).slice(0, 200))
+      record("⑯ WP-59C 解鎖節奏與校場補滿", false, String(error).slice(0, 400))
     } finally {
       if (wp59cPage) await wp59cPage.context().close().catch(() => {})
     }
@@ -1181,7 +1182,7 @@ async function main() {
       await shot(wp59dPage, "19_drill_cap_lv1.png", "⑰ 校場 Lv.1 單將帶兵 120")
       record("⑰ WP-59D 前期曲線", true, "徵兵營 Lv.1 舊存檔 1,200 兵以上限 100 截斷為 0 額度；校場 Lv.1 單將 120")
     } catch (error) {
-      record("⑰ WP-59D 前期曲線", false, String(error).slice(0, 200))
+      record("⑰ WP-59D 前期曲線", false, String(error).slice(0, 400))
     } finally {
       if (wp59dPage) await wp59dPage.context().close().catch(() => {})
     }
@@ -1250,7 +1251,7 @@ async function main() {
       await shot(wp62Page, "21_tutorial_step2_all_unlocked.png", "⑱ 第 2 步：卡在、熱區仍全亮、零聚光燈")
       record("⑱ 引導期背景不引導", true, `第 1 步熱區 ${zoneIds.join("／")}；聚光燈 0；金框 ${guided}；施工中聚光燈 0；第 2 步熱區 ${step2Zones.length} 個仍全亮`)
     } catch (error) {
-      record("⑱ 引導期背景不引導", false, String(error).slice(0, 200))
+      record("⑱ 引導期背景不引導", false, String(error).slice(0, 400))
     } finally {
       if (wp62Page) await wp62Page.context().close().catch(() => {})
     }
@@ -1281,7 +1282,7 @@ async function main() {
     "",
     "| 檢查 | 結果 | 備註 |",
     "| --- | --- | --- |",
-    ...results.map((row) => `| ${row.name} | ${row.ok ? "✅" : "❌"} | ${String(row.note).replace(/\|/g, "／").slice(0, 140)} |`),
+    ...results.map((row) => `| ${row.name} | ${row.ok ? "✅" : "❌"} | ${String(row.note).replace(/\|/g, "／").slice(0, 400)} |`),
     "",
   ].join("\n")
 
