@@ -95,7 +95,7 @@ export function GeneralPanel({
                 {label}
               </button>
             ))}
-            <button type="button" onClick={onClose} style={panelBtn}>
+            <button type="button" data-ui-id="general_close" aria-label="關閉" onClick={onClose} style={panelBtn}>
               關閉
             </button>
           </>

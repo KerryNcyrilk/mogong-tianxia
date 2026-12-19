@@ -139,7 +139,7 @@ export function ScenicPanel({
             <button type="button" style={btn} onClick={onUpgrade} disabled={level >= cap || locked}>
               {locked ? "🔒 未解鎖" : level >= cap ? `已達上限 Lv.${cap}` : "升級"}
             </button>
-            <button type="button" onClick={onClose} style={btn}>關閉</button>
+            <button type="button" data-ui-id={`${kind}_close`} aria-label="關閉" onClick={onClose} style={btn}>關閉</button>
           </div>
         </div>
       )}

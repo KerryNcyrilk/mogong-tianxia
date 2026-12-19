@@ -189,13 +189,25 @@ async function main() {
         await sleep(500)
       }
       await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+      const collapseDevConsole = async () => {
+        await page.waitForSelector('[data-ui-id="dev_console"]', { timeout: 10000 }).catch(() => {})
+        const btn = page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
+        if (await btn.isVisible().catch(() => false)) {
+          await btn.click({ timeout: 3000 }).catch(() => {})
+          await sleep(150)
+        }
+      }
+      // DevConsole 為 lazy chunk，必須先等待掛載，避免錯過「高庫存開局」或未收合擋住全頁點擊。
+      await page.waitForSelector('[data-ui-id="dev_console"]', { timeout: 10000 }).catch(() => {})
       const seed = page.locator('[data-ui-id="dev_seed_high_stock"]')
       if (await seed.count()) {
-        await seed.first().click({ timeout: 4000 }).catch(() => {})
+        await Promise.all([
+          page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => {}),
+          seed.first().click({ timeout: 4000 }).catch(() => {}),
+        ])
         await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
       }
-      const collapse = page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
-      if (await collapse.isVisible().catch(() => false)) await collapse.click({ timeout: 3000 }).catch(() => {})
+      await collapseDevConsole()
       if (!vp.desktop) {
         await page.evaluate(() => {
           const key = "mogong.general.v1"
@@ -207,6 +219,8 @@ async function main() {
         })
         await page.reload({ waitUntil: "domcontentloaded" })
         await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
+        // ?dev=1 重載後 DevConsole 會自動重新展開，須再等 lazy chunk 掛載後收合。
+        await collapseDevConsole()
         await sleep(600)
       }
       await clearModals(page)

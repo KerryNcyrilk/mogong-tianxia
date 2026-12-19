@@ -137,16 +137,31 @@ async function clearStartPanel(page) {
   await sleep(500)
 }
 
+async function waitAndSeedHighStock(page, readySelector, { collapse = false } = {}) {
+  // DevConsole 為 lazy chunk，且「高庫存開局」會呼叫 window.location.reload()。
+  await page.waitForSelector('[data-ui-id="dev_console"]', { timeout: 10000 }).catch(() => {})
+  const seed = page.locator('[data-ui-id="dev_seed_high_stock"]').first()
+  if (await seed.isVisible().catch(() => false)) {
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => {}),
+      seed.click({ timeout: 5000 }).catch(() => {}),
+    ])
+  }
+  await page.waitForSelector(readySelector, { timeout: 30000 })
+  await page.waitForSelector('[data-ui-id="dev_console"]', { timeout: 10000 }).catch(() => {})
+  await sleep(500)
+  if (collapse) {
+    const btn = page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
+    if (await btn.isVisible().catch(() => false)) await btn.click({ timeout: 3000 }).catch(() => {})
+  }
+}
+
 async function bootDev(page) {
   // 零建築開局後，中後期鏈路要靠控制台「高庫存開局」（dev 剖面 Lv.7）才有齊熱區。
   await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
   await clearStartPanel(page)
   await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
-  await page.locator('[data-ui-id="dev_seed_high_stock"]').click().catch(() => {})
-  await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
-  await sleep(500)
-  const collapse = page.locator('[data-ui-id="dev_console"] button', { hasText: "收合" }).first()
-  if (await collapse.isVisible().catch(() => false)) await collapse.click().catch(() => {})
+  await waitAndSeedHighStock(page, '[data-zone-id="gov"]', { collapse: true })
   await page.keyboard.press("Escape").catch(() => {})
   await sleep(300)
 }
@@ -448,9 +463,8 @@ async function flow3AltarLateGame() {
     await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
     await clearStartPanel(page)
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
-    await page.locator('[data-ui-id="dev_seed_high_stock"]').click().catch(() => {})
-    await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
-    await sleep(600)
+    await waitAndSeedHighStock(page, '[data-zone-id="gov"]')
+    await sleep(100)
 
     // 未建神壇：季節牌為極簡靜態（data-static=true，點擊不展開詳情）
     const badge = page.locator('[data-ui-id="season_badge"]').first()
@@ -749,9 +763,7 @@ async function flow4WideCalibrator() {
     await page.goto(`${BASE}?dev=1`, { waitUntil: "domcontentloaded" })
     await clearStartPanel(page)
     await page.waitForSelector('[data-zone-id="gov"]', { timeout: 30000 })
-    await page.locator('[data-ui-id="dev_seed_high_stock"]').click().catch(() => {})
-    await page.waitForSelector('[data-zone-id="pond"]', { timeout: 30000 })
-    await sleep(500)
+    await waitAndSeedHighStock(page, '[data-zone-id="pond"]')
 
     // 池塘熱區在超寬視口完整高亮、不被裁切
     const pond = page.locator('[data-zone-id="pond"]').first()

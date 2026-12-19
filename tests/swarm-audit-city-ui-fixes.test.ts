@@ -308,4 +308,47 @@ describe("Swarm audit city-ui fixes regression suite", () => {
     expect(expeditionSrc).toContain('import("../BattleView.tsx")')
     expect(expeditionSrc).toContain("<Suspense")
   })
+
+  it("15. 所有 hideModalClose 面板內建關閉鈕皆符合 [data-ui-id$=\"_close\"] 或 aria-label=\"關閉\"", () => {
+    const pondHtml = renderToStaticMarkup(
+      createElement(ScenicPanel, {
+        kind: "pond",
+        level: 1,
+        cap: 5,
+        now: 1000,
+        dev: false,
+        locked: false,
+        fishLeft: 1,
+        lastFish: "",
+        pavilionReadyAtMs: 0,
+        pendingEvent: null,
+        lastPavilion: "",
+        towerBest: 0,
+        lastTower: "",
+        onFish: () => {},
+        onRollPavilion: () => {},
+        onForcePavilion: () => {},
+        onChoosePavilion: () => {},
+        onFightTower: () => {},
+        onUpgrade: () => {},
+        onResetPond: () => {},
+        onClose: () => {},
+      }),
+    )
+    expect(pondHtml).toContain('data-ui-id="pond_close"')
+    expect(pondHtml).toContain('aria-label="關閉"')
+
+    expect(read("src/ui/city/ScenicPanel.tsx")).toContain('data-ui-id={`${kind}_close`}')
+    expect(read("src/ui/city/ScenicPanel.tsx")).toContain('data-ui-id="pavilion_close"')
+    expect(read("src/ui/city/RosterPanel.tsx")).toContain('data-ui-id="roster_close"')
+    expect(read("src/ui/city/GeneralPanel.tsx")).toContain('data-ui-id="general_close"')
+    expect(read("src/ui/city/SkillPanel.tsx")).toContain('data-ui-id="skill_close"')
+    expect(read("src/ui/city/EquipPanel.tsx")).toContain('data-ui-id="equip_close"')
+    expect(read("src/ui/city/TreasuryPanel.tsx")).toContain('data-ui-id="treasury_close"')
+    expect(read("src/ui/city/StablePanel.tsx")).toContain('data-ui-id="stable_close"')
+    expect(read("src/ui/city/AltarPanel.tsx")).toContain('data-ui-id="altar_panel_close"')
+    expect(read("src/ui/city/TechPanel.tsx")).toContain('data-ui-id="tech_close"')
+    expect(read("src/ui/city/ForgePanel.tsx")).toContain('data-ui-id="forge_close"')
+    expect(read("src/ui/city/skins/parchment/ParchmentUpgradeFrame.tsx")).toContain("data-ui-id={`${uiId}_close`}")
+  })
 })
