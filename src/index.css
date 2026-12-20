@@ -6,6 +6,7 @@
 @import "./sanguoGateExpedition.css";
 @import "./sanguoMilitaryPanels.css";
 @import "./sanguoHud.css";
+@import "./sanguoBattleBar.css";
 @import "./sanguoRandomEvents.css";
 
 @theme inline {
