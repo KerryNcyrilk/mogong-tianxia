@@ -560,7 +560,7 @@ function DevConsole() {
                 <p style={{ margin: "0 0 4px", color: STYLE.textMuted }}>
                   主城奇遇測試：
                   {evStatus
-                    ? `${remainMin > 0 ? `冷卻餘 ${remainMin} 分` : "冷卻就緒"} · 生效增益 ${evStatus.activeBuffCount}`
+                    ? `${evStatus.pavilionReady ? `亭院 Lv.${evStatus.pavilionLevel}` : "亭院未建（須 Lv.1 開放）"} · ${remainMin > 0 ? `冷卻餘 ${remainMin} 分` : "冷卻就緒"} · 生效增益 ${evStatus.activeBuffCount}`
                     : "主城未掛載"}
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>

@@ -40,7 +40,7 @@ export const FORMAL_START: StartSpec = {
 export const DEV_START: StartSpec = {
   resources: { pop: 320, jade: 6000, coin: 30000, food: 60000, wood: 60000, iron: 60000, stone: 60000 },
   troops: { blade: 1200, halberd: 800, bow: 960, shield: 640, cavalry: 320, scholar: 40, beast: 1 },
-  buildings: { gov: 7, barrack: 10, stable: 3, academy: 3, workshop: 6, drill: 5, market: 5, tavern: 5 },
+  buildings: { gov: 7, barrack: 10, stable: 3, academy: 3, workshop: 6, drill: 5, market: 5, tavern: 5, pavilion: 3 },
 }
 
 export function specOf(profile: StartProfile): StartSpec {

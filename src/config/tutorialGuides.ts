@@ -81,7 +81,7 @@ export const BUILDING_GUIDES: Readonly<Record<string, BuildingGuide>> = {
   workshop: { id: "workshop", title: "工坊", body: "鍛造與強化裝備，提升武將戰力。" },
   academy: { id: "academy", title: "墨家書院", body: "研究科技樹，為全城提供長期加成。" },
   stable: { id: "stable", title: "馬廄", body: "培育騎兵，提升騎兵徵召速度與戰力。" },
-  pavilion: { id: "pavilion", title: "亭院", body: "安置訪客與雅集，換取聲望與資源。" },
+  pavilion: { id: "pavilion", title: "亭院", body: "安置訪客與雅集，建成後主城開始觸發隨機奇遇事件，並換取聲望與資源。" },
   shrine: { id: "shrine", title: "墨家鎮城塔", body: "逐層挑戰寶塔，通關可獲全軍光環加成。" },
   gate_n: { id: "gate_n", title: "北門塔", body: "城防駐守與出征入口；駐防武將可抵禦北門來犯。" },
   altar: { id: "altar", title: "起神壇", body: "建成後恢復四季天氣粒子與季節加成。" },

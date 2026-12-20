@@ -747,8 +747,37 @@ export function isCityEventCooldownReady(
   return safeNow - last >= CITY_EVENT_COOLDOWN_MS
 }
 
+/** 主城隨機奇遇開放門檻：亭院（`pavilion`）至少須建成至 Lv.1。 */
+export const CITY_EVENT_MIN_PAVILION_LEVEL = 1
+
+/**
+ * 讀取亭院實際建成等級：缺鍵、未建（0）或異常值一律回 0，
+ * 不沿用 `facilityLevel` 的舊存檔缺鍵預設 Lv.1，避免剛開局／未建亭院被誤判為已建成。
+ */
+export function pavilionBuiltLevel(levels: Readonly<Record<string, number>> | null | undefined): number {
+  if (!levels) return 0
+  const raw = levels.pavilion
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return 0
+  return Math.max(0, Math.floor(raw))
+}
+
+/** 判斷亭院是否已建成（`pavilion >= 1`），可供主城隨機奇遇自動觸發與顯示。 */
+export function isPavilionBuiltForCityEvents(
+  levelsOrLevel: Readonly<Record<string, number>> | number | null | undefined,
+): boolean {
+  const lv =
+    typeof levelsOrLevel === "number"
+      ? (Number.isFinite(levelsOrLevel) ? Math.max(0, Math.floor(levelsOrLevel)) : 0)
+      : pavilionBuiltLevel(levelsOrLevel)
+  return lv >= CITY_EVENT_MIN_PAVILION_LEVEL
+}
+
 export interface CityEventTriggerGuardInput {
   state: CityEventState | null | undefined
+  /** 亭院建成等級（Lv.>=1 方可觸發主城隨機事件；未傳時檢查 `levels.pavilion`，缺席視為 0）。 */
+  pavilionLevel?: number
+  /** 內政建築等級表（可替代 `pavilionLevel` 傳入）。 */
+  levels?: Readonly<Record<string, number>> | null
   nowMs?: number
   anyModalOpen: boolean
   tutorialActive: boolean
@@ -756,8 +785,13 @@ export interface CityEventTriggerGuardInput {
   isFreshStart?: boolean
 }
 
-/** 進城／回城奇遇觸發守衛：冷卻滿 120 分鐘、無彈窗、無新手引導阻塞、非新局首屏、非戰鬥中。 */
+/** 進城／回城奇遇觸發守衛：亭院已建成（Lv.>=1）、冷卻滿 120 分鐘、無彈窗、無新手引導阻塞、非新局首屏、非戰鬥中。 */
 export function canTriggerCityEvent(input: CityEventTriggerGuardInput): boolean {
+  const pavilionReady =
+    input.pavilionLevel !== undefined
+      ? isPavilionBuiltForCityEvents(input.pavilionLevel)
+      : isPavilionBuiltForCityEvents(input.levels)
+  if (!pavilionReady) return false
   if (input.isFreshStart) return false
   if (input.inBattle) return false
   if (input.anyModalOpen) return false
@@ -765,12 +799,13 @@ export function canTriggerCityEvent(input: CityEventTriggerGuardInput): boolean 
   return isCityEventCooldownReady(input.state, input.nowMs ?? Date.now())
 }
 
-/** 依建築解鎖、等級門檻與天時季節嚴格過濾可用奇遇。 */
+/** 依亭院建成門檻（Lv.>=1）、建築解鎖、等級門檻與天時季節嚴格過濾可用奇遇。 */
 export function getEligibleCityEvents(input: {
   levels: Readonly<Record<string, number>>
   season: Season
   progression?: ProgressionInput
 }): CityEventDef[] {
+  if (!isPavilionBuiltForCityEvents(input.levels)) return []
   const govRaw = asFiniteNumber(input.levels.gov, 1)
   const govLevel = Math.max(1, Math.round(govRaw))
   const seasonOk = isSeason(input.season) ? input.season : "spring"

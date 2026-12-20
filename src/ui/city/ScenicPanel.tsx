@@ -122,7 +122,8 @@ export function ScenicPanel({
   const aura = towerAura(level)
   const ready = pavilionReady(pavilionReadyAtMs, now)
   const shown = pendingEvent ?? PAVILION_EVENTS[Math.min(PAVILION_EVENTS.length - 1, pavilionTab)]!
-  const actionable = Boolean(pendingEvent) && !locked
+  const pavilionUnbuilt = kind === "pavilion" && level <= 0
+  const actionable = Boolean(pendingEvent) && !locked && !pavilionUnbuilt
 
   return (
     <div
@@ -224,11 +225,11 @@ export function ScenicPanel({
               亭院
             </span>
             <span data-ui-id="pavilion_level" style={{ color: "#3A2A1C", fontSize: 13, letterSpacing: "0.08em" }}>
-              名士雅集 Lv.{level}
+              {pavilionUnbuilt ? "名士雅集 · 未建" : `名士雅集 Lv.${level}`}
             </span>
             <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
               <button type="button" data-ui-id="pavilion_upgrade" style={btnSm} onClick={onUpgrade} disabled={locked || level >= cap}>
-                {locked ? "🔒 未解鎖" : level >= cap ? `已達上限 Lv.${cap}` : "升級"}
+                {locked ? "🔒 未解鎖" : pavilionUnbuilt ? "營建" : level >= cap ? `已達上限 Lv.${cap}` : "升級"}
               </button>
               <button type="button" data-ui-id="pavilion_close" style={btnSm} onClick={onClose}>關閉</button>
             </div>
@@ -249,9 +250,11 @@ export function ScenicPanel({
           >
             {locked
               ? "官府未解鎖，只可預覽"
-              : ready
-                ? "門外有名士候見"
-                : `距下次名士來訪：${clockText(pavilionReadyAtMs - now)}`}
+              : pavilionUnbuilt
+                ? "尚未營建亭院：建成後主城開始觸發隨機奇遇事件，並開放名士雅集"
+                : ready
+                  ? "門外有名士候見"
+                  : `距下次名士來訪：${clockText(pavilionReadyAtMs - now)}`}
           </div>
 
           <section
@@ -339,7 +342,7 @@ export function ScenicPanel({
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             {pendingEvent ? null : (
-              <button type="button" data-ui-id="pavilion_roll" style={btnGold} disabled={locked || !ready} onClick={onRollPavilion}>
+              <button type="button" data-ui-id="pavilion_roll" style={btnGold} disabled={locked || pavilionUnbuilt || !ready} onClick={onRollPavilion}>
                 迎名士入席
               </button>
             )}
@@ -357,7 +360,7 @@ export function ScenicPanel({
           </div>
 
           <p data-ui-id="pavilion_foot" style={{ margin: 0, color: STYLE.textMuted, fontSize: 11, letterSpacing: "0.08em" }}>
-            名士每隔六小時來訪，每次二選一。
+            建成亭院後主城開始觸發隨機奇遇事件；名士每隔六小時來訪，每次二選一。
           </p>
         </div>
       ) : null}

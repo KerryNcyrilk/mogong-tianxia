@@ -196,7 +196,9 @@ import {
   applyCityEventChoice,
   canTriggerCityEvent,
   getEligibleCityEvents,
+  isPavilionBuiltForCityEvents,
   normalizeCityEventState,
+  pavilionBuiltLevel,
   pickCityEvent,
   pruneExpiredCityEventBuffs,
   type CityEventDef,
@@ -1156,10 +1158,13 @@ export function CityScreen() {
         const state = normalizeCityEventState(rosterRef.current.cityEventState)
         const cooldownRemainMs =
           state.lastTriggeredAt === 0 ? 0 : Math.max(0, CITY_EVENT_COOLDOWN_MS - (nowMs - state.lastTriggeredAt))
+        const pavilionLevel = pavilionBuiltLevel(internalRef.current.levels)
         return {
           cooldownRemainMs,
           activeBuffCount: pruneExpiredCityEventBuffs(state.activeBuffs, nowMs).length,
           recentIds: state.recentIds,
+          pavilionLevel,
+          pavilionReady: isPavilionBuiltForCityEvents(pavilionLevel),
         }
       },
       triggerNorthGateSiege: () => launchNorthGateEmergency(true),
@@ -2063,6 +2068,9 @@ export function CityScreen() {
   }
 
   function launchCityEvent(force = false): { ok: boolean; title?: string; reason?: string } {
+    if (!isPavilionBuiltForCityEvents(internalRef.current.levels)) {
+      return { ok: false, reason: "須先建成亭院（Lv.1）後方可觸發主城隨機事件" }
+    }
     const nowMs = Date.now()
     const seasonNow = currentSeason(nowMs)
     const eligible = getEligibleCityEvents({
@@ -2443,6 +2451,10 @@ export function CityScreen() {
       notify(`🔒 未解鎖：${gate.reason}`)
       return
     }
+    if (!isPavilionBuiltForCityEvents(internalRef.current.levels)) {
+      notify("須先建成亭院（Lv.1）後方可迎名士入席")
+      return
+    }
     if (force) forcePavilion()
     const result = rollPavilion()
     notify(result.text)
@@ -2452,6 +2464,10 @@ export function CityScreen() {
     const gate = facilityUnlockInfo("pavilion", progression)
     if (!gate.unlocked) {
       notify(`🔒 未解鎖：${gate.reason}`)
+      return
+    }
+    if (!isPavilionBuiltForCityEvents(internalRef.current.levels)) {
+      notify("須先建成亭院（Lv.1）後方可進行名士雅集")
       return
     }
     const result = choosePavilion(optionId, internal, roster, GENERAL_CONFIG)
@@ -2625,17 +2641,28 @@ export function CityScreen() {
   // 只引路一次（關卡即記 seen），勝／撤退不觸發。
   const [defeatGuideOpen, setDefeatGuideOpen] = useState(false)
 
+  // 亭院建成門檻：未達 Lv.1 時禁止任何主城隨機事件觸發、排隊或顯示橫幅／彈窗。
+  const pavilionReadyForEvents = isPavilionBuiltForCityEvents(internal.levels)
+
   // 已在畫面上的事件（任一存在即佔用畫面）。
   const eventShowing = offline !== null || cityEventFlow !== null || northGateAlertOpen || defeatGuideOpen
   useEffect(() => {
     eventShowingRef.current = eventShowing
   }, [eventShowing])
   useEffect(() => {
+    if (pavilionReadyForEvents) return
+    if (cityEventFlow !== null) setCityEventFlow(null)
+    setHeldEvents((prev) => (prev.some((item) => item.kind === "city") ? prev.filter((item) => item.kind !== "city") : prev))
+  }, [pavilionReadyForEvents, cityEventFlow])
+  useEffect(() => {
     if (eventShowing || heldEvents.length === 0) return
     const [next, ...rest] = heldEvents
     if (!next) return
     setHeldEvents(rest)
-    if (next.kind === "city") setCityEventFlow({ event: next.event, season: next.season, phase: next.phase })
+    if (next.kind === "city") {
+      if (!isPavilionBuiltForCityEvents(internalRef.current.levels)) return
+      setCityEventFlow({ event: next.event, season: next.season, phase: next.phase })
+    }
     else if (next.kind === "northgate") setNorthGateAlertOpen(true)
     else setDefeatGuideOpen(true)
     // 每一輪只放一個；下一個由 effect 再觸發。
@@ -2748,7 +2775,7 @@ export function CityScreen() {
     prevInBattleRef.current = inBattle
   }, [inBattle])
 
-  // 僅在進城／回城時檢查 120 分鐘奇遇冷卻；新局首屏與新手引導期間絕不誤彈。
+  // 僅在進城／回城時檢查亭院建成門檻與 120 分鐘奇遇冷卻；亭院未建成、新局首屏與新手引導期間絕不誤彈。
   useEffect(() => {
     if (!offlineSettled || !pendingCityEventEntryRef.current) return
     if (inBattle || offline || startOpen) return
@@ -2756,6 +2783,7 @@ export function CityScreen() {
     const nowMs = Date.now()
     if (!canTriggerCityEvent({
       state: rosterRef.current.cityEventState,
+      levels: internalRef.current.levels,
       nowMs,
       anyModalOpen,
       tutorialActive,
@@ -2763,7 +2791,7 @@ export function CityScreen() {
       isFreshStart: boot.fresh,
     })) return
     launchCityEvent(false)
-  }, [offlineSettled, boot.fresh, startOpen, offline, inBattle, anyModalOpen, tutorialActive])
+  }, [offlineSettled, boot.fresh, startOpen, offline, inBattle, anyModalOpen, tutorialActive, pavilionReadyForEvents])
 
   return (
     <div style={{ width: "100vw", height: "100vh", position: "relative", overflow: "hidden", background: STYLE.border, color: STYLE.text }}>
@@ -3838,7 +3866,7 @@ export function CityScreen() {
               {toast.text}
             </div>
           ) : null}
-          {!inBattle && cityEventFlow && cityEventFlow.phase === "vfx" ? (
+          {!inBattle && pavilionReadyForEvents && cityEventFlow && cityEventFlow.phase === "vfx" ? (
             <>
               <CityEventVfxOverlay
                 frame={v3frame}
@@ -4983,7 +5011,7 @@ export function CityScreen() {
             ) : (
             <ScenicPanel
               kind={scenicKind}
-              level={facilityLevel(internal.levels, scenicKind)}
+              level={scenicKind === "pavilion" ? pavilionBuiltLevel(internal.levels) : facilityLevel(internal.levels, scenicKind)}
               cap={capFor(scenicKind, facilityLevel(internal.levels, "gov"))}
               now={now}
               dev={devOn}
@@ -5205,7 +5233,7 @@ export function CityScreen() {
             })()}
           </CityModal>
           ) : null}
-          {cityEventFlow && cityEventFlow.phase === "modal" ? (
+          {pavilionReadyForEvents && cityEventFlow && cityEventFlow.phase === "modal" ? (
           <CityModal
             label="city_event"
             frame={{ left: leftW, bottom: barH }}

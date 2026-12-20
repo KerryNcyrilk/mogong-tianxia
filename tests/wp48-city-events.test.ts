@@ -143,9 +143,11 @@ describe("WP-48A / WP-48B 主城 20 件隨機奇遇與現場視覺演出", () =>
     )
   })
 
-  it("2) getEligibleCityEvents 嚴格過濾建築解鎖、等級門檻與季節，且白手興家四季皆可觸發", () => {
-    // WP-76：開局八棟為 Lv.0（空地）；奇遇資格以「引導完成後剛建好八棟」的 Lv.1 城況為基準。
+  it("2) getEligibleCityEvents 嚴格過濾亭院建成門檻、建築解鎖、等級門檻與季節", () => {
+    // WP-76 + Item 40：未建亭院（缺鍵或 Lv.0）一律不產出任何主城隨機奇遇；
+    // 建成亭院（Lv.>=1）後方依建築解鎖、等級門檻與季節篩選。
     const formalLevels = { gov: 1, house: 1, farm: 1, forest: 1, mine: 1, quarry: 1, barrack: 1, drill: 1 }
+    const formalWithPavilion = { ...formalLevels, pavilion: 1 }
     const step1Prog: ProgressionInput = {
       govLevel: 1,
       clearedStages: [],
@@ -162,11 +164,13 @@ describe("WP-48A / WP-48B 主城 20 件隨機奇遇與現場視覺演出", () =>
       tutorialCompleted: true,
     }
 
-    // 白手興家在春／夏／秋／冬任一季節皆至少有數件低門檻事件
+    // 未建亭院時四季皆不可觸發任何主城隨機事件
     for (const season of SEASONS) {
-      const early = getEligibleCityEvents({ levels: formalLevels, season, progression: postTutorialProg })
+      expect(getEligibleCityEvents({ levels: formalLevels, season, progression: postTutorialProg })).toEqual([])
+      expect(getEligibleCityEvents({ levels: { ...formalLevels, pavilion: 0 }, season, progression: postTutorialProg })).toEqual([])
+      const early = getEligibleCityEvents({ levels: formalWithPavilion, season, progression: postTutorialProg })
       expect(early.length).toBeGreaterThanOrEqual(6)
-      const step1 = getEligibleCityEvents({ levels: formalLevels, season, progression: step1Prog })
+      const step1 = getEligibleCityEvents({ levels: formalWithPavilion, season, progression: step1Prog })
       // WP-85：引導第 1 步僅開放官府（民居延至第 6 步），符合條件的奇遇剩 2 件。
       expect(step1.length).toBeGreaterThanOrEqual(2)
       // 引導第 1 步不可出現未解鎖建築的事件（如 farm / barrack / market / shrine）
@@ -186,7 +190,7 @@ describe("WP-48A / WP-48B 主城 20 件隨機奇遇與現場視覺演出", () =>
     }
     // market Lv.1 不符合 E08 (minLv 2) 或 E10 (minLv 3)
     const marketLv1Autumn = getEligibleCityEvents({
-      levels: { ...formalLevels, gov: 3, market: 1 },
+      levels: { ...formalWithPavilion, gov: 3, market: 1 },
       season: "autumn",
       progression: stage2Prog,
     })
@@ -195,12 +199,12 @@ describe("WP-48A / WP-48B 主城 20 件隨機奇遇與現場視覺演出", () =>
 
     // market Lv.2 在秋季可出 E08，但夏季不可出 E08
     const marketLv2Autumn = getEligibleCityEvents({
-      levels: { ...formalLevels, gov: 3, market: 2 },
+      levels: { ...formalWithPavilion, gov: 3, market: 2 },
       season: "autumn",
       progression: stage2Prog,
     })
     const marketLv2Summer = getEligibleCityEvents({
-      levels: { ...formalLevels, gov: 3, market: 2 },
+      levels: { ...formalWithPavilion, gov: 3, market: 2 },
       season: "summer",
       progression: stage2Prog,
     })
@@ -338,27 +342,34 @@ describe("WP-48A / WP-48B 主城 20 件隨機奇遇與現場視覺演出", () =>
     expect(aggregateCityEventBuffs(res04.roster.cityEventState?.activeBuffs, now + 61 * 60_000).siegeDefenseBonus).toBe(0)
   })
 
-  it("5) >= 120 分鐘冷卻節奏與進城／新手引導／開局首屏守衛", () => {
+  it("5) >= 120 分鐘冷卻節奏與亭院建成／進城／新手引導／開局首屏守衛", () => {
     const t0 = 1_700_000_000_000
     expect(isCityEventCooldownReady({ lastTriggeredAt: 0 }, t0)).toBe(true)
     expect(isCityEventCooldownReady({ lastTriggeredAt: t0 }, t0 + CITY_EVENT_COOLDOWN_MS - 1)).toBe(false)
     expect(isCityEventCooldownReady({ lastTriggeredAt: t0 }, t0 + CITY_EVENT_COOLDOWN_MS)).toBe(true)
 
     const readyState = { lastTriggeredAt: 0, recentIds: [], activeBuffs: [] }
-    expect(
-      canTriggerCityEvent({ state: readyState, nowMs: t0, anyModalOpen: false, tutorialActive: false, inBattle: false, isFreshStart: true }),
-    ).toBe(false)
-    expect(
-      canTriggerCityEvent({ state: readyState, nowMs: t0, anyModalOpen: true, tutorialActive: false, inBattle: false, isFreshStart: false }),
-    ).toBe(false)
-    expect(
-      canTriggerCityEvent({ state: readyState, nowMs: t0, anyModalOpen: false, tutorialActive: true, inBattle: false, isFreshStart: false }),
-    ).toBe(false)
-    expect(
-      canTriggerCityEvent({ state: readyState, nowMs: t0, anyModalOpen: false, tutorialActive: false, inBattle: true, isFreshStart: false }),
-    ).toBe(false)
+    // 亭院未建成（缺席或 Lv.0）絕不可觸發
     expect(
       canTriggerCityEvent({ state: readyState, nowMs: t0, anyModalOpen: false, tutorialActive: false, inBattle: false, isFreshStart: false }),
+    ).toBe(false)
+    expect(
+      canTriggerCityEvent({ state: readyState, pavilionLevel: 0, nowMs: t0, anyModalOpen: false, tutorialActive: false, inBattle: false, isFreshStart: false }),
+    ).toBe(false)
+    expect(
+      canTriggerCityEvent({ state: readyState, pavilionLevel: 1, nowMs: t0, anyModalOpen: false, tutorialActive: false, inBattle: false, isFreshStart: true }),
+    ).toBe(false)
+    expect(
+      canTriggerCityEvent({ state: readyState, pavilionLevel: 1, nowMs: t0, anyModalOpen: true, tutorialActive: false, inBattle: false, isFreshStart: false }),
+    ).toBe(false)
+    expect(
+      canTriggerCityEvent({ state: readyState, pavilionLevel: 1, nowMs: t0, anyModalOpen: false, tutorialActive: true, inBattle: false, isFreshStart: false }),
+    ).toBe(false)
+    expect(
+      canTriggerCityEvent({ state: readyState, pavilionLevel: 1, nowMs: t0, anyModalOpen: false, tutorialActive: false, inBattle: true, isFreshStart: false }),
+    ).toBe(false)
+    expect(
+      canTriggerCityEvent({ state: readyState, pavilionLevel: 1, nowMs: t0, anyModalOpen: false, tutorialActive: false, inBattle: false, isFreshStart: false }),
     ).toBe(true)
 
     // 白手興家開局 & dev 開局都把冷卻起算設為當刻，確保開局首屏與 visual-qa 不誤彈窗
