@@ -12,6 +12,7 @@ export function Portrait({
   tier,
   size = 36,
   fill = false,
+  src,
 }: {
   id: string
   system: string
@@ -19,9 +20,12 @@ export function Portrait({
   size?: number
   /** 鋪滿父層正方形（左欄武將槽），不另寫死像素。 */
   fill?: boolean
+  /** 可選覆寫立繪來源（如主公專屬頭像，與武將池解耦）。 */
+  src?: string
 }) {
   const frame = tier ? tierFrameOf(tier) : null
   const useSanguoSkin = useSanguoHudActive()
+  const resolvedSrc = src ?? portraitOf(id, system, useSanguoSkin)
   return (
     <span
       data-ui-id="portrait"
@@ -40,7 +44,7 @@ export function Portrait({
     >
       <SheenSweep tier={tier} radius={3} />
       <img
-        src={portraitOf(id, system, useSanguoSkin)}
+        src={resolvedSrc}
         alt=""
         loading="lazy"
         style={{

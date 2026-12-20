@@ -8,6 +8,7 @@ import { HUD } from "./hudAssets.ts"
 import { generalSlotUnlockInfo, unitUnlockInfo, type ProgressionInput } from "../../config/progression.ts"
 import { useSanguoHudActive } from "../../config/uiSkinFlags.ts"
 import { SANGUO_HUD_VARS } from "./skins/hud/hudSkinAssets.ts"
+import { monarchPortraitOf } from "./skins/monarchs/monarchPortraits.ts"
 
 /**
  * WP-32：左欄 HUD 按 Kerry 參考圖重排（寫實古風，非 Q 版）。
@@ -237,7 +238,12 @@ export function LeftPanel({
       >
         {monarch ? (
           <span data-ui-id="monarch_avatar" style={{ display: "grid", placeItems: "center", width: "100%", height: "100%" }}>
-            <Portrait id={monarch.avatarId} system={monarch.system} size={Math.round(avatar.w) - 4} />
+            <Portrait
+              id={monarch.avatarId}
+              system={monarch.system}
+              src={monarchPortraitOf(monarch.avatarId, monarch.system, isSanguo)}
+              size={Math.round(avatar.w) - 4}
+            />
           </span>
         ) : (
           <span
