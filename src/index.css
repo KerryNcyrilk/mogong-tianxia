@@ -287,3 +287,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .mg-spotlight-arrow, .mg-focus-frame, .mg-focus-ripple, .mg-focus-sweep, .mg-unlock-burst > div, .mg-tutorial-seal { animation: none; }
 }
+
+/* WP-86 附帶修正：窄屏（≤640px）時，收合後的「開發控制台」右側豎排 tab 原本 fixed top:40%，
+   會壓住 390×844 主城右半部熱區（酒館／民居／池塘…），點熱區誤觸開控制台、彈窗打不開。
+   窄屏改貼右下空白帶（底欄上方），唔阻任何熱區。 */
+@media (max-width: 640px) {
+  button[data-ui-id="dev_console_tab"] {
+    top: auto !important;
+    bottom: 124px;
+  }
+}

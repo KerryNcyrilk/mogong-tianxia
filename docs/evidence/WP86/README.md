@@ -32,10 +32,15 @@ WP-76 起正式局八棟基礎設施（官府、民居、農田、林場、礦�
 - `c_gov_built_lv1.png`：官府落成 Lv.1——貼片消失、宮殿重現，引導移到「農田 · 待建」。
 - `d_mobile_step1.png`：手機 390×844 第 1 步，官府空地對位正常。
 
-## 驗收（本地 main + 本分支）
+## 附帶修正（合併 533d2f6 後量到）
+533d2f6 之後手機 390×844 上 `layout-audit` 由 78 跌到 68：收合後嘅「開發控制台」右側豎排 tab（fixed top:40%）壓住酒館／民居／池塘等熱區，
+force click 誤觸開控制台、彈窗打唔開（乾淨 533d2f6 同樣重現，非 WP-86 引起）。
+`src/index.css` 加 `@media (max-width: 640px)` 把該 tab 移去右下空白帶（bottom:124px，底欄上方），桌面不受影響；390×844 十八棟全部撳得開。
+
+## 驗收（main @ a79d4f5 合併 533d2f6 後重跑）
 - `npx tsc --noEmit`、`npx vite build`：通過
-- `vitest`：168 files／1565 passed（4 skipped）
+- `vitest`：1601 passed／4 skipped（含 WP-86 新 8 條）
 - `node scripts/ui-check.mjs`：6 項 PASS
 - `node scripts/layout-audit.mjs`：78/78 PASS
-- `node scripts/e2e-golden-path.mjs`：5/5 PASS
-- `node scripts/visual-qa.mjs`：0 ❌
+- `node scripts/e2e-golden-path.mjs`：8/8 PASS
+- `node scripts/visual-qa.mjs`：0 ❌（exit 0）
