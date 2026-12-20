@@ -5,6 +5,7 @@ import { HUD } from "./hudAssets.ts"
 import { V3_LAYOUT, spriteFor, type V3Zone } from "../../demo/cityV3.ts"
 import { splitSpriteFor } from "../../demo/citySplit.ts"
 import { cityPlotFor } from "../../demo/cityPlots.ts"
+import { hoverMaskFor } from "../../demo/hoverMasks.ts"
 import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibrator.ts"
 import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
 import type { InternalState } from "../../internal/types.ts"
@@ -94,6 +95,9 @@ export function V3WorldLayer({
   // WP-88：hover 優先，跟住係玩家揀中（面板開緊）嗰棟，最後先係證據用 focusId。
   const activeId = hoverId ?? selectedId ?? focusId
   const hovered: V3Zone | null = zones.find((zone) => zone.id === activeId && isShown(zone.id)) ?? null
+  // WP-89：貼邊微高亮——用 GrabCut 由底圖抽出嘅建築剪影遮罩（alpha）切提亮範圍，
+  // 唔再靠多邊形（多邊形只留作後備／visual-qa 契約）。
+  const hoverMask = hovered && !isPlotShown(hovered.id) ? hoverMaskFor(hovered.id) : null
   const chipFont = Math.round(11 * scale)
 
   /** 四階段鎖定資訊；`gate_n` 在引導完成後作為出征入口保持可開（只有城牆強化／升級受守衛）。 */
@@ -285,9 +289,24 @@ export function V3WorldLayer({
             height={wide ? H : art.h}
             preserveAspectRatio="none"
             clipPath="url(#v3-hover-clip)"
-            style={{ filter: `brightness(1.16) drop-shadow(0 0 8px ${STYLE.gold})` }}
+            mask={hoverMask ? "url(#v3-hover-mask)" : undefined}
+            style={{ filter: hoverMask ? "brightness(1.2) saturate(1.04)" : `brightness(1.16) drop-shadow(0 0 8px ${STYLE.gold})` }}
           />
         ) : null}
+        {/* WP-89：貼邊剪影遮罩（＜mask＞ 刻意放喺 hover ＜image＞ 之後：
+            visual-qa ⑭-B 以 svg 內第一個 ＜image＞ 當提亮圖）。 */}
+        <mask id="v3-hover-mask" maskUnits="userSpaceOnUse" x={-ox} y={-oy} width={W} height={H} style={{ maskType: "alpha" }}>
+          {hoverMask ? (
+            <image
+              href={asset(hoverMask.src)}
+              x={hoverMask.x}
+              y={hoverMask.y}
+              width={hoverMask.w}
+              height={hoverMask.h}
+              preserveAspectRatio="none"
+            />
+          ) : null}
+        </mask>
         {shownZones.map((zone) => (
           <polygon
             key={zone.id}
