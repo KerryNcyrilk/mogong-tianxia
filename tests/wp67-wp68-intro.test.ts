@@ -10,7 +10,13 @@ import {
   introReplayHref,
   clearIntroParams,
 } from "../src/ui/city/lordIntro.ts"
-import { LORD_LINES, PROLOGUE_KEY, lordLineFor } from "../src/ui/city/mochengPrologue.ts"
+import {
+  LORD_LINES,
+  PROLOGUE_KEY,
+  buildPrologueScenes,
+  lordLineFor,
+} from "../src/ui/city/mochengPrologue.ts"
+import { PROLOGUE_LORD_ART, prologueLordArtFor } from "../src/art/prologueLords.ts"
 
 const root = path.resolve(__dirname, "..")
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8")
@@ -65,17 +71,60 @@ describe("WP-67 開場燃燒轉場", () => {
 })
 
 describe("WP-68 序章《墨城初立》", () => {
-  it("第 6 幕依主公分歧：墨翟／禽滑釐／公輸般各一條語音", () => {
-    expect(lordLineFor("g75_01", "commander").audio).toContain("06_lord_modi.ogg")
-    expect(lordLineFor("g75_02", "commander").audio).toContain("06_lord_qinhuali.ogg")
-    expect(lordLineFor("g75_03", "strategist").audio).toContain("06_lord_gongshuban.ogg")
+  it("主公現身回應幕依所選主公分歧：公輸般／墨翟／禽滑釐各有對應台詞、說話者與語音", () => {
+    expect(lordLineFor("g75_01", "commander")).toEqual({
+      speaker: "墨翟",
+      text: "守城者，先守人心。",
+      audio: "/assets/audio/intro/06_lord_modi.ogg",
+    })
+    expect(lordLineFor("g75_02", "commander")).toEqual({
+      speaker: "禽滑釐",
+      text: "兵不在多，而在敢戰。",
+      audio: "/assets/audio/intro/06_lord_qinhuali.ogg",
+    })
+    expect(lordLineFor("g75_03", "strategist")).toEqual({
+      speaker: "公輸般",
+      text: "機關之術，可令一城抵禦萬軍。",
+      audio: "/assets/audio/intro/06_lord_gongshuban.ogg",
+    })
     // 其餘主公按門派回退，不播錯人也不報缺檔
     expect(lordLineFor("g75_04", "strategist")).toEqual(LORD_LINES.g75_03)
     expect(lordLineFor("g75_05", "commander")).toEqual(LORD_LINES.g75_01)
   })
 
-  it("七幕齊備：旁白、北門、非攻、令牌、斥候、主公、入城", () => {
-    const src = read("src/ui/city/MochengChuliCutscene.tsx")
+  it("主公立繪對應開局選角三君主，且 MochengChuliCutscene 改走 prologueLordArtFor", () => {
+    const modi = prologueLordArtFor("g75_01", "commander")
+    const qinhuali = prologueLordArtFor("g75_02", "commander")
+    const gongshuban = prologueLordArtFor("g75_03", "strategist")
+    expect(modi).toBe(PROLOGUE_LORD_ART.g75_01)
+    expect(qinhuali).toBe(PROLOGUE_LORD_ART.g75_02)
+    expect(gongshuban).toBe(PROLOGUE_LORD_ART.g75_03)
+    expect(new Set([modi, qinhuali, gongshuban]).size).toBe(3)
+    expect(prologueLordArtFor("g75_04", "strategist")).toBe(gongshuban)
+    expect(prologueLordArtFor("g75_05", "commander")).toBe(modi)
+    const cutsceneSrc = read("src/ui/city/MochengChuliCutscene.tsx")
+    expect(cutsceneSrc).toContain("prologueLordArtFor")
+    expect(cutsceneSrc).not.toContain("portraitOf(")
+  })
+
+  it("八幕定稿逐字對齊：旁白→北門→非攻→城中景象→斥候→舉令誓守→主公回應→入城", () => {
+    const scenes = buildPrologueScenes("g75_03", "strategist")
+    expect(scenes).toHaveLength(8)
+    expect(scenes.map((s) => [s.speaker, s.text])).toEqual([
+      ["旁白", "戰國之末，列國相攻。墨者散於天下，守城之術，幾乎失傳。"],
+      ["青禾", "主公，北門烽火已舉，流民日眾。此城雖殘，地勢可守；百姓雖困，人心未散。"],
+      ["青禾", "墨家所倡，在於兼愛非攻。非攻者，非不備戰，乃使敵不敢輕犯。"],
+      ["青禾", "城中官署久失修葺，田畝荒蕪，武庫空虛，城垣多有頹壞。"],
+      ["青禾", "城外列國相攻，流民相繼而入；北門之外，敵騎斥候屢現。百姓惶惶，唯望主公主持大局。"],
+      ["青禾", "自今日始，青禾願隨主公，守此一城。"],
+      ["公輸般", "機關之術，可令一城抵禦萬軍。"],
+      ["青禾", "請主公隨我入城，一觀此城之貌。"],
+    ])
+    expect(scenes[5]?.token).toBe(true)
+    expect(scenes[6]?.reveal).toBe(true)
+    expect(scenes[7]?.enter).toBe(true)
+
+    const prologueData = read("src/ui/city/mochengPrologue.ts")
     for (const file of [
       "01_narrator.ogg",
       "02_qinghe_beimen.ogg",
@@ -84,13 +133,14 @@ describe("WP-68 序章《墨城初立》", () => {
       "05_qinghe_scouts.ogg",
       "07_qinghe_enter_city.ogg",
     ]) {
-      expect(src).toContain(file)
+      expect(prologueData).toContain(file)
     }
+    const src = read("src/ui/city/MochengChuliCutscene.tsx")
     expect(src).toContain("mohist_token.png")
     expect(src).toContain("跳過劇情")
     expect(src).toContain("setBgmVolume")
     expect(src).toContain("0.35")
-    expect(read("src/ui/city/mochengPrologue.ts")).toContain("mogong.prologue.v1")
+    expect(prologueData).toContain("mogong.prologue.v1")
   })
 
   it("進度標記只寫一次、選角確認後才播、?prologue=1 可重播", () => {

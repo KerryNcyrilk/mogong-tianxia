@@ -221,9 +221,9 @@ async function flow1NewGame() {
     await skipPrologueIfShown(page, { waitTutorial: true })
     await sleep(400)
 
-    // 8 步引導第 1 步：營建官府（已不列步數，改以標題判定）
+    // 10 步引導第 1 步：晉升官府（已不列步數，改以標題判定）
     const tutorial = await text(page, "modi_tutorial_bar")
-    if (!/營建官府/.test(tutorial)) throw new Error(`引導未從第 1 步（營建官府）起：${tutorial.slice(0, 30)}`)
+    if (!/晉升官府/.test(tutorial)) throw new Error(`引導未從第 1 步（晉升官府）起：${tutorial.slice(0, 30)}`)
 
     // WP-60C／P0 平衡正式開局資源：刀幣 800／4,500、糧食 900／2,000（四資源倉容 2,000）
     const res = await text(page, "city_left_panel")
@@ -262,8 +262,8 @@ async function flow1NewGame() {
       .catch(() => false)
     if (!barVisible) throw new Error("營造完工後引導條未彈回")
     const tutAfter = await text(page, "modi_tutorial_bar")
-    // reload 時官府已建成，引導多已推進到下一步；只要是八步任一標題即證明條已彈回。
-    if (!/營建官府|開墾農田|闢建林場|開鑿石窟|開採礦山|安民收稅|開營徵兵|點兵入伍/.test(tutAfter)) {
+    // reload 時官府已建成，引導多已推進到下一步；只要是十步任一標題即證明條已彈回。
+    if (!/晉升官府|開墾農田|闢建林場|開鑿石窟|開採礦山|安民收稅|營建徵兵營|開營徵兵|營建點兵校場|點兵入伍/.test(tutAfter)) {
       throw new Error(`reload 後引導條消失：${tutAfter.slice(0, 24)}`)
     }
     await shot(page, "01_new_game_persist.png")
@@ -544,14 +544,14 @@ async function flow3AltarLateGame() {
 }
 /** 十步標題（引導條已不列步數，改用標題判定當前步）。WP-85 起「營造」「操作」分步。 */
 const STEP_TITLES = [
-  "營建官府",
+  "晉升官府",
   "開墾農田",
   "闢建林場",
   "開鑿石窟",
   "開採礦山",
   "安民收稅",
   "營建徵兵營",
-  "徵召刀兵",
+  "開營徵兵",
   "營建點兵校場",
   "點兵入伍",
 ]

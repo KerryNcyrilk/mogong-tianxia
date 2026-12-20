@@ -131,7 +131,7 @@ describe("swarm audit economy & progression fixes", () => {
     expect(read("src/config/tutorial.ts")).not.toContain("刀幣 250、木材 200")
     expect(TUTORIAL_STEPS[7]!.hint).toContain("100")
     expect(TUTORIAL_STEPS[7]!.hint).toContain("徵兵 ×100")
-    expect(TUTORIAL_STEPS[7]!.goal + TUTORIAL_STEPS[7]!.hint + TUTORIAL_STEPS[7]!.dialogue).not.toContain("確認徵召")
+    expect(TUTORIAL_STEPS[7]!.dialogue).toContain("確認徵召")
     expect(TUTORIAL_STEPS[7]!.hint).not.toContain("（80）")
     expect(TUTORIAL_STEPS[9]!.goal).toContain("100 刀兵")
     expect(TUTORIAL_STEPS[9]!.hint).toContain("（100）")

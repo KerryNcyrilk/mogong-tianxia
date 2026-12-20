@@ -2712,16 +2712,13 @@ export function CityScreen() {
                 }
               : null
 
-  // 面板內完成後，女俠台詞改為叫他按「關閉」，而不是停留在原本的操作說明。
+  // 面板內完成後，女俠台詞改為叫他按「關閉」，而不是停留在原本的操作說明；
+  // 其餘步驟一律直接沿用 TUTORIAL_STEPS 定稿文案。
   const tutorialDialogue = tutorialCloseAsk
     ? tutorialRecruited
       ? "兵已入冊。面板還開著——按右上「關閉」回到城中，這一步才算做完。"
       : "編隊已成。按面板右上「關閉」回到城中，我還有一句話要說。"
-    : tutorialActive && tutorialStep === 8 && barrackBuilt && tutorialDef
-      ? "徵兵營已落成。點它開介面，刀兵那條由你自己拖到最右（100），按「徵兵 ×100」；引導期間不能中途取消。徵完按右上「關閉」回城，這一步才算做完。"
-      : tutorialActive && tutorialStep === 10 && drillBuilt && tutorialDef
-        ? "點兵校場已落成。點它開介面，刀兵那行向右拖到最盡（100），按「補兵」編入將領；編好按右上「關閉」回城，我還有一句話要說。"
-        : tutorialDef?.dialogue ?? ""
+    : tutorialDef?.dialogue ?? ""
 
   // 回城偵測：戰鬥結束返回主城時標記一次奇遇檢核。
   useEffect(() => {

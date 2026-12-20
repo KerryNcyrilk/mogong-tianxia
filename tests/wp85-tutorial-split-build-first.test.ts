@@ -13,7 +13,7 @@ describe("WP-85 引導先建築、後徵兵／編隊", () => {
     expect(TUTORIAL_LAST_STEP).toBe(10)
     expect(TUTORIAL_STEPS).toHaveLength(10)
     expect(tutorialStepDef(7)?.title).toBe("營建徵兵營")
-    expect(tutorialStepDef(8)?.title).toBe("徵召刀兵")
+    expect(tutorialStepDef(8)?.title).toBe("開營徵兵")
     expect(tutorialStepDef(9)?.title).toBe("營建點兵校場")
     expect(tutorialStepDef(10)?.title).toBe("點兵入伍")
     // 目標建築：7／8 都指徵兵營，9／10 都指點兵校場。
