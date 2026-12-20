@@ -37,7 +37,8 @@ describe("WP-27C 一：75 名武將接入酒館", () => {
       }
     }
     expect(tavern75Pool(roster, 1).length).toBe(30)
-    expect(tavern75Pool(roster, 15).length).toBe(74)
+    // Item 34：名冊 78 人扣開局墨翟（g75_01）＝ 77 人。
+    expect(tavern75Pool(roster, 15).length).toBe(77)
   })
 
   it("酒館刷新候選全部可招募，75 名 id 見於名冊", () => {
@@ -96,7 +97,8 @@ describe("WP-27C 一：75 名武將接入酒館", () => {
 
   it("名冊已招募計數（墨翟唔計入名冊）", () => {
     const roster = createRoster(GENERAL_CONFIG, DAY)
-    expect(recruited75Count(roster)).toEqual({ used: 0, total: 75 })
+    // Item 34：名冊由 75 擴至 78（新增 3 名頂尖暗金女將）。
+    expect(recruited75Count(roster)).toEqual({ used: 0, total: 78 })
     const withWhite = { ...roster, generals: [...roster.generals, makeGeneral75("g75_75")!] }
     expect(recruited75Count(withWhite).used).toBe(1)
   })

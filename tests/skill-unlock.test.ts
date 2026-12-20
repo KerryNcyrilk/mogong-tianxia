@@ -112,7 +112,8 @@ describe("技能解鎖階梯：集中化設定與工具函式", () => {
     expect(SKILL_UNLOCK_LEVELS.sk_lianhuan).toBe(10)
     expect(SKILL_UNLOCK_LEVELS.sk_mouyi).toBe(15)
     const dgIds = DARKGOLD_SKILLS.map((row) => row.skill.id)
-    expect(dgIds).toHaveLength(10)
+    // Item 34：暗金專屬技由 10 招擴充至 13 招（全部統一 Lv.20 解鎖）。
+    expect(dgIds).toHaveLength(13)
     for (const id of dgIds) expect(getSkillUnlockLevel(id)).toBe(20)
   })
 
@@ -156,7 +157,7 @@ describe("技能解鎖階梯：集中化設定與工具函式", () => {
     expect(getUnlockedSkills(strategistSkills, 15)).toHaveLength(4)
     const darkgold = DARKGOLD_SKILLS.map((row) => row.skill)
     expect(getUnlockedSkills(darkgold, 19)).toEqual([])
-    expect(getUnlockedSkills(darkgold, 20)).toHaveLength(10)
+    expect(getUnlockedSkills(darkgold, 20)).toHaveLength(13)
   })
 
   it("標籤與提示文字", () => {

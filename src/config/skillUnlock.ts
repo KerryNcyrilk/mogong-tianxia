@@ -27,7 +27,7 @@ export const SKILL_UNLOCK_LEVELS: Readonly<Record<string, number>> = {
   sk_yibing: 5,
   sk_lianhuan: 10,
   sk_mouyi: 15,
-  // 暗金十將專屬特技
+  // 暗金專屬特技（原有 10 將 + Item 34 新增 3 女將）
   dg_jianai: 20,
   dg_shashen: 20,
   dg_jianbi: 20,
@@ -38,6 +38,9 @@ export const SKILL_UNLOCK_LEVELS: Readonly<Record<string, number>> = {
   dg_wuguolianheng: 20,
   dg_guzhu: 20,
   dg_huoniu: 20,
+  dg_yuenujian: 20,
+  dg_xuantong: 20,
+  dg_wuyan: 20,
 }
 
 /** 未列明 `dg_*` 專屬技的預設門檻。 */

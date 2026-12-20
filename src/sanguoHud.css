@@ -76,7 +76,7 @@
   width: 80% !important;
   height: 80% !important;
   object-fit: cover !important;
-  object-position: 50% 16% !important;
+  object-position: center 18% !important;
   z-index: 1;
 }
 
@@ -267,7 +267,7 @@
   width: 80% !important;
   height: 80% !important;
   object-fit: cover !important;
-  object-position: 50% 16% !important;
+  object-position: center 18% !important;
   z-index: 1;
 }
 

@@ -1,7 +1,7 @@
 import type { Skill2009 } from "./generals2009.ts"
 
 /**
- * WP-34：十名頂尖暗金（`g75_01`–`g75_10`）專屬主動技。
+ * WP-34 ＋ Item 34：十三名頂尖暗金（`g75_01`–`g75_10` 及 `g75_76`–`g75_78`）專屬主動技。
  *
  * 效果走棋盤既有結算器（`src/combat/board.ts`）：`jianai`（全軍回血減傷）與
  * `shashen`（單體重擊必暴）為本批新增，其餘沿用 8 種既有 effect，
@@ -155,6 +155,51 @@ export const DARKGOLD_SKILLS: readonly DarkGoldSkill[] = [
       cooldown: 3,
       range: 3,
       desc: "火牛衝陣：3×3 範圍火傷，智力 ×1.4",
+    },
+  },
+  {
+    generalId: "g75_76",
+    generalName: "越女·阿青",
+    skill: {
+      id: "dg_yuenujian",
+      name: "越女劍訣",
+      kind: "active",
+      mp: 50,
+      effect: "shashen",
+      power: 2.6,
+      cooldown: 3,
+      range: 1,
+      desc: "單體 2.6 倍劍氣必暴斬擊，破甲凌厲",
+    },
+  },
+  {
+    generalId: "g75_77",
+    generalName: "婦好",
+    skill: {
+      id: "dg_xuantong",
+      name: "玄銅破陣",
+      kind: "active",
+      mp: 50,
+      effect: "fenxun",
+      power: 2.2,
+      cooldown: 3,
+      range: 2,
+      desc: "殷商重甲橫掃前方二格，造成 2.2 倍重創",
+    },
+  },
+  {
+    generalId: "g75_78",
+    generalName: "鍾離春",
+    skill: {
+      id: "dg_wuyan",
+      name: "無鹽鐵壁",
+      kind: "active",
+      mp: 45,
+      effect: "xianzhen",
+      power: 1.6,
+      cooldown: 3,
+      range: 3,
+      desc: "齊國無鹽重鎧衝鋒 2 格，撞擊破敵並擊退 1 格",
     },
   },
 ]
