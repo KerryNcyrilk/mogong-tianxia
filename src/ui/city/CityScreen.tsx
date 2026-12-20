@@ -838,6 +838,21 @@ export function CityScreen() {
     persistPlayState(internalRef.current, rosterRef.current)
   }, [boot.fresh])
 
+  // Item 39：若反序列化已為已完成／跳過引導的 0 武將存檔補發玄甲親衛長，即時同步回寫 localStorage。
+  useEffect(() => {
+    if (boot.fresh || rosterRef.current.generals.length === 0) return
+    try {
+      const raw = window.localStorage.getItem("mogong.general.v1")
+      if (!raw) return
+      const parsed = JSON.parse(raw) as { state?: { generals?: unknown[] } }
+      if (Array.isArray(parsed?.state?.generals) && parsed.state.generals.length === 0) {
+        saveRoster(rosterRef.current)
+      }
+    } catch {
+      /* 忽略 */
+    }
+  }, [boot.fresh])
+
   // WP-49A：北門駐防動態四檔警戒觸發（>=120 分鐘冷卻防洗版；新檔首屏、新手引導與任何彈窗阻塞期間禁止自動彈窗）。
   const siegeModalBlocked =
     mapOpen ||

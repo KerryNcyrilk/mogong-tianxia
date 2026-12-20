@@ -259,6 +259,7 @@ describe("Item 39（方案 A1）：開局 0 武將與玄甲親衛長請纓入陣
     expect(city).toContain("grantStarterGeneral")
     expect(city).toContain("shouldAutoGrantStarterGeneral")
     expect(city).toContain("尚未任命武將，完成徵兵入伍後即可開啟技能與裝備")
+    expect(city).toContain("Array.isArray(parsed?.state?.generals) && parsed.state.generals.length === 0")
     expect(STARTER_GENERAL_NOTICE).toBe("玄甲親衛長請纓入陣，願率守軍衛護墨城！")
 
     for (const file of [
