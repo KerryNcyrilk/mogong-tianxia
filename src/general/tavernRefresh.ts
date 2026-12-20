@@ -80,7 +80,9 @@ function poolOf(state: RosterState, config: GeneralConfig, tavernLevel: number):
   const named = pool75ForTavern(tavernLevel)
     .filter((entry) => !takenIds.has(entry.id) && !takenNames.has(entry.name))
     .map((entry) => entry.id)
-  const legacy = config.pool.filter((item) => !takenIds.has(item.id) && !takenNames.has(item.name)).map((item) => item.id)
+  const legacy = config.pool
+    .filter((item) => item.id !== "g_mozi" && !takenIds.has(item.id) && !takenNames.has(item.name))
+    .map((item) => item.id)
   return [...named, ...legacy]
 }
 

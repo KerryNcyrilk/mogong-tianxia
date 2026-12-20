@@ -236,6 +236,7 @@ export function TavernPanel({
 
       <div style={box}>
         <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>麾下 {owned.length} 人</p>
+        {owned.length === 0 ? <p style={{ margin: "4px 0", color: STYLE.textMuted }}>麾下暫無武將，完成徵兵入伍或於酒館招賢後入冊。</p> : null}
         {owned.map((item) => {
           const six = stats2009(item, config)
           const spirit = spiritOf(roster, item, config)

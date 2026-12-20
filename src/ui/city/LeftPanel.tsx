@@ -191,7 +191,7 @@ export function LeftPanel({
 }) {
   const skinActive = useSanguoHudActive()
   const isSanguo = sanguoHud ?? skinActive
-  const generalView = general ?? MOCK_GENERAL
+  const generalView = general === undefined ? MOCK_GENERAL : general
   const troopRows = troops?.length ? troops : MOCK_TROOPS
   const panel = uiNode(profile, "area_left")
   const avatar = uiNode(profile, "avatar")
@@ -208,10 +208,12 @@ export function LeftPanel({
     slots.find((row) => classifyGeneralSlot(row) === "active" && row.id === activeId) ??
     slots.find((row) => classifyGeneralSlot(row) === "active") ??
     null
+  const noGeneral = general === null && !active
   const rows = troopRows as readonly LeftTroopView[]
-  const activeName = active?.name ?? generalView.name
-  const pct = Math.max(0, Math.min(100, Math.round(active?.pct ?? generalView.expPct ?? 0)))
-  const status = active?.status ?? generalView.status ?? "閒置"
+  const activeName = noGeneral ? "暫無武將" : (active?.name ?? generalView?.name ?? "暫無武將")
+  const pct = noGeneral ? 0 : Math.max(0, Math.min(100, Math.round(active?.pct ?? generalView?.expPct ?? 0)))
+  const status = noGeneral ? "完成徵兵後，親衛長請纓入陣" : (active?.status ?? generalView?.status ?? "閒置")
+  const statusTitle = noGeneral ? "完成徵兵後，守城親衛長將請纓入陣" : status
   const totalTroops = rows.reduce((sum, row) => sum + (Number(String(row.count).replace(/[^0-9.]/g, "")) || 0), 0)
 
   return (
@@ -619,7 +621,7 @@ export function LeftPanel({
                     data-ui-id={`left_slot_${index}`}
                     data-slot-state="empty"
                     className={isSanguo ? "sg-hud-slot-empty" : undefined}
-                    title="空位 · 前往酒館招賢"
+                    title={noGeneral ? "暫無武將 · 完成徵兵後，守城親衛長將請纓入陣" : "空位 · 前往酒館招賢"}
                     onClick={() => onAction("MOCK_招賢")}
                     style={{
                       ...flatBtn,
@@ -700,7 +702,8 @@ export function LeftPanel({
                 <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle, flex: "0 0 40px" }}>姓名</span>
                 <span
                   data-ui-id="left_general_name"
-                  style={{ flex: 1, fontSize: 12, color: STYLE.gold, letterSpacing: 0.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle }}
+                  data-empty-roster={noGeneral ? "true" : "false"}
+                  style={{ flex: 1, fontSize: 12, color: noGeneral ? STYLE.textMuted : STYLE.gold, letterSpacing: 0.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: STYLE.fontTitle }}
                 >
                   {activeName}
                 </span>
@@ -730,9 +733,9 @@ export function LeftPanel({
                   </span>
                 </span>
               </div>
-              <div data-ui-id="left_general_status" style={{ display: "flex", alignItems: "center", gap: 5 }}>
+              <div data-ui-id="left_general_status" title={statusTitle} style={{ display: "flex", alignItems: "center", gap: 5 }}>
                 <span style={{ fontSize: 10, color: STYLE.textMuted, fontFamily: STYLE.fontTitle, flex: "0 0 40px" }}>狀態</span>
-                <span style={{ flex: 1, fontFamily: STYLE.fontTitle, fontSize: 10, color: STYLE.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                <span style={{ flex: 1, fontFamily: STYLE.fontTitle, fontSize: 10, color: noGeneral ? STYLE.textMuted : STYLE.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {status}
                 </span>
               </div>

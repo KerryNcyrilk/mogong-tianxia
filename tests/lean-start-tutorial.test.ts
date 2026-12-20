@@ -15,8 +15,7 @@ import { describe, expect, it } from "vitest"
 
 import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { createRoster, deserialize as deserializeRoster, serialize as serializeRoster, setFormation } from "../src/general/engine.ts"
-import { FORMAL_START, DEV_START, applyStartProfile, seedStartProfile, tutorialForProfile } from "../src/general/startProfile.ts"
-import type { RosterState } from "../src/general/types.ts"
+import { FORMAL_START, DEV_START, STARTER_GENERAL_ID, applyStartProfile, grantStarterGeneral, seedStartProfile, skipTutorial, tutorialForProfile } from "../src/general/startProfile.ts"
 import { INTERNAL_CONFIG } from "../src/internal/config.ts"
 import { claim, createState, enqueue, popCapForState, tick } from "../src/internal/engine.ts"
 import {
@@ -91,7 +90,10 @@ describe("1. 白手興家開局：極精簡資源與動態人口上限", () => {
     expect(boot.internal.resources).toMatchObject({ pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 })
     expect(Object.values(boot.roster.troops).every((value) => value === 0)).toBe(true)
     expect(boot.roster.tutorial).toEqual({ step: 1, completed: false, skipped: false, claimedSteps: [] })
-    expect(boot.roster.generals).toHaveLength(1)
+    // Item 39（方案 A1）：正式新開局 0 武將（移走開局暗金墨翟），待點兵入伍／跳過引導獲贈玄甲親衛長。
+    expect(boot.roster.generals).toHaveLength(0)
+    expect(boot.roster.activeId).toBeNull()
+    expect(boot.roster.gear).toEqual({})
   })
 
   it("人口上限公式：官府 +60／級、民居 +80／級，(0,0)=20、(1,0)=80、(1,1)=80、(2,1)=140、(1,2)=160、(2,2)=220、(1,3)=240", () => {
@@ -363,16 +365,20 @@ describe("6. 十步墨翟引導端對端模擬（WP-85 再拆營造／操作）"
         if (amount > 0) internal = { ...internal, resources: { ...internal.resources, [key]: internal.resources[key] + amount } }
       }
       claimed.push(t.step)
+      const nextStep = t.step >= 10 ? 10 : ((t.step + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10)
       roster = {
         ...roster,
         tutorial: t.step >= 10
           ? { step: 10, completed: true, skipped: false, claimedSteps: [...t.claimedSteps, 10] }
           : {
-              step: (t.step + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10,
+              step: nextStep,
               completed: false,
               skipped: false,
               claimedSteps: [...t.claimedSteps, t.step],
             },
+      }
+      if (nextStep >= 10 && roster.generals.length === 0) {
+        roster = grantStarterGeneral(roster, T0).roster
       }
     }
 
@@ -456,11 +462,15 @@ describe("6. 十步墨翟引導端對端模擬（WP-85 再拆營造／操作）"
     expect(roster.tutorial?.step).toBe(9)
     expect(facilityUnlockInfo("drill", prog()).unlocked).toBe(true)
 
-    // WP-85 第 9 步：只做營造——由空地營建點兵校場 Lv.1（90／65，6 秒），落成即推進到第 10 步
+    // WP-85 第 9 步：只做營造——由空地營建點兵校場 Lv.1（90／65，6 秒），落成即推進到第 10 步並發放玄甲親衛長
+    expect(roster.generals).toHaveLength(0)
     construct("drill", { coin: 90, wood: 65 }, 6)
     expect(roster.tutorial?.step).toBe(10)
     expect(internal.levels.drill).toBe(1)
-    // 第 10 步：編入墨翟麾下
+    // Item 39（方案 A1）：進入第 10 步「點兵入伍」自動獲贈入門白將「玄甲親衛長（g75_75）」
+    expect(roster.generals).toHaveLength(1)
+    expect(roster.generals[0]!.id).toBe(STARTER_GENERAL_ID)
+    expect(roster.activeId).toBe(STARTER_GENERAL_ID)
     const generalId = roster.generals[0]!.id
     const formed = setFormation(roster, GENERAL_CONFIG, 0, generalId, "blade", 100)
     expect(formed.ok).toBe(true)
@@ -500,12 +510,18 @@ describe("6. 十步墨翟引導端對端模擬（WP-85 再拆營造／操作）"
     expect(a.resources).toEqual(b.resources)
   })
 
-  it("跳過引導：即刻視為完成；未發放賞賜不補發；設施恢復四階段解鎖", () => {
+  it("跳過引導：即刻視為完成並贈送玄甲親衛長；未發放賞賜不補發；設施恢復四階段解鎖", () => {
     const boot = freshBoot()
-    const skipped: RosterState = {
-      ...boot.roster,
-      tutorial: { step: 3, completed: true, skipped: true, claimedSteps: [1, 2] },
-    }
+    expect(boot.roster.generals).toHaveLength(0)
+    const skippedRes = skipTutorial(
+      { ...boot.roster, tutorial: { step: 3, completed: false, skipped: false, claimedSteps: [1, 2] } },
+      T0,
+    )
+    expect(skippedRes.granted).toBe(true)
+    const skipped = skippedRes.roster
+    expect(skipped.generals).toHaveLength(1)
+    expect(skipped.generals[0]!.id).toBe(STARTER_GENERAL_ID)
+    expect(skipped.activeId).toBe(STARTER_GENERAL_ID)
     const input = buildProgressionInput(boot.internal, skipped, 0, false)
     expect(input.tutorialCompleted).toBe(true)
     expect(facilityUnlockInfo("barrack", input).unlocked).toBe(true)
@@ -514,6 +530,7 @@ describe("6. 十步墨翟引導端對端模擬（WP-85 再拆營造／操作）"
     expect(facilityUnlockInfo("mine", input).unlocked).toBe(true)
     const restored = deserializeRoster(serializeRoster(skipped), GENERAL_CONFIG)
     expect(restored?.tutorial?.skipped).toBe(true)
+    expect(restored?.generals[0]?.id).toBe(STARTER_GENERAL_ID)
   })
 
   it("tutorialBuildSpec：只在引導中且由空地建至 Lv.1 套特惠，升 Lv.2 或完成後回復標準曲線", () => {

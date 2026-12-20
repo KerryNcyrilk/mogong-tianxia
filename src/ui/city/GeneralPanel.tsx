@@ -113,6 +113,9 @@ export function GeneralPanel({
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           <div style={box}>
             <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>麾下 {roster.generals.length} 人</p>
+            {roster.generals.length === 0 ? (
+              <p style={{ margin: "4px 0", color: STYLE.textMuted }}>暫無武將——完成徵兵入伍後，守城親衛長將請纓入陣。</p>
+            ) : null}
             {roster.generals.map((item) => {
               const stat = statsOf(item, config)
               const chosen = item.id === active?.id
@@ -174,7 +177,9 @@ export function GeneralPanel({
                   )
                 })}
               </>
-            ) : null}
+            ) : (
+              <p style={{ margin: "4px 0", color: STYLE.textMuted }}>暫無武將——完成徵兵入伍後，守城親衛長將請纓入陣。</p>
+            )}
             <p style={{ margin: "8px 0 4px", color: STYLE.textMuted }}>兵力七行</p>
             {rows.map((row) => (
               <span key={row.name} style={{ display: "inline-block", marginRight: 10 }}>
@@ -249,7 +254,9 @@ export function GeneralPanel({
                   })()}
                 </p>
               </>
-            ) : null}
+            ) : (
+              <p style={{ margin: "4px 0", color: STYLE.textMuted }}>暫無武將可穿戴裝備。</p>
+            )}
           </div>
           <div style={box}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>

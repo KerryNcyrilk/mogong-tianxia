@@ -528,7 +528,7 @@ export function SanguoDrillPanel({
                 </div>
               </>
             ) : (
-              <div className="sgm-empty-note">未有武將：先去酒館僱用</div>
+              <div className="sgm-empty-note">暫無武將：完成徵兵入伍後，守城親衛長將請纓入陣</div>
             )}
 
             {/* 掛機修煉坊 */}

@@ -15,6 +15,38 @@ const SAVE_VERSION = 1
 
 export const EMPTY_SLOT = { generalId: null, unit: null, count: 0 } as const
 
+/** Item 39（方案 A1）：入門白將「玄甲親衛長」ID 與請纓入陣喜報。 */
+export const STARTER_GENERAL_ID = "g75_75" as const
+export const STARTER_GENERAL_NOTICE = "玄甲親衛長請纓入陣，願率守軍衛護墨城！"
+
+/**
+ * 方案 A1：發放入門白將「玄甲親衛長（g75_75）」（嚴格冪等）。
+ * 僅在 `roster.generals.length === 0` 時寫入 `g75_75`、設為 `activeId`、
+ * 補齊 `gear["g75_75"]`，並自今日酒館候選移除同 id；已有武將則原樣返回。
+ */
+export function grantStarterGeneral(
+  roster: RosterState,
+  now = Date.now(),
+): { roster: RosterState; granted: boolean } {
+  if (roster.generals.length > 0) return { roster, granted: false }
+  const starter = makeGeneral75(STARTER_GENERAL_ID, now)
+  if (!starter) return { roster, granted: false }
+  const nextRoster: RosterState = {
+    ...roster,
+    generals: [starter],
+    activeId: starter.id,
+    gear: {
+      ...(roster.gear ?? {}),
+      [starter.id]: roster.gear?.[starter.id] ?? emptyGearRow(),
+    },
+    tavern: {
+      ...roster.tavern,
+      offers: (roster.tavern?.offers ?? []).filter((id) => id !== starter.id),
+    },
+  }
+  return { roster: nextRoster, granted: true }
+}
+
 /** WP-20b：點兵校場開局站位 12×8。 */
 export const GRID_COLS = 12
 export const GRID_ROWS = 8
@@ -201,7 +233,10 @@ export function refreshTavern(state: RosterState, config: GeneralConfig, now = D
   if (normalizeTavernDay(next.tavern.day) === day && next.tavern.offers.length === config.tavern.slots) return next
   const taken = new Set(next.generals.map((item) => item.id))
   const takenNames = new Set(next.generals.map((item) => item.name))
-  const legacy = config.pool.filter((item) => !taken.has(item.id) && !takenNames.has(item.name)).map((item) => item.id)
+  // Item 39：移走開局暗金墨翟（g_mozi）後，舊紅線池中的 g_mozi 不應在低級酒館出現；真正暗金墨翟由名冊 g75_01 於酒館 Lv.10 登場。
+  const legacy = config.pool
+    .filter((item) => item.id !== "g_mozi" && !taken.has(item.id) && !takenNames.has(item.name))
+    .map((item) => item.id)
   const named = tavern75PoolIds(next, tavernLevel)
   const pool: string[] = [...named, ...legacy]
   // seedOf 走位運算可能回負數 → 只把負值翻正；正值原樣保留（沿用舊日候選序列，老玩家唔會忽然換人）。
@@ -486,8 +521,11 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
   if (!hasShape) return null
 
   const merged = createRoster(config)
+  // 新手引導：舊存檔缺 `tutorial` 欄 → 一律視為已完成，絕不清空或截斷既有資源／兵力／建築。
+  const tutorial = normalizeTutorial(body.tutorial)
 
-  // generals：逐筆驗 id／name，空陣列或全不合法 → 用開局武將（至少 1 人）
+  // generals：逐筆驗 id／name；正式開局引導第 1–9 步允許 0 武將跨重載保存，
+  // 其餘情況（已達第 10 步點兵入伍／已完成／已跳過／壞檔）若為空則自動補齊入門白將玄甲親衛長。
   const rawGenerals = Array.isArray(body.generals) ? body.generals : []
   const generals = rawGenerals
     .map((item) => {
@@ -503,7 +541,19 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
       }
     })
     .filter((row): row is RosterState["generals"][number] => row !== null)
-  const finalGenerals = generals.length > 0 ? generals : merged.generals
+  const isExplicitEmpty = Array.isArray(body.generals) && body.generals.length === 0
+  const allowEmptyGenerals =
+    isExplicitEmpty &&
+    Boolean(tutorial && !tutorial.completed && !tutorial.skipped && tutorial.step < TUTORIAL_LAST_STEP)
+  const fallbackStarter = makeGeneral75(STARTER_GENERAL_ID)
+  const finalGenerals =
+    generals.length > 0
+      ? generals
+      : allowEmptyGenerals
+        ? []
+        : fallbackStarter
+          ? [fallbackStarter]
+          : merged.generals
 
   // formation：逐格 sanitize（舊 null／缺欄 → 空格）
   // P0-CORE-LOOP：編隊格改為按（武將 × 兵種）動態擴充，不再截回 config 的 3 格；
@@ -601,8 +651,8 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     })(),
     // WP-36A：舊存檔無寶庫欄 → 補空字典；精鐵碎片沿用 `shards`，唔會因遷移蒸發。
     inventory: asRecord(body.inventory) ? { ...(body.inventory as Record<string, number>) } : { ...(merged.inventory ?? {}) },
-    // 新手引導：舊存檔缺 `tutorial` 欄 → 一律視為已完成，絕不清空或截斷既有資源／兵力／建築。
-    tutorial: normalizeTutorial(body.tutorial),
+    // 新手引導：已在上方先行正規化。
+    tutorial,
     // WP-48A：舊存檔缺 `cityEventState` 欄 → 安全補齊預設值，零白屏不損既有進度。
     cityEventState: normalizeCityEventState(body.cityEventState),
     // WP-49A：舊存檔缺 `northGateDefense` 欄 → 自動補齊空駐防與 0 勳章，零白屏。
