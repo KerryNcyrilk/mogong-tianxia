@@ -1,0 +1,1101 @@
+/* ============================================================================
+ * 戰鬥中技能欄「三國寫實水墨」重製樣式 — 方案 A「玄檀雕銅戰鼓臺」
+ * 僅在 `useSanguoBattleBarActive()` 啟用時掛載；`?skin=classic` 完整回退原版木框。
+ * 零紅線靜態資源，高度收斂 76–86px 不遮擋 2.5D 棋盤，與右下角回合卡水平對齊零重疊。
+ * ============================================================================ */
+
+.sg-battle-hud-dock {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 10px;
+  pointer-events: none;
+  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif;
+  box-sizing: border-box;
+}
+
+.sg-battle-hud-dock * {
+  box-sizing: border-box;
+}
+
+/* 技能欄外殼：置中承載懸浮提示細幅 + 主雕銅戰鼓臺 */
+.sg-battle-bar-shell {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+/* 懸浮提示細幅（battle_notice）：居中懸浮於技能欄正上方，不再擠在最右側截字 */
+.sg-battle-notice-banner {
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 7px;
+  padding: 4px 18px;
+  max-width: min(760px, 96%);
+  background: linear-gradient(
+    90deg,
+    rgba(20, 13, 8, 0.35) 0%,
+    rgba(30, 18, 10, 0.94) 14%,
+    rgba(30, 18, 10, 0.94) 86%,
+    rgba(20, 13, 8, 0.35) 100%
+  );
+  border-top: 1px solid rgba(226, 178, 86, 0.7);
+  border-bottom: 1px solid rgba(226, 178, 86, 0.7);
+  color: #f9df9c;
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
+}
+
+.sg-battle-notice-banner.is-empty {
+  display: none;
+}
+
+/* 主體：玄檀漆底＋古銅描金雙層內框＋左右雕銅軸端 */
+.sg-battle-bar {
+  position: relative;
+  pointer-events: auto;
+  width: fit-content;
+  max-width: min(1140px, 100%);
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px 7px 10px;
+  background: linear-gradient(
+    180deg,
+    rgba(44, 32, 22, 0.96) 0%,
+    rgba(24, 17, 12, 0.98) 55%,
+    rgba(16, 11, 8, 0.99) 100%
+  );
+  border: 1px solid #b58d4b;
+  border-radius: 6px;
+  color: #ede2cc;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 227, 162, 0.28),
+    inset 0 0 0 2px rgba(17, 12, 8, 0.92),
+    inset 0 0 18px rgba(0, 0, 0, 0.65),
+    0 8px 22px rgba(0, 0, 0, 0.72);
+}
+
+.sg-battle-bar::before,
+.sg-battle-bar::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 6px;
+  background: linear-gradient(180deg, #d7b165 0%, #6f5124 45%, #3d2a12 75%, #b99049 100%);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.sg-battle-bar::before {
+  left: -3px;
+}
+
+.sg-battle-bar::after {
+  right: -3px;
+}
+
+/* 四角古銅雲雷紋包角 */
+.sg-battle-corner {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+  opacity: 0.92;
+  object-fit: contain;
+}
+
+.sg-battle-corner-tl {
+  top: -2px;
+  left: 2px;
+}
+
+.sg-battle-corner-tr {
+  top: -2px;
+  right: 2px;
+}
+
+.sg-battle-corner-bl {
+  bottom: -2px;
+  left: 2px;
+}
+
+.sg-battle-corner-br {
+  bottom: -2px;
+  right: 2px;
+}
+
+/* ================= 左翼 · 主將軍印區 ================= */
+.sg-battle-unit-wing {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 11px;
+  border-right: 1px solid rgba(188, 148, 84, 0.34);
+  flex: 0 0 auto;
+}
+
+.sg-battle-avatar-box {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  flex: 0 0 60px;
+  border-radius: 4px;
+  background: radial-gradient(circle at 50% 35%, #2d2115 0%, #140e09 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sg-battle-avatar-img {
+  position: absolute;
+  inset: 4px;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 2px;
+}
+
+.sg-battle-avatar-troop {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7));
+}
+
+.sg-battle-avatar-frame {
+  position: absolute;
+  inset: -3px;
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.sg-battle-lv-badge {
+  position: absolute;
+  left: -3px;
+  bottom: -3px;
+  padding: 1px 5px;
+  background: linear-gradient(180deg, #3c2a15, #1b1209);
+  border: 1px solid #d4ae5e;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #f6da92;
+  line-height: 1.2;
+  z-index: 2;
+}
+
+.sg-battle-unit-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 148px;
+}
+
+.sg-battle-owner-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.sg-battle-unit-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f7e4bc;
+  letter-spacing: 0.05em;
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sg-battle-troop-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  background: rgba(14, 10, 7, 0.85);
+  border: 1px solid rgba(182, 146, 86, 0.45);
+  border-radius: 3px;
+  font-size: 11px;
+  color: #d8c6a3;
+}
+
+.sg-battle-troop-pill img {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+}
+
+/* 翡翠漸層精神條 */
+.sg-battle-spirit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #a9c7a8;
+  white-space: nowrap;
+}
+
+.sg-battle-spirit-track {
+  display: block;
+  position: relative;
+  width: 82px;
+  height: 8px;
+  flex: 0 0 82px;
+  background: #120d09;
+  border: 1px solid #4e6e52;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.sg-battle-spirit-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #3b7c63 0%, #63b58c 65%, #a7e4be 100%);
+  box-shadow: 0 0 8px rgba(102, 194, 145, 0.45);
+  transition: width 180ms ease-out;
+}
+
+/* 行動階段印籤 ＋ 復原移動小鈕 */
+.sg-battle-phase-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.sg-battle-phase-tag {
+  padding: 1px 7px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.sg-battle-phase-tag.is-act {
+  color: #f6d98c;
+  background: rgba(162, 118, 42, 0.24);
+  border: 1px solid rgba(212, 173, 90, 0.68);
+}
+
+.sg-battle-phase-tag.is-move {
+  color: #c7d9b8;
+  background: rgba(68, 96, 62, 0.24);
+  border: 1px solid rgba(120, 152, 98, 0.56);
+}
+
+.sg-battle-undo-btn {
+  padding: 1px 7px;
+  min-height: 20px;
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #ebdcb9;
+  background: linear-gradient(180deg, #38291b, #1d150e);
+  border: 1px solid #9b7e4a;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 120ms ease, border-color 120ms ease;
+}
+
+.sg-battle-undo-btn:hover {
+  border-color: #e4be6d;
+  filter: brightness(1.12);
+}
+
+.sg-battle-pending-hint {
+  padding: 1px 6px;
+  font-size: 10.5px;
+  color: #e2be6e;
+  background: rgba(140, 96, 36, 0.22);
+  border: 1px solid rgba(196, 150, 74, 0.6);
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+/* ================= 中樞 · 怒氣絕技大印 ＋ 四態雕銅技能符牌 ================= */
+.sg-battle-skills-core {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: center;
+}
+
+.sg-battle-skills-list {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+/* 破框赤金戰鼓怒氣圓印 */
+.sg-battle-rage-orb {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  margin-top: -12px;
+  margin-bottom: -4px;
+  flex: 0 0 66px;
+  border-radius: 50%;
+  border: 0;
+  padding: 3.5px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 160ms ease, filter 140ms ease;
+}
+
+.sg-battle-rage-orb.is-ready {
+  box-shadow:
+    0 0 18px rgba(226, 92, 46, 0.65),
+    0 6px 14px rgba(0, 0, 0, 0.78);
+}
+
+.sg-battle-rage-orb.is-ready:hover {
+  transform: translateY(-1px) scale(1.03);
+  filter: brightness(1.08);
+}
+
+.sg-battle-rage-orb.is-aiming {
+  box-shadow:
+    0 0 0 2px #ffe08a,
+    0 0 22px rgba(245, 166, 62, 0.85),
+    0 6px 14px rgba(0, 0, 0, 0.8);
+}
+
+.sg-battle-rage-orb.is-charging {
+  cursor: not-allowed;
+  box-shadow:
+    0 0 8px rgba(154, 118, 62, 0.25),
+    0 4px 10px rgba(0, 0, 0, 0.68);
+}
+
+.sg-battle-rage-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  text-align: center;
+  padding: 2px;
+}
+
+.sg-battle-rage-orb.is-ready .sg-battle-rage-inner,
+.sg-battle-rage-orb.is-aiming .sg-battle-rage-inner {
+  background: radial-gradient(circle at 35% 30%, #7f2318 0%, #3d0f0b 65%, #1c0705 100%);
+  border: 1.5px solid #f4cc74;
+}
+
+.sg-battle-rage-orb.is-charging .sg-battle-rage-inner {
+  background: radial-gradient(circle at 35% 30%, #2f2419 0%, #1b140d 70%, #120d08 100%);
+  border: 1px solid #7d6440;
+}
+
+.sg-battle-rage-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fff0c7;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  max-width: 54px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sg-battle-rage-orb.is-charging .sg-battle-rage-title {
+  color: #b8a586;
+}
+
+.sg-battle-rage-sub {
+  font-size: 9px;
+  color: #f7c36a;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sg-battle-rage-orb.is-charging .sg-battle-rage-sub {
+  color: #a69273;
+}
+
+.sg-battle-rage-pill {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  background: #8f1d14;
+  border: 1px solid #f3c669;
+  border-radius: 10px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff2cc;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+/* 技能符牌外包：讓 disabled 未解鎖技能仍可點擊觸發解鎖提示 */
+.sg-battle-sk-wrap {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.sg-battle-sk-wrap.is-locked-clickable {
+  cursor: pointer;
+}
+
+.sg-battle-sk-wrap.is-disabled-wrap {
+  cursor: not-allowed;
+}
+
+.sg-battle-sk {
+  position: relative;
+  width: 94px;
+  height: 60px;
+  padding: 5px 7px 5px;
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 140ms ease, box-shadow 140ms ease, filter 120ms ease;
+}
+
+/* ① 就緒可施放 */
+.sg-battle-sk.is-ready {
+  background: linear-gradient(180deg, #322419 0%, #1c140d 65%, #140e09 100%);
+  border: 1px solid #b58d4b;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 152, 0.24), 0 4px 10px rgba(0, 0, 0, 0.55);
+}
+
+.sg-battle-sk.is-ready:hover {
+  border-color: #e4bd6c;
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 228, 165, 0.35), 0 5px 14px rgba(212, 165, 76, 0.28);
+}
+
+/* ② 選中瞄準中 */
+.sg-battle-sk.is-aiming {
+  background: linear-gradient(180deg, #562a18 0%, #2e150c 70%, #1b0b07 100%);
+  border: 1px solid #f3c868;
+  box-shadow:
+    0 0 14px rgba(243, 200, 104, 0.48),
+    inset 0 0 0 1px rgba(243, 200, 104, 0.45);
+}
+
+/* ③ 冷卻中／精神不足 */
+.sg-battle-sk.is-cooling,
+.sg-battle-sk.is-nomp {
+  background: linear-gradient(180deg, #241c16 0%, #16110d 100%);
+  border: 1px solid #7c674d;
+  cursor: not-allowed;
+  opacity: 0.94;
+}
+
+/* ④ 未解鎖（玄鐵封鎖紋） */
+.sg-battle-sk.is-locked {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.025) 0 4px,
+      rgba(0, 0, 0, 0.14) 4px 8px
+    ),
+    linear-gradient(180deg, #1f1a16 0%, #13100d 100%);
+  border: 1px solid #63584c;
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.sg-battle-sk-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+}
+
+.sg-battle-sk-icon {
+  width: 21px;
+  height: 21px;
+  border-radius: 4px;
+  background: rgba(12, 9, 6, 0.78);
+  border: 1px solid rgba(208, 170, 96, 0.55);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 21px;
+}
+
+.sg-battle-sk.is-aiming .sg-battle-sk-icon {
+  background: rgba(132, 34, 20, 0.72);
+  border-color: #f5cd74;
+}
+
+.sg-battle-sk.is-locked .sg-battle-sk-icon {
+  border-color: #554c42;
+}
+
+.sg-battle-sk-key {
+  font-size: 9.5px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(196, 162, 98, 0.4);
+  color: #cdb88e;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  line-height: 1.4;
+}
+
+/* 右上朱砂回合印（絕不遮擋中間技能名） */
+.sg-battle-cd-badge {
+  padding: 0 5px;
+  min-width: 24px;
+  height: 17px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #9f261b, #6f150d);
+  border: 1px solid #f0bc74;
+  color: #fff4da;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
+.sg-battle-sk-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f4e3be;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+  line-height: 1.2;
+}
+
+.sg-battle-sk.is-locked .sg-battle-sk-name {
+  color: #b9ae9e;
+}
+
+.sg-battle-sk-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  font-size: 9.5px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.sg-battle-sk.is-ready .sg-battle-sk-foot {
+  color: #9ec4a0;
+}
+
+.sg-battle-sk.is-aiming .sg-battle-sk-foot {
+  color: #fbd989;
+  font-weight: 700;
+}
+
+.sg-battle-sk.is-cooling .sg-battle-sk-foot {
+  color: #ebb179;
+}
+
+.sg-battle-sk.is-nomp .sg-battle-sk-foot {
+  color: #f2b761;
+  font-weight: 700;
+}
+
+.sg-battle-sk.is-locked .sg-battle-sk-foot {
+  color: #b5a58d;
+}
+
+/* ================= 右翼 · 戰令雙印（攻擊／待機） ================= */
+.sg-battle-cmd-wing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(188, 148, 84, 0.34);
+  flex: 0 0 auto;
+}
+
+.sg-battle-cmd-btn {
+  width: 56px;
+  height: 58px;
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 140ms ease, filter 120ms ease;
+}
+
+.sg-battle-cmd-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.sg-battle-cmd-atk {
+  background: linear-gradient(180deg, #8b2419 0%, #56130d 65%, #370b07 100%);
+  border: 1px solid #e5b762;
+  color: #fff2d4;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 152, 0.35), 0 4px 12px rgba(139, 36, 25, 0.45);
+}
+
+.sg-battle-cmd-atk:not(:disabled):hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+@keyframes sg-battle-atk-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1px #ffe28f, 0 0 12px rgba(246, 200, 96, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 2px #fff0bc, 0 0 20px rgba(246, 200, 96, 0.85);
+  }
+}
+
+.sg-battle-cmd-atk.is-active {
+  border-color: #ffe28f;
+  animation: sg-battle-atk-pulse 1.25s ease-in-out infinite;
+}
+
+.sg-battle-cmd-wait {
+  background: linear-gradient(180deg, #2d3427 0%, #1a1f17 70%, #121510 100%);
+  border: 1px solid #8ea874;
+  color: #e2e8d4;
+  box-shadow: inset 0 1px 0 rgba(195, 222, 169, 0.2), 0 4px 10px rgba(0, 0, 0, 0.5);
+}
+
+.sg-battle-cmd-wait:not(:disabled):hover {
+  transform: translateY(-1px);
+  border-color: #b4cf96;
+  filter: brightness(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-battle-cmd-atk.is-active {
+    animation: none;
+    box-shadow: 0 0 0 2px #ffe28f;
+  }
+}
+
+/* ================= 右下角 · 回合與戰報角卡 ================= */
+.sg-battle-info-card {
+  position: relative;
+  pointer-events: auto;
+  flex: 0 0 186px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(32, 24, 16, 0.96), rgba(18, 13, 9, 0.98));
+  border: 1px solid #967746;
+  box-shadow:
+    inset 0 1px 0 rgba(248, 220, 152, 0.22),
+    inset 0 0 0 1px rgba(12, 9, 6, 0.9),
+    0 6px 16px rgba(0, 0, 0, 0.65);
+  color: #e8dcc0;
+  font-size: 11px;
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sg-battle-info-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sg-battle-info-turn {
+  margin: 0;
+  color: #ebd091;
+  font-weight: 700;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.sg-battle-log-btn {
+  padding: 1px 7px;
+  min-height: 20px;
+  background: linear-gradient(180deg, #322518, #1e160f);
+  border: 1px solid #9b7e4a;
+  border-radius: 3px;
+  color: #e6d3ab;
+  font-family: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 120ms ease, filter 120ms ease;
+}
+
+.sg-battle-log-btn:hover {
+  border-color: #dfb968;
+  filter: brightness(1.1);
+}
+
+.sg-battle-info-counts {
+  margin: 0;
+  color: #d2c3a7;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.sg-battle-info-counts b {
+  color: #f6e3b8;
+  font-weight: 700;
+}
+
+/* 展開戰報抽屜：向上懸浮展開，不壓到技能欄、不撐歪角卡 */
+.sg-battle-log-drawer {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 7px);
+  width: min(300px, calc(100vw - 24px));
+  max-height: 184px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 8px 10px 8px 24px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(28, 20, 14, 0.97), rgba(16, 11, 8, 0.99));
+  border: 1px solid #a8834a;
+  box-shadow:
+    inset 0 0 0 1px rgba(14, 10, 7, 0.9),
+    0 10px 26px rgba(0, 0, 0, 0.72);
+  color: #e8dcc0;
+  font-size: 11px;
+  line-height: 1.55;
+  z-index: 35;
+}
+
+.sg-battle-log-drawer li {
+  margin-bottom: 2px;
+}
+
+.sg-battle-log-empty {
+  list-style: none;
+  margin-left: -14px;
+  color: #9c8f78;
+}
+
+/* ================= 中窄桌面自適應（<= 1180px） ================= */
+@media (max-width: 1180px) {
+  .sg-battle-hud-dock {
+    gap: 8px;
+  }
+
+  .sg-battle-bar {
+    gap: 8px;
+    padding: 6px 10px 6px 8px;
+  }
+
+  .sg-battle-avatar-box {
+    width: 50px;
+    height: 50px;
+    flex-basis: 50px;
+  }
+
+  .sg-battle-unit-meta {
+    min-width: 130px;
+  }
+
+  .sg-battle-spirit-track {
+    width: 64px;
+    flex-basis: 64px;
+  }
+
+  .sg-battle-skills-list {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .sg-battle-sk {
+    width: 84px;
+    height: 56px;
+    padding: 4px 6px;
+  }
+
+  .sg-battle-rage-orb {
+    width: 58px;
+    height: 58px;
+    flex-basis: 58px;
+  }
+
+  .sg-battle-cmd-btn {
+    width: 50px;
+    height: 54px;
+    font-size: 11px;
+  }
+
+  .sg-battle-info-card {
+    flex-basis: 168px;
+    padding: 6px 8px;
+  }
+}
+
+/* ================= 窄屏 / 手機自適應（<= 768px，含 390×844） ================= */
+@media (max-width: 768px) {
+  .sg-battle-hud-dock {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .sg-battle-bar-shell {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .sg-battle-notice-banner {
+    max-width: 100%;
+    padding: 3px 10px;
+    font-size: 11px;
+    margin-bottom: 5px;
+  }
+
+  .sg-battle-bar {
+    width: 100%;
+    max-width: 100%;
+    min-height: 0;
+    flex-wrap: wrap;
+    row-gap: 6px;
+    column-gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .sg-battle-bar::before,
+  .sg-battle-bar::after {
+    display: none;
+  }
+
+  .sg-battle-corner {
+    width: 11px;
+    height: 11px;
+  }
+
+  /* 第一排：左翼主將（佔滿餘寬）＋ 右翼攻擊/待機雙印 */
+  .sg-battle-unit-wing {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    padding-right: 6px;
+    border-right: 0;
+    gap: 6px;
+  }
+
+  .sg-battle-avatar-box {
+    width: 42px;
+    height: 42px;
+    flex-basis: 42px;
+  }
+
+  .sg-battle-lv-badge {
+    font-size: 9px;
+    padding: 0 4px;
+  }
+
+  .sg-battle-unit-meta {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 2px;
+  }
+
+  .sg-battle-unit-name {
+    font-size: 12px;
+    max-width: 74px;
+  }
+
+  .sg-battle-troop-pill {
+    font-size: 10px;
+    padding: 0 4px;
+  }
+
+  .sg-battle-spirit-row {
+    font-size: 10px;
+    gap: 4px;
+  }
+
+  .sg-battle-spirit-track {
+    width: 48px;
+    flex-basis: 48px;
+    height: 6px;
+  }
+
+  .sg-battle-phase-row {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .sg-battle-phase-tag,
+  .sg-battle-undo-btn,
+  .sg-battle-pending-hint {
+    font-size: 9.5px;
+    padding: 1px 5px;
+  }
+
+  .sg-battle-cmd-wing {
+    order: 2;
+    flex: 0 0 auto;
+    padding-left: 6px;
+    border-left: 1px solid rgba(188, 148, 84, 0.3);
+    gap: 4px;
+  }
+
+  .sg-battle-cmd-btn {
+    width: 46px;
+    height: 44px;
+    gap: 1px;
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+  }
+
+  .sg-battle-cmd-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* 第二排：怒氣大印 + 技能符牌（橫向捲動零溢位） */
+  .sg-battle-skills-core {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+    justify-content: flex-start;
+    padding-top: 5px;
+    padding-bottom: 2px;
+    border-top: 1px solid rgba(188, 148, 84, 0.24);
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(181, 141, 75, 0.55) rgba(20, 14, 9, 0.35);
+  }
+
+  .sg-battle-rage-orb {
+    width: 50px;
+    height: 50px;
+    flex-basis: 50px;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding: 2.5px;
+  }
+
+  .sg-battle-rage-pill {
+    top: -4px;
+    font-size: 8px;
+    padding: 0 4px;
+  }
+
+  .sg-battle-rage-inner svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .sg-battle-rage-title {
+    font-size: 9px;
+    max-width: 42px;
+  }
+
+  .sg-battle-rage-sub {
+    font-size: 8px;
+  }
+
+  .sg-battle-skills-list {
+    gap: 5px;
+    overflow: visible;
+  }
+
+  .sg-battle-sk {
+    width: 82px;
+    height: 52px;
+    padding: 4px 5px;
+  }
+
+  .sg-battle-sk-icon {
+    width: 18px;
+    height: 18px;
+    flex-basis: 18px;
+  }
+
+  .sg-battle-sk-name {
+    font-size: 10.5px;
+  }
+
+  .sg-battle-sk-foot {
+    font-size: 9px;
+  }
+
+  /* 回合與戰報卡置於技能欄右上方緊湊單列 */
+  .sg-battle-info-card {
+    flex: 0 0 auto;
+    align-self: flex-end;
+    width: auto;
+    max-width: 100%;
+    padding: 5px 8px;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sg-battle-info-top {
+    gap: 6px;
+  }
+
+  .sg-battle-info-turn {
+    font-size: 11px;
+  }
+
+  .sg-battle-info-counts {
+    font-size: 10.5px;
+  }
+
+  .sg-battle-log-drawer {
+    width: min(290px, calc(100vw - 16px));
+    max-height: 150px;
+  }
+}

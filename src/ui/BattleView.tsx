@@ -30,7 +30,9 @@ import { autoStepMs, foeStepMs } from "../combat/pacing.ts"
 import { UNIT_LABEL } from "../combat/initiative.ts"
 import { formatDamage, formatEvent, formatWinner, squadName } from "../sandbox/format.ts"
 import { createScenario } from "../sandbox/scenario.ts"
-import type { Squad } from "../combat/types.ts"
+import type { SkillRef, Squad } from "../combat/types.ts"
+import { useSanguoBattleBarActive } from "../config/uiSkinFlags.ts"
+import { SanguoBattleBottomHud } from "./battle/SanguoBattleActionBar.tsx"
 import { decalFor, pushDecal, type Decal } from "../vfx/decals.ts"
 import { cutinFor } from "../vfx/cinema.ts"
 import { CAMERA_TOTAL_MS } from "../vfx/camera.ts"
@@ -258,6 +260,7 @@ function ManualBoard({
   onBoardFail?: (reason: string) => void
 } = {}) {
   const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads, stageId, siege) : boardWithGeneral()))
+  const sanguoBattleBar = useSanguoBattleBarActive()
   const boardRef = useRef(board)
   boardRef.current = board
   const [selected, setSelected] = useState<string | null>(null)
@@ -837,30 +840,81 @@ function ManualBoard({
   const freshTowerEvent = towerEvent && towerEvent.turn >= board.turn - 1 ? towerEvent : null
   const freshBreachEvent = breachEvent && breachEvent.turn >= board.turn - 1 ? breachEvent : null
 
+  const handleUltimateClick = (skill: SkillRef) => {
+    if (!shown || (shown.rage ?? 0) < RAGE_MAX || board.acted.includes(shown.id)) return
+    if (ultimateCastsOnSelf(skill)) {
+      run({ type: "skill", unitId: shown.id, skillId: skill.id, targetId: shown.id, asUltimate: true })
+      setUltimateMode(false)
+      return
+    }
+    if (ultimateMode) {
+      setUltimateMode(false)
+      setNotice(`已取消施放${skill.name}。`)
+      return
+    }
+    setSkillMode(null)
+    setAttackHint(false)
+    setUltimateMode(true)
+    setNotice(ultimateAimsCell(skill) ? `${skill.name}：點選射程內的格子。` : `${skill.name}：點選射程內的敵軍。`)
+  }
+
+  const handleSkillClick = (skill: SkillRef, locked: boolean, selfCast: boolean) => {
+    if (!shown) return
+    if (locked) {
+      setNotice(skillLockedNotice(skill.id, skill.name))
+      return
+    }
+    if (selfCast) {
+      run({ type: "skill", unitId: shown.id, skillId: skill.id, targetId: shown.id })
+      setSkillMode(null)
+      return
+    }
+    if (skillMode === skill.id) {
+      setSkillMode(null)
+      setNotice(`已取消施放${skill.name}。`)
+      return
+    }
+    setSelected(shown.id)
+    setUltimateMode(false)
+    setAttackHint(false)
+    setSkillMode(skill.id)
+    setNotice(`${skill.name}（精神 ${skill.mp ?? 0}）：點射程 ${skill.range} 內的敵軍；再按一次取消`)
+  }
+
+  const handleAttackClick = () => {
+    setAttackHint((current) => !current)
+    setSkillMode(null)
+    setUltimateMode(false)
+    setSelected(mine?.id ?? null)
+    setNotice(attackHint ? "" : "已選攻擊：請點射程內閃紅框的敵軍。")
+  }
+
   return (
     <div data-ui-id="battle_fullscreen" style={{ position: "relative", width: "100%", height: "100%", minHeight: 0, overflow: "hidden" }}>
-      {/* 精簡底部指揮木框：壓低為 58px 緊湊木條（上限 9vh），不遮擋 2.5D 棋盤與士兵，烘焙樣板字的參考圖不進執行路徑。 */}
-      <div
-        data-ui-id="battle_command_podium"
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: 58,
-          maxHeight: "9vh",
-          zIndex: 15,
-          pointerEvents: "none",
-          backgroundColor: "#1A120C",
-          backgroundImage: `linear-gradient(180deg, rgba(26, 18, 12, 0.86), rgba(26, 18, 12, 0.96)), image-set(url("${commandPodium1x.src}") 1x, url("${commandPodium.src}") 2x)`,
-          backgroundRepeat: "no-repeat",
-          backgroundPosition: "center bottom",
-          backgroundSize: "cover",
-          borderTop: "2px solid #C8A96B",
-          boxSizing: "border-box",
-        }}
-      />
+      {/* 精簡底部指揮木框：壓低為 58px 緊湊木條（上限 9vh），不遮擋 2.5D 棋盤與士兵，烘焙樣板字的參考圖不進執行路徑（僅 ?skin=classic 顯示）。 */}
+      {!sanguoBattleBar ? (
+        <div
+          data-ui-id="battle_command_podium"
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 58,
+            maxHeight: "9vh",
+            zIndex: 15,
+            pointerEvents: "none",
+            backgroundColor: "#1A120C",
+            backgroundImage: `linear-gradient(180deg, rgba(26, 18, 12, 0.86), rgba(26, 18, 12, 0.96)), image-set(url("${commandPodium1x.src}") 1x, url("${commandPodium.src}") 2x)`,
+            backgroundRepeat: "no-repeat",
+            backgroundPosition: "center bottom",
+            backgroundSize: "cover",
+            borderTop: "2px solid #C8A96B",
+            boxSizing: "border-box",
+          }}
+        />
+      ) : null}
       {/* 棋盤：置中、等比放大至安全視窗，確保上方標題與下方緊湊操作條皆零遮擋 */}
       <div
         style={{
@@ -870,7 +924,7 @@ function ManualBoard({
           alignItems: "center",
           justifyContent: "center",
           paddingTop: 46,
-          paddingBottom: 68,
+          paddingBottom: sanguoBattleBar ? 92 : 68,
           boxSizing: "border-box",
         }}
       >
@@ -1201,9 +1255,38 @@ function ManualBoard({
         ) : null}
       </div>
 
-      {/* 右下角資訊角卡：回合／編制／戰報抽屜（收斂高度貼齊 58px 底部操作列） */}
-      <div
-        data-ui-id="battle_info_card"
+      {/* 底部戰鬥技能欄＋右下角回合戰報卡：預設方案 A「玄檀雕銅戰鼓臺」，`?skin=classic` 完整回退經典木框 */}
+      {sanguoBattleBar ? (
+        <SanguoBattleBottomHud
+          barOpen={barOpen}
+          board={board}
+          shown={shown ?? null}
+          mine={mine ?? null}
+          spirit={spirit}
+          spiritMax={spiritMax}
+          spiritPct={spiritPct}
+          pendingOwn={pendingOwn}
+          pendingStayed={pendingStayed}
+          skillMode={skillMode}
+          ultimateMode={ultimateMode}
+          attackHint={attackHint}
+          notice={notice}
+          onUndoMove={() => pendingOwn && run({ type: "undoMove", unitId: pendingOwn.unitId })}
+          onUltimateClick={handleUltimateClick}
+          onSkillClick={handleSkillClick}
+          onAttackClick={handleAttackClick}
+          onWaitClick={() => mine && run({ type: "wait", unitId: mine.id })}
+          aliveAlly={aliveAlly}
+          aliveFoe={aliveFoe}
+          pendingAlly={pendingAlly}
+          logOpen={logOpen}
+          onToggleLog={() => setLogOpen((current) => !current)}
+        />
+      ) : (
+        <>
+          {/* 右下角資訊角卡：回合／編制／戰報抽屜（收斂高度貼齊 58px 底部操作列） */}
+          <div
+            data-ui-id="battle_info_card"
         style={{
           position: "absolute",
           right: 10,
@@ -1514,6 +1597,8 @@ function ManualBoard({
         </div>
         </div>
       ) : null}
+        </>
+      )}
 
       {/* 秦軍回合橫幅 */}
       {board.side === "defender" && !board.auto && !board.over ? (

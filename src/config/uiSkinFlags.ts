@@ -118,3 +118,14 @@ export function useSanguoHudActive(): boolean {
   const flags = useUiSkinFlags()
   return isSanguoHudActive(flags)
 }
+
+/** 戰鬥底部「玄檀雕銅戰鼓臺」技能欄三國寫實水墨皮膚是否啟用；受 `?skin=classic` 與 `parchmentUpgradeUi` 雙重控制。 */
+export function isSanguoBattleBarActive(flags?: UiSkinFlags, search?: string): boolean {
+  return isSanguoHudActive(flags, search)
+}
+
+/** 感知戰鬥技能欄三國水墨皮膚的 hook；掛 `?skin=classic` 即完整回退原版木框樣式。 */
+export function useSanguoBattleBarActive(): boolean {
+  const flags = useUiSkinFlags()
+  return isSanguoBattleBarActive(flags)
+}
