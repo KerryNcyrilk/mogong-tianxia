@@ -1,4 +1,5 @@
 import { portraitOf, tierFrameOf } from "../../art/portraits.ts"
+import { useSanguoHudActive } from "../../config/uiSkinFlags.ts"
 import { SheenSweep } from "../../vfx/SheenSweep.tsx"
 
 /**
@@ -20,6 +21,7 @@ export function Portrait({
   fill?: boolean
 }) {
   const frame = tier ? tierFrameOf(tier) : null
+  const useSanguoSkin = useSanguoHudActive()
   return (
     <span
       data-ui-id="portrait"
@@ -38,7 +40,7 @@ export function Portrait({
     >
       <SheenSweep tier={tier} radius={3} />
       <img
-        src={portraitOf(id, system)}
+        src={portraitOf(id, system, useSanguoSkin)}
         alt=""
         loading="lazy"
         style={{
@@ -48,7 +50,7 @@ export function Portrait({
           width: "72%",
           height: "72%",
           objectFit: "cover",
-          objectPosition: "50% 16%",
+          objectPosition: "center 18%",
         }}
       />
     </span>

@@ -1,8 +1,8 @@
 /**
- * WP-27A（Gemini TASK-WP27-S6S10-GENERALS75 第 2 項）：75 名戰國武將池。
+ * WP-27A（Gemini TASK-WP27-S6S10-GENERALS75 第 2 項）＋ Item 34（頂尖暗金女將 3 名）：78 名戰國／先秦武將池。
  *
  * 嚴格五檔（自上而下，成長倍率與酒館解鎖等級照派單）：
- * 暗金 10（1.00，酒館 Lv.10+）｜金 10（0.85，Lv.5+）｜紅 10（0.72，Lv.3+）｜
+ * 暗金 13（1.00，酒館 Lv.10+）｜金 10（0.85，Lv.5+）｜紅 10（0.72，Lv.3+）｜
  * 次主力紅 15（0.65，Lv.2+）｜NPC 白 30（0.50，Lv.1+）。
  *
  * 本檔只做「名冊＋解鎖＋六維換算」的資料層，不接管既有 `data/generals.json`（紅線）的招募算法；
@@ -36,7 +36,7 @@ export interface General75 {
   system: GeneralSystem
   growth: number
   tavernLevel: number
-  /** 所屬國別（秦／趙／齊／楚／燕／魏／韓／墨／魯／吳）。 */
+  /** 所屬國別（秦／趙／齊／楚／燕／魏／韓／墨／魯／吳／越／商）。 */
   state: string
   title: string
 }
@@ -117,6 +117,10 @@ export const GENERALS75: readonly General75[] = [
   { id: "g75_73", name: "秦開", tier: "white", system: "brawler", growth: 0.50, tavernLevel: 1, state: "燕", title: "破東胡" },
   { id: "g75_74", name: "羋戎", tier: "white", system: "strategist", growth: 0.50, tavernLevel: 1, state: "秦", title: "華陽君" },
   { id: "g75_75", name: "玄甲親衛長", tier: "white", system: "brawler", growth: 0.50, tavernLevel: 1, state: "秦", title: "秦王親衛" },
+  // Item 34：新增 3 名頂尖暗金先秦女戰士（不納入引導 NPC 青禾）。
+  { id: "g75_76", name: "越女·阿青", tier: "darkgold", system: "brawler", growth: 1.00, tavernLevel: 10, state: "越", title: "竹林劍姬" },
+  { id: "g75_77", name: "婦好", tier: "darkgold", system: "brawler", growth: 1.00, tavernLevel: 10, state: "商", title: "青銅重甲女帥" },
+  { id: "g75_78", name: "鍾離春", tier: "darkgold", system: "brawler", growth: 1.00, tavernLevel: 10, state: "齊", title: "無鹽女帥" },
 ]
 
 export const GENERAL75_BY_ID: Readonly<Record<string, General75>> = Object.fromEntries(

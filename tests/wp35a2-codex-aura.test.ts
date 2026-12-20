@@ -35,8 +35,8 @@ function withNamed(roster: ReturnType<typeof createRoster>, count: number) {
 }
 
 describe("WP-35A-2-D 墨家典籍收集光環", () => {
-  it("總數與步長：75 將／30 兵，每步 2%", () => {
-    expect(CODEX_GENERALS_TOTAL).toBe(75)
+  it("總數與步長：78 將（原 75 ＋ 3 暗金女將）／30 兵，每步 2%", () => {
+    expect(CODEX_GENERALS_TOTAL).toBe(78)
     expect(CODEX_GEARS_TOTAL).toBe(30)
     expect(CODEX_BONUS_PER_STEP).toBe(0.02)
     expect(GEARS.length).toBe(CODEX_GEARS_TOTAL)
@@ -88,7 +88,7 @@ describe("WP-35A-2-D 墨家典籍收集光環", () => {
   it("摘要文案含將／兵數與加成", () => {
     const roster = createRoster(GENERAL_CONFIG)
     const text = codexSummary(codexAuraOf(roster))
-    expect(text).toContain("/75")
+    expect(text).toContain("/78")
     expect(text).toContain("/30")
     expect(text).toContain("全軍攻")
   })

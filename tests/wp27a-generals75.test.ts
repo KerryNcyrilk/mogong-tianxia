@@ -14,27 +14,31 @@ import {
 } from "../src/config/generals75.ts"
 import { BASE_STATS, DARKGOLD_GROWTH } from "../src/config/generals2009.ts"
 
-describe("WP-27A 75 名戰國武將池", () => {
-  test("總數 75、五檔嚴格 10／10／10／15／30", () => {
-    expect(GENERALS75).toHaveLength(75)
-    expect(tierCounts75()).toEqual({ darkgold: 10, gold: 10, red: 10, red2: 15, white: 30 })
+describe("WP-27A 戰國／先秦名將池（原 75 名 ＋ Item 34 新增 3 暗金女將 ＝ 78 名）", () => {
+  test("總數 78、五檔嚴格 13／10／10／15／30", () => {
+    // Item 34 新增 3 名頂尖暗金女將（越女·阿青／婦好／鍾離春），總數 75 → 78、暗金 10 → 13。
+    expect(GENERALS75).toHaveLength(78)
+    expect(tierCounts75()).toEqual({ darkgold: 13, gold: 10, red: 10, red2: 15, white: 30 })
   })
 
   test("id 與姓名唯一，查表回同一筆", () => {
     const ids = new Set(GENERALS75.map((entry) => entry.id))
     const names = new Set(GENERALS75.map((entry) => entry.name))
-    expect(ids.size).toBe(75)
-    expect(names.size).toBe(75)
+    expect(ids.size).toBe(78)
+    expect(names.size).toBe(78)
     for (const entry of GENERALS75) {
       expect(general75Of(entry.id)).toBe(entry)
       expect(general75ByName(entry.name)).toBe(entry)
     }
-    expect(Object.keys(GENERAL75_BY_ID)).toHaveLength(75)
+    expect(Object.keys(GENERAL75_BY_ID)).toHaveLength(78)
   })
 
-  test("派單點名的暗金十字與金十字全在", () => {
+  test("派單點名的暗金十三將與金十字全在", () => {
     const dark = byTier75("darkgold").map((entry) => entry.name)
-    expect(dark).toEqual(["墨翟", "白起", "李牧", "王翦", "廉頗", "孫臏", "吳起", "樂毅", "龐涓", "田單"])
+    expect(dark).toEqual([
+      "墨翟", "白起", "李牧", "王翦", "廉頗", "孫臏", "吳起", "樂毅", "龐涓", "田單",
+      "越女·阿青", "婦好", "鍾離春",
+    ])
     const gold = byTier75("gold").map((entry) => entry.name)
     expect(gold).toEqual(["趙奢", "蒙恬", "蒙驁", "王賁", "商鞅", "張儀", "蘇秦", "范雎", "信陵君", "春申君"])
     const red = byTier75("red").map((entry) => entry.name)
@@ -54,17 +58,17 @@ describe("WP-27A 75 名戰國武將池", () => {
     }
   })
 
-  test("酒館解鎖：Lv.1 → 30、Lv.2 → 45、Lv.3 → 55、Lv.5 → 65、Lv.10 → 75", () => {
+  test("酒館解鎖：Lv.1 → 30、Lv.2 → 45、Lv.3 → 55、Lv.5 → 65、Lv.10 → 78", () => {
     expect(pool75ForTavern(0)).toHaveLength(0)
     expect(pool75ForTavern(1)).toHaveLength(30)
     expect(pool75ForTavern(2)).toHaveLength(45)
     expect(pool75ForTavern(3)).toHaveLength(55)
     expect(pool75ForTavern(5)).toHaveLength(65)
     expect(pool75ForTavern(9)).toHaveLength(65)
-    expect(pool75ForTavern(10)).toHaveLength(75)
-    expect(pool75ForTavern(99)).toHaveLength(75)
+    expect(pool75ForTavern(10)).toHaveLength(78)
+    expect(pool75ForTavern(99)).toHaveLength(78)
     expect(pool75ForTavern(Number.NaN)).toHaveLength(0)
-    expect(unlockedAt75(10)).toHaveLength(10)
+    expect(unlockedAt75(10)).toHaveLength(13)
     expect(unlockedAt75(4)).toHaveLength(0)
   })
 

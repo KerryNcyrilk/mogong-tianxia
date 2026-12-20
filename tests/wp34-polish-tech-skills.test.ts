@@ -96,13 +96,20 @@ describe("WP-34 科技真接線：統帥與兵種", () => {
   })
 })
 
-describe("WP-34 十名暗金專屬技", () => {
-  it("十將各有一招，id 與名稱對齊名冊", () => {
-    expect(DARKGOLD_SKILLS).toHaveLength(10)
+describe("WP-34 ＋ Item 34 十三名暗金專屬技", () => {
+  it("十三將各有一招，id 與名稱對齊名冊", () => {
+    // Item 34 新增越女·阿青／婦好／鍾離春專屬技，暗金專屬技 10 → 13。
+    expect(DARKGOLD_SKILLS).toHaveLength(13)
     const names = DARKGOLD_SKILLS.map((row) => row.generalName)
-    expect(names).toEqual(["墨翟", "白起", "李牧", "王翦", "廉頗", "孫臏", "吳起", "樂毅", "龐涓", "田單"])
+    expect(names).toEqual([
+      "墨翟", "白起", "李牧", "王翦", "廉頗", "孫臏", "吳起", "樂毅", "龐涓", "田單",
+      "越女·阿青", "婦好", "鍾離春",
+    ])
     expect(darkGoldSkillOf({ id: "g75_01" })?.name).toBe("兼愛非攻")
     expect(darkGoldSkillOf({ name: "田單" })?.name).toBe("火牛破陣")
+    expect(darkGoldSkillOf({ id: "g75_76" })?.name).toBe("越女劍訣")
+    expect(darkGoldSkillOf({ id: "g75_77" })?.name).toBe("玄銅破陣")
+    expect(darkGoldSkillOf({ id: "g75_78" })?.name).toBe("無鹽鐵壁")
     expect(darkGoldSkillOf({ id: "g_qinwuyang" })).toBeNull()
   })
 

@@ -7,9 +7,10 @@
  */
 import type { RosterState } from "../general/types.ts"
 import { recruited75 } from "../general/tavern75.ts"
+import { GENERALS75 } from "./generals75.ts"
 import { GEARS, tierCounts, type GearTier } from "./equipment30.ts"
 
-export const CODEX_GENERALS_TOTAL = 75
+export const CODEX_GENERALS_TOTAL = GENERALS75.length
 export const CODEX_GEARS_TOTAL = 30
 export const CODEX_GENERAL_STEP = 10
 export const CODEX_BONUS_PER_STEP = 0.02

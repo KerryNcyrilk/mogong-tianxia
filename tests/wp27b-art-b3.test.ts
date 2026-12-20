@@ -37,11 +37,19 @@ describe("WP-27B B3 素材批次", () => {
     expect(exists("public/art/portraits/sys_strategist.webp")).toBe(true)
   })
 
-  it("15 名主力專屬立繪在位，且 portraitOf 走專屬", () => {
+  it("15 名主力專屬立繪在位，經典模式走 named_g75_*、三國皮膚覆寫白起／李牧／吳起", () => {
     expect(NAMED_PORTRAIT_IDS).toHaveLength(15)
+    const sanguoOverrides = new Set(["g75_02", "g75_03", "g75_07"])
     for (const id of NAMED_PORTRAIT_IDS) {
       expect(exists(`public/art/portraits/named_${id}.webp`)).toBe(true)
-      expect(portraitOf(id, "brawler")).toContain(`named_${id}.webp`)
+      // 經典模式（?skin=classic）15 名皆回退既有 public/art/portraits/named_*.webp
+      expect(portraitOf(id, "brawler", false)).toContain(`named_${id}.webp`)
+      // 預設三國皮膚：白起／李牧／吳起走新版 Scheme B WebP，其餘（含 g75_01 墨翟）維持原圖
+      if (sanguoOverrides.has(id)) {
+        expect(portraitOf(id, "brawler", true)).toContain("portrait-sanguo-")
+      } else {
+        expect(portraitOf(id, "brawler", true)).toContain(`named_${id}.webp`)
+      }
     }
   })
 
