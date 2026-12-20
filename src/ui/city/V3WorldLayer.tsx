@@ -4,6 +4,7 @@ import { SKIN, STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 import { V3_LAYOUT, spriteFor, type V3Zone } from "../../demo/cityV3.ts"
 import { splitSpriteFor } from "../../demo/citySplit.ts"
+import { cityPlotFor } from "../../demo/cityPlots.ts"
 import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibrator.ts"
 import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
 import type { InternalState } from "../../internal/types.ts"
@@ -156,6 +157,30 @@ export function V3WorldLayer({
         : zones
       ).map((zone) => {
         const locked = lockOf(zone.id)
+        // WP-86：設施 Lv.0＝未建。普通模式底圖係「全城建好」嘅畫，所以要用空地貼片蓋過原建築，
+        // 並跳過該棟嘅建成 sprite（否則原宮殿會疊返上嚟）；Lv.1 落成後貼片自動消失、露出底圖真建築。
+        const plot = split ? null : cityPlotFor(zone.id)
+        const unbuilt = plot !== null && facilityLevel(internal.levels ?? {}, zone.id) <= 0
+        if (unbuilt && plot) {
+          return (
+            <img
+              key={`plot_${zone.id}`}
+              data-plot-id={zone.id}
+              src={asset(plot.src)}
+              alt=""
+              draggable={false}
+              style={{
+                position: "absolute",
+                left: pctL(plot.x),
+                top: pctT(plot.y),
+                width: `${(plot.w / W) * 100}%`,
+                height: `${(plot.h / H) * 100}%`,
+                pointerEvents: "none",
+                userSelect: "none",
+              }}
+            />
+          )
+        }
         const sp = split ? splitSpriteFor(zone.id, split) : spriteFor(zone)
         if (!sp) return null
         const lifted = split && hovered?.id === zone.id

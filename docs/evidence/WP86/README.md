@@ -1,0 +1,41 @@
+# WP-86 開局零建築：底圖同未建熱區一致（空地貼片）
+
+## 問題
+WP-76 起正式局八棟基礎設施（官府、民居、農田、林場、礦山、石窟、徵兵營、點兵校場）開局 Lv.0＝空地待建；
+但 v16 底圖係「全城建好」嘅畫，熱區名牌寫「官府 · 待建」而底圖畫住完整宮殿，視覺同狀態不一致。
+
+## 做法
+- `scripts/build-city-plots.py`：由 v16 核心圖（2496×1440）裁出每棟原位 → seedream 5.5 圖像編輯局部重繪成「舊基／荒地」→
+  以「AI 圖 vs 原裁片」差異遮罩（>38）閉合填洞、外擴 10–18px、高斯羽化做成 alpha → 輸出 `public/art/city_plots/plot_<id>.webp`（8 張，約 450 KB）。
+- `src/demo/cityPlots.ts`：貼片表（核心 2496×1440 座標）＋ `cityPlotFor(id)`。
+- `src/ui/city/V3WorldLayer.tsx`：普通模式下，`facilityLevel(internal.levels, id) <= 0` 就疊空地貼片並跳過該棟建成 sprite；
+  Lv.1 落成後貼片自動消失，露出底圖真建築。`?split=1|2` 試玩通道維持原分層渲染。
+- 紅線：冇改 `data/*.json`、冇改 `public/art/v3/**` 原圖；貼片係新增資產。
+- `tests/wp86-unbuilt-city-plots.test.ts`：8 條（貼片存在、蓋住熱區、開局八棟掛貼片、後期設施不掛、落成後切回首圖、全建成零貼片、舊存檔缺鍵唔誤掛、split 通道不受影響）。
+
+## 八棟空地內容
+| 設施 | 重繪成 |
+|---|---|
+| 官府 gov | 整座圍牆宮殿 → 夯土空地＋殘存條石地基線、舊木料 |
+| 點兵校場 drill | 營房／門樓／旗杆 → 圍牆內夯土練兵場空地 |
+| 徵兵營 barrack | 紅柱灰瓦營房台基 → 空地＋石基輪廓 |
+| 民居 house | 整排老屋 → 空置宅基地＋矮石牆基腳 |
+| 農田 farm | 山坡梯田 → 天然草坡 |
+| 林場 forest | 密林 → 疏林空地＋樹樁、倒木 |
+| 礦山 mine | 礦洞木架、鐵軌、礦車 → 天然岩壁山坡 |
+| 石窟 quarry | 採石洞口、方石 → 未開採苔綠岩山 |
+
+## 證據
+- `a_empty_city_all8_unbuilt.jpg`：八棟全未建合成（官府、校場、兵營、民居、農田、林場、礦山、石窟全變空地／荒地）。
+- `e_gov_plot_detail.jpg`、`f_house_plot_detail.jpg`：官府／民居貼片細節。
+- `b_step1_gov_plot_ingame.png`：實機（1600×1000，本地 build）新局引導第 1 步——金框框住空地，名牌「官府 · 待建」。
+- `c_gov_built_lv1.png`：官府落成 Lv.1——貼片消失、宮殿重現，引導移到「農田 · 待建」。
+- `d_mobile_step1.png`：手機 390×844 第 1 步，官府空地對位正常。
+
+## 驗收（本地 main + 本分支）
+- `npx tsc --noEmit`、`npx vite build`：通過
+- `vitest`：168 files／1565 passed（4 skipped）
+- `node scripts/ui-check.mjs`：6 項 PASS
+- `node scripts/layout-audit.mjs`：78/78 PASS
+- `node scripts/e2e-golden-path.mjs`：5/5 PASS
+- `node scripts/visual-qa.mjs`：0 ❌
