@@ -15,7 +15,12 @@ import { WorldMapPanel } from "./WorldMapPanel.tsx"
 import { SectPanel } from "./SectPanel.tsx"
 import { assignTroops, dismiss, feast, fillGeneral, fillUnitForGeneral, formationBlocker, recallGeneral, recallUnit, trainCollect, trainCost, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { applyFormationPref } from "../../general/formationPref.ts"
-import { applyStartProfile } from "../../general/startProfile.ts"
+import {
+  STARTER_GENERAL_NOTICE,
+  applyStartProfile,
+  grantStarterGeneral,
+  shouldAutoGrantStarterGeneral,
+} from "../../general/startProfile.ts"
 import { STABLE_DRAW_FOOD, stableAura, stableDraw, stableDrawLeft, stableDrawTaken } from "../../config/stable.ts"
 import { MOCK_CHAT_SEED, MOCK_CHAT_TABS } from "./mock.ts"
 import { cityFrame, profileOf, v3CoverFrame } from "./rects.ts"
@@ -604,8 +609,10 @@ export function CityScreen() {
     }
     closeModals()
     if (zone === "tavern") setTavernOpen(true)
-    else if (zone === "drill") setDrillOpen(true)
-    else if (zone === "barrack") setBarrackOpen(true)
+    else if (zone === "drill") {
+      ensureStarterForDrill()
+      setDrillOpen(true)
+    } else if (zone === "barrack") setBarrackOpen(true)
     else if (zone === "gate_n") setMapOpen(true)
     else if (zone === "workshop") setForgeOpen(true)
     // WP-36B：獨立第 17 區 `academy`（墨家書院）熱區，點擊直接開科技樹。
@@ -829,6 +836,21 @@ export function CityScreen() {
   useEffect(() => {
     if (!boot.fresh) return
     persistPlayState(internalRef.current, rosterRef.current)
+  }, [boot.fresh])
+
+  // Item 39：若反序列化已為已完成／跳過引導的 0 武將存檔補發玄甲親衛長，即時同步回寫 localStorage。
+  useEffect(() => {
+    if (boot.fresh || rosterRef.current.generals.length === 0) return
+    try {
+      const raw = window.localStorage.getItem("mogong.general.v1")
+      if (!raw) return
+      const parsed = JSON.parse(raw) as { state?: { generals?: unknown[] } }
+      if (Array.isArray(parsed?.state?.generals) && parsed.state.generals.length === 0) {
+        saveRoster(rosterRef.current)
+      }
+    } catch {
+      /* 忽略 */
+    }
   }, [boot.fresh])
 
   // WP-49A：北門駐防動態四檔警戒觸發（>=120 分鐘冷卻防洗版；新檔首屏、新手引導與任何彈窗阻塞期間禁止自動彈窗）。
@@ -1442,7 +1464,13 @@ export function CityScreen() {
           skipped: false,
           claimedSteps: nextClaimed,
         }
-    const nextRoster: RosterState = { ...row, tutorial: nextTutorial }
+    let nextRoster: RosterState = { ...row, tutorial: nextTutorial }
+    let starterGranted = false
+    if ((nextCompleted || nextTutorial.step >= TUTORIAL_LAST_STEP) && nextRoster.generals.length === 0) {
+      const granted = grantStarterGeneral(nextRoster, Date.now())
+      nextRoster = granted.roster
+      starterGranted = granted.granted
+    }
     internalRef.current = nextInternal
     rosterRef.current = nextRoster
     setInternal(nextInternal)
@@ -1461,12 +1489,51 @@ export function CityScreen() {
     window.setTimeout(() => {
       setUpgradeKind((current) => (current && completedTargets.includes(current) ? null : current))
     }, 350)
-    notify(
+    const stepNotice =
       state.step >= TUTORIAL_LAST_STEP
         ? `第 10 步「${def.title}」完成：${tutorialRewardText(def.reward)}`
-        : `第 ${state.step} 步「${def.title}」完成：賞賜 ${tutorialRewardText(def.reward)}`,
-    )
+        : `第 ${state.step} 步「${def.title}」完成：賞賜 ${tutorialRewardText(def.reward)}`
+    notify(starterGranted ? `${stepNotice}｜${STARTER_GENERAL_NOTICE}` : stepNotice)
   }, [internal, roster, barrackOpen, drillOpen])
+
+  /** Item 39（方案 A1）：打開點兵校場前同步兜底發放入門白將玄甲親衛長（嚴格冪等）。 */
+  function ensureStarterForDrill(): boolean {
+    const current = rosterRef.current
+    const drillLv = facilityLevel(internalRef.current.levels, "drill")
+    if (!shouldAutoGrantStarterGeneral(current, { testUnlockAll, openingDrill: true, drillLevel: drillLv })) {
+      return false
+    }
+    const granted = grantStarterGeneral(current, Date.now())
+    if (!granted.granted) return false
+    rosterRef.current = granted.roster
+    setRoster(granted.roster)
+    saveRoster(granted.roster)
+    markSaved()
+    return true
+  }
+
+  // Item 39（方案 A1）：進入第 10 步「點兵入伍」、跳過／完成引導、測試全開或開點兵校場時自動請纓入陣。
+  useEffect(() => {
+    const current = rosterRef.current
+    const drillLv = facilityLevel(internalRef.current.levels, "drill")
+    if (!shouldAutoGrantStarterGeneral(current, { testUnlockAll, openingDrill: drillOpen, drillLevel: drillLv })) {
+      return
+    }
+    const granted = grantStarterGeneral(current, Date.now())
+    if (!granted.granted) return
+    rosterRef.current = granted.roster
+    setRoster(granted.roster)
+    saveRoster(granted.roster)
+    markSaved()
+    notify(STARTER_GENERAL_NOTICE)
+  }, [
+    drillOpen,
+    roster.generals.length,
+    roster.tutorial?.step,
+    roster.tutorial?.completed,
+    roster.tutorial?.skipped,
+    testUnlockAll,
+  ])
 
   /**
    * WP-66：卡上「明白」＝玩家表示已讀。
@@ -1499,7 +1566,7 @@ export function CityScreen() {
     if (step === 6) return `進度：民居 ${goal("house")}（人口上限 20 → 80）`
     const bladeInArmy = Math.floor(roster.troops.blade ?? 0)
     const bladeInLine = roster.formation.reduce((sum, slot) => (slot.generalId && slot.unit === "blade" ? sum + slot.count : sum), 0)
-    const leaderName = monarch?.name ?? "主將"
+    const leaderName = activeGeneral?.name ?? monarch?.name ?? "主將"
     if (step === 7) return `進度：徵兵營 ${goal("barrack")}`
     if (step === 8) return `進度：已徵刀兵 ${bladeInArmy}／100（於徵兵營拉滿徵召）`
     if (step === 9) return `進度：點兵校場 ${goal("drill")}`
@@ -1759,7 +1826,7 @@ export function CityScreen() {
         name: "空位",
         level: 0,
         pct: 0,
-        status: "待上陣",
+        status: roster.generals.length === 0 ? "完成徵兵後，守城親衛長將請纓入陣" : "待上陣",
         archetype: "commander",
         tier: null,
         empty: true,
@@ -1986,24 +2053,40 @@ export function CityScreen() {
         openUpgrade("drill")
         return
       }
+      const starterGranted = ensureStarterForDrill()
       closeModals()
       setDrillOpen(true)
-      notify("點兵校場 · 主將／調兵／站位／修煉")
+      notify(starterGranted ? STARTER_GENERAL_NOTICE : "點兵校場 · 主將／調兵／站位／修煉")
       return
     }
     if (message === "MOCK_裝備") {
+      if (rosterRef.current.generals.length === 0) {
+        playSfx("ui_denied")
+        notify("尚未任命武將，完成徵兵入伍後即可開啟技能與裝備")
+        return
+      }
       closeModals()
       setEquipOpen(true)
       notify("武將裝備 · 穿戴／替換／分解")
       return
     }
     if (message === "MOCK_技能") {
+      if (rosterRef.current.generals.length === 0) {
+        playSfx("ui_denied")
+        notify("尚未任命武將，完成徵兵入伍後即可開啟技能與裝備")
+        return
+      }
       closeModals()
       setSkillOpen(true)
       notify("武將技能 · 該將主動／被動技")
       return
     }
     if (message === "MOCK_麾下") {
+      if (rosterRef.current.generals.length === 0) {
+        playSfx("ui_denied")
+        notify("尚未任命武將，完成徵兵入伍後即可開啟技能與裝備")
+        return
+      }
       closeModals()
       setRosterOpen(true)
       notify("麾下武將 · 換將／解僱")
@@ -3989,18 +4072,33 @@ export function CityScreen() {
                 return
               }
               if (message === "MOCK_裝備") {
+                if (rosterRef.current.generals.length === 0) {
+                  playSfx("ui_denied")
+                  notify("尚未任命武將，完成徵兵入伍後即可開啟技能與裝備")
+                  return
+                }
                 closeModals()
                 setEquipOpen(true)
                 notify("武將裝備 · 穿戴／替換／分解")
                 return
               }
               if (message === "MOCK_技能") {
+                if (rosterRef.current.generals.length === 0) {
+                  playSfx("ui_denied")
+                  notify("尚未任命武將，完成徵兵入伍後即可開啟技能與裝備")
+                  return
+                }
                 closeModals()
                 setSkillOpen(true)
                 notify("武將技能 · 該將主動／被動技")
                 return
               }
               if (message === "MOCK_麾下") {
+                if (rosterRef.current.generals.length === 0) {
+                  playSfx("ui_denied")
+                  notify("尚未任命武將，完成徵兵入伍後即可開啟技能與裝備")
+                  return
+                }
                 closeModals()
                 setRosterOpen(true)
                 notify("麾下武將 · 換將／解僱")
@@ -4057,18 +4155,33 @@ export function CityScreen() {
               return
             }
             if (message === "MOCK_裝備") {
+              if (rosterRef.current.generals.length === 0) {
+                playSfx("ui_denied")
+                notify("尚未任命武將，完成徵兵入伍後即可開啟技能與裝備")
+                return
+              }
               closeModals()
               setEquipOpen(true)
               notify("武將裝備 · 穿戴／替換／分解")
               return
             }
             if (message === "MOCK_技能") {
+              if (rosterRef.current.generals.length === 0) {
+                playSfx("ui_denied")
+                notify("尚未任命武將，完成徵兵入伍後即可開啟技能與裝備")
+                return
+              }
               closeModals()
               setSkillOpen(true)
               notify("武將技能 · 該將主動／被動技")
               return
             }
             if (message === "MOCK_麾下") {
+              if (rosterRef.current.generals.length === 0) {
+                playSfx("ui_denied")
+                notify("尚未任命武將，完成徵兵入伍後即可開啟技能與裝備")
+                return
+              }
               closeModals()
               setRosterOpen(true)
               notify("麾下武將 · 換將／解僱")

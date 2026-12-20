@@ -10,13 +10,23 @@
  *
  * 純函數＋一個「寫檔」包裝；紅線 `data/generals.json` 零改動（開局兵力在此覆寫）。
  */
-import { createRoster, save as saveRoster } from "../general/engine.ts"
+import {
+  EMPTY_SLOT,
+  GRID_CELLS,
+  STARTER_GENERAL_ID,
+  STARTER_GENERAL_NOTICE,
+  createRoster,
+  grantStarterGeneral,
+  save as saveRoster,
+} from "../general/engine.ts"
 import { createState, save as saveInternal } from "../internal/engine.ts"
 import type { RosterState, TutorialState } from "../general/types.ts"
 import type { GeneralConfig } from "../general/types.ts"
 import type { InternalConfig, InternalState } from "../internal/types.ts"
 import { emptyNorthGateDefense } from "../config/northGateDefense.ts"
 import { TUTORIAL_LAST_STEP } from "../config/tutorial.ts"
+
+export { STARTER_GENERAL_ID, STARTER_GENERAL_NOTICE, grantStarterGeneral }
 
 export type StartProfile = "formal" | "dev"
 
@@ -73,7 +83,42 @@ export function tutorialForProfile(profile: StartProfile): TutorialState {
     : { step: 1, completed: false, skipped: false, claimedSteps: [] }
 }
 
-/** 純函數：新開局（roster 已存在，通常來自 createRoster）。 */
+/**
+ * 方案 A1：判斷當前狀態是否應自動發放入門白將「玄甲親衛長（g75_75）」。
+ * 覆蓋：進入第 10 步「點兵入伍」、引導完成、跳過引導、測試全開，或已建成校場下打開點兵校場的兜底保護。
+ */
+export function shouldAutoGrantStarterGeneral(
+  roster: RosterState,
+  opts?: { testUnlockAll?: boolean; openingDrill?: boolean; drillLevel?: number },
+): boolean {
+  if (roster.generals.length > 0) return false
+  if (opts?.testUnlockAll) return true
+  if (opts?.openingDrill && (opts.drillLevel ?? 0) >= 1) return true
+  const tutorial = roster.tutorial
+  if (!tutorial) return true
+  if (tutorial.completed || tutorial.skipped) return true
+  return tutorial.step >= TUTORIAL_LAST_STEP
+}
+
+/** 跳過引導（純函式）：標記已完成＋已跳過，並立即冪等發放入門白將「玄甲親衛長（g75_75）」。 */
+export function skipTutorial(
+  roster: RosterState,
+  now = Date.now(),
+): { roster: RosterState; granted: boolean } {
+  const prev = roster.tutorial
+  const nextTutorial: TutorialState = {
+    step: prev?.step ?? 1,
+    completed: true,
+    skipped: true,
+    claimedSteps: prev?.claimedSteps ? [...prev.claimedSteps] : [],
+    ...(prev?.guidedBuildings ? { guidedBuildings: [...prev.guidedBuildings] } : {}),
+    ...(prev?.ackSteps ? { ackSteps: [...prev.ackSteps] } : {}),
+    ...(prev?.unlockedUnits ? { unlockedUnits: [...prev.unlockedUnits] } : {}),
+  }
+  return grantStarterGeneral({ ...roster, tutorial: nextTutorial }, now)
+}
+
+/** 純函數：新開局（正式局 0 武將起步；開發高庫存檔自動配發入門白將玄甲親衛長）。 */
 export function applyStartProfile(
   roster: RosterState,
   internal: InternalState,
@@ -83,14 +128,24 @@ export function applyStartProfile(
   const startedAt = Number.isFinite(roster.clock) && roster.clock > 0 ? Math.floor(roster.clock) : Date.now()
   const initEvents = { lastTriggeredAt: startedAt, recentIds: [], activeBuffs: [] }
   const initNorthGate = emptyNorthGateDefense(startedAt)
+  const cleanRoster: RosterState = {
+    ...applyStartTroops(roster, spec.troops),
+    generals: [],
+    activeId: null,
+    gear: {},
+    formation: roster.formation.map(() => ({ ...EMPTY_SLOT })),
+    grid: Array.from({ length: GRID_CELLS }, () => null),
+    spirit: {},
+    training: {},
+    trainPlan: {},
+    tutorial: tutorialForProfile(profile),
+    cityEventState: initEvents,
+    northGateDefense: initNorthGate,
+    defenseMedal: 0,
+  }
+  const finalRoster = profile === "dev" ? grantStarterGeneral(cleanRoster, startedAt).roster : cleanRoster
   return {
-    roster: {
-      ...applyStartTroops(roster, spec.troops),
-      tutorial: tutorialForProfile(profile),
-      cityEventState: initEvents,
-      northGateDefense: initNorthGate,
-      defenseMedal: 0,
-    },
+    roster: finalRoster,
     internal: {
       ...applyStartInternal(internal, spec),
       cityEventState: initEvents,
@@ -107,24 +162,7 @@ export function seedStartProfile(
   internalConfig: InternalConfig,
   storage: Pick<Storage, "setItem"> = localStorage,
 ): { roster: RosterState; internal: InternalState } {
-  const spec = specOf(profile)
-  const baseRoster = createRoster(generalConfig)
-  const startedAt = Number.isFinite(baseRoster.clock) && baseRoster.clock > 0 ? Math.floor(baseRoster.clock) : Date.now()
-  const initEvents = { lastTriggeredAt: startedAt, recentIds: [], activeBuffs: [] }
-  const initNorthGate = emptyNorthGateDefense(startedAt)
-  const roster: RosterState = {
-    ...applyStartTroops(baseRoster, spec.troops),
-    tutorial: tutorialForProfile(profile),
-    cityEventState: initEvents,
-    northGateDefense: initNorthGate,
-    defenseMedal: 0,
-  }
-  const internal: InternalState = {
-    ...applyStartInternal(createState(internalConfig), spec),
-    cityEventState: initEvents,
-    northGateDefense: initNorthGate,
-    defenseMedal: 0,
-  }
+  const { roster, internal } = applyStartProfile(createRoster(generalConfig), createState(internalConfig), profile)
   saveRoster(roster, storage)
   saveInternal(internal, storage)
   return { roster, internal }

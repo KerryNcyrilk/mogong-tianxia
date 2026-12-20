@@ -454,7 +454,7 @@ export function DrillPanel({
             </div>
           </>
         ) : (
-          <p style={{ margin: 0, color: STYLE.cinnabar }}>未有武將：先去酒館僱用</p>
+          <p style={{ margin: 0, color: STYLE.cinnabar }}>暫無武將：完成徵兵入伍後，守城親衛長將請纓入陣</p>
         )}
         {note ? <p data-ui-id="drill_note" style={{ margin: "6px 0 0", color: STYLE.gold, fontSize: 11 }}>{note}</p> : null}
       </div>

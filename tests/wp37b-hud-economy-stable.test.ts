@@ -140,9 +140,10 @@ describe("WP-37B-4 雙開局預設", () => {
     // 新手引導由第 1 步開始
     expect(boot.roster.tutorial?.step).toBe(1)
     expect(boot.roster.tutorial?.completed).toBe(false)
-    // 武將保留墨翟一人 Lv.1
-    expect(boot.roster.generals).toHaveLength(1)
-    expect(boot.roster.generals[0]!.level).toBe(1)
+    // Item 39（方案 A1）：正式新開局 0 武將（移走開局暗金墨翟），待點兵入伍獲贈玄甲親衛長。
+    expect(boot.roster.generals).toHaveLength(0)
+    expect(boot.roster.activeId).toBeNull()
+    expect(boot.roster.gear).toEqual({})
   })
 
   it("高庫存測試開局：資源各 60,000（刀幣 30,000）＋七兵種 3,961＋核心建築跳級", () => {
@@ -156,10 +157,13 @@ describe("WP-37B-4 雙開局預設", () => {
     expect(DEV_START.buildings?.workshop).toBe(6)
   })
 
-  it("控制台一鍵寫入存檔（可注入 storage）", () => {
+  it("控制台一鍵寫入存檔（可注入 storage），且 dev 檔自動附帶玄甲親衛長", () => {
     const store = memStore()
     const seeded = seedStartProfile("dev", GENERAL_CONFIG, INTERNAL_CONFIG, store)
     expect(seeded.roster.troops.blade).toBe(1200)
+    expect(seeded.roster.generals).toHaveLength(1)
+    expect(seeded.roster.generals[0]!.id).toBe("g75_75")
+    expect(seeded.roster.activeId).toBe("g75_75")
     expect(seeded.internal.levels.barrack).toBe(10)
     expect(store.getItem("mogong.general.v1")).not.toBeNull()
     expect(store.getItem("mogong.internal.v1")).not.toBeNull()

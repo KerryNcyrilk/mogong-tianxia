@@ -169,7 +169,7 @@ export function SkillPanel({
           </div>
         </>
       ) : (
-        <p style={{ color: STYLE.textMuted }}>名冊暫無武將——先到酒館招募。</p>
+        <p style={{ color: STYLE.textMuted }}>尚未任命武將——完成徵兵入伍後，守城親衛長將請纓入陣。</p>
       )}
     </div>
   )

@@ -371,6 +371,9 @@ export function SanguoTavernPanel({
                 麾下設宴廳（{owned.length} 人 · 設宴回滿精神／解僱先回兵）
               </div>
               <div className="sgm-feast-list">
+                {owned.length === 0 ? (
+                  <div className="sgm-empty-note">麾下暫無武將，完成徵兵入伍或於酒館招賢後入冊。</div>
+                ) : null}
                 {owned.map((item) => {
                   const six = stats2009(item, config)
                   const spirit = spiritOf(roster, item, config)
