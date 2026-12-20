@@ -15,9 +15,6 @@ import { ALTAR_HOTSPOT } from "../../config/altar.ts"
 import { useSanguoHudActive } from "../../config/uiSkinFlags.ts"
 import { WIDE_WORLD } from "./rects.ts"
 
-/** WP-64A：hover 鏡頭推近倍率（太大會令周邊位移明顯，1.02–1.03 取手感）。 */
-const HOVER_ZOOM = 1.025
-
 /** 階段中文序數（鎖定名牌用）。 */
 const STAGE_CN: Record<number, string> = { 1: "一", 2: "二", 3: "三", 4: "四" }
 
@@ -107,6 +104,11 @@ export function V3WorldLayer({
 
   const isTarget = (id: string) => tutorialTargets.includes(id)
 
+  /** WP-86：該區而家係咪顯示緊「未建空地貼片」（普通模式、有貼片、設施 Lv.0）。 */
+  function isPlotShown(id: string) {
+    return split === null && cityPlotFor(id) !== null && facilityLevel(internal.levels ?? {}, id) <= 0
+  }
+
   /** 名牌／熱區是否顯示：未解鎖一律隱藏；引導期間只亮已輪到的建築。 */
   function isShown(id: string) {
     if (lockOf(id) !== null) return false
@@ -128,22 +130,9 @@ export function V3WorldLayer({
         background: "transparent",
       }}
     >
-      <div
-        data-ui-id="v3_hover_zoom"
-        style={{
-          position: "absolute",
-          inset: 0,
-          // WP-64A（P1）：hover 用「鏡頭輕推」代替局部貼圖放大——
-          // 整層 1.025 倍、原點落在該棟中心，無接縫無雙影；名牌與熱區同步移動，命中範圍不變。
-          transform: hovered && !split ? `scale(${HOVER_ZOOM})` : "none",
-          transformOrigin: hovered
-            ? `${((hovered.polygon.reduce((a, p) => a + p[0], 0) / hovered.polygon.length + ox) / W) * 100}% ${
-                ((hovered.polygon.reduce((a, p) => a + p[1], 0) / hovered.polygon.length + oy) / H) * 100
-              }%`
-            : "center",
-          transition: "transform 200ms ease-out",
-        }}
-      >
+      {/* WP-87：Kerry 指示「hover 唔想要浮起」——取消 WP-64A 嘅整層 1.025 倍鏡頭推近，
+          hover 唔再移動／縮放任何東西（只保留名牌變色同微提亮）。 */}
+      <div data-ui-id="v3_hover_zoom" style={{ position: "absolute", inset: 0 }}>
       {/* 底圖統一由 CityScreen 的 v3_world_wide（4096×2000 pano）提供：
           pano 一定覆蓋核心框（同 k、左右各多 800），再鋪一層核心圖只會多一條色差接線。
           WP-74：split 模式底圖換成空城圖，17 棟逐張疊回、按質心 y 排序（遠的先生），
@@ -160,8 +149,7 @@ export function V3WorldLayer({
         // WP-86：設施 Lv.0＝未建。普通模式底圖係「全城建好」嘅畫，所以要用空地貼片蓋過原建築，
         // 並跳過該棟嘅建成 sprite（否則原宮殿會疊返上嚟）；Lv.1 落成後貼片自動消失、露出底圖真建築。
         const plot = split ? null : cityPlotFor(zone.id)
-        const unbuilt = plot !== null && facilityLevel(internal.levels ?? {}, zone.id) <= 0
-        if (unbuilt && plot) {
+        if (isPlotShown(zone.id) && plot) {
           return (
             <img
               key={`plot_${zone.id}`}
@@ -177,6 +165,9 @@ export function V3WorldLayer({
                 height: `${(plot.h / H) * 100}%`,
                 pointerEvents: "none",
                 userSelect: "none",
+                // WP-87：空地 hover 只係極輕微提亮，唔移位、唔放大、唔加光暈（唔會再「浮起」成座舊宮殿）。
+                filter: hovered?.id === zone.id ? "brightness(1.06)" : "none",
+                transition: "filter 160ms ease-out",
               }}
             />
           )
@@ -268,7 +259,7 @@ export function V3WorldLayer({
             {hovered ? <polygon points={hovered.polygon.map((point) => point.join(",")).join(" ")} /> : null}
           </clipPath>
         </defs>
-        {hovered ? (
+        {hovered && !isPlotShown(hovered.id) ? (
           <image
             // WP-59A：寬世界模式要用同一張 4096×2000 pano 提亮；
             // 舊版貼核心 2496×1440 圖，向右下偏移一整個 margin／padTop，

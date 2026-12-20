@@ -44,3 +44,10 @@ force click 誤觸開控制台、彈窗打唔開（乾淨 533d2f6 同樣重現�
 - `node scripts/layout-audit.mjs`：78/78 PASS
 - `node scripts/e2e-golden-path.mjs`：8/8 PASS
 - `node scripts/visual-qa.mjs`：0 ❌（exit 0）
+
+## WP-87（Kerry 指示）：hover 唔再「浮起」
+- 成因：hover 提亮圖係用底圖（v16 全城建好嘅畫）裁 polygon 提亮，空地貼片蓋住嘅位置 hover 就浮返原本建成宮殿出嚟；再加 WP-64A 整層 1.025 倍鏡頭推近。
+- 修正（`V3WorldLayer.tsx`）：① 移除整層 hover 縮放（HOVER_ZOOM）；② `isPlotShown(id)` 為真（空地貼片顯示中）時唔畫 hover 提亮圖，貼片只做 brightness(1.06) 微提亮，唔移位、唔放大、唔加光暈；③ 已建成建築維持原本提亮（WP-59A 寬幅 hover 零裁切行為不變）。
+- 證據：`g_hover_plot_static_before_hover.jpg`（靜態）／`g_hover_plot_after_hover.jpg`（hover 官府·待建：仍然係空地，無宮殿浮出、畫面無位移）。
+- 測試：`tests/wp87-hover-no-lift.test.ts` 3 條；`tests/wp59a-...`（hover 提亮 pano）照過；visual-qa ⑭-B 照過。
+- 驗收（78f624b + WP-87）：tsc／build 通過；vitest 171 files／1604 passed（4 skipped）；ui-check PASS；layout-audit 78/78；e2e 8/8；visual-qa 0 ❌。
