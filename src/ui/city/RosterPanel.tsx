@@ -80,7 +80,7 @@ export function RosterPanel({
         dataId="roster_header"
         title="麾下武將"
         note={`名冊 ${roster.generals.length} 人 · 出戰位 ${limit}/${LINEUP_SLOTS}（四階段解鎖）`}
-        actions={<button type="button" onClick={onClose} style={panelBtn}>關閉</button>}
+        actions={<button type="button" data-ui-id="roster_close" aria-label="關閉" onClick={onClose} style={panelBtn}>關閉</button>}
       />
 
       <div data-ui-id="roster_view_tabs" style={{ display: "flex", gap: 6, marginBottom: 8 }}>

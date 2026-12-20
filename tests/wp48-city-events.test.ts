@@ -167,7 +167,8 @@ describe("WP-48A / WP-48B 主城 20 件隨機奇遇與現場視覺演出", () =>
       const early = getEligibleCityEvents({ levels: formalLevels, season, progression: postTutorialProg })
       expect(early.length).toBeGreaterThanOrEqual(6)
       const step1 = getEligibleCityEvents({ levels: formalLevels, season, progression: step1Prog })
-      expect(step1.length).toBeGreaterThanOrEqual(3)
+      // WP-85：引導第 1 步僅開放官府（民居延至第 6 步），符合條件的奇遇剩 2 件。
+      expect(step1.length).toBeGreaterThanOrEqual(2)
       // 引導第 1 步不可出現未解鎖建築的事件（如 farm / barrack / market / shrine）
       expect(step1.some((e) => e.id === "E02" || e.id === "E08" || e.id === "E11" || e.id === "E20")).toBe(false)
     }

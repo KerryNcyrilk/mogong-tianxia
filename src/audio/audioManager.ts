@@ -199,7 +199,17 @@ let unlocked = false
 let hooked = false
 const trackedAudios = new Set<HTMLAudioElement>()
 const failedFiles = new Set<string>()
+/**
+ * 目前 `public/audio/sfx/` 尚無 `.ogg` 素材，預設直接走 `SFX_SYNTH`／`richBattleSfx` 合成，
+ * 避免每場戰鬥引發 404 風暴；放入真實音檔後呼叫 `registerAvailableSfxFile()` 註冊即改播音檔。
+ */
+const availableSfxFiles = new Set<string>()
 const listeners = new Set<(state: AudioSettings, scene: BgmScene | null) => void>()
+
+export function registerAvailableSfxFile(relative: string): void {
+  const normalized = relative.replace(/^\/+/, "")
+  if (normalized) availableSfxFiles.add(normalized)
+}
 
 function storage(): Storage | null {
   try {
@@ -480,7 +490,7 @@ export function stopBgm(): void {
   emit()
 }
 
-/** 播 SFX；缺檔／失敗自動退回合成。未解鎖或靜音時直接吞掉。 */
+/** 播 SFX；未註冊或已失敗直接走合成，避免 404 風暴。未解鎖或靜音時直接吞掉。 */
 export function playSfx(id: SfxId, gain = 1): void {
   ensureUnlockHook()
   if (!browser()) return
@@ -488,21 +498,26 @@ export function playSfx(id: SfxId, gain = 1): void {
   if (!unlocked) return
   const file = SFX_FILES[id]
   const fallback = SFX_SYNTH[id] ?? sfxClick
-  if (failedFiles.has(file)) {
+  if (!availableSfxFiles.has(file) || failedFiles.has(file)) {
     fallback()
     return
   }
   const el = new Audio(audioUrl(file))
   el.volume = clamp01(settings.sfx * gain)
   let settled = false
-  const once = () => {
+  const fallbackOnce = () => {
     if (settled) return
     settled = true
-    failedFiles.add(file)
     fallback()
   }
-  el.addEventListener("error", once)
-  void el.play().catch(once)
+  el.addEventListener("error", () => {
+    failedFiles.add(file)
+    fallbackOnce()
+  })
+  void el.play().catch(() => {
+    if (el.error) failedFiles.add(file)
+    fallbackOnce()
+  })
 }
 
 /** 兵種專屬音效檔：`sfx/strike/<role>_<phase>.ogg`。放檔即生效，缺檔落多層次擬音。 */
@@ -510,7 +525,7 @@ export function strikeFile(role: string, phase: StrikePhase): string {
   return `sfx/strike/${role}_${phase}.ogg`
 }
 
-/** 兵種出擊／受擊：先試真音檔，缺檔即走 `playStrike` 多層次擬音。 */
+/** 兵種出擊／受擊：僅在音檔已註冊時試播真音檔，否則直接走 `playStrike` 多層次擬音。 */
 export function playBattleStrike(role: string | undefined | null, phase: StrikePhase, gain = 1): void {
   ensureUnlockHook()
   if (!browser()) return
@@ -521,21 +536,26 @@ export function playBattleStrike(role: string | undefined | null, phase: StrikeP
   const fallback = () => {
     if (resolved) playStrike(resolved, phase)
   }
-  if (failedFiles.has(file)) {
+  if (!availableSfxFiles.has(file) || failedFiles.has(file)) {
     fallback()
     return
   }
   const el = new Audio(audioUrl(file))
   el.volume = clamp01(settings.sfx * gain)
   let settled = false
-  const once = () => {
+  const fallbackOnce = () => {
     if (settled) return
     settled = true
-    failedFiles.add(file)
     fallback()
   }
-  el.addEventListener("error", once)
-  void el.play().catch(once)
+  el.addEventListener("error", () => {
+    failedFiles.add(file)
+    fallbackOnce()
+  })
+  void el.play().catch(() => {
+    if (el.error) failedFiles.add(file)
+    fallbackOnce()
+  })
 }
 
 /** 測試／DevConsole 用：清掉缺檔快取與內部狀態。 */
@@ -551,6 +571,7 @@ export function resetAudioManagerForTest(): void {
   unlocked = false
   hooked = false
   failedFiles.clear()
+  availableSfxFiles.clear()
   listeners.clear()
   stopSynthBgm()
   settings = { ...DEFAULT_AUDIO }

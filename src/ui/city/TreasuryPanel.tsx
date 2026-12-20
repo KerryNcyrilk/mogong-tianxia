@@ -89,7 +89,7 @@ export function TreasuryPanel({
   const owned = CONSUMABLES.reduce((sum, item) => sum + itemCount(roster, item.id), 0)
 
   return (
-    <section data-ui-id="treasury_panel" style={{ ...frame, width: 780, maxWidth: "96vw" }}>
+    <section data-ui-id="treasury_panel" style={{ ...frame, width: 780, maxWidth: "calc(100vw - 24px)", boxSizing: "border-box" }}>
       <PanelHeader
         title="寶庫（消耗品）"
         note={`共 ${owned} 件 · 武將裝備在「武將裝備」頁物品箱`}
@@ -161,7 +161,7 @@ export function TreasuryPanel({
         </div>
       ) : (
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
-        <div data-ui-id="treasury_grid" style={{ display: "flex", gap: 8, flexWrap: "wrap", flex: "1 1 420px" }}>
+        <div data-ui-id="treasury_grid" style={{ display: "flex", gap: 8, flexWrap: "wrap", flex: "1 1 280px", minWidth: 0 }}>
           {list.map((item) => {
             const count = itemCount(roster, item.id)
             const isPicked = item.id === active?.id
@@ -190,8 +190,11 @@ export function TreasuryPanel({
 
         <aside
           data-ui-id="treasury_detail"
+          className="sg-treasury-detail"
           style={{
-            flex: "0 0 268px",
+            flex: "1 1 268px",
+            maxWidth: "100%",
+            boxSizing: "border-box",
             background: STYLE.border,
             border: `1px solid ${STYLE.gold}`,
             padding: 12,

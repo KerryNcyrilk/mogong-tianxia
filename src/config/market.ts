@@ -32,6 +32,10 @@ export const MARKET_TICK_MS = MARKET_QUOTE_MINUTES * 60 * 1000
 export const MARKET_DISCOUNT_PER_LEVEL = 0.025
 export const MARKET_DISCOUNT_FLOOR = 0.65
 
+/** 往返交易手續費下限：pairRate(A,B) * pairRate(B,A) >= 1.05，杜絕疊加增益後 < 1 無限套利。 */
+export const MARKET_ROUND_TRIP_FLOOR = 1.05
+const MIN_BASE_PAIR_RATE = Math.sqrt(MARKET_ROUND_TRIP_FLOOR)
+
 /** 每次成功交易最少換得 1 單位，最低交易量 10。 */
 export const MARKET_MIN_AMOUNT = 10
 
@@ -142,8 +146,9 @@ export function effectiveRate(
   const seasonMult = isSeason(season) ? getSeasonModifiers(season).marketRateMult : 1
   const buffMult = Number.isFinite(eventMarketRateMult) && eventMarketRateMult > 0 ? eventMarketRateMult : 1
   const totalMult = seasonMult * buffMult
-  if (totalMult === 1) return Math.round(base * discountFactor(marketLevel) * 100) / 100
-  return (base * discountFactor(marketLevel)) / totalMult
+  const factor = Math.max(MIN_BASE_PAIR_RATE / MARKET_BASE_RATE, discountFactor(marketLevel) / totalMult)
+  if (totalMult === 1) return Math.round(base * factor * 100) / 100
+  return base * factor
 }
 
 /** 行情倍率（相對基準 2:1，不含折耗）：有行情用行情價，否則回 1。 */
@@ -172,9 +177,10 @@ export function pairRate(
   const seasonMult = isSeason(season) ? getSeasonModifiers(season).marketRateMult : 1
   const buffMult = Number.isFinite(eventMarketRateMult) && eventMarketRateMult > 0 ? eventMarketRateMult : 1
   const totalMult = seasonMult * buffMult
-  const raw = MARKET_BASE_RATE * (quoteMult(to, quotes) / quoteMult(from, quotes)) * discountFactor(marketLevel)
+  const unitRate = Math.max(MIN_BASE_PAIR_RATE, (MARKET_BASE_RATE * discountFactor(marketLevel)) / totalMult)
+  const raw = unitRate * (quoteMult(to, quotes) / quoteMult(from, quotes))
   if (totalMult === 1) return Math.round(raw * 100) / 100
-  return raw / totalMult
+  return raw
 }
 
 /** 付出 amount 可換得幾多目標（向下取整，最少 0；加 1e-9 消浮點誤差）。 */

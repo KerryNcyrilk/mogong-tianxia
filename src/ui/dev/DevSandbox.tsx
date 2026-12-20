@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { activeUnitId, type BoardState, type BoardUnit } from "../../combat/board.ts"
 import { UNIT_LABEL } from "../../combat/initiative.ts"
 import { DamageRingLog, type DamageLogEntry } from "../../dev/damageLog.ts"
@@ -81,6 +81,26 @@ export function DevSandbox({ initialStage }: { initialStage?: string }) {
   const [gen, setGen] = useState<GeneralOverride>(() => ({ ...(generalOverride() ?? {}) }))
   const [speed, setSpeed] = useState<Speed>(1)
   const [playing, setPlaying] = useState(false)
+  const cheatsRef = useRef(cheats)
+  useEffect(() => {
+    cheatsRef.current = cheats
+  }, [cheats])
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => {
+      setBoard((current) => {
+        if (current.over) {
+          window.clearInterval(timer)
+          setPlaying(false)
+          return current
+        }
+        const result = sandboxAutoStep(current, cheatsRef.current, ring)
+        setEntries(ring.latest(10))
+        return result.state
+      })
+    }, tickMs(speed))
+    return () => window.clearInterval(timer)
+  }, [playing, speed, ring])
   const [side, setSide] = useState<Side>("attacker")
   const [type, setType] = useState<UnitType>("blade")
   const [count, setCount] = useState(20)
@@ -328,26 +348,7 @@ export function DevSandbox({ initialStage }: { initialStage?: string }) {
         </button>
         <button
           type="button"
-          onClick={() => {
-            if (playing) {
-              setPlaying(false)
-              return
-            }
-            setPlaying(true)
-            const stepMs = tickMs(speed)
-            const timer = window.setInterval(() => {
-              setBoard((current) => {
-                if (current.over) {
-                  window.clearInterval(timer)
-                  setPlaying(false)
-                  return current
-                }
-                const result = sandboxAutoStep(current, cheats, ring)
-                setEntries(ring.latest(10))
-                return result.state
-              })
-            }, stepMs)
-          }}
+          onClick={() => setPlaying((value) => !value)}
           style={chip(playing)}
         >
           {playing ? `暫停 · ${speed}×` : "託管"}

@@ -127,20 +127,22 @@ export function ScenicPanel({
   return (
     <div
       data-ui-id={`scenic_${kind}`}
-      style={{ width: kind === "pavilion" ? 800 : 720, maxWidth: "100%", maxHeight: "100%", overflow: "auto", ...box, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
+      style={{ width: kind === "pavilion" ? 800 : 720, maxWidth: "100%", maxHeight: "100%", overflow: "auto", boxSizing: "border-box", ...box, fontFamily: STYLE.fontTitle, color: STYLE.text, fontSize: 12 }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
-        <p style={{ margin: 0, fontSize: 16, color: STYLE.gold }}>
-          {TITLE[kind]}　Lv.{level}
-          {locked ? <span style={{ color: STYLE.textMuted, fontSize: 12 }}>（未解鎖，只可預覽）</span> : null}
-        </p>
-        <div style={{ display: "flex", gap: 6 }}>
-          <button type="button" style={btn} onClick={onUpgrade} disabled={level >= cap || locked}>
-            {locked ? "🔒 未解鎖" : level >= cap ? `已達上限 Lv.${cap}` : "升級"}
-          </button>
-          <button type="button" onClick={onClose} style={btn}>關閉</button>
+      {kind === "pavilion" ? null : (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
+          <p style={{ margin: 0, fontSize: 16, color: STYLE.gold }}>
+            {TITLE[kind]}　Lv.{level}
+            {locked ? <span style={{ color: STYLE.textMuted, fontSize: 12 }}>（未解鎖，只可預覽）</span> : null}
+          </p>
+          <div style={{ display: "flex", gap: 6 }}>
+            <button type="button" style={btn} onClick={onUpgrade} disabled={level >= cap || locked}>
+              {locked ? "🔒 未解鎖" : level >= cap ? `已達上限 Lv.${cap}` : "升級"}
+            </button>
+            <button type="button" data-ui-id={`${kind}_close`} aria-label="關閉" onClick={onClose} style={btn}>關閉</button>
+          </div>
         </div>
-      </div>
+      )}
 
       {locked ? <LockBar reason={lockReason} hint="池塘／亭院／寶塔玩法仍可預覽，未解鎖前不會生效。" /> : null}
 
@@ -225,8 +227,8 @@ export function ScenicPanel({
               名士雅集 Lv.{level}
             </span>
             <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-              <button type="button" data-ui-id="pavilion_upgrade" style={btnSm} onClick={onUpgrade} disabled={level >= cap}>
-                {level >= cap ? `已達上限 Lv.${cap}` : "升級"}
+              <button type="button" data-ui-id="pavilion_upgrade" style={btnSm} onClick={onUpgrade} disabled={locked || level >= cap}>
+                {locked ? "🔒 未解鎖" : level >= cap ? `已達上限 Lv.${cap}` : "升級"}
               </button>
               <button type="button" data-ui-id="pavilion_close" style={btnSm} onClick={onClose}>關閉</button>
             </div>
@@ -401,7 +403,7 @@ export function ScenicPanel({
             全軍光環：暴擊 +{(aura.crit * 100).toFixed(1)}%　防禦 +{(aura.defBonus * 100).toFixed(1)}%（每級 +0.8%／+1.5%）
           </p>
 
-          <div style={{ display: "grid", gridTemplateColumns: "228px minmax(0, 1fr)", gap: 10, alignItems: "start" }}>
+          <div className="sg-tower-grid" style={{ display: "grid", gridTemplateColumns: "228px minmax(0, 1fr)", gap: 10, alignItems: "start" }}>
             <div
               data-ui-id="tower_floors"
               style={{

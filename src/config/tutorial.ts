@@ -7,13 +7,13 @@
  * 拆步理由：第 7、8 步原本把「營造」與「徵兵／編隊」壓在同一步，玩家一開步就見到
  * 「點此開徵兵介面」，會以為不必先建；現在先講營造，落成才講操作。
  * 由 `src/general/startProfile.ts` 初始化 `tutorial`，`CityScreen` 每步自動偵測條件、
- * 發放賞賜並推進；`src/ui/city/MoDiTutorialBar.tsx` 只負責女俠對話顯示與「前往目標」（不設跳過，玩家須完成八步）。
+ * 發放賞賜並推進；`src/ui/city/MoDiTutorialBar.tsx` 只負責女俠對話顯示與「明白」（不設跳過，玩家須完成十步）。
  *
  * 設計原則：
- * - 起手資源極精簡（刀幣 300／木 250／糧 250），每一步都先「剛好夠造」再「賞回更多」，
+ * - 起手資源極精簡（刀幣 800／木 600／糧 900），每一步都先「剛好夠造」再「賞回更多」，
  *   保證 3 分鐘內順暢跑完、絕不卡資源。
- * - 新手特惠造價與快速工期只在 `tutorial.completed === false` 且目標建築升 Lv.2 時生效；
- *   引導結束／跳過或升 Lv.3+ 一律回復標準曲線，不影響 `internal.test` 與 `wp13-balance`。
+ * - 新手特惠造價與快速工期只在 `tutorial.completed === false` 且目標建築由空地建至 Lv.1 時生效；
+ *   引導結束／跳過或升 Lv.2+ 一律回復標準曲線，不影響 `internal.test` 與 `wp13-balance`。
  */
 import type { RosterState } from "../general/types.ts"
 
@@ -47,8 +47,8 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     title: "營建官府",
     goal: "由空地營建官府至 Lv.1，全城方有中樞",
     targets: ["gov"],
-    hint: "點官府空地 → 開啟營造卷宗 → 確認營造（新手特惠：刀幣 250、木材 200，免石頭）",
-    dialogue: "主公，我是青禾，墨氏一族留於城中的人。眼前這座城只剩空地與舊基：官府、農田、林場、石窟、礦山、民居、徵兵營、點兵校場，八處都要由你一手建起。\n官府是全城中樞，掌管營造與解鎖；先建起官府，其餘七處才動得工。點發光的官府空地，開啟營造卷宗，再按「確認營造」；新手特惠只需刀幣 250、木材 200。",
+    hint: "點官府空地 → 開啟營造卷宗 → 確認營造（新手特惠：刀幣 140、木材 130，免石頭）",
+    dialogue: "主公，我是青禾，墨氏一族留於城中的人。眼前這座城只剩空地與舊基：官府、農田、林場、石窟、礦山、民居、徵兵營、點兵校場，八處都要由你一手建起。\n官府是全城中樞，掌管營造與解鎖；先建起官府，其餘七處才動得工。點發光的官府空地，開啟營造卷宗，再按「確認營造」；新手特惠只需刀幣 140、木材 130。",
     reward: { coin: 600, wood: 300 },
   },
   {
@@ -56,8 +56,8 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     title: "開墾農田",
     goal: "營建農田至 Lv.1，糧食開始自給",
     targets: ["farm"],
-    hint: "營建農田只需刀幣 150、木材 100；營造隊列完成即落成 Lv.1",
-    dialogue: "農田只產糧，不產刀幣：Lv.1 每小時六百糧，徵兵與養兵都吃這一項。糧跟不上，兵便徵不動。\n點農田空地開啟營造卷宗，按「確認營造」；只需刀幣 150、木材 100，隊列完成即落成 Lv.1。",
+    hint: "營建農田只需刀幣 60、木材 55；營造隊列完成即落成 Lv.1",
+    dialogue: "農田只產糧，不產刀幣：Lv.1 每小時六百糧，徵兵與養兵都吃這一項。糧跟不上，兵便徵不動。\n點農田空地開啟營造卷宗，按「確認營造」；只需刀幣 60、木材 55，隊列完成即落成 Lv.1。",
     reward: { coin: 300, food: 200, wood: 150 },
   },
   {
@@ -65,8 +65,8 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     title: "闢建林場",
     goal: "營建林場至 Lv.1，木材產出起步",
     targets: ["forest"],
-    hint: "營建林場只需刀幣 150、木材 100",
-    dialogue: "林場出木材，起屋、造械、升級皆靠它；前期最常缺的就是木，木一斷，甚麼都停。\n點林場空地開啟營造卷宗，按「確認營造」；只需刀幣 150、木材 100。",
+    hint: "營建林場只需刀幣 60、木材 55",
+    dialogue: "林場出木材，起屋、造械、升級皆靠它；前期最常缺的就是木，木一斷，甚麼都停。\n點林場空地開啟營造卷宗，按「確認營造」；只需刀幣 60、木材 55。",
     reward: { coin: 300, wood: 300 },
   },
   {
@@ -74,8 +74,8 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     title: "開鑿石窟",
     goal: "營建石窟至 Lv.1，打通石頭來源",
     targets: ["quarry"],
-    hint: "營建石窟需刀幣 200、木材 150（免石頭）",
-    dialogue: "石窟出石頭，是城牆與高階建築的根基；石頭不足，後面的工程一概起不動。\n點石窟空地開啟營造卷宗，按「確認營造」；需刀幣 200、木材 150，免石頭。",
+    hint: "營建石窟需刀幣 70、木材 60（免石頭）",
+    dialogue: "石窟出石頭，是城牆與高階建築的根基；石頭不足，後面的工程一概起不動。\n點石窟空地開啟營造卷宗，按「確認營造」；需刀幣 70、木材 60，免石頭。",
     reward: { coin: 350, stone: 200 },
   },
   {
@@ -83,8 +83,8 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     title: "開採礦山",
     goal: "營建礦山至 Lv.1，打通生鐵來源",
     targets: ["mine"],
-    hint: "營建礦山需刀幣 200、木材 150（免石頭）",
-    dialogue: "礦山出生鐵，兵器甲冑全賴它；鐵不足，兵種升級便卡住。\n點礦山空地開啟營造卷宗，按「確認營造」；需刀幣 200、木材 150，免石頭。",
+    hint: "營建礦山需刀幣 70、木材 60（免石頭）",
+    dialogue: "礦山出生鐵，兵器甲冑全賴它；鐵不足，兵種升級便卡住。\n點礦山空地開啟營造卷宗，按「確認營造」；需刀幣 70、木材 60，免石頭。",
     reward: { coin: 350, iron: 200 },
   },
   {
@@ -92,8 +92,8 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     title: "安民收稅",
     goal: "營建民居至 Lv.1，收稅並提升人口上限",
     targets: ["house"],
-    hint: "營建民居需刀幣 150、木材 100；落成即收稅並抬高人口上限",
-    dialogue: "民居安民收稅，是刀幣主要來源：每四小時按等級收稅，每級三百五十刀幣；升級亦抬高人口上限。人口不被徵兵扣減，每滿一百人，刀、戟、弓、盾上限各加五十；每滿五百人，徵兵工期減半成。現時人口僅二十，未到門檻，先打好根基。\n點民居空地開啟營造卷宗，按「確認營造」；只需刀幣 150、木材 100。",
+    hint: "營建民居需刀幣 60、木材 55；落成即收稅並抬高人口上限",
+    dialogue: "民居安民收稅，是刀幣主要來源：每四小時按等級收稅，每級三百五十刀幣；升級亦抬高人口上限。人口不被徵兵扣減，每滿一百人，刀、戟、弓、盾上限各加五十；每滿五百人，徵兵工期減半成。現時人口僅二十，未到門檻，先打好根基。\n點民居空地開啟營造卷宗，按「確認營造」；只需刀幣 60、木材 55。",
     reward: { coin: 350, food: 150, wood: 250 },
   },
   {
@@ -101,17 +101,17 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     title: "營建徵兵營",
     goal: "由空地營建徵兵營至 Lv.1，兵營落成方可徵兵",
     targets: ["barrack"],
-    hint: "點徵兵營空地 → 開啟營造卷宗 → 確認營造（新手特惠：刀幣 250、木材 150）",
+    hint: "點徵兵營空地 → 開啟營造卷宗 → 確認營造（新手特惠：刀幣 90、木材 65）",
     dialogue: "徵兵營把刀幣與糧換成兵。這一步只做營造：點徵兵營空地，開啟營造卷宗，按「確認營造」，隊列完成即落成 Lv.1。\n落成之後，下一步才教你徵兵。",
     reward: { coin: 300, wood: 200 },
   },
   {
     step: 8,
     title: "徵召刀兵",
-    goal: "開徵兵介面，刀兵條自己拖到最右徵滿，按「確認徵召」，看完結果按「關閉」回城",
+    goal: "開徵兵介面，刀兵條自己拖到最右徵滿，按「徵兵 ×100」，看完結果按「關閉」回城",
     targets: ["barrack"],
-    hint: "點徵兵營開介面 → 刀兵條自己拖到盡（80）→ 按「確認徵召」→ 按「關閉」回城",
-    dialogue: "徵兵營已經落成。點它開介面：刀兵那條由你自己拖到最右，拖到盡即補滿；數字轉紅代表刀幣或糧不足（刀兵不吃木材），補足再拖。拖滿按「確認徵召」，引導期間不能中途取消。看完結果按右上「關閉」回城，這一步才算做完。",
+    hint: "點徵兵營開介面 → 刀兵條自己拖到盡（100）→ 按「徵兵 ×100」→ 按「關閉」回城",
+    dialogue: "徵兵營已經落成。點它開介面：刀兵那條由你自己拖到最右，拖到盡即補滿；數字轉紅代表刀幣或糧不足（刀兵不吃木材），補足再拖。拖滿按「徵兵 ×100」，引導期間不能中途取消。看完結果按右上「關閉」回城，這一步才算做完。",
     reward: { coin: 500, food: 250 },
   },
   {
@@ -119,22 +119,22 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     title: "營建點兵校場",
     goal: "由空地營建點兵校場至 Lv.1，兵方編得入隊",
     targets: ["drill"],
-    hint: "點點兵校場空地 → 開啟營造卷宗 → 確認營造（新手特惠：刀幣 250、木材 150）",
+    hint: "點點兵校場空地 → 開啟營造卷宗 → 確認營造（新手特惠：刀幣 90、木材 65）",
     dialogue: "點兵校場把徵回的兵編入將領麾下——不編隊，兵便出不了城。這一步同樣只做營造：點點兵校場空地，開啟營造卷宗，按「確認營造」；落成之後才編得動兵。",
     reward: { coin: 350, wood: 200 },
   },
   {
     step: 10,
     title: "點兵入伍",
-    goal: "開點兵校場介面，把 80 刀兵全撥給將領，看完結果按「關閉」回城",
+    goal: "開點兵校場介面，把 100 刀兵全撥給將領，看完結果按「關閉」回城",
     targets: ["drill"],
-    hint: "點點兵校場開介面 → 刀兵那行向右拖到最盡（80）→ 按「補兵」→ 按「關閉」回城",
+    hint: "點點兵校場開介面 → 刀兵那行向右拖到最盡（100）→ 按「補兵」→ 按「關閉」回城",
     dialogue: "點兵校場已落成。點它開介面，把刀兵那行向右拖到盡，按「補兵」編入將領；編好按右上「關閉」回城，我還有一句話要說。",
     reward: { coin: 800, food: 400, wood: 300, iron: 150, stone: 150, prestige: 30 },
   },
 ] as const
 
-/** 新手起步特惠造價與快速工期（只在引導進行中、目標升 Lv.2 時生效）。 */
+/** 新手起步特惠造價與快速工期（只在引導進行中、目標由空地建至 Lv.1 時生效）。 */
 export interface TutorialBuildSpec {
   cost: Record<string, number>
   seconds: number
@@ -149,7 +149,7 @@ const TUTORIAL_BUILD: Readonly<Record<string, TutorialBuildSpec>> = {
   gov: { cost: { coin: 140, wood: 130 }, seconds: 6 },
   mine: { cost: { coin: 70, wood: 60 }, seconds: 5 },
   quarry: { cost: { coin: 70, wood: 60 }, seconds: 5 },
-  // 徵兵營與點兵校場標準造價三千刀幣，引導期必走特惠，否則第七／八步直接卡死。
+  // 徵兵營與點兵校場標準造價三千刀幣，引導期必走特惠，否則第七／九步直接卡死。
   barrack: { cost: { coin: 90, wood: 65 }, seconds: 6 },
   drill: { cost: { coin: 90, wood: 65 }, seconds: 6 },
 }
@@ -198,8 +198,11 @@ export function tutorialGoalMet(
   levels: Record<string, number>,
   roster: RosterState,
 ): boolean {
+  if (!Number.isFinite(step)) return false
+  const rounded = Math.round(step)
+  if (rounded < 1 || rounded > TUTORIAL_LAST_STEP) return false
   const lv = (id: string) => Math.max(0, Math.round(levels[id] ?? 0))
-  switch (Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(step))) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10) {
+  switch (rounded as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10) {
     case 1:
       return lv("gov") >= 1
     case 2:
@@ -222,6 +225,8 @@ export function tutorialGoalMet(
       return lv("drill") >= 1
     case 10:
       return lv("drill") >= 1 && roster.formation.some((slot) => slot.generalId && slot.unit === "blade" && slot.count > 0)
+    default:
+      return false
   }
 }
 

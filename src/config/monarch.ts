@@ -75,9 +75,9 @@ function govLevelFromStorage(storage?: MonarchStorage): number {
     const store = storage ?? localStorage
     const raw = store.getItem("mogong.internal.v1")
     if (!raw) return 1
-    const parsed = JSON.parse(raw) as { levels?: Record<string, number> } | null
-    const gov = parsed?.levels?.gov
-    return typeof gov === "number" && gov >= 1 ? Math.round(gov) : 1
+    const parsed = JSON.parse(raw) as { state?: { levels?: Record<string, number> }; levels?: Record<string, number> } | null
+    const gov = parsed?.state?.levels?.gov ?? parsed?.levels?.gov
+    return typeof gov === "number" && Number.isFinite(gov) && gov >= 1 ? Math.round(gov) : 1
   } catch {
     return 1
   }

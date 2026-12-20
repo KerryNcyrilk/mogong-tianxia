@@ -1,6 +1,49 @@
 import { useEffect, useRef, useState } from "react"
+import { asset } from "../../lib/asset.ts"
 import { SKIN, STYLE } from "./tokens.ts"
 import { LORD_INTRO, burnProgress, shadowCrushAt, shouldFallback } from "./lordIntro.ts"
+
+/** 燃燒音效檔案尚未放入 public/assets/audio/，改以 WebAudio 合成短促火風聲，避免 404 console error。 */
+function playBurnWhooshFallback(): () => void {
+  try {
+    const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return () => {}
+    const ctx = new AudioCtx()
+    const durationSec = 0.85
+    const length = Math.floor(ctx.sampleRate * durationSec)
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < length; i += 1) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 1.35)
+    }
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    const filter = ctx.createBiquadFilter()
+    filter.type = "bandpass"
+    filter.frequency.setValueAtTime(220, ctx.currentTime)
+    filter.frequency.exponentialRampToValueAtTime(1100, ctx.currentTime + durationSec * 0.45)
+    filter.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + durationSec)
+    filter.Q.value = 1.2
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.001, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + 0.14)
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationSec)
+    source.connect(filter)
+    filter.connect(gain)
+    gain.connect(ctx.destination)
+    source.start()
+    return () => {
+      try {
+        source.stop()
+      } catch {
+        // 已停止
+      }
+      void ctx.close().catch(() => {})
+    }
+  } catch {
+    return () => {}
+  }
+}
 
 /**
  * WP-67 開場燃燒轉場（零依賴：原生 WebGL1）。
@@ -188,7 +231,7 @@ export function LordIntroBurnOverlay({
 
     let raf = 0
     let burnStartMs: number | null = null
-    let audio: HTMLAudioElement | null = null
+    let stopWhoosh: (() => void) | null = null
 
     const draw = () => {
       if (doneRef.current) return
@@ -206,14 +249,8 @@ export function LordIntroBurnOverlay({
 
       if (burnStartMs === null && time >= (degraded ? LORD_INTRO.burnStartSec / 9 : LORD_INTRO.burnStartSec)) {
         burnStartMs = now
-        // 火焰加速音效：素材未放入就靜默，不影響畫面。
-        try {
-          audio = new Audio(LORD_INTRO.audioSrc)
-          audio.volume = 0.85
-          void audio.play().catch(() => {})
-        } catch {
-          audio = null
-        }
+        // 火焰加速音效：burn_whoosh.ogg 不存在，改走 WebAudio 合成火風聲，零 404。
+        stopWhoosh = playBurnWhooshFallback()
       }
       const progress = debugBurn !== null
         ? Math.max(0, Math.min(0.99, Number(debugBurn) || 0))
@@ -301,9 +338,9 @@ export function LordIntroBurnOverlay({
       window.cancelAnimationFrame(raf)
       video.removeEventListener("ended", onEnded)
       video.pause()
-      if (audio) {
-        audio.pause()
-        audio = null
+      if (stopWhoosh) {
+        stopWhoosh()
+        stopWhoosh = null
       }
       gl!.deleteTexture(texture)
       gl!.deleteBuffer(buffer)
@@ -338,8 +375,8 @@ export function LordIntroBurnOverlay({
         preload="auto"
         style={{ position: "absolute", left: -9999, top: 0, width: 320, height: 180 }}
       >
-        <source src={videoSrc.replace(/\.mp4$/, ".webm")} type="video/webm" />
-        <source src={videoSrc} type="video/mp4" />
+        <source src={asset(videoSrc.replace(/\.mp4$/, ".webm"))} type="video/webm" />
+        <source src={asset(videoSrc)} type="video/mp4" />
       </video>
       <button
         type="button"

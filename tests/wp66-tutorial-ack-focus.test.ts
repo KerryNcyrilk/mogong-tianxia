@@ -51,7 +51,7 @@ describe("WP-66 引導卡：明白→聚光燈→玩家自己點建築", () => {
     expect(city).toContain("先按住面板上的掣，別處先別動")
     expect(city).toContain("WP-66：引導第 1–6 步的升級中，點背景不關面板")
     // 引導升段時 backdrop 只提示、不關窗；面板右上「關閉」與 Esc 仍可自願收。
-    expect(city).toContain('notify("先按「確認升級」，別處先別動")')
+    expect(city).toContain('notify("先按「確認營造」，別處先別動")')
   })
 
   it("ackSteps 會寫入存檔並在重載後留住（只收 1–8）", () => {

@@ -37,7 +37,6 @@ export function BottomBar({
   onDraft,
   onSend,
   onAction,
-  onCollectAll,
   onRush,
   rushCount = 0,
   jade = 0,
@@ -61,8 +60,6 @@ export function BottomBar({
   onDraft: (value: string) => void
   onSend: () => void
   onAction: (message: string) => void
-  /** WP-35A-C：一鍵收取（稅／俸祿／駐守／修煉）。 */
-  onCollectAll?: () => void
   /** WP-35A-C：對首個營造工程施用急築令。 */
   onRush?: () => void
   /** 寶庫現存急築令數量。 */
@@ -237,15 +234,18 @@ export function BottomBar({
             ))}
           </div>
           <div data-ui-id="chat_log" aria-label={`${activeLabel}頻道訊息`} className="sg-chat-log">
-            {(messages.length > 0 ? messages.slice(-8) : ["（暫無訊息）"]).map((line, index) => (
-              <div
-                key={`${index}_${line.slice(0, 6)}`}
-                className={index === messages.length - 1 && messages.length > 0 ? "sg-chat-line is-hl" : "sg-chat-line"}
-                style={{ fontSize: Math.max(10, Math.round(10.5 * scale)) }}
-              >
-                {line}
-              </div>
-            ))}
+            {(() => {
+              const visible = messages.length > 0 ? messages.slice(-8) : ["（暫無訊息）"]
+              return visible.map((line, index) => (
+                <div
+                  key={`${index}_${line.slice(0, 6)}`}
+                  className={index === visible.length - 1 && messages.length > 0 ? "sg-chat-line is-hl" : "sg-chat-line"}
+                  style={{ fontSize: Math.max(10, Math.round(10.5 * scale)) }}
+                >
+                  {line}
+                </div>
+              ))
+            })()}
           </div>
           <form onSubmit={submit} className="sg-chat-form">
             <input
@@ -263,7 +263,6 @@ export function BottomBar({
               type="submit"
               data-ui-id="chat_send"
               className="sg-chat-send"
-              onClick={onSend}
               style={{
                 minWidth: Math.max(52, Math.round(58 * scale)),
                 height: Math.max(22, Math.round(24 * scale)),
@@ -589,23 +588,26 @@ export function BottomBar({
             boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
           }}
         >
-          {(messages.length > 0 ? messages.slice(-8) : ["（暫無訊息）"]).map((line, index) => (
-            <div
-              key={`${index}_${line.slice(0, 6)}`}
-              style={{
-                fontFamily: STYLE.fontTitle,
-                fontSize: Math.max(10, Math.round(11 * scale)),
-                lineHeight: 1.35,
-                color: index === messages.length - 1 && messages.length > 0 ? STYLE.gold : STYLE.text,
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                flex: "0 0 auto",
-              }}
-            >
-              {line}
-            </div>
-          ))}
+          {(() => {
+            const visible = messages.length > 0 ? messages.slice(-8) : ["（暫無訊息）"]
+            return visible.map((line, index) => (
+              <div
+                key={`${index}_${line.slice(0, 6)}`}
+                style={{
+                  fontFamily: STYLE.fontTitle,
+                  fontSize: Math.max(10, Math.round(11 * scale)),
+                  lineHeight: 1.35,
+                  color: index === visible.length - 1 && messages.length > 0 ? STYLE.gold : STYLE.text,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  flex: "0 0 auto",
+                }}
+              >
+                {line}
+              </div>
+            ))
+          })()}
         </div>
         <form onSubmit={submit} style={{ display: "flex", gap: Math.max(3, Math.round(4 * scale)), flex: "0 0 auto" }}>
           <input
@@ -631,7 +633,6 @@ export function BottomBar({
           <button
             type="submit"
             data-ui-id="chat_send"
-            onClick={onSend}
             style={{
               flex: "0 0 auto",
               minWidth: Math.max(44, Math.round(52 * scale)),
@@ -700,29 +701,8 @@ export function BottomBar({
           </span>
         </div>
 
-        {/* 快捷鍵：直排三鍵，字細鍵短，唔搶隊列視線 */}
+        {/* 快捷鍵：字細鍵短，唔搶隊列視線（依 Owner 規則移除全部一鍵全收） */}
         <div style={{ flex: "0 0 auto", display: "flex", flexDirection: "column", justifyContent: "center", gap: Math.max(2, Math.round(3 * scale)) }}>
-          {onCollectAll ? (
-            <button
-              type="button"
-              data-ui-id="works_collect_all"
-              onClick={onCollectAll}
-              title="一次領取城稅、俸祿、駐守產出與已滿修煉經驗"
-              style={{
-                background: STYLE.panelRaise,
-                color: STYLE.text,
-                border: `1px solid ${SKIN.woodHighlight}`,
-                fontFamily: STYLE.fontTitle,
-                fontSize: Math.max(10, Math.round(10 * scale)),
-                lineHeight: 1.1,
-                padding: `${Math.max(2, Math.round(3 * scale))}px ${Math.max(5, Math.round(8 * scale))}px`,
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-              }}
-            >
-              一鍵全收
-            </button>
-          ) : null}
           {onUnlockQueue && queueCap < 2 ? (
             <button
               type="button"

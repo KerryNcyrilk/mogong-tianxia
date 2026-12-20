@@ -7,6 +7,7 @@
  */
 import type { GeneralConfig, RosterState } from "./types.ts"
 import { general75Of, pool75ForTavern, TIERS75, type Tier75 } from "../config/generals75.ts"
+import { dayKey } from "./engine.ts"
 import { seedOf } from "../engine/lootTable.ts"
 
 export const TAVERN_FREE_MS = 4 * 60 * 60 * 1000
@@ -132,7 +133,7 @@ export function freeRefresh(
   const meta = tavernMetaOf(state)
   const offers = drawOffers(pool, config.tavern.slots, `${now}:${meta.paid}:${tavernLevel}:${pool.length}`)
   return withTavern(state, {
-    day: new Date(now).toISOString().slice(0, 10),
+    day: dayKey(now),
     offers,
     nextFreeAt: now + TAVERN_FREE_MS,
   })
@@ -181,7 +182,7 @@ export function paidRefresh(
 
   return {
     state: withTavern(state, {
-      day: new Date(now).toISOString().slice(0, 10),
+      day: dayKey(now),
       offers,
       paid,
       pity: red ? 0 : nextPity,
@@ -246,7 +247,7 @@ export function jadeRefresh(
 
   return {
     state: withTavern(state, {
-      day: new Date(now).toISOString().slice(0, 10),
+      day: dayKey(now),
       offers,
       paid,
       pity: red ? 0 : meta.pity + 1,

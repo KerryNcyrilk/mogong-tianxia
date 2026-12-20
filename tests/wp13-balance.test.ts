@@ -115,7 +115,8 @@ describe("WP-13 平衡層", () => {
     expect(result.ok).toBe(true)
     const entry = result.state.log.find((row) => row.kind === "skill")
     expect(entry?.damage).toBeGreaterThan(0)
-    expect(result.state.units.find((row) => row.id === "a")?.cd.sk_huoji).toBe(1)
+    // 敵軍陣亡後 settleSides 立即判勝（over="attacker"），不再空轉進第 2 回合誤扣冷卻。
+    expect(result.state.units.find((row) => row.id === "a")?.cd.sk_huoji).toBe(2)
   })
 
   it("S1–S3 勝場經驗調到 4/敵，三關合計過 1 升 2（WP-25 開的五關另計）", () => {

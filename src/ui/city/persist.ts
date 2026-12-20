@@ -1,8 +1,20 @@
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
-import { NEUTRAL_TECH_YIELD, save as saveInternal, tick, type TechYieldMods } from "../../internal/engine.ts"
+import {
+  NEUTRAL_TECH_YIELD,
+  deserialize as deserializeInternal,
+  save as saveInternal,
+  serialize as serializeInternal,
+  tick,
+  type TechYieldMods,
+} from "../../internal/engine.ts"
 import type { InternalState } from "../../internal/types.ts"
+import { GENERAL_CONFIG } from "../../general/config.ts"
 import type { RosterState } from "../../general/types.ts"
-import { save as saveRoster } from "../../general/engine.ts"
+import {
+  deserialize as deserializeRoster,
+  save as saveRoster,
+  serialize as serializeRoster,
+} from "../../general/engine.ts"
 import type { ProgressionInput } from "../../config/progression.ts"
 import type { Season } from "../../config/seasons.ts"
 import { NEUTRAL_CITY_EVENT_BUFF_MODS, type CityEventBuffModifiers } from "../../config/cityEvents20.ts"
@@ -72,10 +84,15 @@ export function exportSave(internal: InternalState, roster: RosterState): string
 export function importSave(text: string): { internal: InternalState; roster: RosterState } | null {
   try {
     const raw = decodeURIComponent(escape(atob(text.trim())))
-    const parsed = JSON.parse(raw) as { internal?: InternalState; roster?: RosterState }
-    if (!parsed.internal || !parsed.roster) return null
+    const parsed = JSON.parse(raw) as { internal?: InternalState; roster?: RosterState } | null
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null
+    if (!parsed.internal || typeof parsed.internal !== "object" || Array.isArray(parsed.internal)) return null
+    if (!parsed.roster || typeof parsed.roster !== "object" || Array.isArray(parsed.roster)) return null
     if (parsed.internal.schema !== 1) return null
-    return { internal: parsed.internal, roster: parsed.roster }
+    const internal = deserializeInternal(serializeInternal(parsed.internal), INTERNAL_CONFIG)
+    const roster = deserializeRoster(serializeRoster(parsed.roster), GENERAL_CONFIG)
+    if (!internal || !roster) return null
+    return { internal, roster }
   } catch {
     return null
   }

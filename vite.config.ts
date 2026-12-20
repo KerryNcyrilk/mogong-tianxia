@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
   },
   define: { __SYSLOG__: JSON.stringify(devLog) },
   server: {
-    host: "0.0.0.0",
+    host: process.env.VITE_HOST || "127.0.0.1",
     port: 43123,
     strictPort: true,
   },

@@ -1,8 +1,14 @@
-import { useEffect, useState } from "react"
-import { BattleView } from "./ui/BattleView.tsx"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { CityScreen } from "./ui/city/CityScreen.tsx"
-import { DevConsoleGate } from "./ui/dev/DevConsole.tsx"
+import { consoleRequested, hotkeyAction } from "./dev/devOverrides.ts"
 import { JuiceLayer } from "./vfx/JuiceLayer.tsx"
+
+const BattleView = lazy(() =>
+  import("./ui/BattleView.tsx").then((mod) => ({ default: mod.BattleView })),
+)
+const LazyDevConsoleGate = lazy(() =>
+  import("./ui/dev/DevConsole.tsx").then((mod) => ({ default: mod.DevConsoleGate })),
+)
 
 /**
  * 路由：GitHub Pages 部署在 `/mogong-tianxia/` 子路徑，SPA 沒有 `/battle` 實體檔，
@@ -16,12 +22,68 @@ export function readRoute(pathname = window.location.pathname, hash = window.loc
   return tail === "battle" ? "battle" : "city"
 }
 
+function DevConsoleAutoToggle({ pending, onDone }: { pending: boolean; onDone: () => void }) {
+  const firedRef = useRef(false)
+  useEffect(() => {
+    if (!pending || firedRef.current) return
+    firedRef.current = true
+    window.dispatchEvent(new KeyboardEvent("keydown", { ctrlKey: true, shiftKey: true, key: "D", code: "KeyD" }))
+    onDone()
+  }, [pending, onDone])
+  return null
+}
+
+function DevConsoleLoader() {
+  const [enabled, setEnabled] = useState(() => {
+    try {
+      return consoleRequested(window.location.search)
+    } catch {
+      return false
+    }
+  })
+  const [pendingToggle, setPendingToggle] = useState(false)
+
+  useEffect(() => {
+    if (enabled) return
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target
+      const tag = target instanceof HTMLElement ? target.tagName : ""
+      if (
+        hotkeyAction({
+          ctrlKey: event.ctrlKey,
+          shiftKey: event.shiftKey,
+          key: event.key,
+          code: event.code,
+          targetTag: tag,
+        }) !== "toggle"
+      ) {
+        return
+      }
+      event.preventDefault()
+      setPendingToggle(true)
+      setEnabled(true)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [enabled])
+
+  if (!enabled) return null
+  return (
+    <Suspense fallback={null}>
+      <LazyDevConsoleGate />
+      {pendingToggle ? (
+        <DevConsoleAutoToggle pending={pendingToggle} onDone={() => setPendingToggle(false)} />
+      ) : null}
+    </Suspense>
+  )
+}
+
 export default function App() {
   return (
     <>
       <AppBody />
       <JuiceLayer />
-      <DevConsoleGate />
+      <DevConsoleLoader />
     </>
   )
 }
@@ -52,7 +114,9 @@ function AppBody() {
           武將不佔編制、不佔格子，只把攻防光環掛在一支部隊上。此戰沒有士氣、陣型、地形，也沒有暴擊或閃避。
         </p>
       </header>
-      <BattleView />
+      <Suspense fallback={<p className="text-sm text-[#5c5348]">載入戰場中…</p>}>
+        <BattleView />
+      </Suspense>
     </main>
   )
 }

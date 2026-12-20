@@ -131,18 +131,19 @@ export function drillUnitCap(drillLevel: number, cmd: number, unit: string): num
 }
 
 export function commandCapByUnit(cmd: number, techMul = 1, drillLevel?: number): Record<string, number> {
+  const mul = Math.max(0.1, Number.isFinite(techMul) ? techMul : 1)
   if (drillLevel !== undefined) {
     return {
-      blade: drillUnitCap(drillLevel, cmd, "blade"),
-      halberd: drillUnitCap(drillLevel, cmd, "halberd"),
-      bow: drillUnitCap(drillLevel, cmd, "bow"),
-      shield: drillUnitCap(drillLevel, cmd, "shield"),
-      cavalry: drillUnitCap(drillLevel, cmd, "cavalry"),
-      scholar: drillUnitCap(drillLevel, cmd, "scholar"),
-      beast: drillUnitCap(drillLevel, cmd, "beast"),
+      blade: Math.floor(drillUnitCap(drillLevel, cmd, "blade") * mul),
+      halberd: Math.floor(drillUnitCap(drillLevel, cmd, "halberd") * mul),
+      bow: Math.floor(drillUnitCap(drillLevel, cmd, "bow") * mul),
+      shield: Math.floor(drillUnitCap(drillLevel, cmd, "shield") * mul),
+      cavalry: Math.floor(drillUnitCap(drillLevel, cmd, "cavalry") * mul),
+      scholar: Math.floor(drillUnitCap(drillLevel, cmd, "scholar") * mul),
+      beast: Math.floor(drillUnitCap(drillLevel, cmd, "beast") * mul),
     }
   }
-  const base = (Math.max(0, Math.round(cmd)) / 4) * CMD_SCALE * Math.max(0.1, techMul)
+  const base = (Math.max(0, Math.round(cmd)) / 4) * CMD_SCALE * mul
   return {
     blade: Math.floor(base * COMMAND_UNITS_PER_4.infantry),
     halberd: Math.floor(base * COMMAND_UNITS_PER_4.infantry),
@@ -247,5 +248,5 @@ export function spiritMax2009(spi: number, level: number): number {
 /** 2009 武將完整檔：品階、系別、六維、精神力上限、技能。 */
 export function general2009Of(record: GeneralRecord, config: GeneralConfig, gear?: Partial<SixStats>) {
   const six = stats2009(record, config, gear)
-  return { ...six, spiritMax: spiritMax2009(six.spi, six.level), skills: SKILLS_2009[six.system] }
+  return { ...six, spiritMax: spiritMax2009(six.spi, six.level), skills: skillsFor(record) }
 }
