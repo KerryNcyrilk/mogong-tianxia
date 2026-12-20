@@ -6,6 +6,7 @@ import { V3_LAYOUT, spriteFor, type V3Zone } from "../../demo/cityV3.ts"
 import { splitSpriteFor } from "../../demo/citySplit.ts"
 import { cityPlotFor } from "../../demo/cityPlots.ts"
 import { hoverMaskFor } from "../../demo/hoverMasks.ts"
+import { hoverLitFor } from "../../demo/hoverLit.ts"
 import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibrator.ts"
 import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
 import type { InternalState } from "../../internal/types.ts"
@@ -98,6 +99,8 @@ export function V3WorldLayer({
   // WP-89：貼邊微高亮——用 GrabCut 由底圖抽出嘅建築剪影遮罩（alpha）切提亮範圍，
   // 唔再靠多邊形（多邊形只留作後備／visual-qa 契約）。
   const hoverMask = hovered && !isPlotShown(hovered.id) ? hoverMaskFor(hovered.id) : null
+  // WP-90（方案 2）：AI 原位亮版——hover／選中時直接疊上該棟嘅「暖光微亮版」PNG，貼邊又自然。
+  const hoverLit = hovered && !isPlotShown(hovered.id) ? hoverLitFor(hovered.id) : null
   const chipFont = Math.round(11 * scale)
 
   /** 四階段鎖定資訊；`gate_n` 在引導完成後作為出征入口保持可開（只有城牆強化／升級受守衛）。 */
@@ -211,6 +214,24 @@ export function V3WorldLayer({
         )
       })}
 
+        {hoverLit ? (
+          <img
+            key={`hover_lit_${hovered?.id ?? ""}`}
+            data-hover-lit={hovered?.id}
+            src={asset(hoverLit.src)}
+            alt=""
+            draggable={false}
+            style={{
+              position: "absolute",
+              left: pctL(hoverLit.x),
+              top: pctT(hoverLit.y),
+              width: `${(hoverLit.w / W) * 100}%`,
+              height: `${(hoverLit.h / H) * 100}%`,
+              pointerEvents: "none",
+              userSelect: "none",
+            }}
+          />
+        ) : null}
         {altar?.visible ? (
           <div
             data-ui-id="v3_altar_hotspot"
@@ -290,7 +311,15 @@ export function V3WorldLayer({
             preserveAspectRatio="none"
             clipPath="url(#v3-hover-clip)"
             mask={hoverMask ? "url(#v3-hover-mask)" : undefined}
-            style={{ filter: hoverMask ? "brightness(1.2) saturate(1.04)" : `brightness(1.16) drop-shadow(0 0 8px ${STYLE.gold})` }}
+            // WP-90：有 AI 穩位亮版時，格網提亮圖設 filter:none（只留 DOM 作 visual-qa 契約／後備），
+            // 真正嘅微高亮由下面 <img data-hover-lit> 提供。
+            style={{
+              filter: hoverLit
+                ? "none"
+                : hoverMask
+                  ? "brightness(1.2) saturate(1.04)"
+                  : `brightness(1.16) drop-shadow(0 0 8px ${STYLE.gold})`,
+            }}
           />
         ) : null}
         {/* WP-89：貼邊剪影遮罩（＜mask＞ 刻意放喺 hover ＜image＞ 之後：
