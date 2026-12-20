@@ -281,9 +281,9 @@ describe("Swarm audit city-ui fixes regression suite", () => {
     expect(citySrc).toContain('if (step === 9) return `進度：點兵校場 ${goal("drill")}`')
     expect(citySrc).toContain("${leaderName}麾下")
 
-    // P1 #5: 100 / 徵兵 ×100
+    // P1 #5: 100 / 徵兵 ×100 與引導對話直取 TUTORIAL_STEPS 定稿
     expect(citySrc).toContain('hints: ["自己拉到最右", "徵兵 ×100"]')
-    expect(citySrc).toContain("按「徵兵 ×100」")
+    expect(citySrc).toContain('tutorialDef?.dialogue ?? ""')
 
     // P1 #7/#8/#9/#10
     expect(citySrc).toContain("outboundOpen && !offline && !defeatGuideOpen")

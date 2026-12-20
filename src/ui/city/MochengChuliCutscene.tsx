@@ -1,80 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { asset } from "../../lib/asset.ts"
-import { portraitOf } from "../../art/portraits.ts"
+import { prologueLordArtFor } from "../../art/prologueLords.ts"
 import { TUTORIAL_HEROINE } from "../../art/tutorialHeroine.ts"
 import { STYLE, SKIN } from "./tokens.ts"
 import { getAudioSettings, setBgmVolume } from "../../audio/audioManager.ts"
 import "./mochengPrologue.css"
-import { markPrologueSeen, lordLineFor, type LordLine } from "./mochengPrologue.ts"
+import { buildPrologueScenes, lordLineFor, markPrologueSeen, type PrologueScene } from "./mochengPrologue.ts"
 
 /**
- * WP-68 序章《墨城初立》：選角確認之後、真正落地主城之前的一段七幕短劇。
+ * WP-68 序章《墨城初立》：選角確認之後、真正落地主城之前的一段八幕短劇。
  *
- * 幕次：01 旁白→02 青禾北門→03 青禾非攻→04 遞令牌→05 斥候→06 主公（依所選主公分歧）→07 引君入城。
- * 每幕配一條語音（`/assets/audio/intro/*.ogg`），缺檔就靜默只走文字，不擋流程。
+ * 幕次：01 旁白→02 青禾北門→03 青禾非攻→04 城中景象→05 斥候流民→06 舉令誓守
+ * →07 主公回應（依開局所選主公分歧台詞與開局同源立繪）→08 引君入城。
+ * 每幕配語音（`/assets/audio/intro/*.ogg`），無音軌或缺檔即靜默只走文字，不擋流程。
  * 操作：點畫面推進一句（未打完先出齊全句），右上「跳過劇情」、`?prologue=1` 強制重播。
  * 全部播完寫 `mogong.prologue.v1`，之後不再自動播。
  *
  * 美術紅線：本目錄 tsx 不得出現半透明色值與透明度屬性——淡入淡出全部改用
  * transform／clip-path 的 CSS 動畫，見 `mochengPrologue.css`。
  */
-interface Scene extends LordLine {
-  /** 背景由第幾幕開始露城主底圖。 */
-  backdrop?: boolean
-  /** 是否把青禾立繪推進來。 */
-  heroine?: boolean
-  /** 第 4 幕：中央墨家令牌。 */
-  token?: boolean
-  /** 第 6 幕：黑邊拉開、鏡頭落地。 */
-  reveal?: boolean
-  /** 第 7 幕：準備進城。 */
-  enter?: boolean
-}
-
-const BASE_SCENES: Scene[] = [
-  {
-    speaker: "旁白",
-    text: "戰國末年，群雄逐鹿，烽煙蔽日。墨家弟子流散四方，兼愛非攻之道，幾近斷絕。唯餘孤城一隅，尚待明主。",
-    audio: "/assets/audio/intro/01_narrator.ogg",
-  },
-  {
-    speaker: "青禾",
-    text: "主公，北門烽火已起，流民日增。此城雖破，地勢可守；百姓雖苦，人心未散。",
-    audio: "/assets/audio/intro/02_qinghe_beimen.ogg",
-    backdrop: true,
-    heroine: true,
-  },
-  {
-    speaker: "青禾",
-    text: "墨家主張兼愛非攻。非攻，並非不戰，而是令敵人不敢來犯。",
-    audio: "/assets/audio/intro/03_qinghe_feigong.ogg",
-    backdrop: true,
-    heroine: true,
-  },
-  {
-    speaker: "青禾",
-    text: "自今日起，青禾願追隨主公守城。如今官府年久失修，田地荒廢，武庫空虛，城牆亦多處破損。",
-    audio: "/assets/audio/intro/04_qinghe_token.ogg",
-    backdrop: true,
-    heroine: true,
-    token: true,
-  },
-  {
-    speaker: "青禾",
-    text: "城外諸侯互相攻伐，敵軍斥候已屢現城下；百姓惶恐不安，只盼有人主持大局。",
-    audio: "/assets/audio/intro/05_qinghe_scouts.ogg",
-    backdrop: true,
-    heroine: true,
-  },
-  {
-    speaker: "青禾",
-    text: "請隨我來，先看一看這座城。",
-    audio: "/assets/audio/intro/07_qinghe_enter_city.ogg",
-    backdrop: true,
-    heroine: true,
-    enter: true,
-  },
-]
 
 
 function barStyle(side: "top" | "bottom", revealed: boolean, animate: boolean) {
@@ -102,10 +46,11 @@ export function MochengChuliCutscene({
   backdrop: string
   onDone: () => void
 }) {
-  const scenes = useMemo<Scene[]>(() => {
-    const lordScene: Scene = { ...lordLineFor(lord.avatarId, lord.system), backdrop: true, reveal: true }
-    return [...BASE_SCENES.slice(0, 5), lordScene, ...BASE_SCENES.slice(5)]
-  }, [lord.avatarId, lord.system])
+  const scenes = useMemo<PrologueScene[]>(
+    () => buildPrologueScenes(lord.avatarId, lord.system),
+    [lord.avatarId, lord.system],
+  )
+  const lordLine = useMemo(() => lordLineFor(lord.avatarId, lord.system), [lord.avatarId, lord.system])
 
   const [index, setIndex] = useState(0)
   const advanceRef = useRef<() => void>(() => {})
@@ -126,17 +71,20 @@ export function MochengChuliCutscene({
     }
   }, [])
 
-  // 每幕換一條語音：先停舊軌，缺檔／被瀏覽器攔就靜默。
+  // 每幕換一條語音：先停舊軌，無音軌／缺檔／被瀏覽器攔就靜默。
   useEffect(() => {
     audioRef.current?.pause()
     audioRef.current = null
     setTyped(0)
-    const audio = new Audio(asset(scene.audio))
-    audioRef.current = audio
-    void audio.play().catch(() => {})
+    let audio: HTMLAudioElement | null = null
+    if (scene.audio) {
+      audio = new Audio(asset(scene.audio))
+      audioRef.current = audio
+      void audio.play().catch(() => {})
+    }
     if (scene.reveal) setRevealed(true)
     return () => {
-      audio.pause()
+      audio?.pause()
     }
   }, [scene])
 
@@ -185,7 +133,7 @@ export function MochengChuliCutscene({
     }
   }, [])
 
-  const lordArt = portraitOf(lord.avatarId, lord.system)
+  const lordArt = prologueLordArtFor(lord.avatarId, lord.system)
 
   return (
     <div
@@ -263,13 +211,18 @@ export function MochengChuliCutscene({
       {scene.reveal ? (
         <img
           data-ui-id="mocheng_prologue_lord"
+          data-lord-id={lord.avatarId}
           src={lordArt}
-          alt={lord.name}
+          alt={lordLine.speaker}
           style={{
             position: "absolute",
-            right: "8%",
+            right: "6%",
             bottom: 0,
-            height: "72%",
+            height: "82%",
+            width: "auto",
+            maxWidth: "46vw",
+            objectFit: "contain",
+            objectPosition: "bottom center",
             animation: "mc-slide-in 620ms ease-out both",
             zIndex: 2,
             pointerEvents: "none",
