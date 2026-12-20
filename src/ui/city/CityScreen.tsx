@@ -2501,6 +2501,26 @@ export function CityScreen() {
   // 任何彈窗開住時，入口掣一律讓位（唔好浮在彈窗上面擋住左上角）。
   const anyModalOpen =
     drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || startOpen || prologue !== null || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen || altarOpen
+  // WP-88：玩家揀中（面板開緊）嘅建築 id——主城該棟保持微高亮，關閉面板即熄。
+  const selectedZoneId: string | null =
+    upgradeKind ??
+    (barrackOpen
+      ? "barrack"
+      : drillOpen
+        ? "drill"
+        : marketOpen
+          ? "market"
+          : altarOpen
+            ? "altar"
+            : techOpen
+              ? "academy"
+              : tavernOpen
+                ? "tavern"
+                : stableOpen
+                  ? "stable"
+                  : forgeOpen
+                    ? "workshop"
+                    : scenicKind)
   //  wp65 引導讓位：有任何營造工程施工中，女俠對話框暫時收起，待工程完成才彈回，
   //  避免對話框壓住升級彈窗下方的成本列與「確認升級」按鈕。
   const buildInProgress = internal.slots.some((slot) => slot.kind !== "" && slot.remaining > 0)
@@ -2911,6 +2931,7 @@ export function CityScreen() {
               onAction={leftAction}
               scale={scale}
               focusId={focusId}
+              selectedId={selectedZoneId}
               progression={progression}
               onLockedNotice={(text) => notify(text)}
               // 卡在時由世界層金框（tutorial_zone_*）指目標；卡退後改由聚光燈 targetId 指，

@@ -26,6 +26,8 @@ interface Props {
   scale?: number
   /** 證據截圖用：強制亮起某個 zone，例如 ?focus=gov。 */
   focusId?: string | null
+  /** WP-88：玩家選中（面板開緊）嘅建築 id——面板開住期間該棟保持微高亮。 */
+  selectedId?: string | null
   /** 四階段解鎖判定；未傳即全部視為已解鎖（舊呼叫端相容）。 */
   progression?: ProgressionInput
   /** 點未解鎖建築時的額外提示（由主城補 toast）。 */
@@ -63,6 +65,7 @@ export function V3WorldLayer({
   onAction,
   scale = 1,
   focusId = null,
+  selectedId = null,
   progression,
   onLockedNotice,
   tutorialTargets = [],
@@ -88,7 +91,8 @@ export function V3WorldLayer({
   const H = wide ? wide.h : art.h
   const pctL = (x: number) => `${((x + ox) / W) * 100}%`
   const pctT = (y: number) => `${((y + oy) / H) * 100}%`
-  const activeId = hoverId ?? focusId
+  // WP-88：hover 優先，跟住係玩家揀中（面板開緊）嗰棟，最後先係證據用 focusId。
+  const activeId = hoverId ?? selectedId ?? focusId
   const hovered: V3Zone | null = zones.find((zone) => zone.id === activeId && isShown(zone.id)) ?? null
   const chipFont = Math.round(11 * scale)
 
@@ -255,8 +259,18 @@ export function V3WorldLayer({
         style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%" }}
       >
         <defs>
+          {/* WP-88：微高亮——提亮範圍改用高斯羽化（σ=9 藝術像素）軟遮罩，
+              唔再露出多邊形硬直線邊；提亮程度由 1.28 調低到 1.16，變成「微高亮」。 */}
+          <filter id="v3-hover-soft" x="-25%" y="-25%" width="150%" height="150%">
+            <feGaussianBlur stdDeviation="9" />
+          </filter>
           <clipPath id="v3-hover-clip">
-            {hovered ? <polygon points={hovered.polygon.map((point) => point.join(",")).join(" ")} /> : null}
+            {hovered ? (
+              <polygon
+                points={hovered.polygon.map((point) => point.join(",")).join(" ")}
+                filter="url(#v3-hover-soft)"
+              />
+            ) : null}
           </clipPath>
         </defs>
         {hovered && !isPlotShown(hovered.id) ? (
@@ -271,7 +285,7 @@ export function V3WorldLayer({
             height={wide ? H : art.h}
             preserveAspectRatio="none"
             clipPath="url(#v3-hover-clip)"
-            style={{ filter: `brightness(1.28) drop-shadow(0 0 10px ${STYLE.gold})` }}
+            style={{ filter: `brightness(1.16) drop-shadow(0 0 8px ${STYLE.gold})` }}
           />
         ) : null}
         {shownZones.map((zone) => (
