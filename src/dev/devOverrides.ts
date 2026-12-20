@@ -123,7 +123,13 @@ export interface CityBridge {
   previewUpgrade: (mode: "resource" | "pop" | "queue") => void
   triggerCityEvent?: () => { ok: boolean; title?: string; reason?: string }
   resetCityEventCooldown?: () => void
-  cityEventStatus?: () => { cooldownRemainMs: number; activeBuffCount: number; recentIds: readonly string[] }
+  cityEventStatus?: () => {
+    cooldownRemainMs: number
+    activeBuffCount: number
+    recentIds: readonly string[]
+    pavilionLevel: number
+    pavilionReady: boolean
+  }
   triggerNorthGateSiege?: () => { ok: boolean; reason?: string }
   triggerNorthGatePatrol?: () => { ok: boolean; title?: string; reason?: string }
   resetNorthGateCooldown?: () => void

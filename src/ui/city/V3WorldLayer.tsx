@@ -10,6 +10,7 @@ import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibra
 import { zonesWithCalibration } from "./v3ZonesWithCalibration.ts"
 import type { InternalState } from "../../internal/types.ts"
 import { facilityLevel } from "../../config/facilities.ts"
+import { pavilionBuiltLevel } from "../../config/cityEvents20.ts"
 import { facilityUnlockInfo, facilityLockNotice, type ProgressionInput } from "../../config/progression.ts"
 import { zoneDisplayName } from "./zoneName.ts"
 import { ALTAR_HOTSPOT } from "../../config/altar.ts"
@@ -345,9 +346,11 @@ export function V3WorldLayer({
       </svg>
       {shownZones.map((zone) => {
         const [bx, by] = zone.badge
-        const level = zone.levelKind
-          ? facilityLevel(internal.levels, zone.levelKind)
-          : (zone.fixedLevel ?? facilityLevel(internal.levels, zone.id))
+        const level = zone.levelKind === "pavilion"
+          ? pavilionBuiltLevel(internal.levels)
+          : zone.levelKind
+            ? facilityLevel(internal.levels, zone.levelKind)
+            : (zone.fixedLevel ?? facilityLevel(internal.levels, zone.id))
         const slot = zone.levelKind
           ? internal.slots.find((item) => item.kind === zone.levelKind && item.status !== "queued")
           : undefined
