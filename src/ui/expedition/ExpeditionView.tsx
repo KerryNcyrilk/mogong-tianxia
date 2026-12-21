@@ -717,7 +717,7 @@ function SettlementPanel({
   const coinAfter = Math.floor(settled.internal?.resources?.coin ?? 0)
   const levels = report.levels ?? []
   const drops = settled.drops ?? []
-  const summaryRows = [
+  const summaryRows: Array<readonly [string, string]> = [
     ["戰果", resultText],
     ["回合", formatReward(settled.turn)],
     ["出戰兵力", formatReward(deployed)],
@@ -725,7 +725,18 @@ function SettlementPanel({
     ["折損兵力", formatReward(report.lost)],
     ["武將經驗", `+${formatReward(report.expTotal)}`],
     ["繳獲刀幣", `+${formatReward(report.lootCoin)}`],
-  ] as const
+  ]
+  // WP-62A：S1–S3 首通軍餉／重打掠獲資源一併列於戰績冊。
+  const bonus = report.bonusResources
+  if (bonus) {
+    const parts: string[] = []
+    if (bonus.coin) parts.push(`刀幣 ${formatReward(bonus.coin)}`)
+    if (bonus.food) parts.push(`糧 ${formatReward(bonus.food)}`)
+    if (bonus.wood) parts.push(`木 ${formatReward(bonus.wood)}`)
+    if (bonus.iron) parts.push(`鐵 ${formatReward(bonus.iron)}`)
+    if (bonus.stone) parts.push(`石 ${formatReward(bonus.stone)}`)
+    if (parts.length > 0) summaryRows.push([report.firstClearReward ? "首通軍餉" : "重打掠獲", parts.join("・")])
+  }
   const card = {
     background: "rgba(255,252,238,0.32)",
     boxShadow: "inset 0 0 0 1px rgba(116,86,44,0.38)",

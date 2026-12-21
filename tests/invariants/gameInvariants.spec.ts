@@ -9,10 +9,24 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { FORMAL_START } from "../../src/general/startProfile.ts"
 import { coinCapFor, RESOURCE_CAP_BASE } from "../../src/config/economy.ts"
-import { resourceRateAt, resourceCapAt, coinCapAt, fullHours } from "../../src/config/economyCurves.ts"
+import {
+  resourceRateAt,
+  resourceCapAt,
+  coinCapAt,
+  fullHours,
+  EARLY_BUILD_OTHER_BOUNDS,
+  STAGE_FIELD_THRESHOLD,
+  STAGE_PACING,
+  stageExpectedReplenishCost,
+  stageFirstClearPack,
+  stageRepeatDropValue,
+  STAGE_REPEAT_NET_MULTIPLIER,
+} from "../../src/config/economyCurves.ts"
 import { TUTORIAL_STEPS, tutorialBuildSpec } from "../../src/config/tutorial.ts"
 import { priceForMen } from "../../src/dev/devOverrides.ts"
-import { buildCostForLevel } from "../../src/balance/wp13.ts"
+import { WIN_COIN_PER_ENEMY, buildCostForLevel } from "../../src/balance/wp13.ts"
+import { recruitJobSeconds } from "../../src/config/recruitQueue.ts"
+import { STAGE_FILE } from "../../src/demo/stages.ts"
 import { NEW_GAME_KEEP_KEYS, NEW_GAME_RESET_KEYS } from "../../src/ui/city/newGameReset.ts"
 import { BARRACK_CAP_TABLE, troopCapFor } from "../../src/config/troopCaps.ts"
 import { DRILL_UNIT_CAP_TABLE, drillUnitCap } from "../../src/config/generals2009.ts"
@@ -27,7 +41,7 @@ import { GENERAL_CONFIG } from "../../src/general/config.ts"
 import { createRoster } from "../../src/general/engine.ts"
 import { assignTroops, troopsOf } from "../../src/general/camp.ts"
 import { FACILITIES as BUILDINGS } from "../../src/config/facilities.ts"
-import { createState, resourceCapFor, tick } from "../../src/internal/engine.ts"
+import { createState, duration, resourceCapFor, tick } from "../../src/internal/engine.ts"
 import { INTERNAL_CONFIG } from "../../src/internal/config.ts"
 
 const BASE_INTERNAL = createState(INTERNAL_CONFIG)
@@ -82,15 +96,17 @@ describe("WP-58A ① 開局與倉容契約", () => {
     expect(coinCapFor(1)).toBe(4500)
   })
 
-  it("WP-60C 三段曲線：產速／倉容／滿倉時間全部落於設計區間", () => {
-    // 產速：Lv.1 600、Lv.3 1,500、Lv.5 3,600、Lv.7 9,500、Lv.10 30,000
-    expect([1, 3, 5, 7, 10].map((lv) => resourceRateAt(lv))).toEqual([600, 1500, 3600, 9500, 30000])
+  it("WP-60C／WP-62A 三段曲線：產速／倉容／滿倉時間全部落於設計區間", () => {
+    // WP-62A 前期提速：Lv.1 1,500、Lv.2 2,400、Lv.3 3,600；
+    // Lv.4 平滑過渡（3,600 不倒退）；Lv.5 起完全接回 WP-60C：3,600／9,500／30,000。
+    expect([1, 2, 3, 4, 5, 7, 10].map((lv) => resourceRateAt(lv))).toEqual([1500, 2400, 3600, 3600, 3600, 9500, 30000])
     // 倉容：Lv.1 2,000、Lv.3 6,800、Lv.5 27,000、Lv.7 95,000、Lv.10 540,000；刀幣 4,500 → 1,100,000
     expect([1, 3, 5, 7, 10].map((lv) => resourceCapAt(lv))).toEqual([2000, 6800, 27000, 95000, 540000])
     expect([1, 3, 5, 7, 10].map((lv) => coinCapAt(lv))).toEqual([4500, 15000, 58000, 200000, 1100000])
-    // 滿倉時間：前期 Lv.1 3.3h、Lv.2 4.0h、Lv.3 4.53h（派單定值 6,800/1,500，容差上沿 4.6）
-    for (const lv of [1, 2, 3]) expect(fullHours(resourceCapAt(lv), resourceRateAt(lv))).toBeLessThanOrEqual(4.6)
-    for (const lv of [4, 5, 6, 7]) {
+    // 滿倉時間：前期 Lv.1–4 緊湊（1.33h／1.67h／1.89h／3.89h ≤ 4.6）；
+    // Lv.5 起接回 WP-60C 中放緩（Lv.5–7 5.5–10.5h）、後拉高（Lv.8–10 12–18h）。
+    for (const lv of [1, 2, 3, 4]) expect(fullHours(resourceCapAt(lv), resourceRateAt(lv))).toBeLessThanOrEqual(4.6)
+    for (const lv of [5, 6, 7]) {
       const hours = fullHours(resourceCapAt(lv), resourceRateAt(lv))
       expect(hours).toBeGreaterThanOrEqual(5.5)
       expect(hours).toBeLessThanOrEqual(10.5)
@@ -263,6 +279,95 @@ describe("WP-58A ⑤ 文案與回退安全", () => {
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/\/\/[^\n]*/g, "")
       for (const word of banned) expect(text.includes(word), `${file} 文案含粵語「${word}」`).toBe(false)
+    }
+  })
+})
+
+describe("WP-62A 前期節奏壓緊・S1→S2 永久不變量守衛", () => {
+  const RES_KEYS = ["coin", "food", "wood", "iron", "stone"] as const
+
+  function stageEnemyTotal(stageId: string): number {
+    const row = STAGE_FILE.stages.find((item) => item.id === stageId)
+    if (!row) throw new Error(`missing stage ${stageId}`)
+    return row.enemy.reduce((sum, draft) => sum + draft.count, 0)
+  }
+
+  it("守衛①：正式開局＋引導打完 S1（戰損 40%）＋S1 首通禮包後，零掛機足夠升官府 Lv.2＋徵兵營 Lv.2＋補兵達 S2 出戰門檻", () => {
+    // 1) 正式開局資源。
+    const res: Record<string, number> = {
+      coin: FORMAL_START.resources.coin ?? 0,
+      food: FORMAL_START.resources.food ?? 0,
+      wood: FORMAL_START.resources.wood ?? 0,
+      iron: FORMAL_START.resources.iron ?? 0,
+      stone: FORMAL_START.resources.stone ?? 0,
+    }
+    const spend = (bag: Partial<Record<string, number>>) => {
+      for (const key of RES_KEYS) res[key] -= bag[key] ?? 0
+    }
+    const gain = (bag: Partial<Record<string, number>>) => {
+      for (const key of RES_KEYS) res[key] += bag[key] ?? 0
+    }
+    // 2) 引導十步：八棟由空地建至 Lv.1（新手特惠造價）＋十步賞賜（唔計聲望）。
+    const built = new Set<string>()
+    for (const def of TUTORIAL_STEPS) {
+      for (const target of def.targets) {
+        if (built.has(target)) continue
+        built.add(target)
+        const spec = tutorialBuildSpec(target, 1, { step: def.step, completed: false, skipped: false })
+        if (spec) spend(spec.cost)
+      }
+      const { prestige: _prestige, ...reward } = def.reward
+      gain(reward)
+    }
+    expect(built.size).toBe(8)
+    // 3) 第 8 步徵召 100 刀兵（引導期工期 3 秒，唔涉掛機時長；成本照付）。
+    spend(priceForMen("blade", 100))
+    // 4) 打完 S1（勝場戰利品刀幣＋首通資源禮包，禮包可突破倉容）。
+    const s1Deployed = stageEnemyTotal("s_yecun")
+    gain({ coin: s1Deployed * WIN_COIN_PER_ENEMY })
+    const firstClear = stageFirstClearPack("s_yecun")
+    expect(firstClear).toEqual({ coin: 2800, food: 1800, wood: 1800, iron: 1000, stone: 1200 })
+    gain(firstClear!)
+    // 5) 零掛機：即時付官府 Lv.2＋徵兵營 Lv.2 造價。
+    const gov = BUILDINGS.find((item) => item.id === "gov")!
+    const barrack = BUILDINGS.find((item) => item.id === "barrack")!
+    spend(buildCostForLevel(gov.cost, 2, "gov", 1))
+    spend(buildCostForLevel(barrack.cost, 2, "barrack", 1))
+    // 6) 補兵達 S2 出戰門檻（執行期敵軍總兵量 170；S1 帶 100 刀兵、戰損 40% 剩 60，需補 110）。
+    const s2Threshold = STAGE_FIELD_THRESHOLD.s_shankou
+    expect(s2Threshold).toBe(stageEnemyTotal("s_shankou"))
+    const survivors = Math.floor(100 * 0.6)
+    const reinforce = priceForMen("blade", Math.max(0, s2Threshold - survivors))
+    for (const key of RES_KEYS) {
+      expect(res[key], `零掛機剩餘 ${key} 不足以升官府 Lv.2＋徵兵營 Lv.2＋補兵至 S2 門檻`).toBeGreaterThanOrEqual(reinforce[key] ?? 0)
+    }
+  })
+
+  it("守衛②：官府 Lv.1→2＋徵兵營 Lv.1→2 總建造 ≤30 秒，且單批補兵時間 ≤30 秒", () => {
+    const gov = INTERNAL_CONFIG.buildings.find((item) => item.kind === "gov")!
+    const barrack = INTERNAL_CONFIG.buildings.find((item) => item.kind === "barrack")!
+    const govLv2 = duration(gov, 2)
+    const barrackLv2 = duration(barrack, 2)
+    expect(govLv2).toBe(15)
+    expect(barrackLv2).toBeGreaterThanOrEqual(EARLY_BUILD_OTHER_BOUNDS[2][0])
+    expect(barrackLv2).toBeLessThanOrEqual(EARLY_BUILD_OTHER_BOUNDS[2][1])
+    expect(govLv2 + barrackLv2).toBeLessThanOrEqual(30)
+    expect(recruitJobSeconds("blade", 100, 1, 1, 0)).toBeLessThanOrEqual(30)
+    expect(recruitJobSeconds("blade", 100, 1, 1, 0)).toBeGreaterThanOrEqual(15)
+    // 徵兵營升至 Lv.2 後，單批補滿 S1→S2 所需 220 刀兵仍 ≤30 秒。
+    const batch = recruitJobSeconds("blade", 220, 1, 2, 0)
+    expect(batch).toBeLessThanOrEqual(30)
+    expect(batch).toBeGreaterThanOrEqual(15)
+  })
+
+  it("守衛③：S1–S3 首通禮包數值精準；重打／掃蕩掉落總值 ≥ 預期戰損補兵成本 × 1.8", () => {
+    expect(STAGE_PACING.s_shankou.firstClear).toEqual({ coin: 5500, food: 3500, wood: 3500, iron: 2000, stone: 2500 })
+    expect(STAGE_PACING.s_qinying.firstClear).toEqual({ coin: 9000, food: 5500, wood: 5500, iron: 3500, stone: 4200 })
+    for (const id of ["s_yecun", "s_shankou", "s_qinying"] as const) {
+      const cost = stageExpectedReplenishCost(id)
+      const drop = stageRepeatDropValue(id)
+      expect(cost).toBeGreaterThan(0)
+      expect(drop).toBeGreaterThanOrEqual(cost * STAGE_REPEAT_NET_MULTIPLIER)
     }
   })
 })

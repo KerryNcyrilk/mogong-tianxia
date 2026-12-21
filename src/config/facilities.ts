@@ -40,8 +40,9 @@ export interface FacilityDef {
 export const GOV_MAX_LEVEL = 15
 
 /**
- * 四項資源設施產出（WP-60C）：四資源共用 `economyCurves.ts` 的 RATE_CURVE，
- * 每小時 Lv.1 600 → Lv.3 1,500 → Lv.5 3,600 → Lv.7 9,500 → Lv.10 30,000。
+ * 四項資源設施產出（WP-60C／WP-62A）：四資源共用 `economyCurves.ts` 的 RATE_CURVE，
+ * WP-62A 前期提速：Lv.1 1,500 → Lv.2 2,400 → Lv.3 3,600；Lv.4 平滑過渡 3,600；
+ * Lv.5 起接回 WP-60C 原表：Lv.5 3,600 → Lv.7 9,500 → Lv.10 30,000。
  */
 export function productionPerHour(id: string, level: number): number {
   const def = FACILITIES.find((item) => item.id === id)
@@ -196,7 +197,7 @@ export function exportFacilitiesConfig(): Record<string, unknown> {
     schema: 1,
     govMaxLevel: GOV_MAX_LEVEL,
     prestige: { upgradePerLevel: 4, stageWin: STAGE_WIN_PRESTIGE, stageFirstClear: STAGE_FIRST_CLEAR_PRESTIGE },
-    production: { formula: "WP-60C 共用曲線 Lv.1 600 → Lv.10 30,000/時", lv1: { food: 600, wood: 600, iron: 600, stone: 600 } },
+    production: { formula: "WP-62A 前期提速 Lv.1 1,500 → Lv.3 3,600 → Lv.10 30,000/時（Lv.4 起接回 WP-60C）", lv1: { food: 1500, wood: 1500, iron: 1500, stone: 1500 } },
     caps: { resource: "min(30, 官府×3)", population: "min(25, 官府×2+2)", military: "min(20, floor(官府×1.5)+1)", special: "官府Lv" },
     facilities: FACILITIES.map((item) => ({
       ...item,

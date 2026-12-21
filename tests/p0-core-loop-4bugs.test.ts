@@ -14,9 +14,8 @@ import { createState } from "../src/internal/engine.ts"
 import { createRoster, deserialize, makeGeneral } from "../src/general/engine.ts"
 import { assignTroops, recallGeneral, troopLinesWithCap, troopsOf } from "../src/general/camp.ts"
 import { recruitLimits, recruitTroops } from "../src/demo/recruit.ts"
-import { listRecruitQueue, pushRecruitQueue, resetRecruitQueueForTest } from "../src/config/recruitQueue.ts"
+import { listRecruitQueue, pushRecruitQueue, recruitJobSeconds, resetRecruitQueueForTest } from "../src/config/recruitQueue.ts"
 import { popCapBonus, popSpeedReduction, troopCapFor } from "../src/config/troopCaps.ts"
-import { recruitSeconds } from "../src/config/economy.ts"
 
 const T0 = 1700000000000
 const ui = (path: string) => readFileSync(new URL(`../src/ui/${path}`, import.meta.url), "utf8")
@@ -190,7 +189,8 @@ describe("P0-ADD 人口正向加成", () => {
   it("人口加速入徵兵隊列，且總工期保底不低於原 35%", () => {
     beforeEach(() => resetRecruitQueueForTest())
     resetRecruitQueueForTest()
-    const base = recruitSeconds("blade", 100, 1, 1)
+    // WP-62A：pushRecruitQueue 走 recruitJobSeconds（含 Lv.1 兵營前期快曲線）。
+    const base = recruitJobSeconds("blade", 100, 1, 1, 0)
     pushRecruitQueue("blade", 100, 1, 1, T0, 0)
     pushRecruitQueue("blade", 100, 1, 1, T0, 0.4)
     pushRecruitQueue("blade", 100, 1, 1, T0, 0.99)

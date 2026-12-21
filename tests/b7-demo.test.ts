@@ -114,7 +114,10 @@ describe("GB7-3 戰後結算", () => {
     expect(report.expPerGeneral).toBe(106)
     expect(report.expTotal).toBe(report.enemyDeployed * 4)
     expect(report.lootCoin).toBe(480)
-    expect(settled.internal.resources.coin).toBe(internal.resources.coin + 480)
+    // WP-62A：S1 首通同時發放首通資源禮包（程式配置層，可突破倉容）。
+    expect(report.firstClearReward).toBe(true)
+    expect(report.bonusResources?.coin).toBe(2800)
+    expect(settled.internal.resources.coin).toBe(internal.resources.coin + 480 + (report.bonusResources?.coin ?? 0))
     expect(settled.internal.morale).toBe(internal.morale + 5)
     // WP-32 方案 A：戰後唔再清空編隊——殘兵留在該將原格，只扣戰損。
     expect(settled.roster.formation.some((slot) => slot.generalId !== null && slot.count > 0)).toBe(true)

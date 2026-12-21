@@ -61,6 +61,10 @@ export interface SettleReport {
   expPerGeneral: number
   levels: { generalId: string; name: string; from: number; to: number }[]
   lootCoin: number
+  /** WP-62A：S1–S3 首通禮包或重打／掃蕩資源掉落（已入賬；可突破倉容）。 */
+  bonusResources?: Partial<Record<"coin" | "food" | "wood" | "iron" | "stone", number>>
+  /** WP-62A：本次是否發放首通資源禮包。 */
+  firstClearReward?: boolean
   returned: number
   lost: number
   /** 戰敗保護生效時的返還比例（0.9／0.7／0.5）；未生效為 undefined。 */

@@ -27,13 +27,13 @@ const FOOD_CAP = resourceCapFor(fresh(), config, "food")
 const WOOD_CAP = resourceCapFor(fresh(), config, "wood")
 
 describe("WP-52 糧食溢出封頂", () => {
-  it("Lv.1 農田 1 小時糧食增量落在合理區間（約時產 480，唔會爆量）", () => {
+  it("Lv.1 農田 1 小時糧食增量落在合理區間（WP-62A 時產 1,500，唔會爆量）", () => {
     const base = fresh()
     base.resources.food = 0
     const state = tick(base, config, 3600)
     const gain = state.resources.food
-    expect(gain).toBeGreaterThanOrEqual(400)
-    expect(gain).toBeLessThanOrEqual(700)
+    expect(gain).toBeGreaterThanOrEqual(1200)
+    expect(gain).toBeLessThanOrEqual(1700)
     expect(state.resources.food).toBeLessThanOrEqual(FOOD_CAP)
   })
 

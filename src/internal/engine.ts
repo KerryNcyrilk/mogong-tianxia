@@ -15,7 +15,7 @@ import { ALTAR, ALTAR_MAX_LEVEL, altarLevelOf, altarLockNotice, altarUnlocked, a
 import { facilityUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 import { tutorialBuildSpec } from "../config/tutorial.ts"
 import { coinCapFor, RESOURCE_FACILITY as STORAGE_FACILITY, resourceStorageCap } from "../config/economy.ts"
-import { coinRateAt } from "../config/economyCurves.ts"
+import { buildSecondsAt, coinRateAt } from "../config/economyCurves.ts"
 import { pondFarmBonus } from "../config/scenic.ts"
 import { getSeasonModifiers, isSeason, syncSeasonBoost, type Season } from "../config/seasons.ts"
 import {
@@ -324,7 +324,8 @@ export function canPay(state: InternalState, cost: Partial<Record<ResourceKey, n
 }
 
 export function duration(building: BuildingDef, level: number, speed = 1): number {
-  return Math.max(1, Math.round(building.seconds * (1 + 0.15 * Math.max(0, level - 1)) / speed))
+  // WP-62A：Lv.2–4 走前期建造快曲線（economyCurves.buildSecondsAt），Lv.5+ 平滑接回原公式。
+  return buildSecondsAt(building.kind, level, building.seconds, speed)
 }
 
 export function enqueue(

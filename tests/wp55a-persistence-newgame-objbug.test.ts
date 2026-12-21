@@ -104,8 +104,10 @@ describe("WP-55A 徵兵佇列落地", () => {
     ;(globalThis as { window?: unknown }).window = { localStorage: storage }
     vi.resetModules()
     const first = await import("../src/config/recruitQueue.ts")
-    const job = first.pushRecruitQueue("blade", 100, 1, 1, Date.now() - 30_000, 0, undefined, undefined, null)
-    expect(job.seconds).toBeGreaterThan(30)
+    const job = first.pushRecruitQueue("blade", 100, 1, 1, Date.now() - 5_000, 0, undefined, undefined, null)
+    // WP-62A：Lv.1 兵營前期快曲線，100 刀兵單批 15–30 秒。
+    expect(job.seconds).toBeGreaterThanOrEqual(15)
+    expect(job.seconds).toBeLessThanOrEqual(30)
     const raw = storage.getItem("mogong.recruit.v1")
     expect(raw).toContain("blade")
 

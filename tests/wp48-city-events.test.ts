@@ -293,8 +293,9 @@ describe("WP-48A / WP-48B 主城 20 件隨機奇遇與現場視覺演出", () =>
     const buffModsFood = aggregateCityEventBuffs(res11.roster.cityEventState?.activeBuffs, now + 10_000)
     expect(buffModsFood.foodProdMult).toBeCloseTo(1.35, 6)
     const zeroFood = { ...richInternal, resources: { ...richInternal.resources, food: 0 }, cityEventState: res11.internal.cityEventState }
-    const tickedBase = tick({ ...zeroFood, cityEventState: undefined }, INTERNAL_CONFIG, 3600, undefined, undefined, "winter")
-    const tickedBuff = tick(zeroFood, INTERNAL_CONFIG, 3600, undefined, undefined, "winter", buffModsFood)
+    // WP-62A：Lv.1 產速 1,500/時，改用 1,800 秒避免觸及 Lv.1 倉容 2,000 封頂影響比值。
+    const tickedBase = tick({ ...zeroFood, cityEventState: undefined }, INTERNAL_CONFIG, 1800, undefined, undefined, "winter")
+    const tickedBuff = tick(zeroFood, INTERNAL_CONFIG, 1800, undefined, undefined, "winter", buffModsFood)
     expect(tickedBuff.resources.food / tickedBase.resources.food).toBeCloseTo(1.35, 4)
 
     // Buff 2：徵兵速度（E03 甲策 recruitSpeedMult +15%）

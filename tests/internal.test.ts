@@ -38,10 +38,11 @@ describe("B5 內政循環引擎", () => {
     expect(state.resources.pop).toBeCloseTo(20 + 12, 0)
     expect(state.resources.jade).toBeCloseTo(0 + 1, 0)
     expect(state.resources.coin).toBeCloseTo(800 + 1200, 0)
-    expect(state.resources.food).toBeCloseTo(600, 0)
-    expect(state.resources.wood).toBeCloseTo(600, 0)
-    expect(state.resources.iron).toBeCloseTo(600, 0)
-    expect(state.resources.stone).toBeCloseTo(600, 0)
+    // WP-62A：資源田 Lv.1 提速至 1,500/時（倉容 2,000 未封頂）。
+    expect(state.resources.food).toBeCloseTo(1500, 0)
+    expect(state.resources.wood).toBeCloseTo(1500, 0)
+    expect(state.resources.iron).toBeCloseTo(1500, 0)
+    expect(state.resources.stone).toBeCloseTo(1500, 0)
   })
 
   it("GB2 糧食到上限即停，並顯示 滿", () => {

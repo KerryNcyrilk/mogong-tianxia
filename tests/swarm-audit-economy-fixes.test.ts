@@ -245,7 +245,8 @@ describe("swarm audit economy & progression fixes", () => {
 
     const rosterBase = createRoster(GENERAL_CONFIG, T0)
     const formed = setFormation(rosterBase, GENERAL_CONFIG, 0, rosterBase.generals[0]!.id, "blade", 400).state
-    const stage = stageById("s_yecun")!
+    // WP-62A 只對 S1–S3 首通／重打加發資源禮包（可超倉）；此處改用 S4 驗證一般關卡仍受倉容封頂。
+    const stage = stageById("s_hangu")!
     const built = buildSquads(formed, GENERAL_CONFIG, stage, STAGE_FILE)
     const board = { ...createBoard(built.squads), over: "attacker" as const }
     const settled = settleBattle({

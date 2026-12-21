@@ -106,14 +106,15 @@ describe("第一批五棟基礎建築：三國寫實水墨宣紙卷升級面板"
     }
 
     // 驗證真實平衡曲線數值一致
-    expect(productionPerHour("farm", 1)).toBe(600)
-    expect(productionPerHour("farm", 2)).toBe(1000)
-    expect(productionDelta("farm", 2)).toBe(400)
-    expect(productionDelta("farm", 3)).toBe(500)
+    // WP-62A：Lv.1 1,500、Lv.2 2,400、Lv.3 3,600（前期提速）。
+    expect(productionPerHour("farm", 1)).toBe(1500)
+    expect(productionPerHour("farm", 2)).toBe(2400)
+    expect(productionDelta("farm", 2)).toBe(900)
+    expect(productionDelta("farm", 3)).toBe(1200)
     expect(popCapacity(1, 2, monarchBonusFor(null)) - popCapacity(1, 1, monarchBonusFor(null))).toBe(80)
     expect(resourceCapAt(1)).toBe(2000)
     expect(resourceCapAt(2)).toBe(4000)
-    expect(fullHours(resourceCapAt(2), productionPerHour("forest", 2))).toBe(4)
+    expect(fullHours(resourceCapAt(2), productionPerHour("forest", 2))).toBeCloseTo(4000 / 2400, 5)
     expect(coinCapFor(2)).toBe(8000)
     expect(taxPerBatch(2, null, 1)).toBe(700)
     expect(taxPerBatch(2, null, 1.2)).toBe(840)

@@ -6,6 +6,7 @@ import { EMPTY_SLOT, gainExp } from "../general/engine.ts"
 import { addResourceClamped } from "../internal/engine.ts"
 import { overridesIdle, winExpPerEnemyOf } from "../dev/devOverrides.ts"
 import { WIN_COIN_PER_ENEMY, WIN_EXP_PER_ENEMY_BY_STAGE } from "../balance/wp13.ts"
+import { stageFirstClearPack, stageRepeatDrop } from "../config/economyCurves.ts"
 import type { DeployedSlot, SettleOutcome, SettleReport, StageFile } from "./types.ts"
 import type { Stage } from "./types.ts"
 
@@ -147,8 +148,21 @@ export function settleBattle(input: {
     ),
   )
   const withLoot = addResourceClamped(internal, { coin: lootCoin }, internalConfig)
+  // WP-62A：S1–S3 首通資源禮包（首通一次）／重打・一鍵掃蕩資源掉落（保證淨賺 ≥ 戰損補兵 × 1.8）。
+  // 禮包允許暫時突破倉容上限，直接入賬不浪費；S4+ 未列關卡維持原結算。
+  const firstClearReward = outcome === "win" && !(roster.clearedStages ?? []).includes(stage.id)
+  const bonus = outcome === "win" ? (firstClearReward ? stageFirstClearPack(stage.id) : stageRepeatDrop(stage.id)) : null
+  let resourcesAfterBonus = withLoot.resources
+  if (bonus) {
+    resourcesAfterBonus = { ...withLoot.resources }
+    for (const key of ["coin", "food", "wood", "iron", "stone"] as const) {
+      const amount = bonus[key] ?? 0
+      if (amount > 0) resourcesAfterBonus[key] = (resourcesAfterBonus[key] ?? 0) + amount
+    }
+  }
   const nextInternal: InternalState = {
     ...withLoot,
+    resources: resourcesAfterBonus,
     morale: moraleTo,
     eventLog: [
       ...(withLoot.eventLog ?? []),
@@ -171,6 +185,8 @@ export function settleBattle(input: {
       expPerGeneral: share,
       levels,
       lootCoin,
+      bonusResources: bonus ? { ...bonus } : undefined,
+      firstClearReward: bonus !== null && firstClearReward,
       returned,
       lost,
       guardPct: outcome === "lose" && guardActive && (DEFEAT_GUARD[stage.id] ?? 0) > 0 ? DEFEAT_GUARD[stage.id] : undefined,

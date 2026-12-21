@@ -4,6 +4,7 @@
  */
 
 import { recruitSeconds } from "./economy.ts"
+import { earlyRecruitSeconds } from "./economyCurves.ts"
 import { applyRecruitSeconds } from "./monarch.ts"
 import type { Season } from "./seasons.ts"
 
@@ -112,8 +113,10 @@ export function recruitJobSeconds(
 ): number {
   if (men <= 0) return 0
   const base = recruitSeconds(unit, men, drillLevel, barrackLevel, season, eventRecruitTimeMult)
+  // WP-62A：Lv.1–2 兵營前期徵兵快曲線（Lv.4+ 原節奏不變），Lv.3 過渡。
+  const paced = earlyRecruitSeconds(base, barrackLevel)
   // 預覽同實際入隊同源：含主公加成（墨翟徵兵速度 +5%），面板工期即實扣工期。
-  return applyRecruitSeconds(base, popReduction)
+  return applyRecruitSeconds(paced, popReduction)
 }
 
 function bump(): void {
