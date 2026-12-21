@@ -65,7 +65,7 @@
 
 - `npx tsc -b`：通過（exit 0）
 - `npm run build`：通過（exit 0）
-- `npx vitest run`：176 files passed；1632 passed／4 skipped（見 `vitest-full.log`、`vitest-wp62a.log`）
+- `npx vitest run`：180 files passed；1659 passed／4 skipped（rebase 最新 main 後，見 `vitest-full.log`、`vitest-wp62a.log`）
 - `npm run ui-check`：6 項 PASS
 - `npm run layout-audit`：78／78 PASS（零 pageerror、零 console.error）
 - `npm run e2e`：8／8 PASS

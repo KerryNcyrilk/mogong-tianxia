@@ -1,8 +1,9 @@
 WP-62A 驗收閘門記錄（2026-12-21，vm / Linux）
 1) npx tsc -b            → exit 0（零錯誤）
 2) npm run build         → exit 0（tsc -b && vite build）
-3) npx vitest run        → 176 files passed｜1632 passed／4 skipped（見 vitest-full.log）
+3) npx vitest run        → 180 files passed｜1659 passed／4 skipped（rebase 最新 main 後，見 vitest-full.log）
 4) npm run ui-check      → 6 項 PASS（layout/style/scale/safe/camera/typography/combat-live）
 5) npm run layout-audit  → 78／78 PASS（零 pageerror、零 console.error）
 6) npm run e2e           → 8／8 PASS（①開新局與持久化 … ⑤十步引導逐步）
 7) node scripts/visual-qa.mjs → exit 0；檢查項 48／48 通過（見 visual-qa.log）
+8) rebase 最新 main（0a63874）後重跑：tsc 0、build exit 0、vitest 180 files／1659 passed、e2e 8／8 PASS
