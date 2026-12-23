@@ -1,0 +1,11 @@
+
+> mogong-tianxia@0.1.0 e2e
+> node scripts/e2e-golden-path.mjs
+
+PASS  ① 開新局與持久化
+PASS  ② 徵兵→校場→戰棋
+PASS  ③ 起神壇與後期系統
+PASS  ④ 寬幅校準器
+PASS  ⑤ 十步引導逐步
+
+e2e-golden-path：8/8 PASS

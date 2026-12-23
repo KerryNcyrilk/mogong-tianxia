@@ -36,8 +36,9 @@ export const RECRUIT_PRICE: Readonly<Record<string, RecruitPrice>> = {
   shield: { coin: 1100, food: 600, iron: 280, stone: 420 },
   cavalry: { coin: 2400, food: 1400, iron: 750 },
   scholar: { coin: 2200, food: 700, iron: 0, wood: 800, stone: 700 },
-  // 神獸每 10 隻：刀 3,500／糧 2,000／鐵 1,000／石 800（×10 即每百人值）。
-  beast: { coin: 35000, food: 20000, iron: 10000, stone: 8000, jade: 10 },
+  // 神獸每 10 隻：刀 1,500／糧 900／鐵 400／石 300（合計約 3,100 刀幣等值；×10 即每百人值）。
+  // 2026-12-24 蒙地卡羅校準：上限鎖 20 令總血池只有 800，等造價下原價 7,300/10 隻全敗；減價約 57%。
+  beast: { coin: 15000, food: 9000, iron: 4000, stone: 3000, jade: 10 },
 }
 
 /** 神獸單獨設上限；其餘六種維持「人口上限 × 4」。 */

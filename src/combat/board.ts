@@ -946,8 +946,11 @@ export function previewStrike(state: BoardState, attackerId: string, targetId: s
 function computeStrike(state: BoardState, attacker: BoardUnit, target: BoardUnit): StrikePreview {
   const dist = manhattan(attacker, target)
   const pierce = piercesDefense(attacker.type)
+  // 騎兵衝鋒：本回合由 pendingMove 原格走到現格嘅曼哈頓距離（未移動＝0）。
+  const movedCells =
+    state.pendingMove && state.pendingMove.unitId === attacker.id ? manhattan(state.pendingMove, attacker) : 0
   const traitMul =
-    atkTraitMultiplier(attacker.type, target.type, dist) *
+    atkTraitMultiplier(attacker.type, target.type, dist, movedCells) *
     takenTraitMultiplier(target.type, dist, effectiveRange(state, attacker))
   let damage = boardDamage(
     { id: attacker.type, atk: attacker.atk, def: attacker.def, spd: attacker.spd, range: effectiveRange(state, attacker), hp: attacker.hp, side: attacker.side },

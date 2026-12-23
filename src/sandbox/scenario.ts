@@ -13,14 +13,16 @@ export interface SandboxUnitRow {
  * shipped with. The official table is data/units.json and is not read here.
  */
 export const SANDBOX_UNITS: Record<UnitType, SandboxUnitRow> = {
-  // WP-36B 重平衡：移動／射程按 Gemini 派單；射程 4–5 取上限 5，1–2 取 2（曼哈頓制無最小射程）。
+  // WP-36B 重平衡：移動／射程按 Gemini 派單。
+  // 2026-12-24 蒙地卡羅校準：弓兵射程 5→4、刀兵 atk 10→11／hpPer 10→11、盾兵 atk 6→7；
+  // 解決弓兵先手滾雪球過強（等兵力平均 80.5%、等造價 100% 全勝）同刀兵等兵力墊底（15.7%）。
   cavalry: { atk: 14, def: 8, hpPer: 12, range: 1, move: 5 },
-  blade: { atk: 10, def: 8, hpPer: 10, range: 1, move: 3 },
+  blade: { atk: 11, def: 8, hpPer: 11, range: 1, move: 3 },
   beast: { atk: 16, def: 12, hpPer: 40, range: 2, move: 4 },
-  bow: { atk: 11, def: 6, hpPer: 8, range: 5, move: 2 },
+  bow: { atk: 11, def: 6, hpPer: 8, range: 4, move: 2 },
   scholar: { atk: 12, def: 5, hpPer: 7, range: 3, move: 2 },
   halberd: { atk: 10, def: 9, hpPer: 12, range: 2, move: 3 },
-  shield: { atk: 6, def: 14, hpPer: 16, range: 1, move: 2 },
+  shield: { atk: 7, def: 14, hpPer: 16, range: 1, move: 2 },
 }
 
 interface Draft {

@@ -64,8 +64,8 @@ describe("P0 兵力守恆全鏈路", () => {
     const roster = rosterWithOne(480)
     const { stage, internal, built, board } = setup(roster)
     const attacker = board.units.find((unit) => unit.side === "attacker")!
-    // 打掉四成血池：480 兵 × 1000 血 → 剩 288,000 血 = 288 兵。
-    applyHpDamage(attacker, 1_920)
+    // 打掉四成血池：480 兵 × 11 血 → 5,280 血池，扣 2,112 → 剩 3,168 血 = 288 兵。
+    applyHpDamage(attacker, 2_112)
     expect(attacker.count).toBe(288)
 
     board.over = "attacker"
@@ -92,7 +92,7 @@ describe("P0 兵力守恆全鏈路", () => {
     const roster = rosterWithOne(480)
     const first = setup(roster)
     const attacker = first.board.units.find((unit) => unit.side === "attacker")!
-    applyHpDamage(attacker, 2_400) // 剩 240 兵
+    applyHpDamage(attacker, 2_640) // 剩 240 兵（480×11 − 240×11）
     first.board.over = "attacker"
     const settled = settleBattle({
       board: first.board,
@@ -111,7 +111,7 @@ describe("P0 兵力守恆全鏈路", () => {
     const again = second.board.units.find((unit) => unit.side === "attacker")!
     expect(again.maxHp).toBe(240 * again.hpPer)
     expect(again.count).toBe(240)
-    applyHpDamage(again, 1_200)
+    applyHpDamage(again, 1_320)
     expect(again.count).toBe(120)
     second.board.over = "attacker"
     const settled2 = settleBattle({
