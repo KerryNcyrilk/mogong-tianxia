@@ -5,7 +5,7 @@ import { Portrait } from "./Portrait.tsx"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { general75Of, TIER75_META, type Tier75 } from "../../config/generals75.ts"
 import { SKILL_EFFECT_TEXT, skillsFor, stats2009 } from "../../config/generals2009.ts"
-import { getSkillUnlockLevel, isUnitSkillUnlocked } from "../../config/skillUnlock.ts"
+import { getSkillUnlockLevel, isUnitSkillUnlocked, sortSkillsByUnlockLevel } from "../../config/skillUnlock.ts"
 
 const box = {
   background: STYLE.panel,
@@ -41,7 +41,7 @@ export function SkillPanel({
   const fallback = roster.generals[0]?.id ?? null
   const [picked, setPicked] = useState<string | null>(generalId ?? fallback)
   const row = roster.generals.find((item) => item.id === picked) ?? roster.generals[0] ?? null
-  const skills = row ? skillsFor(row) : []
+  const skills = row ? sortSkillsByUnlockLevel(skillsFor(row)) : []
   const unlockedCount = row ? skills.filter((skill) => isUnitSkillUnlocked(row.level, skill.id)).length : 0
 
   return (
@@ -119,7 +119,7 @@ export function SkillPanel({
 
           <div data-ui-id="skill_list" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {skills.map((skill, index) => {
-              const exclusive = index === 0 && row.tier75 === "darkgold"
+              const exclusive = row.tier75 === "darkgold" && skill.id.startsWith("dg_")
               const unlockLv = skill.unlockLevel ?? getSkillUnlockLevel(skill.id)
               const unlocked = isUnitSkillUnlocked(row.level, skill.id)
               return (
@@ -144,7 +144,7 @@ export function SkillPanel({
                     </span>
                     {exclusive ? <span style={{ fontSize: 10, color: unlocked ? STYLE.gold : STYLE.textMuted }}>專屬特技</span> : null}
                     {unlocked ? (
-                      <span style={{ fontSize: 10, color: STYLE.complete }}>已解鎖</span>
+                      <span style={{ fontSize: 10, color: STYLE.complete }}>Lv.{unlockLv} 已解鎖</span>
                     ) : (
                       <span style={{ fontSize: 10, color: STYLE.textMuted }}>🔒 未解鎖 · 需主將 Lv.{unlockLv}</span>
                     )}

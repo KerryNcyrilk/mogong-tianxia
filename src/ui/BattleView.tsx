@@ -25,7 +25,7 @@ import { modifierOf, victoryLine } from "../config/stageModifiers.ts"
 import { formatStrikePreview, previewStrike, RAGE_MAX } from "../combat/board.ts"
 import { bossTelegraph } from "../combat/telegraph.ts"
 import { ultimateAimsCell, ultimateCastsOnSelf, ultimateSkill } from "../combat/rage.ts"
-import { getSkillUnlockLevel, isUnitSkillUnlocked, skillLockedNotice } from "../config/skillUnlock.ts"
+import { getSkillUnlockLevel, isUnitSkillUnlocked, skillLockedNotice, sortSkillsByUnlockLevel } from "../config/skillUnlock.ts"
 import { autoStepMs, foeStepMs } from "../combat/pacing.ts"
 import { UNIT_LABEL } from "../combat/initiative.ts"
 import { formatDamage, formatEvent, formatWinner, squadName } from "../sandbox/format.ts"
@@ -1387,11 +1387,11 @@ function ManualBoard({
             pointerEvents: "auto",
             display: "flex",
             alignItems: "center",
-            gap: 6,
+            gap: 5,
             flexWrap: "nowrap",
             maxWidth: "100%",
             overflowX: "auto",
-            padding: "4px 10px",
+            padding: "4px 8px",
             minHeight: 38,
             background: "#241A12",
             boxShadow: "inset 0 0 0 1px #C8A96B, inset 0 0 0 2px #1A120C",
@@ -1491,9 +1491,9 @@ function ManualBoard({
               怒氣 {shown.rage ?? 0}／{RAGE_MAX}　{ultimateSkill(shown)?.name}
             </button>
           ) : null}
-          {(shown?.general?.skills ?? [])
-            .filter((skill) => (skill.kind ?? "active") === "active")
-            .map((skill) => {
+          {sortSkillsByUnlockLevel(
+            (shown?.general?.skills ?? []).filter((skill) => (skill.kind ?? "active") === "active"),
+          ).map((skill) => {
               const unlockLv = skill.unlockLevel ?? getSkillUnlockLevel(skill.id)
               const locked = !isUnitSkillUnlocked(shown?.general?.level, skill.id)
               const cooling = !locked && ((shown?.cd ?? {})[skill.id] ?? 0) > 0
@@ -1537,13 +1537,13 @@ function ManualBoard({
                   }
                   style={{
                     minHeight: 28,
-                    padding: "0 8px",
+                    padding: "0 6px",
                     background: locked ? "#140E09" : "#1A120C",
                     color: locked || noMp ? "#6B625A" : "#E8DCC0",
                     border: 0,
                     boxShadow: `inset 0 0 0 1px ${locked || cooling ? "#55603F" : "#C8A96B"}`,
                     fontFamily: "serif",
-                    fontSize: 12,
+                    fontSize: 11,
                     whiteSpace: "nowrap",
                     cursor: locked || cooling || noMp ? "not-allowed" : "pointer",
                   }}
@@ -1552,7 +1552,7 @@ function ManualBoard({
                     `🔒 ${skill.name}（Lv.${unlockLv} 解鎖）`
                   ) : (
                     <>
-                      {skill.name}
+                      Lv.{unlockLv} {skill.name}
                       {cooling ? `（冷卻 ${shown?.cd[skill.id]}）` : noMp ? "（精神不足）" : ` · ${skill.mp ?? 0}精`}
                     </>
                   )}

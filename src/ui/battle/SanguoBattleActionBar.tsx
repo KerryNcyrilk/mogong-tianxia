@@ -4,7 +4,7 @@ import { UNIT_LABEL } from "../../combat/initiative.ts"
 import { ultimateSkill } from "../../combat/rage.ts"
 import type { SkillRef } from "../../combat/types.ts"
 import { portraitOf } from "../../art/portraits.ts"
-import { getSkillUnlockLevel, isUnitSkillUnlocked } from "../../config/skillUnlock.ts"
+import { getSkillUnlockLevel, isUnitSkillUnlocked, sortSkillsByUnlockLevel } from "../../config/skillUnlock.ts"
 import { formatDamage } from "../../sandbox/format.ts"
 import { HUD } from "../city/hudAssets.ts"
 import { SANGUO_HUD_ASSETS } from "../city/skins/hud/hudSkinAssets.ts"
@@ -104,7 +104,13 @@ export function SanguoBattleActionBar({
   const rageRingBg = rageFull
     ? "conic-gradient(#f5c75c 0deg, #d8432b 160deg, #ff9940 280deg, #f5c75c 360deg)"
     : `conic-gradient(#d8a64e 0deg ${rageDeg}deg, rgba(66, 50, 34, 0.72) ${rageDeg}deg 360deg)`
-  const activeSkills = (shown?.general?.skills ?? []).filter((skill) => (skill.kind ?? "active") === "active")
+  const sortedActive = sortSkillsByUnlockLevel(
+    (shown?.general?.skills ?? []).filter((skill) => (skill.kind ?? "active") === "active"),
+  )
+  const activeSkills = [
+    ...sortedActive.filter((skill) => isUnitSkillUnlocked(shown?.general?.level, skill.id)),
+    ...sortedActive.filter((skill) => !isUnitSkillUnlocked(shown?.general?.level, skill.id)),
+  ]
 
   return (
     <div className="sg-battle-bar-shell">
@@ -234,7 +240,7 @@ export function SanguoBattleActionBar({
           ) : null}
 
           <div className="sg-battle-skills-list">
-            {activeSkills.map((skill, index) => {
+            {activeSkills.map((skill) => {
               const unlockLv = skill.unlockLevel ?? getSkillUnlockLevel(skill.id)
               const locked = !isUnitSkillUnlocked(shown?.general?.level, skill.id)
               const cdLeft = (shown?.cd ?? {})[skill.id] ?? 0
@@ -252,58 +258,84 @@ export function SanguoBattleActionBar({
                     : noMp
                       ? "is-nomp"
                       : "is-ready"
-              const keyLabel = isDarkGold ? "特" : locked ? "鎖" : String(index + 1)
               const tooltip = locked
-                ? `需主將 Lv.${unlockLv} 解鎖（當前 Lv.${shown?.general?.level ?? 1}）｜${skill.desc ?? skill.name}`
-                : skill.desc ?? skill.name
+                ? `${skill.name}（Lv.${unlockLv} 解鎖）｜需主將 Lv.${unlockLv}（當前 Lv.${shown?.general?.level ?? 1}）｜${skill.desc ?? skill.name}`
+                : `Lv.${unlockLv}｜${skill.desc ?? skill.name}`
 
-              const footLeft = locked
-                ? `Lv.${unlockLv} 解鎖`
-                : aiming
-                  ? "瞄準中"
-                  : cooling
-                    ? "冷卻中"
-                    : noMp
-                      ? "精神不足"
-                      : selfCast
-                        ? "自身"
-                        : skill.range > 0
-                          ? `射${skill.range}`
-                          : "就緒"
-              const footRight = locked
-                ? isDarkGold
-                  ? "暗金"
-                  : "未啟"
+              if (locked) {
+                return (
+                  <span
+                    key={skill.id}
+                    className="sg-battle-sk-wrap is-locked-clickable"
+                    title={tooltip}
+                    onClick={() => onSkillClick(skill, true, selfCast)}
+                  >
+                    <button
+                      type="button"
+                      data-ui-id={`skill_${skill.id}`}
+                      data-skill-locked="true"
+                      data-unlock-level={unlockLv}
+                      data-skill-state="locked"
+                      aria-label={tooltip}
+                      className={`sg-battle-sk is-locked is-mini-lock${isDarkGold ? " is-darkgold" : ""}`}
+                      disabled
+                      title={tooltip}
+                      onClick={() => onSkillClick(skill, true, selfCast)}
+                    >
+                      <span className="sg-battle-sk-icon">
+                        <BattleSkillIcon skill={skill} locked />
+                      </span>
+                      <span className={`sg-battle-sk-lv is-locked${isDarkGold ? " is-darkgold" : ""}`}>
+                        Lv.{unlockLv}
+                      </span>
+                    </button>
+                  </span>
+                )
+              }
+
+              const footLeft = aiming
+                ? "瞄準中"
                 : cooling
-                  ? `餘 ${cdLeft} 回`
-                  : `${skill.mp ?? 0} 精`
+                  ? "冷卻中"
+                  : noMp
+                    ? "精神不足"
+                    : selfCast
+                      ? "自身"
+                      : skill.range > 0
+                        ? `射${skill.range}`
+                        : "就緒"
+              const footRight = cooling ? `餘 ${cdLeft} 回` : `${skill.mp ?? 0} 精`
 
               return (
                 <span
                   key={skill.id}
-                  className={`sg-battle-sk-wrap${locked ? " is-locked-clickable" : cooling || noMp ? " is-disabled-wrap" : ""}`}
+                  className={`sg-battle-sk-wrap is-unlocked${cooling || noMp ? " is-disabled-wrap" : ""}`}
                   title={tooltip}
-                  onClick={locked ? () => onSkillClick(skill, true, selfCast) : undefined}
                 >
                   <button
                     type="button"
                     data-ui-id={`skill_${skill.id}`}
-                    data-skill-locked={locked ? "true" : "false"}
+                    data-skill-locked="false"
                     data-unlock-level={unlockLv}
-                    data-skill-state={locked ? "locked" : aiming ? "aiming" : cooling ? "cooling" : noMp ? "nomp" : "ready"}
-                    className={`sg-battle-sk ${stateClass}`}
-                    disabled={locked || cooling || noMp}
+                    data-skill-state={aiming ? "aiming" : cooling ? "cooling" : noMp ? "nomp" : "ready"}
+                    className={`sg-battle-sk ${stateClass}${isDarkGold ? " is-darkgold" : ""}`}
+                    disabled={cooling || noMp}
                     title={tooltip}
-                    onClick={() => onSkillClick(skill, locked, selfCast)}
+                    onClick={() => onSkillClick(skill, false, selfCast)}
                   >
                     <span className="sg-battle-sk-top">
                       <span className="sg-battle-sk-icon">
-                        <BattleSkillIcon skill={skill} locked={locked} aiming={aiming} muted={cooling || noMp} />
+                        <BattleSkillIcon skill={skill} locked={false} aiming={aiming} muted={cooling || noMp} />
                       </span>
                       {cooling ? (
-                        <span className="sg-battle-cd-badge">{cdLeft}回</span>
+                        <span className="sg-battle-sk-top-right">
+                          <span className={`sg-battle-sk-lv is-inline-muted${isDarkGold ? " is-darkgold" : ""}`}>Lv.{unlockLv}</span>
+                          <span className="sg-battle-cd-badge">{cdLeft}回</span>
+                        </span>
                       ) : (
-                        <span className="sg-battle-sk-key">{keyLabel}</span>
+                        <span className={`sg-battle-sk-lv${isDarkGold ? " is-darkgold" : ""}`}>
+                          Lv.{unlockLv}
+                        </span>
                       )}
                     </span>
                     <span className="sg-battle-sk-name">{skill.name}</span>

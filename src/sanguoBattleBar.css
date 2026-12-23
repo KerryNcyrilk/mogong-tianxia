@@ -40,7 +40,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 7px;
+  margin-bottom: 11px;
   padding: 4px 18px;
   max-width: min(760px, 96%);
   background: linear-gradient(
@@ -70,7 +70,7 @@
   position: relative;
   pointer-events: auto;
   width: fit-content;
-  max-width: min(1140px, 100%);
+  max-width: min(1180px, 100%);
   min-height: 76px;
   display: flex;
   align-items: center;
@@ -341,7 +341,7 @@
 .sg-battle-skills-core {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex: 1 1 auto;
   min-width: 0;
   justify-content: center;
@@ -349,9 +349,20 @@
 
 .sg-battle-skills-list {
   display: flex;
-  align-items: center;
+  align-items: stretch;
+  flex-wrap: nowrap;
   gap: 7px;
   min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(181, 141, 75, 0.55) rgba(20, 14, 9, 0.35);
+}
+
+.sg-battle-skills-core > .sg-battle-rage-orb + .sg-battle-skills-list {
+  padding-left: 10px;
+  border-left: 1px solid rgba(188, 148, 84, 0.28);
 }
 
 /* 破框赤金戰鼓怒氣圓印 */
@@ -359,8 +370,8 @@
   position: relative;
   width: 66px;
   height: 66px;
-  margin-top: -12px;
-  margin-bottom: -4px;
+  margin-top: -6px;
+  margin-bottom: -2px;
   flex: 0 0 66px;
   border-radius: 50%;
   border: 0;
@@ -448,7 +459,7 @@
 
 .sg-battle-rage-pill {
   position: absolute;
-  top: -8px;
+  top: -6px;
   left: 50%;
   transform: translateX(-50%);
   padding: 1px 6px;
@@ -466,6 +477,7 @@
 /* 技能符牌外包：讓 disabled 未解鎖技能仍可點擊觸發解鎖提示 */
 .sg-battle-sk-wrap {
   display: inline-flex;
+  align-items: stretch;
   flex: 0 0 auto;
 }
 
@@ -479,9 +491,9 @@
 
 .sg-battle-sk {
   position: relative;
-  width: 94px;
-  height: 60px;
-  padding: 5px 7px 5px;
+  width: 102px;
+  height: 62px;
+  padding: 5px 7px;
   border-radius: 5px;
   display: flex;
   flex-direction: column;
@@ -537,24 +549,75 @@
   pointer-events: none;
 }
 
+/* 未解鎖迷你鎖格：與已解鎖大卡等高不 stagger，輕量化收於右側，hover 顯示完整招名與解鎖等級 */
+.sg-battle-sk-wrap.is-unlocked + .sg-battle-sk-wrap.is-locked-clickable {
+  margin-left: 2px;
+  padding-left: 8px;
+  border-left: 1px dashed rgba(188, 148, 84, 0.34);
+}
+
+.sg-battle-sk.is-mini-lock {
+  width: 54px;
+  padding: 6px 4px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.sg-battle-sk.is-mini-lock .sg-battle-sk-icon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+}
+
+.sg-battle-sk.is-mini-lock .sg-battle-sk-lv {
+  padding: 0 4px;
+  font-size: 9px;
+}
+
+.sg-battle-sk-lv.is-locked.is-darkgold {
+  border-color: rgba(214, 174, 86, 0.62);
+  color: #e6c678;
+  background: rgba(54, 38, 14, 0.65);
+}
+
+/* 暗金專屬符牌：等高同寬不破壞整列齊平，僅強化古金邊韻 */
+.sg-battle-sk.is-darkgold.is-ready {
+  border-color: #d9b25a;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 168, 0.34), 0 4px 12px rgba(202, 152, 58, 0.24);
+}
+
+.sg-battle-sk.is-darkgold.is-locked {
+  border-color: #826d48;
+}
+
 .sg-battle-sk-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
   width: 100%;
+  min-width: 0;
+}
+
+.sg-battle-sk-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
 }
 
 .sg-battle-sk-icon {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
   border-radius: 4px;
   background: rgba(12, 9, 6, 0.78);
   border: 1px solid rgba(208, 170, 96, 0.55);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 21px;
+  flex: 0 0 20px;
 }
 
 .sg-battle-sk.is-aiming .sg-battle-sk-icon {
@@ -566,32 +629,56 @@
   border-color: #554c42;
 }
 
-.sg-battle-sk-key {
-  font-size: 9.5px;
+.sg-battle-sk-lv {
+  font-size: 9px;
+  font-weight: 700;
   padding: 0 4px;
   border-radius: 2px;
   background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(196, 162, 98, 0.4);
-  color: #cdb88e;
+  border: 1px solid rgba(196, 162, 98, 0.42);
+  color: #e4cfa0;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  line-height: 1.4;
+  line-height: 1.45;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.sg-battle-sk-lv.is-darkgold {
+  border-color: rgba(226, 184, 88, 0.72);
+  color: #f7d989;
+  background: rgba(68, 46, 16, 0.65);
+}
+
+.sg-battle-sk-lv.is-locked {
+  border-color: rgba(120, 108, 92, 0.5);
+  color: #b4a58f;
+  background: rgba(16, 13, 10, 0.65);
+}
+
+.sg-battle-sk-lv.is-inline-muted {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 8.5px;
+  color: rgba(218, 198, 158, 0.78);
 }
 
 /* 右上朱砂回合印（絕不遮擋中間技能名） */
 .sg-battle-cd-badge {
-  padding: 0 5px;
-  min-width: 24px;
-  height: 17px;
+  padding: 0 4px;
+  min-width: 22px;
+  height: 16px;
   border-radius: 3px;
   background: linear-gradient(180deg, #9f261b, #6f150d);
   border: 1px solid #f0bc74;
   color: #fff4da;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  flex: 0 0 auto;
 }
 
 .sg-battle-sk-name {
@@ -614,11 +701,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 3px;
   width: 100%;
   font-size: 9.5px;
   line-height: 1.15;
   white-space: nowrap;
+  overflow: hidden;
 }
 
 .sg-battle-sk.is-ready .sg-battle-sk-foot {
@@ -847,14 +935,24 @@
   }
 
   .sg-battle-skills-list {
+    gap: 6px;
     overflow-x: auto;
     scrollbar-width: thin;
   }
 
+  .sg-battle-skills-core > .sg-battle-rage-orb + .sg-battle-skills-list {
+    padding-left: 8px;
+  }
+
   .sg-battle-sk {
-    width: 84px;
-    height: 56px;
+    width: 92px;
+    height: 58px;
     padding: 4px 6px;
+  }
+
+  .sg-battle-sk.is-mini-lock {
+    width: 50px;
+    padding: 5px 3px;
   }
 
   .sg-battle-rage-orb {
@@ -1050,10 +1148,20 @@
     overflow: visible;
   }
 
+  .sg-battle-skills-core > .sg-battle-rage-orb + .sg-battle-skills-list {
+    padding-left: 7px;
+    border-left: 1px solid rgba(188, 148, 84, 0.24);
+  }
+
   .sg-battle-sk {
-    width: 82px;
-    height: 52px;
-    padding: 4px 5px;
+    width: 90px;
+    height: 56px;
+    padding: 4px 6px;
+  }
+
+  .sg-battle-sk.is-mini-lock {
+    width: 48px;
+    padding: 4px 3px;
   }
 
   .sg-battle-sk-icon {
