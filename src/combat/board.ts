@@ -756,29 +756,16 @@ function spawnAmbush(state: BoardState): BoardState {
 /** 一方全部行動完 → 換邊；兩邊都完 → 新回合（士氣／增益在 tickTurn 結算）。 */
 /**
  * WP-59B：移動完之後仲有冇「值得入 ACT 相」嘅後續？
- * 射程內有敵軍＝有；或仍有可施放嘅自輔／友輔主動技（無須敵方目標）＝有。
- * 兩者皆無就自動跳過攻擊階段，直接交棒下一支行動部隊，消除空等。
+ * 只認普通攻擊射程（effectiveRange）內有冇存活敵軍。
+ * 回歸熱修：唔再把主將主動技（鐵壁／兼愛／陷陣／火攻等）計入後續——
+ * 主將升級解鎖被動或帶射程技能後，士兵明明普攻範圍內冇敵人，仍被技能判定留住喺 ACT 相，
+ * 形成「移動後冇跳過攻擊」。冇普攻目標就自動跳過攻擊階段，直接交棒下一支行動部隊。
  */
 export function hasAttackTarget(state: BoardState, unitId: string): boolean {
   const unit = state.units.find((item) => item.id === unitId)
   if (!unit || unit.hp <= 0) return false
   const range = effectiveRange(state, unit)
-  const foes = state.units.filter((foe) => foe.hp > 0 && foe.side !== unit.side)
-  for (const foe of foes) {
-    if (manhattan(unit, foe) <= range) return true
-  }
-  const spirit = unit.general?.spirit ?? 0
-  for (const skill of unit.skills ?? []) {
-    if ((skill.kind ?? "active") !== "active") continue
-    if ((unit.cd[skill.id] ?? 0) > 0) continue
-    if (!isUnitSkillUnlocked(unit.general?.level, skill.id)) continue
-    if ((skill.mp ?? 0) > spirit) continue
-    // 無須敵方目標嘅自輔（鐵壁）／友輔（兼愛非攻）。
-    if (skill.effect === "tiebi" || skill.effect === "jianai") return true
-    // 可施放嘅遠程攻擊／干擾主動技，只要射程內有敵軍亦算有效後續。
-    if (foes.some((foe) => manhattan(unit, foe) <= skill.range)) return true
-  }
-  return false
+  return state.units.some((foe) => foe.hp > 0 && foe.side !== unit.side && manhattan(unit, foe) <= range)
 }
 
 export function advance(state: BoardState): BoardState {

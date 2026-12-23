@@ -1,0 +1,8 @@
+tsc -b: exit 0
+npm run build: exit 0
+vitest: 182 files / 1665 passed | 4 skipped
+ui-check: 6/6 PASS (areas/style/scale/safe/camera/typography/combat-live)
+layout-audit: 78/78 PASS
+e2e: 8/8 PASS
+visual-qa: 48/48 PASS, exit 0
+check-no-syslog: PASS (25 js files, 0 hits)

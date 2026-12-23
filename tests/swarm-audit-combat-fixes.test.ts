@@ -214,7 +214,7 @@ describe("Swarm audit combat/vfx/audio fixes", () => {
     expect(ambush.count).toBe(20)
   })
 
-  it("6) hasAttackTarget 認定射程內可用遠程主動技，不誤自動待機", () => {
+  it("6) hasAttackTarget 只認普攻射程內敵軍：帶技能主將唔會被技能誤留住 ACT 相", () => {
     const general: General = {
       id: "g_wu",
       name: "吳起",
@@ -224,13 +224,14 @@ describe("Swarm audit combat/vfx/audio fixes", () => {
       spirit: 100,
       skills: [{ id: "dg_weiwuzu", name: "魏武卒陣", kind: "active", mp: 45, effect: "xianzhen", range: 3, power: 1.3, cooldown: 3 }],
     }
+    // 刀兵普攻射程 1；敵軍 3 格外只有技能可及 → 依玩家規格「攻擊範圍冇敵人」即自動跳過。
     const board = createBoard([
       makeSquad({ id: "mo", side: "attacker", type: "blade", x: 1, y: 1, general }),
       makeSquad({ id: "foe", side: "defender", type: "blade", x: 4, y: 1 }),
     ])
-    expect(hasAttackTarget(board, "mo")).toBe(true)
+    expect(hasAttackTarget(board, "mo")).toBe(false)
 
-    // 冷卻中 / 精神不足 / 超出技能射程 → 回 false
+    // 冷卻中 / 精神不足唔影響普攻判定；真正貼到普攻射程（1 格）先算有後續。
     const onCd = { ...board, units: board.units.map((u) => (u.id === "mo" ? { ...u, cd: { dg_weiwuzu: 2 } } : u)) }
     expect(hasAttackTarget(onCd, "mo")).toBe(false)
     const noMp = {
@@ -238,11 +239,11 @@ describe("Swarm audit combat/vfx/audio fixes", () => {
       units: board.units.map((u) => (u.id === "mo" && u.general ? { ...u, general: { ...u.general, spirit: 10 } } : u)),
     }
     expect(hasAttackTarget(noMp, "mo")).toBe(false)
-    const far = createBoard([
+    const close = createBoard([
       makeSquad({ id: "mo", side: "attacker", type: "blade", x: 1, y: 1, general }),
-      makeSquad({ id: "foe", side: "defender", type: "blade", x: 5, y: 1 }),
+      makeSquad({ id: "foe", side: "defender", type: "blade", x: 2, y: 1 }),
     ])
-    expect(hasAttackTarget(far, "mo")).toBe(false)
+    expect(hasAttackTarget(close, "mo")).toBe(true)
   })
 
   it("7) autoCommands 使用 effectiveRange；settleSides 換回合後即查 outcomeOf", () => {
