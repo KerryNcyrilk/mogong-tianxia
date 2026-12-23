@@ -277,12 +277,12 @@ describe("Swarm audit city-ui fixes regression suite", () => {
 
     // P1 #4: explicit steps 7/8/9/10 and dynamic monarch name
     expect(citySrc).toContain('if (step === 7) return `進度：徵兵營 ${goal("barrack")}`')
-    expect(citySrc).toContain("if (step === 8) return `進度：已徵刀兵 ${bladeInArmy}／100（於徵兵營拉滿徵召）`")
+    expect(citySrc).toContain("if (step === 8) return `進度：已徵刀兵 ${bladeInArmy}／100（於徵兵營移至滿額徵召）`")
     expect(citySrc).toContain('if (step === 9) return `進度：點兵校場 ${goal("drill")}`')
     expect(citySrc).toContain("${leaderName}麾下")
 
     // P1 #5: 100 / 徵兵 ×100 與引導對話直取 TUTORIAL_STEPS 定稿
-    expect(citySrc).toContain('hints: ["自己拉到最右", "徵兵 ×100"]')
+    expect(citySrc).toContain('hints: ["移至滿額", "確認徵召"]')
     expect(citySrc).toContain('tutorialDef?.dialogue ?? ""')
 
     // P1 #7/#8/#9/#10

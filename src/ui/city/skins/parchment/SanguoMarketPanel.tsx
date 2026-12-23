@@ -152,7 +152,7 @@ export function SanguoMarketPanel({
     setAmount(clampAmount(raw, holding))
   }
 
-  const upgradeLabel = locked ? "官府 Lv.2 解鎖" : level >= cap ? `已達上限 Lv.${cap}` : "升級市集"
+  const upgradeLabel = locked ? "官府 Lv.2 解鎖" : level >= cap ? `已達上限 Lv.${cap}` : "⬆ 升級市集"
 
   const confirmLabel = locked
     ? "未解鎖"

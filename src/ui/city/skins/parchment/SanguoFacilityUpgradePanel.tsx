@@ -20,6 +20,7 @@ import { tutorialBuildSpec } from "../../../../config/tutorial.ts"
 import { canPay, duration } from "../../../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../../../internal/types.ts"
 import { HUD } from "../../hudAssets.ts"
+import { BronzeHammerIcon } from "../../BronzeHammerIcon.tsx"
 import brushStrokeUrl from "./assets/sanguo-brush-stroke.webp"
 import scrollLightUrl from "./assets/sanguo-ink-scroll-light.webp"
 
@@ -532,8 +533,10 @@ export function SanguoFacilityUpgradePanel({
 
           {blockReason ? (
             <div data-ui-id="upgrade_lock_bar" className="sgf-lock-bar" title={blockReason}>
-              {isBuilding && HUD.status.hammer ? (
-                <img src={HUD.status.hammer} alt="施工中" width={24} height={24} />
+              {isBuilding ? (
+                <span style={{ display: "inline-flex", width: 30, height: 30, flex: "0 0 30px" }}>
+                  <BronzeHammerIcon className="mg-hammer-svg" />
+                </span>
               ) : HUD.status.lock ? (
                 <img src={HUD.status.lock} alt="受限" width={24} height={24} />
               ) : null}

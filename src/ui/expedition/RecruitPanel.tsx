@@ -269,7 +269,7 @@ export function RecruitPanel({
               </span>
               {notMaxed ? (
                 <span data-ui-id={`recruit-pull-max-${troupe.id}`} style={{ color: STYLE.gold, fontFamily: STYLE.fontValue, fontSize: 11 }}>
-                  引導：請自己把滑桿拉到最右
+                  請將金鈕移至盡處（滿額徵召）
                 </span>
               ) : null}
               <span
@@ -413,7 +413,7 @@ export function RecruitPanel({
                 disabled={disabled}
                 title={
                   notMaxed
-                    ? `引導：先把滑桿拉到最右（${limits.max.toLocaleString()} 名）`
+                    ? `請先移至滿額（${limits.max.toLocaleString()} 名）`
                     : disabled
                       ? limits.max <= 0
                         ? "無可徵額度"
@@ -448,7 +448,7 @@ export function RecruitPanel({
                   cursor: disabled ? "not-allowed" : "pointer",
                 }}
               >
-                <span>{notMaxed ? "拉滿" : limits.max <= 0 ? "無額度" : shortCoin || shortFood || shortIron ? "資源不足" : "徵　兵"}</span>
+                <span>{notMaxed ? "待移滿額" : limits.max <= 0 ? "無額度" : shortCoin || shortFood || shortIron ? "資源不足" : "徵　兵"}</span>
                 <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, letterSpacing: 0 }}>
                   {limits.max <= 0 ? "—" : shortAny ? "欠資源" : `×${picked.toLocaleString()}`}
                 </span>

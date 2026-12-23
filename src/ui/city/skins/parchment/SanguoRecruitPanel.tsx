@@ -173,7 +173,7 @@ export function SanguoRecruitPanel({
               disabled={!onUpgradeBarrack}
               onClick={() => onUpgradeBarrack?.()}
             >
-              升級徵兵營
+              ⬆ 升級徵兵營
             </button>
             <button
               type="button"
@@ -358,7 +358,7 @@ export function SanguoRecruitPanel({
                   </span>
                   {notMaxed ? (
                     <span data-ui-id={`recruit-pull-max-${troupe.id}`} className="sgm-pull-max-hint">
-                      引導：請自己把滑桿拉到最右
+                      請將金鈕移至盡處（滿額徵召）
                     </span>
                   ) : null}
                   <span
@@ -453,7 +453,7 @@ export function SanguoRecruitPanel({
                       disabled={disabled}
                       title={
                         notMaxed
-                          ? `引導：先把滑桿拉到最右（${limits.max.toLocaleString()} 名）`
+                          ? `請先移至滿額（${limits.max.toLocaleString()} 名）`
                           : disabled
                             ? limits.max <= 0
                               ? "無可徵額度"
@@ -475,7 +475,7 @@ export function SanguoRecruitPanel({
                             }
                       }
                     >
-                      {notMaxed ? "拉滿" : limits.max <= 0 ? "無額度" : shortAny ? "資源不足" : picked > 0 ? `徵兵 ×${picked.toLocaleString()}` : "徵兵"}
+                      {notMaxed ? "待移滿額" : limits.max <= 0 ? "無額度" : shortAny ? "資源不足" : picked > 0 ? `徵兵 ×${picked.toLocaleString()}` : "徵兵"}
                     </button>
                   </div>
                 )}

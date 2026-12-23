@@ -166,7 +166,7 @@ export function SanguoDrillPanel({
               disabled={!onUpgrade}
               onClick={() => onUpgrade?.()}
             >
-              升級校場
+              ⬆ 升級校場
             </button>
             <button
               type="button"
@@ -452,14 +452,14 @@ export function SanguoDrillPanel({
                                   data-ui-id={`drill_assign_${row.id}`}
                                   className={controlsOff ? "sgm-ink-mini-btn sgm-drill-assign-btn" : "sgm-ink-mini-btn sgm-drill-assign-btn is-active"}
                                   disabled={controlsOff}
-                                  title={notMaxed ? `引導：先把滑桿拉到最右（${room.toLocaleString()}）` : undefined}
+                                  title={notMaxed ? `請先移至滿額（可撥 ${room.toLocaleString()} 名）` : undefined}
                                   onClick={() => {
                                     if (!active || blocked || value <= 0 || notMaxed) return
                                     onAssign(target, active.id, row.id, own + value)
                                     setDraft((prev) => ({ ...prev, [row.id]: 0 }))
                                   }}
                                 >
-                                  {notMaxed ? "拉滿" : "補兵"}
+                                  {notMaxed ? "待移滿額" : "補兵"}
                                 </button>
                                 <button
                                   type="button"
@@ -478,7 +478,7 @@ export function SanguoDrillPanel({
 
                               {notMaxed ? (
                                 <div data-ui-id={`drill_pull_max_${row.id}`} className="sgm-drill-pull-hint">
-                                  引導：請自己把滑桿拉到最右（可撥 {room.toLocaleString()}）
+                                  請將金鈕移至盡處，滿額編入（可撥 {room.toLocaleString()} 名）
                                 </div>
                               ) : null}
                               {value > 0 && blocked ? (

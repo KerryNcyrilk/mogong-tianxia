@@ -392,10 +392,10 @@ export function DrillPanel({
                         onAssign(target, active.id, row.id, own + value)
                         setDraft((prev) => ({ ...prev, [row.id]: 0 }))
                       }}
-                      title={notMaxed ? `引導：先把滑桿拉到最右（${room.toLocaleString()}）` : undefined}
+                      title={notMaxed ? `請先移至滿額（可撥 ${room.toLocaleString()} 名）` : undefined}
                       style={{ ...btn, minWidth: 60, background: controlsOff ? STYLE.queued : STYLE.gold, color: controlsOff ? STYLE.textMuted : STYLE.border, fontFamily: STYLE.fontTitle, cursor: controlsOff ? "not-allowed" : "pointer" }}
                     >
-                      {notMaxed ? "拉滿" : "補兵"}
+                      {notMaxed ? "待移滿額" : "補兵"}
                     </button>
                     <button
                       type="button"
@@ -413,7 +413,7 @@ export function DrillPanel({
                   </div>
                   {notMaxed ? (
                     <p data-ui-id={`drill_pull_max_${row.id}`} style={{ margin: "3px 0 0", color: STYLE.gold, fontSize: 10 }}>
-                      引導：請自己把滑桿拉到最右（可撥 {room.toLocaleString()}）
+                      請將金鈕移至盡處，滿額編入（可撥 {room.toLocaleString()} 名）
                     </p>
                   ) : null}
                   {locked ? (

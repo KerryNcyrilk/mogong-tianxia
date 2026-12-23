@@ -1769,7 +1769,7 @@ export function CityScreen() {
     const bladeInLine = roster.formation.reduce((sum, slot) => (slot.generalId && slot.unit === "blade" ? sum + slot.count : sum), 0)
     const leaderName = activeGeneral?.name ?? monarch?.name ?? "主將"
     if (step === 7) return `進度：徵兵營 ${goal("barrack")}`
-    if (step === 8) return `進度：已徵刀兵 ${bladeInArmy}／100（於徵兵營拉滿徵召）`
+    if (step === 8) return `進度：已徵刀兵 ${bladeInArmy}／100（於徵兵營移至滿額徵召）`
     if (step === 9) return `進度：點兵校場 ${goal("drill")}`
     return `進度：麾下刀兵 ${bladeInLine}／已徵刀兵 ${bladeInArmy}（於點兵校場編入${leaderName}麾下）`
   }
@@ -3016,16 +3016,16 @@ export function CityScreen() {
             ? { selector: ['[data-ui-id="recruit-progress-blade"]', '[data-ui-id="recruit-timer-blade"]'], hint: "等倒數完，刀兵自動入營" }
             : {
                 selector: ['[data-ui-id="recruit-slider-blade"]', '[data-ui-id="recruit-confirm-blade"]'],
-                hint: "自己拉到最右",
-                hints: ["自己拉到最右", "徵兵 ×100"],
+                hint: "移至滿額",
+                hints: ["移至滿額", "確認徵召"],
               }
         : drillOpen && tutorialStep === 10
           ? tutorialAssigned
             ? { selector: '[data-ui-id="drill_close"]', hint: "按「關閉」回城" }
             : {
                 selector: ['[data-ui-id="drill_slider_blade"]', '[data-ui-id="drill_assign_blade"]'],
-                hint: "自己拉到最右",
-                hints: ["自己拉到最右", "按「補兵」編入"],
+                hint: "移至滿額",
+                hints: ["移至滿額", "編入陣中"],
               }
           : upgradeKind !== null && tutorialBuildStep
             ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認營造" }
@@ -3877,7 +3877,14 @@ export function CityScreen() {
                               { id: "garrison" as const, label: "城防駐守" },
                               { id: "wall" as const, label: "城牆升級" },
                               { id: "world" as const, label: "天下圖" },
-                            ].map((tab) => (
+                            ]
+                              .filter((tab) => {
+                                if (tab.id === "expedition" || testUnlockAll || devOn) return true
+                                if (tab.id === "garrison" || tab.id === "wall") return facilityUnlockInfo("gate_n", progression).unlocked
+                                if (tab.id === "world") return stageNow >= 2 || facilityLevel(internal.levels, "gov") >= 3 || (roster.clearedStages?.length ?? 0) >= 1
+                                return true
+                              })
+                              .map((tab) => (
                               <button
                                 key={tab.id}
                                 type="button"
@@ -3934,7 +3941,14 @@ export function CityScreen() {
                         { id: "garrison" as const, label: "城防駐守" },
                         { id: "wall" as const, label: "城牆防禦升級" },
                         { id: "world" as const, label: "天下圖（40×40）" },
-                      ].map((tab) => (
+                      ]
+                        .filter((tab) => {
+                          if (tab.id === "expedition" || testUnlockAll || devOn) return true
+                          if (tab.id === "garrison" || tab.id === "wall") return facilityUnlockInfo("gate_n", progression).unlocked
+                          if (tab.id === "world") return stageNow >= 2 || facilityLevel(internal.levels, "gov") >= 3 || (roster.clearedStages?.length ?? 0) >= 1
+                          return true
+                        })
+                        .map((tab) => (
                         <button
                           key={tab.id}
                           type="button"
