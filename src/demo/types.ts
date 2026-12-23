@@ -67,6 +67,14 @@ export interface SettleReport {
   firstClearReward?: boolean
   returned: number
   lost: number
+  /** 陣勢流派 ID（balance／spear／guard）；未套用主戰陣勢時為 undefined。 */
+  formationPref?: "balance" | "spear" | "guard"
+  /** 守禦陣：自折損兵力救回並歸入兵營池的傷兵數。 */
+  woundedReturned?: number
+  /** 鋒矢陣：主動撤退額外扣除的折損兵數。 */
+  retreatPenaltyLost?: number
+  /** 平衡陣：勝場戰利品／資源／掉率／經驗加成百分比（如 20）。 */
+  formationBonusPct?: number
   /** 戰敗保護生效時的返還比例（0.9／0.7／0.5）；未生效為 undefined。 */
   guardPct?: number
   moraleFrom: number

@@ -8,6 +8,7 @@ import { modifierOf, terrainAt, terrainBlocks, terrainBoostsRanged, type StageMo
 import { isUnitSkillUnlocked } from "../config/skillUnlock.ts"
 import { ARROW_TOWER_MAX_X, WALL_BREACH_MAX_X, siegeGateBreachDamage } from "../config/northGateSiege.ts"
 import type { General, Side, SkillRef, Squad, UnitType } from "./types.ts"
+import { formationEffectsOf, type FormationPref } from "../general/formationPref.ts"
 import { loadMonarchBonus } from "../config/monarch.ts"
 
 /** B2 手動棋盤戰棋（12×8）。規則真源：data/boardMove.json。 */
@@ -174,6 +175,8 @@ export interface BoardState {
   ambushSpawned?: boolean
   /** 北門烽火：守城戰役狀態（標準戰役為 undefined）。 */
   siege?: SiegeBoardState
+  /** 方向一：主戰陣勢偏好（開局寫入；鋒矢陣首回合我軍全體移動 +1）。 */
+  formationPref?: FormationPref
   /**
    * WP-53F 兩步制：本回合已移動、尚未出手的部隊與其原格。
    * 有值時同一支部隊仍可 attack／skill／wait，也可 undoMove 退回原位。
@@ -249,13 +252,16 @@ export function effectiveRange(state: BoardState, unit: BoardUnit): number {
   return range
 }
 
-/** WP-40：移動力——開闊平原騎兵 +1、泥濘水澤騎兵 -1（步弓不受限）。 */
+/** WP-40：移動力——開闊平原騎兵 +1、泥濘水澤騎兵 -1（步弓不受限）；鋒矢陣首回合我軍全體 +1。 */
 export function effectiveMove(state: BoardState, unit: BoardUnit): number {
   const rule = stageRule(state)
   let move = unit.move
   if (unit.type === "cavalry" && rule) {
     if (rule.affix.effect === "openPlain") move += rule.affix.value ?? 1
     if (rule.affix.effect === "mud") move -= rule.affix.value ?? 1
+  }
+  if (state.turn === 1 && unit.side === "attacker" && state.formationPref) {
+    move += formationEffectsOf(state.formationPref).turn1AllyMoveBonus
   }
   return Math.max(1, move)
 }
@@ -400,7 +406,12 @@ function applyPassives(units: BoardUnit[]): BoardUnit[] {
 }
 
 /** WP-40：帶 `stageId` 即套用該關地形／詞綴／勝利條件；缺省與舊版完全一致。 */
-export function createBoard(squads: readonly Squad[], stageId?: string, siegeInit?: SiegeBoardInit): BoardState {
+export function createBoard(
+  squads: readonly Squad[],
+  stageId?: string,
+  siegeInit?: SiegeBoardInit,
+  formationPref?: FormationPref,
+): BoardState {
   const units = applyPassives(squads.map(unitFromSquad))
   const seen = new Set<string>()
   for (const unit of units) {
@@ -418,6 +429,7 @@ export function createBoard(squads: readonly Squad[], stageId?: string, siegeIni
     log: [],
     over: null,
     stageId,
+    ...(formationPref ? { formationPref } : {}),
   }
   const rule = stageRule(base)
   const resolved: BoardState = { ...base, ...resolveLeaders(base, rule) }

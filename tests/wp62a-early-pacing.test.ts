@@ -47,6 +47,8 @@ function settleWin(stageId: string, roster = rosterWithBlade(100), internal = cr
     stage,
     file: STAGE_FILE,
     deployed: built.deployed,
+    // 基準（非平衡陣 +20%）驗算 WP-62A 禮包基礎表。
+    formationPref: "spear",
   })
 }
 
