@@ -2875,6 +2875,7 @@ export function CityScreen() {
     const zones = anyModalOpen ? [] : tutorialTargets.map((id) => `[data-zone-id="${id}"]`)
     const ALLOW_PREFIX = [
       "game_start_",
+      "lord_intro_",
       "mocheng_prologue",
       "upgrade",
       "recruit",

@@ -1,17 +1,34 @@
-/* WP-68 序章《墨城初立》用到的少量鏡頭動畫（純 transform／clip-path，不靠 opacity）。 */
+/* WP-68 序章《墨城初立》用到的少量鏡頭動畫與全視口版面（純 transform／clip-path，不靠 opacity）。 */
+.mc-prologue-root {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+}
+
+.mc-prologue-caption {
+  bottom: max(24px, 4.5dvh);
+  width: min(76vw, 860px);
+  padding: 16px 22px 18px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .mc-prologue-caption {
+    bottom: max(18px, 3dvh);
+    width: min(92vw, 860px);
+    padding: 14px 16px 16px;
+  }
+}
+
 @keyframes mc-kenburns {
-  from { transform: scale(1.02); }
+  from { transform: scale(1.04); }
   to { transform: scale(1.16); }
 }
 
 @keyframes mc-slide-in {
   from { transform: translateX(46px); clip-path: inset(0 0 0 22%); }
   to { transform: translateX(0); clip-path: inset(0 0 0 0); }
-}
-
-@keyframes mc-letterbox-open {
-  from { height: 13vh; }
-  to { height: 0; }
 }
 
 @keyframes mc-camera-land {
