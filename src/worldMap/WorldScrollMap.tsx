@@ -25,6 +25,8 @@ import {
 import worldScrollBase from "./assets/world_scroll_base_2k.jpg"
 import "./worldMap.css"
 import type { GeneralConfig, RosterState } from "../general/types.ts"
+import type { ProgressionInput } from "../config/progression.ts"
+import { isWorldDevMode } from "../config/worldMapFlags.ts"
 import {
   WORLD_CAPITAL_ID,
   WORLD_MAP_VIEWBOX,
@@ -73,12 +75,15 @@ export interface WorldScrollMapProps {
   roster: RosterState
   config: GeneralConfig
   marchFactor: number
+  prestige?: number
+  progression?: ProgressionInput
   now: number
   onDispatch: (payload: { nodeId: string; generalId: string; troops: Record<string, number> }) => boolean
   onRecall: (orderId: string) => void
   onCollectTribute: () => void
   onClaimReport: (reportId: string) => void
   onClaimAllReports: () => void
+  onDevInstantComplete?: () => number
   onClose: () => void
 }
 
@@ -146,14 +151,18 @@ export function WorldScrollMap({
   roster,
   config,
   marchFactor,
+  prestige = 0,
+  progression,
   now,
   onDispatch,
   onRecall,
   onCollectTribute,
   onClaimReport,
   onClaimAllReports,
+  onDevInstantComplete,
   onClose,
 }: WorldScrollMapProps) {
+  const devMode = useMemo(() => isWorldDevMode(), [])
   const canvasRef = useRef<HTMLDivElement>(null)
   const pathRefs = useRef<Record<string, SVGPathElement | null>>({})
   const vfxSeqRef = useRef(1)
@@ -414,6 +423,20 @@ export function WorldScrollMap({
         </div>
 
         <div className="wm-topbar-right">
+          {devMode && onDevInstantComplete ? (
+            <button
+              type="button"
+              className="wm-btn wm-btn-crimson"
+              data-ui-id="wm_dev_instant_btn"
+              disabled={activeOrders.length === 0}
+              onClick={() => {
+                const count = onDevInstantComplete()
+                showNotice(count > 0 ? `除錯：已立即結算 ${count} 筆遠征` : "目前無在途遠征")
+              }}
+            >
+              測試：立即結算
+            </button>
+          ) : null}
           <button
             type="button"
             className="wm-btn wm-btn-jade"
@@ -834,6 +857,8 @@ export function WorldScrollMap({
           roster={roster}
           config={config}
           marchFactor={marchFactor}
+          prestige={prestige}
+          progression={progression}
           now={now}
           emergency={worldState.emergency}
           onDispatch={handleDispatchFromModal}

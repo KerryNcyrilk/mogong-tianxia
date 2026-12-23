@@ -7,6 +7,8 @@
 
 import { useMemo, useState } from "react"
 import type { GeneralConfig, RosterState } from "../general/types.ts"
+import { isGeneralInExpeditionSlots } from "../config/northGateDefense.ts"
+import type { ProgressionInput } from "../config/progression.ts"
 import {
   WORLD_RESOURCE_LABELS,
   WORLD_TROOP_ORDER,
@@ -19,6 +21,7 @@ import {
   busyWorldGeneralIds,
   calcArmyPower,
   formatCountdownMMSS,
+  isSoleGeneralExempt,
   totalTroopsCount,
   type WorldEmergencyEvent,
   type WorldMapState,
@@ -32,6 +35,8 @@ export interface NodeOrderModalProps {
   roster: RosterState
   config: GeneralConfig
   marchFactor: number
+  prestige?: number
+  progression?: ProgressionInput
   now: number
   emergency: WorldEmergencyEvent | null
   focusOrderId?: string | null
@@ -60,6 +65,8 @@ export function NodeOrderModal({
   roster,
   config,
   marchFactor,
+  prestige = 0,
+  progression,
   now,
   emergency,
   onDispatch,
@@ -69,6 +76,7 @@ export function NodeOrderModal({
   const faction = worldState.factions[node.id] ?? node.initialFaction
   const busyIds = useMemo(() => busyWorldGeneralIds(worldState), [worldState])
   const garrisonId = roster.northGateDefense?.garrisonGeneralId ?? null
+  const soleExempt = isSoleGeneralExempt(roster)
   const isEmergencyHere = emergency?.nodeId === node.id
   const pausedUntil = worldState.tributePausedUntil[node.id] ?? 0
   const tributePaused = pausedUntil > now
@@ -90,9 +98,10 @@ export function NodeOrderModal({
           g.id !== garrisonId &&
           !busyIds.has(g.id) &&
           roster.busyReasons?.[g.id] !== "world_march" &&
-          !roster.training?.[g.id],
+          !roster.training?.[g.id] &&
+          (soleExempt || !isGeneralInExpeditionSlots(roster, g.id, prestige, progression)),
       ),
-    [roster.generals, roster.busyReasons, roster.training, garrisonId, busyIds],
+    [roster, garrisonId, busyIds, soleExempt, prestige, progression],
   )
 
   const [generalId, setGeneralId] = useState<string>(() => idleGenerals[0]?.id ?? "")
@@ -267,7 +276,22 @@ export function NodeOrderModal({
         {node.kind !== "capital" ? (
           <>
             <div className="wm-section">
-              <div className="wm-section-title">指派閒置武將</div>
+              <div className="wm-section-title">指派閒置武將（與主城四格陣容・北門駐防互斥）</div>
+              {soleExempt && roster.generals.length === 1 ? (
+                <div
+                  data-ui-id="wm_sole_general_notice"
+                  style={{
+                    fontSize: 11,
+                    color: "#2e4a36",
+                    background: "rgba(46, 74, 54, 0.1)",
+                    border: "1px solid #2e4a36",
+                    padding: "4px 7px",
+                    marginBottom: 6,
+                  }}
+                >
+                  獨將防鎖死保護：麾下僅有 1 名武將，允許兼顧遠征；出征途中可隨時鳴金召回返城出戰。
+                </div>
+              ) : null}
               {roster.generals.length === 0 ? (
                 <div style={{ fontSize: 12, color: "#735432" }}>麾下尚無武將，請先於酒館延攬。</div>
               ) : (
@@ -276,8 +300,20 @@ export function NodeOrderModal({
                     const isGarrison = g.id === garrisonId
                     const isMarching = busyIds.has(g.id) || roster.busyReasons?.[g.id] === "world_march"
                     const isTraining = Boolean(roster.training?.[g.id])
-                    const disabled = isGarrison || isMarching || isTraining
-                    const tag = isGarrison ? "駐防北門" : isMarching ? "遠征途中" : isTraining ? "修煉中" : "閒置"
+                    const inLineup =
+                      !soleExempt && isGeneralInExpeditionSlots(roster, g.id, prestige, progression)
+                    const disabled = isGarrison || isMarching || isTraining || inLineup
+                    const tag = isGarrison
+                      ? "駐防北門"
+                      : isMarching
+                        ? "遠征途中"
+                        : isTraining
+                          ? "修煉中"
+                          : inLineup
+                            ? "在陣出征"
+                            : soleExempt
+                              ? "獨將免鎖"
+                              : "閒置"
                     const selected = generalId === g.id && !disabled
                     return (
                       <button
@@ -300,6 +336,11 @@ export function NodeOrderModal({
                   })}
                 </div>
               )}
+              {!soleExempt && idleGenerals.length === 0 && roster.generals.length > 0 ? (
+                <div style={{ fontSize: 11, color: "#8e241c", marginTop: 6 }}>
+                  目前無閒置武將：請先於酒館延攬新將，或先撤下北門駐防／主城編隊後再遣遠征。
+                </div>
+              ) : null}
             </div>
 
             <div className="wm-section">

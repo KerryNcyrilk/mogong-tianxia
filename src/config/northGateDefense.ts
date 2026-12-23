@@ -213,7 +213,7 @@ export function getNorthGateAlertTier(
   }
 }
 
-/** 計算目前實際佔用左下出征格之武將清單（嚴格排除駐防武將）。 */
+/** 計算目前實際佔用左下出征格之武將清單（嚴格排除駐防武將與山河卷遠征武將）。 */
 function expeditionSlotGeneralIds(
   state: RosterState,
   prestige = 0,
@@ -222,7 +222,7 @@ function expeditionSlotGeneralIds(
   const limit = Math.max(1, Math.min(4, lineupCapOf(prestige, progression)))
   const garrisonId = state.northGateDefense?.garrisonGeneralId ?? null
   return state.generals
-    .filter((row) => row.id !== garrisonId)
+    .filter((row) => row.id !== garrisonId && state.busyReasons?.[row.id] !== "world_march")
     .slice(0, limit)
     .map((row) => row.id)
 }
@@ -242,10 +242,10 @@ export function isGeneralInExpeditionSlots(
 export interface GarrisonGeneralResult {
   state: RosterState
   ok: boolean
-  reason?: "unknown-general" | "in-expedition" | "in-training" | "not-garrisoned"
+  reason?: "unknown-general" | "in-expedition" | "in-training" | "world-march" | "not-garrisoned"
 }
 
-/** 指派閒置武將駐防北門（嚴禁與左下 4 出征格、編隊或修煉重疊）。 */
+/** 指派閒置武將駐防北門（嚴禁與左下 4 出征格、編隊、修煉或山河卷遠征重疊）。 */
 export function assignGarrisonGeneral(
   state: RosterState,
   generalId: string,
@@ -254,6 +254,9 @@ export function assignGarrisonGeneral(
 ): GarrisonGeneralResult {
   if (!state.generals.some((row) => row.id === generalId)) {
     return { state, ok: false, reason: "unknown-general" }
+  }
+  if (state.busyReasons?.[generalId] === "world_march") {
+    return { state, ok: false, reason: "world-march" }
   }
   if (isGeneralInExpeditionSlots(state, generalId, prestige, progression)) {
     return { state, ok: false, reason: "in-expedition" }

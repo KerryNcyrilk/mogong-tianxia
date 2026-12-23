@@ -14,6 +14,8 @@
 
 import type { GeneralConfig, GeneralRecord, RosterState } from "../general/types.ts"
 import { stats2009 } from "../config/generals2009.ts"
+import { isGeneralInExpeditionSlots } from "../config/northGateDefense.ts"
+import type { ProgressionInput } from "../config/progression.ts"
 import {
   WORLD_CAPITAL_ID,
   WORLD_NODES,
@@ -403,6 +405,8 @@ export interface DispatchParams {
   marchFactor?: number
   now?: number
   kind?: WorldOrderKind
+  prestige?: number
+  progression?: ProgressionInput
 }
 
 export type DispatchFailReason =
@@ -411,9 +415,14 @@ export type DispatchFailReason =
   | "unknown-general"
   | "general-busy"
   | "general-garrisoned"
+  | "general-in-lineup"
   | "general-training"
   | "no-troops"
   | "not-enough-troops"
+
+export function isSoleGeneralExempt(roster: RosterState): boolean {
+  return roster.generals.length <= 1
+}
 
 export interface DispatchResult {
   ok: boolean
@@ -452,6 +461,13 @@ export function dispatchWorldOrder(
   }
   if (isGeneralBusyOnWorldMap(worldState, general.id) || roster.busyReasons?.[general.id] === "world_march") {
     return { ok: false, reason: "general-busy", worldState, roster }
+  }
+  // 嚴格互斥：多將狀態下禁止與主城 4 格出征陣容重疊；獨將（僅 1 名武將）觸發防鎖死豁免，可隨時鳴金召回。
+  if (
+    !isSoleGeneralExempt(roster) &&
+    isGeneralInExpeditionSlots(roster, general.id, params.prestige ?? 0, params.progression)
+  ) {
+    return { ok: false, reason: "general-in-lineup", worldState, roster }
   }
 
   const troops = cleanTroopMap(params.troops)
@@ -1033,6 +1049,26 @@ export function claimAllWorldReports(
 
 export function unreadWorldReportCount(reports: readonly WorldReport[]): number {
   return reports.filter((report) => !report.claimed && Object.values(report.loot).some((v) => nonNegInt(v) > 0)).length
+}
+
+/** 開發除錯（`?dev=1`）專用：將全部在途遠征隊伍推進至抵達時間並立即結算。 */
+export function instantCompleteWorldOrders(
+  worldState: WorldMapState,
+  reports: readonly WorldReport[],
+  roster: RosterState,
+  config: GeneralConfig,
+  now = Date.now(),
+  govLevel = 1,
+): SettleWorldResult {
+  const fastForwarded: WorldMapState = {
+    ...worldState,
+    orders: worldState.orders.map((order) =>
+      order.status === "marching" || order.status === "returning"
+        ? { ...order, arriveAt: Math.min(order.arriveAt, now) }
+        : order,
+    ),
+  }
+  return settleWorldOrders(fastForwarded, reports, roster, config, now, govLevel)
 }
 
 export function formatCountdownMMSS(ms: number): string {

@@ -21,7 +21,7 @@ import {
   shortestNodePath,
   worldNodeById,
 } from "../src/config/worldMapNodes.ts"
-import { isWorldScrollMapEnabled, parseWorldMapFlag } from "../src/config/worldMapFlags.ts"
+import { isWorldDevMode, isWorldScrollMapEnabled, parseWorldMapFlag } from "../src/config/worldMapFlags.ts"
 import { DEFAULT_VFX_FLAGS, VFX_FLAGS, resetVfxFlagsForTest, setVfxFlag } from "../src/config/vfxFlags.ts"
 import {
   EMERGENCY_DURATION_MS,
@@ -37,6 +37,8 @@ import {
   createInitialWorldMapState,
   dispatchWorldOrder,
   inFlightTroopsTotal,
+  instantCompleteWorldOrders,
+  isSoleGeneralExempt,
   loadWorldMapState,
   recallWorldOrder,
   saveWorldMapState,
@@ -54,6 +56,7 @@ import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { createRoster } from "../src/general/engine.ts"
 import { assignTroops, fillGeneral, trainStart } from "../src/general/camp.ts"
 import { assignToSlot, lineupIds } from "../src/general/lineup.ts"
+import { assignGarrisonGeneral } from "../src/config/northGateDefense.ts"
 import { NEW_GAME_RESET_KEYS, resetNewGameProgress } from "../src/ui/city/newGameReset.ts"
 
 class MemStorage {
@@ -121,8 +124,29 @@ describe("WP-38A 座標表、古道連通性與語系規範", () => {
         expect(p.y, `${node.id}.y`).toBeGreaterThanOrEqual(4)
         expect(p.y, `${node.id}.y`).toBeLessThanOrEqual(96)
       }
-      expect(node.marchSeconds).toBeGreaterThanOrEqual(60)
-      expect(node.marchSeconds).toBeLessThanOrEqual(300)
+      expect(node.marchSeconds).toBeGreaterThanOrEqual(900)
+      expect(node.marchSeconds).toBeLessThanOrEqual(14400)
+    }
+    // 中輕度離線節奏守衛：近點 15–30 分鐘、中遠點 1–4 小時
+    for (const nearId of ["node_xinzheng", "node_hexi_mine", "node_daliang", "node_wancheng", "node_changping"]) {
+      const sec = worldNodeById(nearId)!.marchSeconds
+      expect(sec, nearId).toBeGreaterThanOrEqual(900)
+      expect(sec, nearId).toBeLessThanOrEqual(1800)
+    }
+    for (const farId of [
+      "node_aocang",
+      "node_xianyang",
+      "node_songcheng",
+      "node_handan",
+      "node_hangu",
+      "node_wuguan",
+      "node_jicheng",
+      "node_linzi",
+      "node_yingdu",
+    ]) {
+      const sec = worldNodeById(farId)!.marchSeconds
+      expect(sec, farId).toBeGreaterThanOrEqual(3600)
+      expect(sec, farId).toBeLessThanOrEqual(14400)
     }
     expect(worldNodeById(WORLD_CAPITAL_ID)?.name).toBe("墨城")
   })
@@ -184,15 +208,28 @@ describe("WP-38A/C/D 兵力武將守恆、離線結算與突發軍情", () => {
     const roster = makeRosterWithGenerals()
     const totalBefore = totalTroopsCount(roster.troops)
 
-    const d = dispatchWorldOrder(world, roster, {
+    // 嚴格互斥：多將狀態下 g_test_1（佔用主城 4 格出征位）不可兼任山河卷遠征；獨將則豁免防鎖死。
+    const blockedLineup = dispatchWorldOrder(world, roster, {
       nodeId: "node_xinzheng",
       generalId: "g_test_1",
       troops: { blade: 600, bow: 300, cavalry: 100 },
       now: t0,
+      prestige: 0,
+    })
+    expect(blockedLineup.ok).toBe(false)
+    expect(blockedLineup.reason).toBe("general-in-lineup")
+
+    // g_test_2 未佔用主城 4 格位（prestige=0 → 上限 1 格），可合法派出
+    const d = dispatchWorldOrder(world, roster, {
+      nodeId: "node_xinzheng",
+      generalId: "g_test_2",
+      troops: { blade: 600, bow: 300, cavalry: 100 },
+      now: t0,
+      prestige: 0,
     })
     expect(d.ok).toBe(true)
     expect(d.order?.busyReason).toBe("world_march")
-    expect(d.roster.busyReasons?.g_test_1).toBe("world_march")
+    expect(d.roster.busyReasons?.g_test_2).toBe("world_march")
 
     // 守恆：留城 + 在途 === 出征前總兵力
     expect(totalTroopsCount(d.roster.troops) + inFlightTroopsTotal(d.worldState)).toBe(totalBefore)
@@ -200,19 +237,33 @@ describe("WP-38A/C/D 兵力武將守恆、離線結算與突發軍情", () => {
     // 不可重複派出同一武將
     const dup = dispatchWorldOrder(d.worldState, d.roster, {
       nodeId: "node_daliang",
-      generalId: "g_test_1",
+      generalId: "g_test_2",
       troops: { blade: 100 },
       now: t0,
+      prestige: 0,
     })
     expect(dup.ok).toBe(false)
     expect(dup.reason).toBe("general-busy")
 
-    // busyReason: world_march 擋主線陣列、校場調兵與掛機修煉
-    expect(lineupIds(d.roster, 1000)).not.toContain("g_test_1")
-    expect(assignToSlot(d.roster, "g_test_1", 0, 1000).ok).toBe(false)
-    expect(assignTroops(d.roster, GENERAL_CONFIG, "g_test_1", "blade", 50, 0).ok).toBe(false)
-    expect(fillGeneral(d.roster, "g_test_1", GENERAL_CONFIG).ok).toBe(false)
-    expect(trainStart(d.roster, "g_test_1", 4, t0).ok).toBe(false)
+    // busyReason: world_march 擋主線陣列、北門駐防、校場調兵與掛機修煉
+    expect(lineupIds(d.roster, 1000)).not.toContain("g_test_2")
+    expect(assignToSlot(d.roster, "g_test_2", 0, 1000).ok).toBe(false)
+    expect(assignGarrisonGeneral(d.roster, "g_test_2", 0).reason).toBe("world-march")
+    expect(assignTroops(d.roster, GENERAL_CONFIG, "g_test_2", "blade", 50, 0).ok).toBe(false)
+    expect(fillGeneral(d.roster, "g_test_2", GENERAL_CONFIG).ok).toBe(false)
+    expect(trainStart(d.roster, "g_test_2", 4, t0).ok).toBe(false)
+
+    // 獨將防鎖死豁免：僅有 1 名武將時允許兼顧遠征（並隨時可鳴金召回）
+    const soloRoster = { ...roster, generals: [roster.generals[0]!] }
+    expect(isSoleGeneralExempt(soloRoster)).toBe(true)
+    const soloDispatch = dispatchWorldOrder(world, soloRoster, {
+      nodeId: "node_xinzheng",
+      generalId: "g_test_1",
+      troops: { blade: 200 },
+      now: t0,
+      prestige: 0,
+    })
+    expect(soloDispatch.ok).toBe(true)
 
     // 返程狀態支援切換並保留兵力
     const ret = turnOrderToReturn(d.worldState, d.order!.id, t0 + 10_000)
@@ -226,7 +277,7 @@ describe("WP-38A/C/D 兵力武將守恆、離線結算與突發軍情", () => {
     expect(recalled.refunded).toBe(1000)
     expect(totalTroopsCount(recalled.roster.troops)).toBe(totalBefore)
     expect(inFlightTroopsTotal(recalled.worldState)).toBe(0)
-    expect(recalled.roster.busyReasons?.g_test_1).toBeUndefined()
+    expect(recalled.roster.busyReasons?.g_test_2).toBeUndefined()
   })
 
   it("牆鐘快進至 arriveAt + 1000ms 自動離線結算：戰報、釋放武將、翻旗開霧與領獎冪等", () => {
@@ -237,7 +288,7 @@ describe("WP-38A/C/D 兵力武將守恆、離線結算與突發軍情", () => {
 
     const d = dispatchWorldOrder(world, roster, {
       nodeId: "node_xinzheng",
-      generalId: "g_test_1",
+      generalId: "g_test_2",
       troops: { blade: 1200, bow: 500, shield: 400, cavalry: 300, scholar: 100 },
       now: t0,
     })
@@ -258,7 +309,21 @@ describe("WP-38A/C/D 兵力武將守恆、離線結算與突發軍情", () => {
     expect(report.captured).toBe(true)
     expect(settled.worldState.factions.node_xinzheng).toBe("ally")
     expect(settled.worldState.fog.node_xinzheng).toBe(false)
-    expect(settled.roster.busyReasons?.g_test_1).toBeUndefined()
+    expect(settled.roster.busyReasons?.g_test_2).toBeUndefined()
+
+    // ?dev=1 一鍵立即結算
+    expect(isWorldDevMode("?dev=1")).toBe(true)
+    expect(isWorldDevMode("")).toBe(false)
+    const d2 = dispatchWorldOrder(settled.worldState, settled.roster, {
+      nodeId: "node_daliang",
+      generalId: "g_test_2",
+      troops: { blade: 400 },
+      now: arriveAt + 2000,
+    })
+    expect(d2.ok).toBe(true)
+    const instant = instantCompleteWorldOrders(d2.worldState, settled.reports, d2.roster, GENERAL_CONFIG, arriveAt + 3000, 5)
+    expect(instant.settledCount).toBe(1)
+    expect(instant.roster.busyReasons?.g_test_2).toBeUndefined()
 
     // 兵力守恆：出征前 === 結算後留城 + 戰損
     const totalLost = report.troopRows.reduce((s, r) => s + r.lost, 0)

@@ -27,3 +27,18 @@ export function isWorldScrollMapEnabled(search?: string): boolean {
     return true
   }
 }
+
+/** 開發除錯模式（`?dev=1`）：開放山河卷一鍵立即結算測試按鈕。 */
+export function isWorldDevMode(search?: string): boolean {
+  try {
+    const raw =
+      typeof search === "string"
+        ? search
+        : typeof window !== "undefined" && typeof window.location?.search === "string"
+          ? window.location.search
+          : ""
+    return new URLSearchParams(raw).get("dev") === "1"
+  } catch {
+    return false
+  }
+}

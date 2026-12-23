@@ -20,6 +20,7 @@ import {
   collectWorldTribute,
   createInitialWorldMapState,
   dispatchWorldOrder,
+  instantCompleteWorldOrders,
   loadWorldMapState,
   loadWorldReports,
   recallWorldOrder,
@@ -630,6 +631,8 @@ export function CityScreen() {
       ...payload,
       marchFactor: worldMarchFactor,
       now: Date.now(),
+      prestige,
+      progression: liveProgression(),
     })
     if (!res.ok) return false
     worldScrollRef.current = res.worldState
@@ -683,6 +686,32 @@ export function CityScreen() {
     saveWorldReports(res.reports)
     grantWorldLoot(res.granted)
     playSfx("city_coin")
+  }
+
+  const doWorldDevInstantComplete = (): number => {
+    const govLv = facilityLevel(internalRef.current.levels, "gov")
+    const res = instantCompleteWorldOrders(
+      worldScrollRef.current,
+      worldReportsRef.current,
+      rosterRef.current,
+      GENERAL_CONFIG,
+      Date.now(),
+      govLv,
+    )
+    worldScrollRef.current = res.worldState
+    worldReportsRef.current = res.reports
+    setWorldScrollState(res.worldState)
+    setWorldReports(res.reports)
+    saveWorldMapState(res.worldState)
+    saveWorldReports(res.reports)
+    if (res.settledCount > 0) {
+      rosterRef.current = res.roster
+      setRoster(res.roster)
+      saveRoster(res.roster)
+      markSaved()
+      playSfx("city_coin")
+    }
+    return res.settledCount
   }
 
   const doClaim = (x: number, y: number) => {
@@ -3663,8 +3692,10 @@ export function CityScreen() {
                     if (!res.ok) {
                       playSfx("ui_denied")
                       notify(
-                        res.reason === "in-expedition"
-                          ? "該將已佔用左下出征格，嚴禁重疊兼駐"
+                        res.reason === "world-march"
+                          ? "該將正奉命遠征山河卷，請先鳴金召回"
+                          : res.reason === "in-expedition"
+                            ? "該將已佔用左下出征格，嚴禁重疊兼駐"
                           : res.reason === "in-training"
                             ? "修煉中之武將不可派駐北門"
                             : "指派駐防武將失敗",
@@ -3786,12 +3817,15 @@ export function CityScreen() {
                   roster={roster}
                   config={GENERAL_CONFIG}
                   marchFactor={worldMarchFactor}
+                  prestige={prestige}
+                  progression={progression}
                   now={now}
                   onDispatch={doWorldDispatch}
                   onRecall={doWorldRecall}
                   onCollectTribute={doWorldCollectTribute}
                   onClaimReport={doWorldClaimReport}
                   onClaimAllReports={doWorldClaimAllReports}
+                  onDevInstantComplete={doWorldDevInstantComplete}
                   onClose={() => {
                     setGateTab("expedition")
                     setMapOpen(false)
