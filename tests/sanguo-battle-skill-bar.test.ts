@@ -6,12 +6,18 @@ import { describe, expect, it } from "vitest"
 import { createBoard, RAGE_MAX, type BoardState, type BoardUnit } from "../src/combat/board.ts"
 import type { General, SkillRef, Squad } from "../src/combat/types.ts"
 import { isSanguoBattleBarActive } from "../src/config/uiSkinFlags.ts"
+import { sortSkillsByUnlockLevel } from "../src/config/skillUnlock.ts"
+import { GENERAL_CONFIG } from "../src/general/config.ts"
+import { createRoster } from "../src/general/engine.ts"
+import type { GeneralRecord, RosterState } from "../src/general/types.ts"
 import {
   formatBattleLogLine,
   SanguoBattleActionBar,
   SanguoBattleBottomHud,
   SanguoBattleInfoCard,
 } from "../src/ui/battle/SanguoBattleActionBar.tsx"
+import { GeneralPanel } from "../src/ui/city/GeneralPanel.tsx"
+import { SkillPanel } from "../src/ui/city/SkillPanel.tsx"
 
 const ROOT = resolve(__dirname, "..")
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), "utf8")
@@ -366,5 +372,147 @@ describe("Item 41：戰鬥技能欄三國寫實水墨重製（方案 A · 玄檀
     ]) {
       expect(read(file).includes("console."), file).toBe(false)
     }
+  })
+})
+
+describe("戰鬥與主城技能列按解鎖等級（Lv）由左至右嚴格排序", () => {
+  const SCRAMBLED_ALL_5: SkillRef[] = [
+    { id: "dg_shashen", name: "殺神降臨", kind: "active", mp: 55, effect: "shashen", range: 1, cooldown: 3, power: 2.8, desc: "暗金必暴斬" },
+    { id: "sk_xianzhen", name: "陷陣衝鋒", kind: "active", mp: 45, effect: "xianzhen", range: 3, cooldown: 3, power: 1.3, desc: "直線衝鋒" },
+    { id: "sk_tiebi", name: "鐵壁固守", kind: "active", mp: 15, effect: "tiebi", range: 0, cooldown: 2, power: 1, desc: "提升防禦" },
+    { id: "sk_zhanhun", name: "戰魂光環", kind: "active", mp: 30, effect: "zhanhun", range: 0, cooldown: 2, power: 1, desc: "戰魂測試技" },
+    { id: "sk_fenxun", name: "奮迅強擊", kind: "active", mp: 20, effect: "fenxun", range: 1, cooldown: 2, power: 1.6, desc: "猛攻一擊" },
+  ]
+
+  function extractOrderedSkillAttrs(html: string): Array<{ id: string; unlockLv: number }> {
+    const matches = [...html.matchAll(/data-ui-id="(?:skill_row|skill)_([^"]+)"[^>]*data-unlock-level="(\d+)"/g)]
+    return matches.map((m) => ({ id: m[1]!, unlockLv: Number(m[2]) }))
+  }
+
+  it("sortSkillsByUnlockLevel 嚴格升序 Lv.1→5→10→15→20 且同級保留原序（不修改原陣列）", () => {
+    const snapshot = SCRAMBLED_ALL_5.map((s) => s.id)
+    const sorted = sortSkillsByUnlockLevel(SCRAMBLED_ALL_5)
+    expect(sorted.map((s) => s.id)).toEqual([
+      "sk_fenxun",
+      "sk_tiebi",
+      "sk_xianzhen",
+      "sk_zhanhun",
+      "dg_shashen",
+    ])
+    // 原陣列未被就地修改
+    expect(SCRAMBLED_ALL_5.map((s) => s.id)).toEqual(snapshot)
+
+    // 同級穩定破平手：保留原順序
+    const tied: SkillRef[] = [
+      { id: "dg_shashen", name: "殺神", kind: "active", mp: 55, range: 1, cooldown: 3, power: 1 },
+      { id: "sk_custom_b", name: "乙", kind: "active", mp: 10, range: 1, cooldown: 1, power: 1 },
+      { id: "sk_custom_a", name: "甲", kind: "active", mp: 10, range: 1, cooldown: 1, power: 1 },
+      { id: "dg_jianai", name: "兼愛", kind: "active", mp: 60, range: 0, cooldown: 4, power: 1 },
+    ]
+    expect(sortSkillsByUnlockLevel(tied).map((s) => s.id)).toEqual([
+      "sk_custom_b",
+      "sk_custom_a",
+      "dg_shashen",
+      "dg_jianai",
+    ])
+  })
+
+  it("三國方案 A 技能欄 DOM 由左至右嚴格依 Lv.1→5→10→15→20 排列，冷卻中仍保留 Lv.X 標記", () => {
+    const sample = makeSampleBoard(makeGeneral({ level: 12, spirit: 90, skills: SCRAMBLED_ALL_5 }), {
+      cd: { sk_xianzhen: 2 },
+    })
+    const html = renderHud({
+      board: sample.board,
+      shown: sample.unit,
+      mine: sample.unit,
+    })
+    expect(extractOrderedSkillAttrs(html)).toEqual([
+      { id: "sk_fenxun", unlockLv: 1 },
+      { id: "sk_tiebi", unlockLv: 5 },
+      { id: "sk_xianzhen", unlockLv: 10 },
+      { id: "sk_zhanhun", unlockLv: 15 },
+      { id: "dg_shashen", unlockLv: 20 },
+    ])
+    for (const lv of ["Lv.1", "Lv.5", "Lv.10", "Lv.15", "Lv.20"]) {
+      expect(html, `missing progression marker ${lv}`).toContain(lv)
+    }
+    expect(html).toContain("sg-battle-cd-badge")
+    expect(html).toContain("is-inline-muted")
+    expect(html).toContain("is-darkgold")
+  })
+
+  it("?skin=classic 回退分支同步套用 sortSkillsByUnlockLevel 並保留 Lv.X 與鎖定契約", () => {
+    const battleView = read("src/ui/BattleView.tsx")
+    const classicStart = battleView.indexOf('data-ui-id="battle_action_bar"')
+    expect(classicStart).toBeGreaterThan(-1)
+    const classicSlice = battleView.slice(classicStart, classicStart + 9000)
+    expect(classicSlice).toContain("sortSkillsByUnlockLevel(")
+    expect(classicSlice).toContain('data-ui-id={`skill_${skill.id}`}')
+    expect(classicSlice).toContain('data-skill-locked={locked ? "true" : "false"}')
+    expect(classicSlice).toContain("data-unlock-level={unlockLv}")
+    expect(classicSlice).toContain("Lv.{unlockLv} {skill.name}")
+  })
+
+  it("主城 SkillPanel 與 GeneralPanel 顯示暗金名將時同步 Lv.1→5→10→15→20 升序，且專屬特技仍標於 Lv.20 招式", () => {
+    const baiqi: GeneralRecord = {
+      id: "g75_02",
+      name: "白起",
+      archetype: "warrior",
+      level: 12,
+      exp: 0,
+      equip: { weapon: null, armor: null, horse: null },
+      skills: [],
+      recruitedAt: 1_800_000_000_000,
+      tier75: "darkgold",
+    }
+    const baseRoster = createRoster(GENERAL_CONFIG, 1_800_000_000_000)
+    const roster: RosterState = {
+      ...baseRoster,
+      generals: [baiqi],
+      activeId: baiqi.id,
+    }
+
+    const skillPanelHtml = renderToStaticMarkup(
+      createElement(SkillPanel, {
+        roster,
+        config: GENERAL_CONFIG,
+        generalId: baiqi.id,
+        onClose: () => {},
+      }),
+    )
+    expect(extractOrderedSkillAttrs(skillPanelHtml)).toEqual([
+      { id: "sk_fenxun", unlockLv: 1 },
+      { id: "sk_tiebi", unlockLv: 5 },
+      { id: "sk_xianzhen", unlockLv: 10 },
+      { id: "sk_zhanhun", unlockLv: 15 },
+      { id: "dg_shashen", unlockLv: 20 },
+    ])
+    // 專屬特技標章必須跟著 dg_shashen（Lv.20），不得誤標在第一位 sk_fenxun（Lv.1）
+    const dgRowStart = skillPanelHtml.indexOf('data-ui-id="skill_row_dg_shashen"')
+    const fenxunRowStart = skillPanelHtml.indexOf('data-ui-id="skill_row_sk_fenxun"')
+    const tiebiRowStart = skillPanelHtml.indexOf('data-ui-id="skill_row_sk_tiebi"')
+    expect(skillPanelHtml.slice(fenxunRowStart, tiebiRowStart)).not.toContain("專屬特技")
+    expect(skillPanelHtml.slice(dgRowStart)).toContain("專屬特技")
+
+    const generalPanelHtml = renderToStaticMarkup(
+      createElement(GeneralPanel, {
+        roster,
+        config: GENERAL_CONFIG,
+        wallet: { coin: 1000, jade: 100 },
+        onClose: () => {},
+        onActive: () => {},
+        onRecruit: () => {},
+        onEquip: () => {},
+        onSlot: () => {},
+      }),
+    )
+    const genSkillsStart = generalPanelHtml.indexOf('data-ui-id="general_skills2009"')
+    const genSkillsEnd = generalPanelHtml.indexOf("</p>", genSkillsStart)
+    const genSkillsSlice = generalPanelHtml.slice(genSkillsStart, genSkillsEnd)
+    const genLvs = [...genSkillsSlice.matchAll(/data-unlock-level="(\d+)"/g)].map((m) => Number(m[1]))
+    expect(genLvs).toEqual([1, 5, 10, 15, 20])
+    expect(genSkillsSlice).toContain("Lv.1 奮迅強擊")
+    expect(genSkillsSlice).toContain("🔒Lv.15 戰魂光環")
+    expect(genSkillsSlice).toContain("🔒Lv.20 殺神降臨")
   })
 })

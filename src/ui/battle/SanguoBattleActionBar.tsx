@@ -4,7 +4,7 @@ import { UNIT_LABEL } from "../../combat/initiative.ts"
 import { ultimateSkill } from "../../combat/rage.ts"
 import type { SkillRef } from "../../combat/types.ts"
 import { portraitOf } from "../../art/portraits.ts"
-import { getSkillUnlockLevel, isUnitSkillUnlocked } from "../../config/skillUnlock.ts"
+import { getSkillUnlockLevel, isUnitSkillUnlocked, sortSkillsByUnlockLevel } from "../../config/skillUnlock.ts"
 import { formatDamage } from "../../sandbox/format.ts"
 import { HUD } from "../city/hudAssets.ts"
 import { SANGUO_HUD_ASSETS } from "../city/skins/hud/hudSkinAssets.ts"
@@ -104,7 +104,9 @@ export function SanguoBattleActionBar({
   const rageRingBg = rageFull
     ? "conic-gradient(#f5c75c 0deg, #d8432b 160deg, #ff9940 280deg, #f5c75c 360deg)"
     : `conic-gradient(#d8a64e 0deg ${rageDeg}deg, rgba(66, 50, 34, 0.72) ${rageDeg}deg 360deg)`
-  const activeSkills = (shown?.general?.skills ?? []).filter((skill) => (skill.kind ?? "active") === "active")
+  const activeSkills = sortSkillsByUnlockLevel(
+    (shown?.general?.skills ?? []).filter((skill) => (skill.kind ?? "active") === "active"),
+  )
 
   return (
     <div className="sg-battle-bar-shell">
@@ -234,7 +236,7 @@ export function SanguoBattleActionBar({
           ) : null}
 
           <div className="sg-battle-skills-list">
-            {activeSkills.map((skill, index) => {
+            {activeSkills.map((skill) => {
               const unlockLv = skill.unlockLevel ?? getSkillUnlockLevel(skill.id)
               const locked = !isUnitSkillUnlocked(shown?.general?.level, skill.id)
               const cdLeft = (shown?.cd ?? {})[skill.id] ?? 0
@@ -252,10 +254,9 @@ export function SanguoBattleActionBar({
                     : noMp
                       ? "is-nomp"
                       : "is-ready"
-              const keyLabel = isDarkGold ? "特" : locked ? "鎖" : String(index + 1)
               const tooltip = locked
-                ? `需主將 Lv.${unlockLv} 解鎖（當前 Lv.${shown?.general?.level ?? 1}）｜${skill.desc ?? skill.name}`
-                : skill.desc ?? skill.name
+                ? `Lv.${unlockLv} 解鎖｜需主將 Lv.${unlockLv}（當前 Lv.${shown?.general?.level ?? 1}）｜${skill.desc ?? skill.name}`
+                : `Lv.${unlockLv}｜${skill.desc ?? skill.name}`
 
               const footLeft = locked
                 ? `Lv.${unlockLv} 解鎖`
@@ -291,7 +292,7 @@ export function SanguoBattleActionBar({
                     data-skill-locked={locked ? "true" : "false"}
                     data-unlock-level={unlockLv}
                     data-skill-state={locked ? "locked" : aiming ? "aiming" : cooling ? "cooling" : noMp ? "nomp" : "ready"}
-                    className={`sg-battle-sk ${stateClass}`}
+                    className={`sg-battle-sk ${stateClass}${isDarkGold ? " is-darkgold" : ""}`}
                     disabled={locked || cooling || noMp}
                     title={tooltip}
                     onClick={() => onSkillClick(skill, locked, selfCast)}
@@ -301,9 +302,14 @@ export function SanguoBattleActionBar({
                         <BattleSkillIcon skill={skill} locked={locked} aiming={aiming} muted={cooling || noMp} />
                       </span>
                       {cooling ? (
-                        <span className="sg-battle-cd-badge">{cdLeft}回</span>
+                        <span className="sg-battle-sk-top-right">
+                          <span className={`sg-battle-sk-lv is-inline-muted${isDarkGold ? " is-darkgold" : ""}`}>Lv.{unlockLv}</span>
+                          <span className="sg-battle-cd-badge">{cdLeft}回</span>
+                        </span>
                       ) : (
-                        <span className="sg-battle-sk-key">{keyLabel}</span>
+                        <span className={`sg-battle-sk-lv${isDarkGold ? " is-darkgold" : ""}${locked ? " is-locked" : ""}`}>
+                          Lv.{unlockLv}
+                        </span>
                       )}
                     </span>
                     <span className="sg-battle-sk-name">{skill.name}</span>

@@ -76,6 +76,20 @@ export function getUnlockedSkills<T extends { id: string }>(skills: readonly T[]
   return skills.filter((skill) => isSkillUnlocked(skill.id, generalLevel))
 }
 
+/** 依解鎖等級由低至高穩定排序（Lv.1 → Lv.5 → Lv.10 → Lv.15 → Lv.20），同級保留原序並以 id 穩定破平手。 */
+export function sortSkillsByUnlockLevel<T extends { id: string; unlockLevel?: number }>(skills: readonly T[]): T[] {
+  return skills
+    .map((skill, index) => {
+      const unlockLv =
+        typeof skill.unlockLevel === "number" && Number.isFinite(skill.unlockLevel)
+          ? Math.max(1, Math.floor(skill.unlockLevel))
+          : getSkillUnlockLevel(skill.id)
+      return { skill, index, unlockLv }
+    })
+    .sort((a, b) => a.unlockLv - b.unlockLv || a.index - b.index || a.skill.id.localeCompare(b.skill.id))
+    .map((entry) => entry.skill)
+}
+
 /** 例：`Lv.5 解鎖`。 */
 export function skillUnlockLabel(skillId: string): string {
   return `Lv.${getSkillUnlockLevel(skillId)} 解鎖`
