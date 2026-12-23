@@ -157,7 +157,6 @@ export function V3WorldLayer({
           )
         : zones
       ).map((zone) => {
-        const locked = lockOf(zone.id)
         // WP-86：設施 Lv.0＝未建。普通模式底圖係「全城建好」嘅畫，所以要用空地貼片蓋過原建築，
         // 並跳過該棟嘅建成 sprite（否則原宮殿會疊返上嚟）；Lv.1 落成後貼片自動消失、露出底圖真建築。
         const plot = split ? null : cityPlotFor(zone.id)
@@ -203,13 +202,9 @@ export function V3WorldLayer({
               pointerEvents: "none",
               transform: lifted ? "translateY(-8px) scale(1.025)" : "none",
               transition: "transform 160ms ease-out, filter 160ms ease-out",
-              // 常駐不加深陰影（舊 sprite 常駐 drop-shadow 會令每棟都像浮起）；只有未解鎖要壓暗。
-              // split 模式 hover 才加一層短影，令「抽出來」的建築真的離開地面。
-              filter: locked && !isTarget(zone.id)
-                ? "grayscale(0.85) brightness(0.65)"
-                : lifted
-                  ? undefined
-                  : "none",
+              // 常駐不加深陰影、亦唔再將未解鎖建築壓暗成黑（Kerry 指示：拆走壓暗層，全城建築常駐正常色）。
+              // 只保留 split 模式 hover 嘅短影（由 className 提供），令「抽出來」的建築離開地面。
+              filter: lifted ? undefined : "none",
             }}
           />
         )
