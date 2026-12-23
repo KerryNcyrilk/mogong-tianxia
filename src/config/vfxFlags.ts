@@ -16,6 +16,7 @@ export const VFX_FLAGS = [
   "cityAtmosphereVfx",
   "uiJuiceVfx",
   "tutorialFocusVfx",
+  "worldMapClickVfx",
 ] as const
 
 export type VfxFlag = (typeof VFX_FLAGS)[number]
@@ -28,6 +29,7 @@ export const DEFAULT_VFX_FLAGS: VfxFlagMap = {
   cityAtmosphereVfx: true,
   uiJuiceVfx: true,
   tutorialFocusVfx: true,
+  worldMapClickVfx: true,
 }
 
 export const VFX_FLAG_LABEL: Readonly<Record<VfxFlag, string>> = {
@@ -37,6 +39,7 @@ export const VFX_FLAG_LABEL: Readonly<Record<VfxFlag, string>> = {
   cityAtmosphereVfx: "主城氣氛",
   uiJuiceVfx: "介面回彈與飛字",
   tutorialFocusVfx: "引導聚光與破霧",
+  worldMapClickVfx: "山河卷點擊特效",
 }
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">
