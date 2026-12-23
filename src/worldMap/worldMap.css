@@ -1,0 +1,1158 @@
+/* WP-38 山河卷天下大地圖專屬樣式（獨立於 src/ui/city/，嚴守戰國水墨×青銅古風）。 */
+
+.wm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 45%, #2b2116 0%, #17110b 100%);
+  color: #f3e7ce;
+  font-family: "Songti TC", "Noto Serif TC", "WenQuanYi Micro Hei", serif;
+  overflow: hidden;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.wm-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  background: linear-gradient(180deg, #3b2b1a 0%, #2a1e12 100%);
+  border-bottom: 1.5px solid #8a6c48;
+  box-shadow: 0 2px 8px rgba(14, 9, 5, 0.55);
+  z-index: 12;
+  flex-wrap: wrap;
+}
+
+.wm-topbar-left,
+.wm-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wm-title-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #f2d28b;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  padding-right: 4px;
+}
+
+.wm-title-seal {
+  width: 22px;
+  height: 22px;
+  border-radius: 2px;
+  background: #8e241c;
+  border: 1px solid #d9b362;
+  color: #f6e7c4;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0;
+  box-shadow: inset 0 0 0 1px rgba(246, 231, 196, 0.25);
+}
+
+.wm-stat-chip {
+  font-size: 12px;
+  color: #e5d2b0;
+  padding: 2px 8px;
+  border: 1px solid #6b5235;
+  background: rgba(27, 19, 12, 0.72);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.wm-btn {
+  appearance: none;
+  border: 1px solid #b59254;
+  background: linear-gradient(180deg, #4b3621 0%, #312316 100%);
+  color: #f3e7ce;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  padding: 4px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  position: relative;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.wm-btn:hover:not(:disabled) {
+  border-color: #f2d28b;
+  background: linear-gradient(180deg, #5d4329 0%, #3d2b1b 100%);
+  transform: translateY(-1px);
+}
+
+.wm-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wm-btn-crimson {
+  background: linear-gradient(180deg, #9d2a20 0%, #731d15 100%);
+  border-color: #d9b362;
+  color: #fbf0d8;
+  font-weight: 700;
+}
+
+.wm-btn-crimson:hover:not(:disabled) {
+  background: linear-gradient(180deg, #b53428 0%, #862219 100%);
+}
+
+.wm-btn-jade {
+  background: linear-gradient(180deg, #355840 0%, #243c2b 100%);
+  border-color: #c7a876;
+  color: #f3e7ce;
+}
+
+.wm-badge-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #a8281e;
+  border: 1px solid #f2d28b;
+  color: #fbf0d8;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.wm-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  padding: 6px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.wm-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.wm-canvas {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: min(100%, calc((100vh - 60px) * 16 / 9));
+  max-width: 100%;
+  max-height: 100%;
+  box-shadow: 0 8px 34px rgba(0, 0, 0, 0.7), 0 0 0 2px #5c4328, 0 0 0 4px #2a1d12;
+  transform-origin: center center;
+  will-change: transform;
+  background: #d8c7a8;
+  overflow: hidden;
+}
+
+/* L0 底圖層 */
+.wm-base-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* L1 SVG 行軍路線與古道層 */
+.wm-roads-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes wm-dash-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -23;
+  }
+}
+
+@keyframes wm-march-draw {
+  from {
+    stroke-dashoffset: 180;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.wm-march-line {
+  animation: wm-dash-flow 0.8s linear infinite;
+}
+
+.wm-march-line.is-returning {
+  animation: wm-dash-flow 0.9s linear infinite;
+}
+
+/* L2 據點點擊熱區層 */
+.wm-hotspot-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.wm-hotspot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+  padding: 0;
+}
+
+.wm-hotspot:focus-visible {
+  outline: 2px solid #c89b3c;
+  outline-offset: 2px;
+}
+
+/* L3 城旗與陣營標記層 */
+.wm-flags-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.wm-flag-anchor {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  transform-origin: 50% 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 2.1%;
+  height: 4.5%;
+}
+
+.wm-flag-anchor.is-capital {
+  width: 3.6%;
+  height: 7.4%;
+}
+
+.wm-flag-anchor.is-neutral {
+  width: 1.55%;
+  height: 3.4%;
+}
+
+@keyframes wm-flag-sway {
+  0%, 100% {
+    transform: skewX(0deg) scaleY(1);
+  }
+  30% {
+    transform: skewX(3.5deg) scaleY(0.99);
+  }
+  70% {
+    transform: skewX(-2.8deg) scaleY(1.01);
+  }
+}
+
+@keyframes wm-flag-capture {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.75);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wm-flag-tap {
+  0% { transform: scale(1); }
+  38% { transform: scale(0.9); }
+  74% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+.wm-flag-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 20% 90%;
+  animation: wm-flag-sway 2.8s ease-in-out infinite;
+  filter: drop-shadow(0 2px 3px rgba(24, 15, 8, 0.55));
+}
+
+.wm-flag-anchor.is-capturing .wm-flag-svg {
+  animation: wm-flag-capture 0.5s ease-out 1;
+}
+
+.wm-flag-anchor.is-tapped .wm-flag-svg {
+  animation: wm-flag-tap 0.18s ease-out 1;
+}
+
+.wm-smoke-puff {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 34px;
+  height: 18px;
+  margin-left: -17px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(236, 224, 200, 0.78) 0%, rgba(180, 162, 134, 0) 70%);
+  animation: wm-smoke-rise 0.5s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes wm-smoke-rise {
+  0% { opacity: 0.9; transform: translateY(2px) scale(0.6); }
+  100% { opacity: 0; transform: translateY(-18px) scale(1.55); }
+}
+
+/* L4 動態行軍軍隊層 */
+.wm-army-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.wm-army-token {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.wm-army-countdown {
+  font-size: 10px;
+  line-height: 1.1;
+  padding: 1px 5px;
+  color: #f6e7c4;
+  background: rgba(42, 29, 18, 0.84);
+  border: 1px solid #c7a876;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.wm-army-sprite {
+  width: 38px;
+  height: 24px;
+  filter: drop-shadow(0 2px 2px rgba(20, 12, 6, 0.55));
+}
+
+.wm-army-sprite.is-left {
+  transform: scaleX(-1);
+}
+
+/* L5 戰爭迷霧層 */
+.wm-fog-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+}
+
+@keyframes wm-fog-dissolve {
+  from {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+.wm-fog-patch {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 0.7s ease-out;
+}
+
+.wm-fog-patch.is-dissolving {
+  animation: wm-fog-dissolve 0.7s ease-out forwards;
+}
+
+/* L6 點擊特效層（pointer-events: none） */
+.wm-vfx-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* 特效 A：空白點圖落墨波紋 */
+@keyframes wm-ink-outer {
+  0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0.72; }
+  100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; }
+}
+
+@keyframes wm-ink-inner {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0.85; }
+  100% { transform: translate(-50%, -50%) scale(1.65); opacity: 0; }
+}
+
+@keyframes wm-ink-dot {
+  0% { transform: translate(0, 0) scale(1); opacity: 0.8; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.35); opacity: 0; }
+}
+
+.wm-ink-ripple {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.wm-ink-ring-outer {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2.5px solid #1e1812;
+  animation: wm-ink-outer 0.42s ease-out forwards;
+}
+
+.wm-ink-ring-inner {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid #8a6c48;
+  animation: wm-ink-inner 0.36s ease-out forwards;
+}
+
+.wm-ink-droplet {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  margin-left: -1.5px;
+  margin-top: -1.5px;
+  border-radius: 50%;
+  background: #1e1812;
+  animation: wm-ink-dot 0.38s ease-out forwards;
+}
+
+/* 特效 B：據點青銅鎮印＋雙環水墨震波 */
+@keyframes wm-burst-gold {
+  0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.92; }
+  100% { transform: translate(-50%, -50%) scale(2.15); opacity: 0; }
+}
+
+@keyframes wm-burst-faction {
+  0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0.82; }
+  100% { transform: translate(-50%, -50%) scale(2.65); opacity: 0; }
+}
+
+@keyframes wm-seal-ghost {
+  0% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.65; }
+  100% { transform: translate(-50%, -50%) scale(0.95); opacity: 0; }
+}
+
+.wm-node-burst {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.wm-burst-seal {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid #c89b3c;
+  background: rgba(200, 155, 60, 0.14);
+  animation: wm-seal-ghost 0.4s ease-out forwards;
+}
+
+.wm-burst-ring-gold {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.8px solid #c89b3c;
+  animation: wm-burst-gold 0.45s ease-out forwards;
+}
+
+.wm-burst-ring-faction {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2.5px solid var(--wm-burst-color, #1e3a5f);
+  animation: wm-burst-faction 0.45s ease-out forwards;
+}
+
+.wm-burst-dust {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  margin-left: -1.5px;
+  margin-top: -1.5px;
+  border-radius: 50%;
+  background: #d8b566;
+  animation: wm-ink-dot 0.45s ease-out forwards;
+}
+
+/* 選中常駐暗金古紋羅盤圈 */
+@keyframes wm-compass-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+.wm-selected-compass {
+  position: absolute;
+  width: 68px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px dashed #c89b3c;
+  box-shadow: 0 0 0 1px rgba(92, 67, 40, 0.55), inset 0 0 8px rgba(200, 155, 60, 0.25);
+  animation: wm-compass-spin 16s linear infinite;
+  pointer-events: none;
+}
+
+/* 特效 C：起行塵煙＋出征蓋印 */
+@keyframes wm-dust-plume {
+  0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.85; }
+  100% { transform: translate(-50%, -80%) scale(2.1); opacity: 0; }
+}
+
+.wm-march-dust {
+  position: absolute;
+  width: 56px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(214, 189, 134, 0.72) 0%, rgba(168, 138, 86, 0) 72%);
+  animation: wm-dust-plume 0.52s ease-out forwards;
+}
+
+@keyframes wm-seal-stamp {
+  0% { transform: scale(1.7) rotate(-14deg); opacity: 0; }
+  55% { transform: scale(0.95) rotate(-8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-8deg); opacity: 0.96; }
+}
+
+@keyframes wm-card-shake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-2px, 1px); }
+  50% { transform: translate(2px, -1px); }
+  75% { transform: translate(-1px, 1px); }
+}
+
+.wm-dispatch-seal {
+  position: absolute;
+  right: 26px;
+  bottom: 58px;
+  padding: 6px 10px;
+  border: 3px solid #a8281e;
+  color: #a8281e;
+  background: rgba(243, 231, 206, 0.88);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  pointer-events: none;
+  animation: wm-seal-stamp 0.22s ease-out forwards;
+  z-index: 4;
+}
+
+/* 特效 D：突發軍情烽火脈動 */
+@keyframes wm-emergency-pulse {
+  0% { transform: translate(-50%, -50%) scale(0.75); opacity: 0.88; }
+  75% { transform: translate(-50%, -50%) scale(1.65); opacity: 0.1; }
+  100% { transform: translate(-50%, -50%) scale(1.75); opacity: 0; }
+}
+
+.wm-emergency-beacon {
+  position: absolute;
+  width: 58px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #a8281e;
+  animation: wm-emergency-pulse 2.2s ease-out infinite;
+  pointer-events: none;
+}
+
+/* L7 城池名牌層 */
+.wm-plaques-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.wm-plaque {
+  position: absolute;
+  transform: translate(-50%, -95%);
+  pointer-events: auto;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px 0 5px;
+  background: linear-gradient(180deg, #f3e7ce 0%, #e5d2b0 100%);
+  border: 1.5px solid #5c4328;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #c7a876, 0 2px 4px rgba(34, 22, 10, 0.35);
+  color: #2a1d12;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.wm-plaque:hover,
+.wm-plaque.is-selected {
+  transform: translate(-50%, calc(-95% - 2px));
+  border-color: #c89b3c;
+  box-shadow: inset 0 0 0 1px #e2c278, 0 4px 10px rgba(34, 22, 10, 0.45);
+}
+
+.wm-plaque.is-capital {
+  height: 28px;
+  padding: 0 10px 0 5px;
+  font-size: 15px;
+  font-weight: 700;
+  background: linear-gradient(180deg, #473320 0%, #3b2b1a 100%);
+  border-color: #c89b3c;
+  color: #f2d28b;
+  box-shadow: inset 0 0 0 1px rgba(242, 210, 139, 0.45), 0 3px 8px rgba(18, 12, 6, 0.5);
+}
+
+.wm-plaque.is-emergency {
+  border-color: #a8281e;
+}
+
+.wm-plaque-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  border: 1px solid #d6b46a;
+}
+
+.wm-plaque-dot.is-ally { background: #2e4a36; }
+.wm-plaque-dot.is-enemy { background: #1e3a5f; }
+.wm-plaque-dot.is-neutral { background: #8c6d3f; }
+
+.wm-capital-seal {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #8e241c;
+  border: 1px solid #d9b362;
+  color: #f2d28b;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  letter-spacing: 0;
+  flex: 0 0 auto;
+}
+
+@keyframes wm-urgent-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.42; }
+}
+
+.wm-urgent-seal {
+  margin-left: 2px;
+  padding: 0 3px;
+  height: 15px;
+  line-height: 13px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fbf0d8;
+  background: #a8281e;
+  border: 1px solid #f2d28b;
+  border-radius: 2px;
+  letter-spacing: 0;
+  animation: wm-urgent-blink 1.2s ease-in-out infinite;
+}
+
+.wm-plaque-sub {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  background: rgba(42, 29, 18, 0.92);
+  border: 1px solid #c7a876;
+  color: #f3e7ce;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.wm-plaque-sub.is-favored { color: #9ed2aa; }
+.wm-plaque-sub.is-even { color: #f2d28b; }
+.wm-plaque-sub.is-risky { color: #f29d93; }
+
+/* 共用古風彈窗（軍令卡＆軍情捷報卷軸） */
+.wm-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(16, 11, 7, 0.68);
+  box-sizing: border-box;
+}
+
+.wm-modal-card {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: min(90vh, 720px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: linear-gradient(180deg, #f3e7ce 0%, #e5d2b0 100%);
+  color: #2a1d12;
+  border: 2px solid #5c4328;
+  box-shadow: inset 0 0 0 1px #c7a876, 0 14px 40px rgba(0, 0, 0, 0.65);
+  padding: 14px 16px;
+  box-sizing: border-box;
+}
+
+.wm-modal-card.is-shaking {
+  animation: wm-card-shake 0.22s ease-out 1;
+}
+
+.wm-modal-card.is-reports {
+  width: min(860px, 100%);
+  max-height: min(88vh, 660px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.wm-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #9f8154;
+}
+
+.wm-modal-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #2a1d12;
+  letter-spacing: 0.12em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wm-faction-tag {
+  font-size: 11px;
+  padding: 1px 6px;
+  border: 1px solid #d6b46a;
+  color: #fbf0d8;
+  font-weight: 600;
+}
+
+.wm-faction-tag.is-ally { background: #2e4a36; }
+.wm-faction-tag.is-enemy { background: #1e3a5f; }
+.wm-faction-tag.is-neutral { background: #8c6d3f; }
+
+.wm-section {
+  border: 1px solid #b59562;
+  background: rgba(251, 244, 228, 0.68);
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+
+.wm-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4f3720;
+  letter-spacing: 0.08em;
+  margin-bottom: 6px;
+}
+
+.wm-emergency-box {
+  border: 1.5px solid #a8281e;
+  background: rgba(168, 40, 30, 0.09);
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+
+.wm-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wm-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border: 1px solid #8a6c48;
+  background: #ede0c4;
+  color: #2a1d12;
+}
+
+.wm-general-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 6px;
+}
+
+.wm-general-btn {
+  appearance: none;
+  border: 1px solid #9f8154;
+  background: #efe3c8;
+  color: #2a1d12;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 5px 7px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wm-general-btn.is-selected {
+  border: 1.5px solid #8e241c;
+  background: #e4cfa3;
+  font-weight: 700;
+}
+
+.wm-general-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wm-troop-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 56px 52px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.wm-troop-row input[type="range"] {
+  width: 100%;
+  accent-color: #8e241c;
+}
+
+.wm-order-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #eadbc0;
+  border: 1px solid #9f8154;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+.wm-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+/* 雙欄戰報卷軸 */
+.wm-reports-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #3b2b1a 0%, #2a1e12 100%);
+  color: #f2d28b;
+  border-bottom: 1.5px solid #c7a876;
+}
+
+.wm-reports-body {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.wm-reports-left {
+  display: flex;
+  flex-direction: column;
+  border-right: 1.5px solid #9f8154;
+  background: rgba(226, 206, 170, 0.72);
+  min-height: 0;
+}
+
+.wm-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid #9f8154;
+}
+
+.wm-tab {
+  appearance: none;
+  border: 0;
+  border-right: 1px solid #b59562;
+  background: #e5d2b0;
+  color: #4f3720;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 7px 4px;
+  cursor: pointer;
+}
+
+.wm-tab:last-child { border-right: 0; }
+
+.wm-tab.is-active {
+  background: #3b2b1a;
+  color: #f2d28b;
+  font-weight: 700;
+}
+
+.wm-report-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wm-report-item {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #a88a5d;
+  background: #f3e7ce;
+  color: #2a1d12;
+  font-family: inherit;
+  padding: 7px 8px;
+  cursor: pointer;
+}
+
+.wm-report-item.is-selected {
+  border: 1.5px solid #8e241c;
+  background: #ebd8b4;
+}
+
+.wm-report-left-footer {
+  padding: 8px;
+  border-top: 1px solid #9f8154;
+}
+
+.wm-reports-right {
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wm-report-seal-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #b59562;
+}
+
+.wm-seal-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  height: 44px;
+  padding: 0 12px;
+  border: 3px solid #a8281e;
+  color: #a8281e;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  transform: rotate(-4deg);
+  background: rgba(243, 231, 206, 0.72);
+}
+
+.wm-seal-stamp.is-defeat {
+  border-color: #1e3a5f;
+  color: #1e3a5f;
+}
+
+.wm-seal-stamp.is-gather {
+  border-color: #2e4a36;
+  color: #2e4a36;
+}
+
+.wm-loss-bar-row {
+  display: grid;
+  grid-template-columns: 42px 1fr 112px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.wm-loss-track {
+  height: 8px;
+  background: #c7b18c;
+  border: 1px solid #7d6241;
+  position: relative;
+  overflow: hidden;
+}
+
+.wm-loss-fill {
+  height: 100%;
+  background: #2e4a36;
+}
+
+.wm-summary-box {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #2a1d12;
+}
+
+.wm-summary-box p {
+  margin: 0 0 4px;
+}
+
+.wm-toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  padding: 6px 16px;
+  background: #2a1d12;
+  color: #f2d28b;
+  border: 1.5px solid #c89b3c;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+@media (max-width: 720px) {
+  .wm-topbar {
+    padding: 5px 8px;
+    gap: 5px;
+  }
+  .wm-title-badge {
+    font-size: 13px;
+  }
+  .wm-stat-chip {
+    font-size: 10px;
+    padding: 2px 5px;
+  }
+  .wm-btn {
+    font-size: 11px;
+    padding: 3px 7px;
+  }
+  .wm-canvas {
+    width: 100%;
+  }
+  .wm-plaque {
+    height: 17px;
+    font-size: 9px;
+    padding: 0 4px 0 3px;
+    gap: 2px;
+    letter-spacing: 0.02em;
+  }
+  .wm-plaque.is-capital {
+    height: 20px;
+    font-size: 10px;
+    padding: 0 5px 0 3px;
+  }
+  .wm-capital-seal {
+    width: 13px;
+    height: 13px;
+    font-size: 8px;
+    line-height: 11px;
+  }
+  .wm-plaque-dot {
+    width: 6px;
+    height: 6px;
+  }
+  .wm-urgent-seal {
+    height: 12px;
+    line-height: 10px;
+    font-size: 8px;
+    padding: 0 2px;
+  }
+  .wm-reports-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 190px 1fr;
+  }
+  .wm-reports-left {
+    border-right: 0;
+    border-bottom: 1.5px solid #9f8154;
+  }
+  .wm-troop-row {
+    grid-template-columns: 38px 1fr 48px 46px;
+    gap: 4px;
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-flag-svg,
+  .wm-march-line,
+  .wm-selected-compass,
+  .wm-emergency-beacon,
+  .wm-urgent-seal,
+  .wm-ink-ring-outer,
+  .wm-ink-ring-inner,
+  .wm-ink-droplet,
+  .wm-burst-seal,
+  .wm-burst-ring-gold,
+  .wm-burst-ring-faction,
+  .wm-burst-dust,
+  .wm-march-dust,
+  .wm-dispatch-seal,
+  .wm-flag-anchor.is-capturing .wm-flag-svg,
+  .wm-flag-anchor.is-tapped .wm-flag-svg,
+  .wm-fog-patch.is-dissolving {
+    animation: none !important;
+  }
+}

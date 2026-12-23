@@ -147,6 +147,8 @@ export interface RosterState {
   northGateDefense?: NorthGateDefenseState
   /** WP-49A：墨守勳章專屬貨幣鏡像（與 northGateDefense.defenseMedals 同步）。 */
   defenseMedal?: number
+  /** WP-38A：遠征武將忙碌狀態鎖（如 `world_march`），防止同時參與主線戰棋或駐防。 */
+  busyReasons?: Record<string, "world_march">
 }
 
 /** 行囊一件：uid 保證同款多件可分辨。 */

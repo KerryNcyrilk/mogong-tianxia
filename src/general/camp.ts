@@ -126,6 +126,7 @@ export function trainStart(state: RosterState, id: string, hours = 4, now = Date
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
+  if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "world-march" }
   if (state.activeId === id) return { state, ok: false, reason: "is-active" }
   if (state.formation.some((slot) => slot?.generalId === id)) return { state, ok: false, reason: "in-formation" }
   if (state.training?.[id]) return { state, ok: false, reason: "already-training" }
@@ -192,6 +193,7 @@ export function assignTroops(
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned", cap: 0 }
+  if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "world-march", cap: 0 }
   // WP-20c：統帥 ×16 換算係唯一上限，唔再同舊 lead 上限取細。
   const cap = commandCapByUnit(stats2009(record, config).cmd, 1, drillLevel)[unit] ?? 0
   const wanted = Math.max(0, Math.floor(count))
@@ -254,7 +256,7 @@ export function autoFormation(
   }
   const garrisonId = state.northGateDefense?.garrisonGeneralId ?? null
   const order = [...state.generals]
-    .filter((item) => item.id !== garrisonId)
+    .filter((item) => item.id !== garrisonId && state.busyReasons?.[item.id] !== "world_march")
     .sort((a, b) => {
       const aActive = a.id === state.activeId ? 1 : 0
       const bActive = b.id === state.activeId ? 1 : 0
@@ -355,6 +357,7 @@ export function fillGeneral(
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
+  if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "world-march" }
   const caps = commandCapByUnit(stats2009(record, config).cmd, 1, drillLevel)
   const next = clone(state)
   let added = 0
@@ -409,6 +412,7 @@ export function fillUnitForGeneral(
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
+  if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "bad-count", cap: 0 }
   if (progression && !unitUnlockInfo(unit, progression).unlocked) return { state, ok: false, reason: "locked" }
   const cap = commandCapByUnit(stats2009(record, config).cmd, 1, drillLevel)[unit] ?? 0
   const next = clone(state)

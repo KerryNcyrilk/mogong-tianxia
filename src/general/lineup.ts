@@ -25,7 +25,7 @@ export function lineupIds(state: RosterState, prestige: number, progression?: Pr
   const limit = lineupLimit(prestige, progression)
   const garrisonId = state.northGateDefense?.garrisonGeneralId ?? null
   state.generals
-    .filter((row) => row.id !== garrisonId)
+    .filter((row) => row.id !== garrisonId && state.busyReasons?.[row.id] !== "world_march")
     .slice(0, limit)
     .forEach((row, index) => {
       out[index] = row.id
@@ -48,10 +48,11 @@ export function assignToSlot(
   slotIndex: number,
   prestige: number,
   progression?: ProgressionInput,
-): { state: RosterState; ok: boolean; reason?: "unknown-general" | "no-slot" | "locked-slot" | "same-slot" | "garrisoned" } {
+): { state: RosterState; ok: boolean; reason?: "unknown-general" | "no-slot" | "locked-slot" | "same-slot" | "garrisoned" | "world-march" } {
   const from = slotOfGeneral(state, id)
   if (from < 0) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
+  if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "world-march" }
   if (slotIndex < 0 || slotIndex >= LINEUP_SLOTS) return { state, ok: false, reason: "no-slot" }
   if (slotIndex >= lineupLimit(prestige, progression)) return { state, ok: false, reason: "locked-slot" }
   if (from === slotIndex) return { state, ok: false, reason: "same-slot" }

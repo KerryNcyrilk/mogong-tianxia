@@ -12,6 +12,23 @@ import { StablePanel } from "./StablePanel.tsx"
 import { TechPanel } from "./TechPanel.tsx"
 import { ForgePanel } from "./ForgePanel.tsx"
 import { WorldMapPanel } from "./WorldMapPanel.tsx"
+import { isWorldScrollMapEnabled } from "../../config/worldMapFlags.ts"
+import { WorldScrollMap } from "../../worldMap/WorldScrollMap.tsx"
+import {
+  claimAllWorldReports,
+  claimWorldReport,
+  collectWorldTribute,
+  createInitialWorldMapState,
+  dispatchWorldOrder,
+  loadWorldMapState,
+  loadWorldReports,
+  recallWorldOrder,
+  saveWorldMapState,
+  saveWorldReports,
+  settleWorldOrders,
+  type WorldMapState,
+  type WorldReport,
+} from "../../worldMap/engine.ts"
 import { SectPanel } from "./SectPanel.tsx"
 import { assignTroops, dismiss, feast, fillGeneral, fillUnitForGeneral, formationBlocker, recallGeneral, recallUnit, trainCollect, trainCost, trainStart, troopLinesWithCap } from "../../general/camp.ts"
 import { applyFormationPref } from "../../general/formationPref.ts"
@@ -517,6 +534,156 @@ export function CityScreen() {
 
   /** WP-28B：世界地圖（同 seed 常數，重繪不變）。 */
   const world = useMemo(() => generateWorld(), [])
+  /** WP-38：山河卷總開關（?worldMap=0 回退 40×40 舊版網格）。 */
+  const worldScrollEnabled = useMemo(() => isWorldScrollMapEnabled(), [])
+  const [worldScrollState, setWorldScrollState] = useState<WorldMapState>(() => loadWorldMapState())
+  const [worldReports, setWorldReports] = useState<WorldReport[]>(() => loadWorldReports())
+  const worldScrollRef = useRef(worldScrollState)
+  const worldReportsRef = useRef(worldReports)
+  useEffect(() => {
+    worldScrollRef.current = worldScrollState
+  }, [worldScrollState])
+  useEffect(() => {
+    worldReportsRef.current = worldReports
+  }, [worldReports])
+
+  const worldMarchFactor = useMemo(
+    () => aggregateTech(roster.tech).marchFactor * (1 - stableAura(facilityLevel(internal.levels, "stable")).marchCut),
+    [roster.tech, internal.levels],
+  )
+
+  const grantWorldLoot = (loot: Readonly<Record<string, number>>) => {
+    let next = internalRef.current
+    let internalChanged = false
+    const directMap: Record<string, "coin" | "food" | "wood" | "iron" | "stone" | "jade"> = {
+      coins: "coin",
+      coin: "coin",
+      food: "food",
+      wood: "wood",
+      iron: "iron",
+      stone: "stone",
+      jade: "jade",
+    }
+    const nextResources = { ...next.resources }
+    for (const [k, rawVal] of Object.entries(loot)) {
+      const amt = typeof rawVal === "number" && Number.isFinite(rawVal) ? Math.max(0, Math.floor(rawVal)) : 0
+      if (amt <= 0) continue
+      const resKey = directMap[k]
+      if (resKey) {
+        // WP-38 規格：首通與急報封賞可突破倉容上限
+        nextResources[resKey] = Math.max(0, Math.floor((nextResources[resKey] ?? 0) + amt))
+        internalChanged = true
+      }
+    }
+    if (internalChanged) {
+      next = { ...next, resources: nextResources }
+      internalRef.current = next
+      setInternal(next)
+      save(next)
+    }
+    const shards = typeof loot.shards === "number" && loot.shards > 0 ? Math.floor(loot.shards) : 0
+    if (shards > 0) {
+      patchRoster((row) => ({ ...row, shards: (row.shards ?? 0) + shards }))
+    }
+    const prestigeGain = typeof loot.prestige === "number" && loot.prestige > 0 ? Math.floor(loot.prestige) : 0
+    if (prestigeGain > 0) addPrestige(prestigeGain)
+    markSaved()
+  }
+
+  const settleWorldScrollNow = (ts = Date.now()) => {
+    if (!worldScrollEnabled) return
+    const curWorld = worldScrollRef.current
+    const curReports = worldReportsRef.current
+    const curRoster = rosterRef.current
+    const govLv = facilityLevel(internalRef.current.levels, "gov")
+    const hasDueOrder = curWorld.orders.some(
+      (o) => (o.status === "marching" || o.status === "returning") && ts >= o.arriveAt,
+    )
+    const hasEmergencyDue = Boolean(curWorld.emergency && ts >= curWorld.emergency.expiresAt)
+    const maybeSpawnEmergency = !curWorld.emergency && govLv >= 5 && ts >= curWorld.nextEmergencyAt
+    if (!hasDueOrder && !hasEmergencyDue && !maybeSpawnEmergency) return
+    const res = settleWorldOrders(curWorld, curReports, curRoster, GENERAL_CONFIG, ts, govLv)
+    worldScrollRef.current = res.worldState
+    worldReportsRef.current = res.reports
+    setWorldScrollState(res.worldState)
+    setWorldReports(res.reports)
+    saveWorldMapState(res.worldState)
+    saveWorldReports(res.reports)
+    if (res.settledCount > 0) {
+      rosterRef.current = res.roster
+      setRoster(res.roster)
+      saveRoster(res.roster)
+      markSaved()
+      notify(`山河卷捷報抵城（${res.settledCount} 份）`)
+    }
+  }
+
+  useEffect(() => {
+    if (!worldScrollEnabled) return
+    settleWorldScrollNow(Date.now())
+    const timer = window.setInterval(() => settleWorldScrollNow(Date.now()), 5000)
+    return () => window.clearInterval(timer)
+  }, [worldScrollEnabled])
+
+  const doWorldDispatch = (payload: { nodeId: string; generalId: string; troops: Record<string, number> }): boolean => {
+    const res = dispatchWorldOrder(worldScrollRef.current, rosterRef.current, {
+      ...payload,
+      marchFactor: worldMarchFactor,
+      now: Date.now(),
+    })
+    if (!res.ok) return false
+    worldScrollRef.current = res.worldState
+    rosterRef.current = res.roster
+    setWorldScrollState(res.worldState)
+    setRoster(res.roster)
+    saveWorldMapState(res.worldState)
+    saveRoster(res.roster)
+    markSaved()
+    playSfx("ui_click")
+    return true
+  }
+
+  const doWorldRecall = (orderId: string) => {
+    const res = recallWorldOrder(worldScrollRef.current, rosterRef.current, orderId)
+    if (!res.ok) return
+    worldScrollRef.current = res.worldState
+    rosterRef.current = res.roster
+    setWorldScrollState(res.worldState)
+    setRoster(res.roster)
+    saveWorldMapState(res.worldState)
+    saveRoster(res.roster)
+    markSaved()
+    playSfx("ui_click")
+  }
+
+  const doWorldCollectTribute = () => {
+    const res = collectWorldTribute(worldScrollRef.current, Date.now())
+    worldScrollRef.current = res.worldState
+    setWorldScrollState(res.worldState)
+    saveWorldMapState(res.worldState)
+    grantWorldLoot(res.granted)
+    playSfx("city_coin")
+  }
+
+  const doWorldClaimReport = (reportId: string) => {
+    const res = claimWorldReport(worldReportsRef.current, reportId, Date.now())
+    if (!res.claimed) return
+    worldReportsRef.current = res.reports
+    setWorldReports(res.reports)
+    saveWorldReports(res.reports)
+    grantWorldLoot(res.granted)
+    playSfx("city_coin")
+  }
+
+  const doWorldClaimAllReports = () => {
+    const res = claimAllWorldReports(worldReportsRef.current, Date.now())
+    if (res.claimedCount <= 0) return
+    worldReportsRef.current = res.reports
+    setWorldReports(res.reports)
+    saveWorldReports(res.reports)
+    grantWorldLoot(res.granted)
+    playSfx("city_coin")
+  }
 
   const doClaim = (x: number, y: number) => {
     const key = `${x},${y}`
@@ -1118,6 +1285,11 @@ export function CityScreen() {
         // WP-55A：先徹底清上一局進度（聲望、三景、時鐘、徵兵隊列、北門／關卡紀錄等），
         // 只保留音量／皮膚／特效／手繪熱區等純設定。
         resetNewGameProgress()
+        const freshWorld = createInitialWorldMapState(Date.now())
+        worldScrollRef.current = freshWorld
+        worldReportsRef.current = []
+        setWorldScrollState(freshWorld)
+        setWorldReports([])
         // WP-56A：正式開新局只套 FORMAL_START（刀 300／糧 250／木 250），
         // 絕不疊 DevConsole 的「開局資源」覆寫，避免一開局就 60,000 爆倉。
         const base = applyStartProfile(createRoster(GENERAL_CONFIG), createState(INTERNAL_CONFIG), "formal")
@@ -3606,6 +3778,27 @@ export function CityScreen() {
                   })()}
                 </div>
               )
+            if (gateTab === "world" && worldScrollEnabled) {
+              return (
+                <WorldScrollMap
+                  worldState={worldScrollState}
+                  reports={worldReports}
+                  roster={roster}
+                  config={GENERAL_CONFIG}
+                  marchFactor={worldMarchFactor}
+                  now={now}
+                  onDispatch={doWorldDispatch}
+                  onRecall={doWorldRecall}
+                  onCollectTribute={doWorldCollectTribute}
+                  onClaimReport={doWorldClaimReport}
+                  onClaimAllReports={doWorldClaimAllReports}
+                  onClose={() => {
+                    setGateTab("expedition")
+                    setMapOpen(false)
+                  }}
+                />
+              )
+            }
             return (
               <CityModal label="expedition" frame={{ left: leftW, bottom: barH }} hideModalClose={uiSkin.parchmentUpgradeUi} onClose={() => setMapOpen(false)}>
                 {uiSkin.parchmentUpgradeUi ? (
