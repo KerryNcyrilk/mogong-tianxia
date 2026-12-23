@@ -39,10 +39,10 @@ describe("市集面板：三國寫實水墨宣紙卷（白日淡墨版）", () =
     expect(marketCss).toContain("overflow-x: hidden")
   })
 
-  it("完整保留全部 data-ui-id、sanguo-ink 標記、940 寬度上限與卡內關閉鈕", () => {
+  it("完整保留全部 data-ui-id、sanguo-ink 標記、1160 寬度上限與卡內關閉鈕（並移除測試刷新按鈕）", () => {
     expect(panelSource).toContain('data-skin="sanguo-ink"')
     expect(panelSource).toContain("const s = Math.min(scale, 1)")
-    expect(panelSource).toContain("width: Math.round(940 * s)")
+    expect(panelSource).toContain('width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),')
     expect(panelSource).toContain('data-ui-id="market_modal_close"')
     for (const id of [
       "market_panel",
@@ -52,7 +52,6 @@ describe("市集面板：三國寫實水墨宣紙卷（白日淡墨版）", () =
       "market_rumor",
       "market_table",
       "market_row_${key}",
-      "market_refresh",
       "market_trade",
       "market_from",
       "market_swap",
@@ -70,6 +69,8 @@ describe("市集面板：三國寫實水墨宣紙卷（白日淡墨版）", () =
     expect(panelSource).toContain('buildingArt("market")')
     expect(panelSource).toContain("./assets/sanguo-ink-scroll-light.webp")
     expect(panelSource).toContain("./assets/sanguo-brush-stroke.webp")
+    expect(panelSource).not.toContain("market_refresh")
+    expect(panelSource).not.toContain("立即刷新行情（測試）")
   })
 
   it("全數直連真實市集公式，無硬編碼效果圖假數字", () => {

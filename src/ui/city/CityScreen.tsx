@@ -2257,7 +2257,7 @@ export function CityScreen() {
       const starterGranted = ensureStarterForDrill()
       closeModals()
       setDrillOpen(true)
-      notify(starterGranted ? STARTER_GENERAL_NOTICE : "點兵校場 · 主將／調兵／站位／修煉")
+      if (starterGranted) notify(STARTER_GENERAL_NOTICE)
       return
     }
     if (message === "MOCK_裝備") {
@@ -3841,7 +3841,7 @@ export function CityScreen() {
                     data-skin="sanguo-ink"
                     className="sg-gate-modal"
                     style={{
-                      width: Math.round(940 * Math.min(scale, 1)),
+                      width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * Math.min(scale, 1)),
                       maxWidth: "100%",
                       boxSizing: "border-box",
                     }}

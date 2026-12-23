@@ -147,7 +147,7 @@ export function SanguoGovUpgradePanel({
       data-skin="sanguo-ink"
       className="sg-gov-dialog"
       style={{
-        width: Math.round(940 * s),
+        width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),
         maxWidth: "100%",
         boxSizing: "border-box",
       }}
@@ -413,15 +413,6 @@ export function SanguoGovUpgradePanel({
                   <strong>資材齊備</strong> · 扣{readyDeductList || "無資源"}並入建造隊列
                 </>
               )}
-              <span data-ui-id="gov_confirm_sum" className="sg-confirm-sum">
-                <span>扣除總額：</span>
-                {costEntries.map((entry, idx) => (
-                  <span key={entry.key} className="sg-sum-tok">
-                    {entry.label} {entry.need.toLocaleString()}
-                    {idx < costEntries.length - 1 ? " ·" : ""}
-                  </span>
-                ))}
-              </span>
             </div>
 
             <button

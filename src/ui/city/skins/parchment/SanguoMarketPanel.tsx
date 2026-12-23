@@ -73,7 +73,7 @@ export function SanguoMarketPanel({
   resources,
   now,
   nonce,
-  dev,
+  dev: _dev,
   locked,
   lockReason,
   season,
@@ -82,7 +82,7 @@ export function SanguoMarketPanel({
   progression,
   onTrade,
   onUpgrade,
-  onRefreshQuotes,
+  onRefreshQuotes: _onRefreshQuotes,
   onClose,
 }: {
   levels: Record<string, number>
@@ -186,7 +186,7 @@ export function SanguoMarketPanel({
       data-skin="sanguo-ink"
       className="sg-mkt-panel"
       style={{
-        width: Math.round(940 * s),
+        width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),
         maxWidth: "100%",
         maxHeight: "100%",
         boxSizing: "border-box",
@@ -331,17 +331,6 @@ export function SanguoMarketPanel({
             <p className="sg-mkt-left-foot-note">
               比率＝付出多少來源換入 1 單位（Lv.15 封頂減耗 65%）。
             </p>
-
-            {dev ? (
-              <button
-                type="button"
-                data-ui-id="market_refresh"
-                className="sg-mkt-refresh-btn"
-                onClick={onRefreshQuotes}
-              >
-                立即刷新行情（測試）
-              </button>
-            ) : null}
           </aside>
 
           {/* 右欄：平準兌換帳房 */}

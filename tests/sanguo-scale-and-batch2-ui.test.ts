@@ -21,7 +21,7 @@ const militaryCss = readFileSync(new URL("../src/sanguoMilitaryPanels.css", impo
 const facilityCss = readFileSync(new URL("../src/sanguoFacilityUpgrade.css", import.meta.url), "utf8")
 const visualQaSource = readFileSync(new URL("../scripts/visual-qa.mjs", import.meta.url), "utf8")
 
-describe("Part A：全局 CityModal 卡內關閉修復與 940px 寬度升級", () => {
+describe("Part A：全局 CityModal 卡內關閉修復與 1160px 放大升級", () => {
   it("CityModal 移除視口右上浮動 ✕，改為 hideModalClose 與卡內右上角備用關閉掣", () => {
     expect(modalSource).toContain("hideModalClose = false")
     expect(modalSource).toContain('position: "relative"')
@@ -34,19 +34,19 @@ describe("Part A：全局 CityModal 卡內關閉修復與 940px 寬度升級", (
     expect(modalSource).toContain("onClick={onClose}")
   })
 
-  it("既有 4 組三國水墨面板全面升級至 940px、卡內「關閉」專鈕，農田曲線採雙行堆疊", () => {
-    expect(govSource).toContain("width: Math.round(940 * s)")
+  it("既有 4 組三國水墨面板全面升級至 1160px、卡內「關閉」專鈕，農田曲線採雙行堆疊", () => {
+    expect(govSource).toContain('width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),')
     expect(govSource).toContain('data-ui-id="upgrade_modal_close"')
-    expect(marketSource).toContain("width: Math.round(940 * s)")
+    expect(marketSource).toContain('width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),')
     expect(marketSource).toContain('data-ui-id="market_modal_close"')
-    expect(facilitySource).toContain("width: Math.round(940 * s)")
+    expect(facilitySource).toContain('width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),')
     expect(facilitySource).toContain('data-ui-id="upgrade_modal_close"')
     expect(facilitySource).toContain("<small>{node.valText}</small>")
     expect(facilityCss).toContain("flex-direction: column;")
-    expect(stageMapSource).toContain("maxWidth: Math.round(940 * s)")
-    expect(screenSource).toContain("width: Math.round(940 * Math.min(scale, 1))")
+    expect(stageMapSource).toContain('maxWidth: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),')
+    expect(screenSource).toContain('width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * Math.min(scale, 1)),')
     expect(screenSource).toContain('data-ui-id="expedition_modal_close"')
-    expect(visualQaSource).toContain("if (box.dialog.width > 980)")
+    expect(visualQaSource).toContain("if (box.dialog.width > 1200)")
   })
 })
 
@@ -96,9 +96,9 @@ describe("Part B：第二批戰備建築（徵兵營／點兵校場／酒館）�
     expect(militaryCss).toContain("@media (max-width: 720px)")
   })
 
-  it("SanguoRecruitPanel 完整保留全部徵兵 data-ui-id、公式與 940px 寬度", () => {
+  it("SanguoRecruitPanel 完整保留全部徵兵 data-ui-id、公式與 1160px 寬度", () => {
     expect(sanguoRecruitSource).toContain('data-skin="sanguo-ink"')
-    expect(sanguoRecruitSource).toContain("width: Math.round(940 * s)")
+    expect(sanguoRecruitSource).toContain('width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),')
     for (const id of [
       "recruit_panel",
       "recruit_header",
@@ -147,9 +147,9 @@ describe("Part B：第二批戰備建築（徵兵營／點兵校場／酒館）�
     expect(sanguoRecruitSource).toContain('dimCancel ? "sgm-cancel-btn is-dim" : "sgm-cancel-btn"')
   })
 
-  it("SanguoDrillPanel 完整保留全部校場 data-ui-id、3×3 陣勢圖、公式與 940px 寬度", () => {
+  it("SanguoDrillPanel 完整保留全部校場 data-ui-id、3×3 陣勢圖、公式與 1160px 寬度", () => {
     expect(sanguoDrillSource).toContain('data-skin="sanguo-ink"')
-    expect(sanguoDrillSource).toContain("width: Math.round(940 * s)")
+    expect(sanguoDrillSource).toContain('width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),')
     for (const id of [
       "drill_panel",
       "drill_header",
@@ -207,9 +207,9 @@ describe("Part B：第二批戰備建築（徵兵營／點兵校場／酒館）�
     expect(sanguoDrillSource).toContain("drill_pull_max_${row.id}")
   })
 
-  it("SanguoTavernPanel 完整保留全部酒館 data-ui-id、75 名將錄、設宴與 940px 寬度", () => {
+  it("SanguoTavernPanel 完整保留全部酒館 data-ui-id、75 名將錄、設宴與 1160px 寬度", () => {
     expect(sanguoTavernSource).toContain('data-skin="sanguo-ink"')
-    expect(sanguoTavernSource).toContain("width: Math.round(940 * s)")
+    expect(sanguoTavernSource).toContain('width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),')
     for (const id of [
       "tavern_panel",
       "tavern_header",

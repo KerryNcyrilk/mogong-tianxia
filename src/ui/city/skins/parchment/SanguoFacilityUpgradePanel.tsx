@@ -375,7 +375,7 @@ export function SanguoFacilityUpgradePanel({
       data-skin="sanguo-ink"
       className="sgf-dialog"
       style={{
-        width: Math.round(940 * s),
+        width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),
         maxWidth: "100%",
         boxSizing: "border-box",
       }}

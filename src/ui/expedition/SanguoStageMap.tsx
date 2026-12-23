@@ -221,7 +221,7 @@ export function SanguoStageMap({
       className="sg-stage-map"
       style={{
         width: "100%",
-        maxWidth: Math.round(940 * s),
+        maxWidth: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),
         boxSizing: "border-box",
       }}
     >
