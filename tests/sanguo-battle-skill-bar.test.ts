@@ -389,7 +389,7 @@ describe("戰鬥與主城技能列按解鎖等級（Lv）由左至右嚴格排�
     return matches.map((m) => ({ id: m[1]!, unlockLv: Number(m[2]) }))
   }
 
-  it("sortSkillsByUnlockLevel 嚴格升序 Lv.1→5→10→15→20 且同級保留原序（不修改原陣列）", () => {
+  it("sortSkillsByUnlockLevel 嚴格依 Lv升序 → 主動先於被動 → 冷卻短優先 → 原序/id 穩定排序（不修改原陣列）", () => {
     const snapshot = SCRAMBLED_ALL_5.map((s) => s.id)
     const sorted = sortSkillsByUnlockLevel(SCRAMBLED_ALL_5)
     expect(sorted.map((s) => s.id)).toEqual([
@@ -402,22 +402,26 @@ describe("戰鬥與主城技能列按解鎖等級（Lv）由左至右嚴格排�
     // 原陣列未被就地修改
     expect(SCRAMBLED_ALL_5.map((s) => s.id)).toEqual(snapshot)
 
-    // 同級穩定破平手：保留原順序
+    // 同級優先序：主動先於被動 → 冷卻短優先 → 同條件保留原序
     const tied: SkillRef[] = [
-      { id: "dg_shashen", name: "殺神", kind: "active", mp: 55, range: 1, cooldown: 3, power: 1 },
-      { id: "sk_custom_b", name: "乙", kind: "active", mp: 10, range: 1, cooldown: 1, power: 1 },
-      { id: "sk_custom_a", name: "甲", kind: "active", mp: 10, range: 1, cooldown: 1, power: 1 },
+      { id: "sk_passive_a", name: "被動甲", kind: "passive", mp: 0, range: 0, cooldown: 0, power: 1 },
       { id: "dg_jianai", name: "兼愛", kind: "active", mp: 60, range: 0, cooldown: 4, power: 1 },
+      { id: "sk_custom_slow", name: "長冷", kind: "active", mp: 10, range: 1, cooldown: 5, power: 1 },
+      { id: "sk_custom_fast_b", name: "快乙", kind: "active", mp: 10, range: 1, cooldown: 1, power: 1 },
+      { id: "sk_custom_fast_a", name: "快甲", kind: "active", mp: 10, range: 1, cooldown: 1, power: 1 },
+      { id: "dg_shashen", name: "殺神", kind: "active", mp: 55, range: 1, cooldown: 3, power: 1 },
     ]
     expect(sortSkillsByUnlockLevel(tied).map((s) => s.id)).toEqual([
-      "sk_custom_b",
-      "sk_custom_a",
+      "sk_custom_fast_b",
+      "sk_custom_fast_a",
+      "sk_custom_slow",
+      "sk_passive_a",
       "dg_shashen",
       "dg_jianai",
     ])
   })
 
-  it("三國方案 A 技能欄 DOM 由左至右嚴格依 Lv.1→5→10→15→20 排列，冷卻中仍保留 Lv.X 標記", () => {
+  it("三國方案 A 技能欄 DOM 由左至右嚴格依 Lv.1→5→10→15→20 排列：左列大卡解鎖技、右列緊湊迷你鎖格且 tooltip 含完整招名與解鎖等級", () => {
     const sample = makeSampleBoard(makeGeneral({ level: 12, spirit: 90, skills: SCRAMBLED_ALL_5 }), {
       cd: { sk_xianzhen: 2 },
     })
@@ -439,6 +443,11 @@ describe("戰鬥與主城技能列按解鎖等級（Lv）由左至右嚴格排�
     expect(html).toContain("sg-battle-cd-badge")
     expect(html).toContain("is-inline-muted")
     expect(html).toContain("is-darkgold")
+    // 已解鎖（Lv.1/5/10）為大卡，未解鎖（Lv.15/20）縮為右側迷你鎖格
+    expect(html.match(/is-mini-lock/g)?.length).toBe(2)
+    expect(html.match(/class="sg-battle-sk-wrap is-unlocked/g)?.length).toBe(3)
+    expect(html).toContain("戰魂光環（Lv.15 解鎖）")
+    expect(html).toContain("殺神降臨（Lv.20 解鎖）")
   })
 
   it("?skin=classic 回退分支同步套用 sortSkillsByUnlockLevel 並保留 Lv.X 與鎖定契約", () => {

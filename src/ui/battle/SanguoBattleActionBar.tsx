@@ -104,9 +104,13 @@ export function SanguoBattleActionBar({
   const rageRingBg = rageFull
     ? "conic-gradient(#f5c75c 0deg, #d8432b 160deg, #ff9940 280deg, #f5c75c 360deg)"
     : `conic-gradient(#d8a64e 0deg ${rageDeg}deg, rgba(66, 50, 34, 0.72) ${rageDeg}deg 360deg)`
-  const activeSkills = sortSkillsByUnlockLevel(
+  const sortedActive = sortSkillsByUnlockLevel(
     (shown?.general?.skills ?? []).filter((skill) => (skill.kind ?? "active") === "active"),
   )
+  const activeSkills = [
+    ...sortedActive.filter((skill) => isUnitSkillUnlocked(shown?.general?.level, skill.id)),
+    ...sortedActive.filter((skill) => !isUnitSkillUnlocked(shown?.general?.level, skill.id)),
+  ]
 
   return (
     <div className="sg-battle-bar-shell">
@@ -255,51 +259,73 @@ export function SanguoBattleActionBar({
                       ? "is-nomp"
                       : "is-ready"
               const tooltip = locked
-                ? `Lv.${unlockLv} 解鎖｜需主將 Lv.${unlockLv}（當前 Lv.${shown?.general?.level ?? 1}）｜${skill.desc ?? skill.name}`
+                ? `${skill.name}（Lv.${unlockLv} 解鎖）｜需主將 Lv.${unlockLv}（當前 Lv.${shown?.general?.level ?? 1}）｜${skill.desc ?? skill.name}`
                 : `Lv.${unlockLv}｜${skill.desc ?? skill.name}`
 
-              const footLeft = locked
-                ? `Lv.${unlockLv} 解鎖`
-                : aiming
-                  ? "瞄準中"
-                  : cooling
-                    ? "冷卻中"
-                    : noMp
-                      ? "精神不足"
-                      : selfCast
-                        ? "自身"
-                        : skill.range > 0
-                          ? `射${skill.range}`
-                          : "就緒"
-              const footRight = locked
-                ? isDarkGold
-                  ? "暗金"
-                  : "未啟"
+              if (locked) {
+                return (
+                  <span
+                    key={skill.id}
+                    className="sg-battle-sk-wrap is-locked-clickable"
+                    title={tooltip}
+                    onClick={() => onSkillClick(skill, true, selfCast)}
+                  >
+                    <button
+                      type="button"
+                      data-ui-id={`skill_${skill.id}`}
+                      data-skill-locked="true"
+                      data-unlock-level={unlockLv}
+                      data-skill-state="locked"
+                      aria-label={tooltip}
+                      className={`sg-battle-sk is-locked is-mini-lock${isDarkGold ? " is-darkgold" : ""}`}
+                      disabled
+                      title={tooltip}
+                      onClick={() => onSkillClick(skill, true, selfCast)}
+                    >
+                      <span className="sg-battle-sk-icon">
+                        <BattleSkillIcon skill={skill} locked />
+                      </span>
+                      <span className={`sg-battle-sk-lv is-locked${isDarkGold ? " is-darkgold" : ""}`}>
+                        Lv.{unlockLv}
+                      </span>
+                    </button>
+                  </span>
+                )
+              }
+
+              const footLeft = aiming
+                ? "瞄準中"
                 : cooling
-                  ? `餘 ${cdLeft} 回`
-                  : `${skill.mp ?? 0} 精`
+                  ? "冷卻中"
+                  : noMp
+                    ? "精神不足"
+                    : selfCast
+                      ? "自身"
+                      : skill.range > 0
+                        ? `射${skill.range}`
+                        : "就緒"
+              const footRight = cooling ? `餘 ${cdLeft} 回` : `${skill.mp ?? 0} 精`
 
               return (
                 <span
                   key={skill.id}
-                  className={`sg-battle-sk-wrap${locked ? " is-locked-clickable" : cooling || noMp ? " is-disabled-wrap" : ""}`}
+                  className={`sg-battle-sk-wrap is-unlocked${cooling || noMp ? " is-disabled-wrap" : ""}`}
                   title={tooltip}
-                  onClick={locked ? () => onSkillClick(skill, true, selfCast) : undefined}
                 >
                   <button
                     type="button"
                     data-ui-id={`skill_${skill.id}`}
-                    data-skill-locked={locked ? "true" : "false"}
+                    data-skill-locked="false"
                     data-unlock-level={unlockLv}
-                    data-skill-state={locked ? "locked" : aiming ? "aiming" : cooling ? "cooling" : noMp ? "nomp" : "ready"}
+                    data-skill-state={aiming ? "aiming" : cooling ? "cooling" : noMp ? "nomp" : "ready"}
                     className={`sg-battle-sk ${stateClass}${isDarkGold ? " is-darkgold" : ""}`}
-                    disabled={locked || cooling || noMp}
+                    disabled={cooling || noMp}
                     title={tooltip}
-                    onClick={() => onSkillClick(skill, locked, selfCast)}
+                    onClick={() => onSkillClick(skill, false, selfCast)}
                   >
                     <span className="sg-battle-sk-top">
                       <span className="sg-battle-sk-icon">
-                        <BattleSkillIcon skill={skill} locked={locked} aiming={aiming} muted={cooling || noMp} />
+                        <BattleSkillIcon skill={skill} locked={false} aiming={aiming} muted={cooling || noMp} />
                       </span>
                       {cooling ? (
                         <span className="sg-battle-sk-top-right">
@@ -307,7 +333,7 @@ export function SanguoBattleActionBar({
                           <span className="sg-battle-cd-badge">{cdLeft}回</span>
                         </span>
                       ) : (
-                        <span className={`sg-battle-sk-lv${isDarkGold ? " is-darkgold" : ""}${locked ? " is-locked" : ""}`}>
+                        <span className={`sg-battle-sk-lv${isDarkGold ? " is-darkgold" : ""}`}>
                           Lv.{unlockLv}
                         </span>
                       )}

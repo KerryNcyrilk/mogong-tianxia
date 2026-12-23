@@ -549,6 +549,39 @@
   pointer-events: none;
 }
 
+/* 未解鎖迷你鎖格：與已解鎖大卡等高不 stagger，輕量化收於右側，hover 顯示完整招名與解鎖等級 */
+.sg-battle-sk-wrap.is-unlocked + .sg-battle-sk-wrap.is-locked-clickable {
+  margin-left: 2px;
+  padding-left: 8px;
+  border-left: 1px dashed rgba(188, 148, 84, 0.34);
+}
+
+.sg-battle-sk.is-mini-lock {
+  width: 54px;
+  padding: 6px 4px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.sg-battle-sk.is-mini-lock .sg-battle-sk-icon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+}
+
+.sg-battle-sk.is-mini-lock .sg-battle-sk-lv {
+  padding: 0 4px;
+  font-size: 9px;
+}
+
+.sg-battle-sk-lv.is-locked.is-darkgold {
+  border-color: rgba(214, 174, 86, 0.62);
+  color: #e6c678;
+  background: rgba(54, 38, 14, 0.65);
+}
+
 /* 暗金專屬符牌：等高同寬不破壞整列齊平，僅強化古金邊韻 */
 .sg-battle-sk.is-darkgold.is-ready {
   border-color: #d9b25a;
@@ -917,6 +950,11 @@
     padding: 4px 6px;
   }
 
+  .sg-battle-sk.is-mini-lock {
+    width: 50px;
+    padding: 5px 3px;
+  }
+
   .sg-battle-rage-orb {
     width: 58px;
     height: 58px;
@@ -1119,6 +1157,11 @@
     width: 90px;
     height: 56px;
     padding: 4px 6px;
+  }
+
+  .sg-battle-sk.is-mini-lock {
+    width: 48px;
+    padding: 4px 3px;
   }
 
   .sg-battle-sk-icon {
