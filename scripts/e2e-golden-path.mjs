@@ -680,13 +680,27 @@ async function flow5TutorialEightSteps() {
     await waitQueueIdle(page)
     await page.keyboard.press("Escape").catch(() => {})
     await sleep(400)
+    // 玄甲親衛長請纓登場儀式：若在第 10 步觸發，先按「授印納將 · 前往點兵」進入校場
+    const starterAccept = page.locator('[data-ui-id="starter_general_accept"]').first()
+    if (await starterAccept.waitFor({ state: "visible", timeout: 4000 }).then(() => true).catch(() => false)) {
+      await tap(page, "starter_general_accept")
+      await sleep(400)
+    }
     await expectStep(page, 10)
 
     // ⑩ 點兵入伍：開面板，玩家自己拉滿再按「補兵」（與玩家自行點熱區同一路徑）
-    // 熱區點擊與步驟推進之間有競態窗口：面板未開就再點一次（玩家亦會重試）。
-    let drillOpened = false
+    // 若剛剛透過登場儀式已直接打開校場，直接沿用；否則點擊校場熱區重試開啟。
+    let drillOpened = await page
+      .waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 1500 })
+      .then(() => true)
+      .catch(() => false)
     for (let attempt = 0; attempt < 6 && !drillOpened; attempt += 1) {
-      await tapZone(page, "drill")
+      if (await starterAccept.isVisible().catch(() => false)) {
+        await tap(page, "starter_general_accept")
+        await sleep(300)
+      } else {
+        await tapZone(page, "drill")
+      }
       drillOpened = await page
         .waitForSelector('[data-ui-id="drill_panel"]', { state: "visible", timeout: 1500 })
         .then(() => true)

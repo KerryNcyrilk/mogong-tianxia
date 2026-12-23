@@ -32,6 +32,14 @@ import { formatDamage, formatEvent, formatWinner, squadName } from "../sandbox/f
 import { createScenario } from "../sandbox/scenario.ts"
 import type { SkillRef, Squad } from "../combat/types.ts"
 import { useSanguoBattleBarActive } from "../config/uiSkinFlags.ts"
+import {
+  COMBAT_TUTORIAL_KEY,
+  COMBAT_TUTORIAL_LINES,
+  combatTutorialButtonMeta,
+  resolveCombatTutorialActionStep,
+  resolveCombatTutorialPageStep,
+  type CombatTutorialPage,
+} from "./combatTutorialState.ts"
 import { SanguoBattleBottomHud } from "./battle/SanguoBattleActionBar.tsx"
 import { decalFor, pushDecal, type Decal } from "../vfx/decals.ts"
 import { cutinFor } from "../vfx/cinema.ts"
@@ -122,12 +130,12 @@ const REASON_TEXT: Record<string, string> = {
   "frontline-first": "先動前排：刀兵／盾兵仍有部隊未行動，前排動完才到後排。",
 }
 
-const COMBAT_TUTORIAL_KEY = "mogong.battle.heroineTutorial.v1"
-/** P1 女俠戰鬥教學三步：移動 → 普攻 → 技能，按戰報 log 自動推進；只喺第一關首次出現。 */
+/** P1 女俠戰鬥教學三步：移動 → 普攻 → 技能或待機，支援手動翻頁與戰報 log 自動推進；只喺第一關首次出現。 */
 function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?: string }) {
   const [dismissed, setDismissed] = useState(() => {
     try { return Boolean(window.localStorage.getItem(COMBAT_TUTORIAL_KEY)) } catch { return false }
   })
+  const [manualStep, setManualStep] = useState<CombatTutorialPage>(0)
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth <= 480)
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -135,27 +143,19 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
     window.addEventListener("resize", onResize)
     return () => window.removeEventListener("resize", onResize)
   }, [])
-  const mine = board.log.filter((entry) => entry.side === "attacker")
-  // 第三步兼容「無技能可用」：按「待機」令全軍休整亦算完成，不會卡死教學。
-  const skilled = mine.some((entry) => entry.kind === "skill") || mine.some((entry) => entry.kind === "wait")
-  const step = !mine.some((entry) => entry.kind === "move")
-    ? 0
-    : !mine.some((entry) => entry.kind === "attack")
-      ? 1
-      : !skilled
-        ? 2
-        : 3
+  const actionStep = resolveCombatTutorialActionStep(board.log)
   const active = !dismissed && stageId === "s_yecun" && !board.over
-  useEffect(() => {
-    if (!active || step < 3) return
+  const persistDismiss = () => {
+    setDismissed(true)
     try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 私隱模式忽略 */ }
-  }, [active, step])
-  if (!active || step >= 3) return null
-  const lines = [
-    "第一步・移動：先點我方那一隊，腳下會亮起金框虛線——那是這回合走得到的格。點金框格，部隊便行軍。",
-    "第二步・普攻：流寇有兩隊，先打人數少那隊。敵軍進到一格之內，直接點它便開戰，我方先手。",
-    "第三步・技能或待機：精神足夠便按技能掣、再點敵軍施放；未有技能可用就按右上「待機」，全軍休整後秦軍自會還擊，下一回合再來。",
-  ]
+  }
+  useEffect(() => {
+    if (!active || actionStep < 3) return
+    try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 私隱模式忽略 */ }
+  }, [active, actionStep])
+  if (!active || actionStep >= 3) return null
+  const pageStep = resolveCombatTutorialPageStep(actionStep, manualStep)
+  const buttonMeta = combatTutorialButtonMeta(pageStep)
   return (
     // bottom 抬到底部操作列之上：卡放大後不得壓住技能／攻擊／待機，否則點不到。
     <div
@@ -177,7 +177,7 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
           : {
               position: "fixed",
               left: 12,
-              bottom: "clamp(64px, 9vh, 104px)",
+              bottom: "clamp(96px, 12vh, 128px)",
               zIndex: 140,
               display: "flex",
               alignItems: "flex-end",
@@ -226,12 +226,33 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
               }
         }
       >
-        <b style={{ color: STYLE.gold, fontSize: narrow ? 13 : "clamp(15px, 1.6vw, 18px)" }}>墨氏·青禾（戰鬥教學 {step + 1}／3）</b>
+        <b style={{ color: STYLE.gold, fontSize: narrow ? 13 : "clamp(15px, 1.6vw, 18px)" }}>墨氏·青禾（戰鬥教學 {pageStep + 1}／3）</b>
         <div style={{ color: STYLE.textMuted, fontSize: narrow ? 11 : "clamp(12px, 1.2vw, 14px)" }}>打贏這一場，我才好把老師的圖卷交給你。</div>
-        <div>{lines[step]}</div>
-        <button type="button" data-ui-id="heroine_combat_tutorial_close" onClick={() => { setDismissed(true); try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 忽略 */ } }} style={{ marginTop: narrow ? 4 : 6, background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "2px 10px" }}>
-          知悉
-        </button>
+        <div>{COMBAT_TUTORIAL_LINES[pageStep]}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: narrow ? 5 : 8, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            data-ui-id="heroine_combat_tutorial_next"
+            onClick={() => {
+              if (buttonMeta.dismiss) {
+                persistDismiss()
+              } else if (buttonMeta.nextManualStep !== null) {
+                setManualStep(buttonMeta.nextManualStep)
+              }
+            }}
+            style={{ background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "3px 12px" }}
+          >
+            {buttonMeta.label}
+          </button>
+          <button
+            type="button"
+            data-ui-id="heroine_combat_tutorial_close"
+            onClick={persistDismiss}
+            style={{ background: "transparent", color: STYLE.textMuted, border: `1px solid ${STYLE.border}`, fontFamily: STYLE.fontTitle, fontSize: narrow ? 11 : 12, cursor: "pointer", padding: "3px 9px" }}
+          >
+            略過教學
+          </button>
+        </div>
       </div>
     </div>
   )
