@@ -53,6 +53,8 @@ export interface BoardUnit {
   skillBoost?: number
   /** WP-21 寶塔光環：暴擊率（0–1）。 */
   crit?: number
+  /** 弓兵拉弓／學者詠唱：完成準備後，下一次普攻才可出手。 */
+  charged?: boolean
   /**
    * Phase 2：手動怒氣（0–RAGE_MAX）。只在造成或承受傷害時 +1，滿了才可手動施放既有技能。
    * 託管不讀、不花這個值。
@@ -71,10 +73,13 @@ export type BoardReason =
   | "skill-locked"
   /** WP-61C：前線（刀兵／盾兵）尚未全部行動，後排被鎖。 */
   | "frontline-first"
+  /** 弓兵／學者尚未拉弓或詠唱。 */
+  | "not-charged"
 
 export type Command =
   | { type: "move"; unitId: string; to: { x: number; y: number } }
   | { type: "attack"; unitId: string; targetId: string }
+  | { type: "charge"; unitId: string }
   | { type: "wait"; unitId: string }
   | { type: "undoMove"; unitId: string }
   | { type: "skill"; unitId: string; skillId: string; targetId: string; asUltimate?: boolean; aim?: { x: number; y: number } }
@@ -84,7 +89,7 @@ export interface BoardLog {
   turn: number
   side: Side
   unitId: string
-  kind: "move" | "undo-move" | "attack" | "wait" | "auto" | "skill" | "retreat"
+  kind: "move" | "undo-move" | "attack" | "charge" | "wait" | "auto" | "skill" | "retreat"
   to?: { x: number; y: number }
   targetId?: string
   skillId?: string
@@ -102,6 +107,8 @@ export interface BoardLog {
   crit?: boolean
   /** WP-26B：本次治療量（回血技能預留；無此值即非治療）。 */
   heal?: number
+  /** 拉弓／詠唱戰報用。 */
+  chargeType?: "bow" | "scholar"
 }
 
 /** 北門烽火：箭塔本回合的齊射結果（只保留最後一次，供 UI 播報）。 */
@@ -572,6 +579,17 @@ export function frontlinePendingId(state: BoardState): string | null {
   return pending ? pending.id : null
 }
 
+/** 弓兵需拉弓、學者需詠唱，完成準備後才可普攻。 */
+export function needsCharge(type: UnitType): boolean {
+  return type === "bow" || type === "scholar"
+}
+
+export function chargeVerb(type: UnitType): "拉弓" | "詠唱" | null {
+  if (type === "bow") return "拉弓"
+  if (type === "scholar") return "詠唱"
+  return null
+}
+
 export function activeUnitId(state: BoardState): string | null {
   // WP-61C：預設焦點先給前排（刀兵／盾兵），前排清空後才輪到後排，與命令守衛同一口徑。
   const front = frontlinePendingId(state)
@@ -1012,6 +1030,22 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     return { state: checkOver(settleSides(next)), ok: true, reason: null }
   }
 
+  if (command.type === "charge") {
+    if (!needsCharge(unit.type)) return { state, ok: false, reason: "blocked" }
+    if (moving.charged) return { state, ok: false, reason: "blocked" }
+    moving.charged = true
+    clearPending(next, unit.id)
+    next.acted.push(unit.id)
+    next.log.push({
+      turn: next.turn,
+      side: next.side,
+      unitId: unit.id,
+      kind: "charge",
+      chargeType: unit.type as "bow" | "scholar",
+    })
+    return { state: checkOver(settleSides(next)), ok: true, reason: null }
+  }
+
   if (command.type === "move") {
     // 兩步制：一支一回合只可移動一次；移動不結束行動，留待 attack／skill／wait 收尾。
     if (next.pendingMove) return { state, ok: false, reason: "blocked" }
@@ -1183,11 +1217,13 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     const target = next.units.find((item) => item.id === command.targetId)
     if (!target || target.hp <= 0 || target.side === unit.side) return { state, ok: false, reason: "blocked" }
     if (manhattan(unit, target) > effectiveRange(next, unit)) return { state, ok: false, reason: "out-of-range" }
+    if (needsCharge(unit.type) && !moving.charged) return { state, ok: false, reason: "not-charged" }
     const striking = next.units.find((item) => item.id === target.id) ?? target
     // 與 previewStrike 同源：特性、地形、護盾、暴擊都在 computeStrike。
     const strike = computeStrike(next, moving, striking)
     // P0：血池扣減、損兵、戰報、飄字全部由同一次 applyDamage 產生。
     const applied = applyDamage(moving, striking, strike.loss)
+    if (needsCharge(unit.type)) moving.charged = false
     clearPending(next, unit.id)
     next.acted.push(unit.id)
     next.log.push({
@@ -1280,6 +1316,12 @@ export function autoCommands(state: BoardState): Command[] {
     }
     const range = effectiveRange(working, unit)
     const inRange = enemies.filter((enemy) => manhattan(unit, enemy) <= range)
+    if (needsCharge(unit.type) && !unit.charged && inRange.length > 0) {
+      const c: Command = { type: "charge", unitId: unit.id }
+      commands.push(c)
+      working = applyCommand(working, c).state
+      continue
+    }
     if (inRange.length > 0) {
       inRange.sort((a, b) => (a.hp !== b.hp ? a.hp - b.hp : a.id < b.id ? -1 : 1))
       const target = inRange[0]
@@ -1306,7 +1348,11 @@ export function autoCommands(state: BoardState): Command[] {
     }
     const moved = working.pendingMove?.unitId === unit.id
     const c: Command =
-      bestCell && !moved ? { type: "move", unitId: unit.id, to: bestCell } : { type: "wait", unitId: unit.id }
+      bestCell && !moved
+        ? { type: "move", unitId: unit.id, to: bestCell }
+        : needsCharge(unit.type) && !unit.charged
+          ? { type: "charge", unitId: unit.id }
+          : { type: "wait", unitId: unit.id }
     commands.push(c)
     working = applyCommand(working, c).state
   }

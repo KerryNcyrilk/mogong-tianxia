@@ -15,6 +15,8 @@ import {
   hasAttackTarget,
   frontlinePendingId,
   isFrontlineUnit,
+  needsCharge,
+  chargeVerb,
   settleSides,
   type BoardState,
   type BoardUnit,
@@ -120,6 +122,7 @@ const REASON_TEXT: Record<string, string> = {
   "no-rage": "怒氣未滿，還不能施放怒氣技。",
   "skill-locked": "此技能尚未解鎖，需提升主將等級。",
   "frontline-first": "先動前排：刀兵／盾兵仍有部隊未行動，前排動完才到後排。",
+  "not-charged": "弓兵要先拉弓、學者要先詠唱，完成準備後下一回合才可攻擊。",
 }
 
 const COMBAT_TUTORIAL_KEY = "mogong.battle.heroineTutorial.v1"
@@ -445,6 +448,7 @@ function ManualBoard({
   const damagePreview = useMemo(() => {
     if (!mine || board.auto || board.over || board.side !== "attacker" || !hoverCell || skillMode || ultimateMode) return null
     if (board.acted.includes(mine.id)) return null
+    if (needsCharge(mine.type) && !mine.charged) return null
     const foe = board.units.find((unit) => unit.hp > 0 && unit.side !== "attacker" && unit.x === hoverCell.x && unit.y === hoverCell.y)
     if (!foe) return null
     const preview = previewStrike(board, mine.id, foe.id)
@@ -498,11 +502,18 @@ function ManualBoard({
       // WP-59B：新位置射程內零敵軍（且無可施放的自輔／友輔技）＝無後續可做，
       // 直接代為待機交棒，免玩家白點一下空棋盤。
       if (!hasAttackTarget(result.state, command.unitId)) {
-        const skip = applyCommand(result.state, { type: "wait", unitId: command.unitId })
+        const movedUnit = result.state.units.find((unit) => unit.id === command.unitId)
+        const canPrepare = movedUnit && needsCharge(movedUnit.type) && !movedUnit.charged
+        const skip = applyCommand(result.state, canPrepare ? { type: "charge", unitId: command.unitId } : { type: "wait", unitId: command.unitId })
         if (skip.ok) {
           setSelected(null)
           setBoard(adjustBoardHit(result.state, skip))
-          setNotice(`${board.units.find((unit) => unit.id === command.unitId)?.general?.name ?? "此部隊"}：射程內無敵軍，已自動跳過攻擊階段。`)
+          const verb = movedUnit ? chargeVerb(movedUnit.type) : null
+          setNotice(
+            canPrepare && verb
+              ? `${movedUnit?.general?.name ?? "此部隊"}：射程內無敵軍，已${verb}，下一回合可攻擊。`
+              : `${movedUnit?.general?.name ?? "此部隊"}：射程內無敵軍，已自動跳過攻擊階段。`,
+          )
           setHoverCell(null)
           setAttackHint(false)
           return true
@@ -519,9 +530,17 @@ function ManualBoard({
       playBattleStrike(actor?.type, "atk")
       flashActing(command.unitId)
     }
+    if (command.type === "charge") {
+      const actor = board.units.find((unit) => unit.id === command.unitId)
+      const verb = actor ? chargeVerb(actor.type) : null
+      setSkillMode(null)
+      setUltimateMode(false)
+      setAttackHint(false)
+      setNotice(verb ? `${verb}完成：下一回合可攻擊。` : "準備完成：下一回合可攻擊。")
+    }
     if (result.state.over) playSfx("unit_down")
     // WP-61C：出手／待機後該部隊已入 acted，清掉選中，避免青藍格與紅底殘留成「可以再動」的假象。
-    if ((command.type === "attack" || command.type === "skill" || command.type === "wait") && result.state.acted.includes(command.unitId)) {
+    if ((command.type === "attack" || command.type === "skill" || command.type === "wait" || command.type === "charge") && result.state.acted.includes(command.unitId)) {
       setSelected(null)
     }
     setHoverCell(null)
@@ -627,6 +646,11 @@ function ManualBoard({
       if (skillMode) {
         const cast = run({ type: "skill", unitId: moverId, skillId: skillMode, targetId: foe.id })
         if (cast) setSkillMode(null)
+        return
+      }
+      const shooter = board.units.find((unit) => unit.id === moverId)
+      if (shooter && needsCharge(shooter.type) && !shooter.charged) {
+        run({ type: "charge", unitId: moverId })
         return
       }
       run({ type: "attack", unitId: moverId, targetId: foe.id })
@@ -882,11 +906,19 @@ function ManualBoard({
   }
 
   const handleAttackClick = () => {
+    if (!mine) return
+    if (needsCharge(mine.type) && !mine.charged) {
+      setSelected(mine.id)
+      setAttackHint(false)
+      run({ type: "charge", unitId: mine.id })
+      return
+    }
     setAttackHint((current) => !current)
     setSkillMode(null)
     setUltimateMode(false)
-    setSelected(mine?.id ?? null)
-    setNotice(attackHint ? "" : "已選攻擊：請點射程內閃紅框的敵軍。")
+    setSelected(mine.id)
+    const verb = chargeVerb(mine.type)
+    setNotice(attackHint ? "" : verb ? `已${verb}完成：請點射程內閃紅框的敵軍。` : "已選攻擊：請點射程內閃紅框的敵軍。")
   }
 
   return (
@@ -1352,6 +1384,8 @@ function ManualBoard({
                             ? ` 施 ${entry.skillId ?? "技"} 於 ${entry.targetId}（${struck}）`
                             : entry.kind === "attack"
                               ? ` 攻 ${entry.targetId}（${struck}${entry.crit ? " · 暴擊" : ""}）`
+                              : entry.kind === "charge"
+                                ? entry.chargeType === "bow" ? " 拉弓" : " 詠唱"
                               : entry.kind === "move"
                                 ? ` 移至 ${entry.to ? `${entry.to.x},${entry.to.y}` : "?"}`
                                 : entry.kind === "wait"
@@ -1562,16 +1596,20 @@ function ManualBoard({
           <ToolButton
             id="battle_btn_attack"
             active={attackHint}
-            onClick={() => {
-              setAttackHint((current) => !current)
-              setSkillMode(null)
-              setUltimateMode(false)
-              setSelected(mine?.id ?? null)
-              setNotice(attackHint ? "" : "已選攻擊：請點射程內閃紅框的敵軍。")
-            }}
+            onClick={handleAttackClick}
             disabled={!mine || Boolean(board.over)}
-            label="攻擊"
-            title="開攻擊模式：射程內敵格閃紅框，點敵軍即攻"
+            label={
+              mine && needsCharge(mine.type) && !mine.charged
+                ? chargeVerb(mine.type) ?? "攻擊"
+                : mine && needsCharge(mine.type) && mine.charged
+                  ? mine.type === "bow" ? "射擊" : "施法"
+                  : "攻擊"
+            }
+            title={
+              mine && needsCharge(mine.type) && !mine.charged
+                ? `${chargeVerb(mine.type)}：先完成準備，下一回合才可攻擊`
+                : "開攻擊模式：射程內敵格閃紅框，點敵軍即攻"
+            }
           />
           <ToolButton
             id="battle_wait"

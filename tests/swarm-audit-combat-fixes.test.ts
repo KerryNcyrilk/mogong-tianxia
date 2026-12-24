@@ -256,6 +256,8 @@ describe("Swarm audit combat/vfx/audio fixes", () => {
       "s_yecun",
     )
     expect(effectiveRange(highGround, highGround.units[0]!)).toBe(5)
+    expect(autoCommands(highGround)[0]?.type).toBe("charge")
+    highGround.units[0]!.charged = true
     expect(autoCommands(highGround)[0]?.type).toBe("attack")
 
     // 堅守第 6 回合：雙方全員混亂，settleSides 推進至第 7 回合後應立即判勝

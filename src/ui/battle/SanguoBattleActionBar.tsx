@@ -1,5 +1,5 @@
 import type { BoardLog, BoardState, BoardUnit } from "../../combat/board.ts"
-import { aliveTroops, RAGE_MAX } from "../../combat/board.ts"
+import { aliveTroops, chargeVerb, needsCharge, RAGE_MAX } from "../../combat/board.ts"
 import { UNIT_LABEL } from "../../combat/initiative.ts"
 import { ultimateSkill } from "../../combat/rage.ts"
 import type { SkillRef } from "../../combat/types.ts"
@@ -39,6 +39,8 @@ export function formatBattleLogLine(entry: BoardLog): string {
       ? ` 施 ${entry.skillId ?? "技"} 於 ${entry.targetId}（${struck}）`
       : entry.kind === "attack"
         ? ` 攻 ${entry.targetId}（${struck}${entry.crit ? " · 暴擊" : ""}）`
+        : entry.kind === "charge"
+          ? entry.chargeType === "bow" ? " 拉弓" : " 詠唱"
         : entry.kind === "move"
           ? ` 移至 ${entry.to ? `${entry.to.x},${entry.to.y}` : "?"}`
           : entry.kind === "wait"
@@ -358,10 +360,20 @@ export function SanguoBattleActionBar({
             className={`sg-battle-cmd-btn sg-battle-cmd-atk${attackHint ? " is-active" : ""}`}
             onClick={onAttackClick}
             disabled={!mine || Boolean(board.over)}
-            title="開攻擊模式：射程內敵格閃紅框，點敵軍即攻"
+            title={
+              mine && needsCharge(mine.type) && !mine.charged
+                ? `${chargeVerb(mine.type)}：先完成準備，下一回合才可攻擊`
+                : "開攻擊模式：射程內敵格閃紅框，點敵軍即攻"
+            }
           >
             <AttackBladeIcon />
-            <span>攻擊</span>
+            <span>
+              {mine && needsCharge(mine.type) && !mine.charged
+                ? chargeVerb(mine.type) ?? "攻擊"
+                : mine && needsCharge(mine.type) && mine.charged
+                  ? mine.type === "bow" ? "射擊" : "施法"
+                  : "攻擊"}
+            </span>
           </button>
           <button
             type="button"

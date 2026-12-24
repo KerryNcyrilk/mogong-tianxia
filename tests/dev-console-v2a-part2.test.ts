@@ -69,6 +69,8 @@ describe("DEV-CONSOLE-V2A 第二階段：傷害環形日誌", () => {
   it("沙盒攻擊會寫入日誌，且 damage ≤ 拆解值（受目標剩血夾住）", () => {
     const ring = new DamageRingLog()
     const before = testDuelBoard()
+    const charged = before.units.find((unit) => unit.id === "mo-bow-1")
+    if (charged) charged.charged = true
     const targetBefore = before.units.find((unit) => unit.side === "defender")
     const result = sandboxCommand(
       before,
@@ -110,6 +112,8 @@ describe("DEV-CONSOLE-V2A 第二階段：12×8 沙盒", () => {
 
   it("三項作弊：一擊必殺、無敵、無限行動力、敵軍凍結", () => {
     const base = testDuelBoard()
+    const baseBow = base.units.find((unit) => unit.id === "mo-bow-1")
+    if (baseBow) baseBow.charged = true
     const oneShot = sandboxCommand(base, { type: "attack", unitId: "mo-bow-1", targetId: "qin-blade-2" }, {
       ...CHEATS_OFF,
       oneShot: true,
