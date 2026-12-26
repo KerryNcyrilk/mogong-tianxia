@@ -850,6 +850,11 @@
   white-space: nowrap;
 }
 
+.sgm-form-item {
+  display: flex;
+  flex-direction: column;
+}
+
 .sgm-form-card {
   width: 100%;
   display: flex;
@@ -862,11 +867,107 @@
   font-family: inherit;
   cursor: pointer;
   box-sizing: border-box;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.sgm-form-card:hover {
+  background: rgba(247, 237, 212, 0.92);
+  border-color: rgba(158, 107, 33, 0.72);
 }
 
 .sgm-form-card.is-active {
   background: rgba(246, 232, 198, 0.92);
   border: 1.5px solid #9e6b21;
+}
+
+.sgm-form-item.is-open .sgm-form-card {
+  border-bottom-color: rgba(158, 107, 33, 0.45);
+}
+
+.sgm-form-chevron {
+  flex: 0 0 auto;
+  width: 16px;
+  text-align: center;
+  font-family: "Segoe UI Symbol", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--sgm-amber);
+}
+
+.sgm-form-drawer {
+  padding: 6px 9px 7px;
+  background: linear-gradient(180deg, rgba(242, 229, 200, 0.92) 0%, rgba(248, 240, 220, 0.88) 100%);
+  border: 1px solid rgba(158, 107, 33, 0.62);
+  border-top: 0;
+  box-shadow: inset 0 2px 5px rgba(72, 48, 20, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 3.5px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--sgm-ink-main);
+  animation: sgmFormDrawerOpen 160ms ease-out;
+}
+
+@keyframes sgmFormDrawerOpen {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sgm-form-drawer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(122, 88, 38, 0.35);
+}
+
+.sgm-form-drawer-head strong {
+  color: #6f450e;
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+}
+
+.sgm-form-drawer-head span {
+  color: var(--sgm-ink-sub);
+  font-size: 12px;
+}
+
+.sgm-form-drawer-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--sgm-ink-main);
+}
+
+.sgm-form-drawer-list li {
+  font-size: 12.5px;
+}
+
+.sgm-form-drawer-tradeoff {
+  padding: 3px 6px;
+  background: var(--sgm-red-bg);
+  border-left: 2.5px solid var(--sgm-red);
+  color: var(--sgm-red);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sgm-form-drawer-best {
+  font-size: 12px;
+  color: var(--sgm-ink-sub);
+  font-weight: 600;
 }
 
 .sgm-form-dots {

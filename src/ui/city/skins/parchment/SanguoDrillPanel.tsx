@@ -104,6 +104,7 @@ export function SanguoDrillPanel({
   const totalPool = Object.values(roster.troops).reduce((sum, value) => sum + Math.floor(value), 0)
   const minCount = config.formation.minCount
   const pref: FormationPref = roster.formationPref ?? "balance"
+  const [expandedPref, setExpandedPref] = useState<FormationPref | null>(pref)
   const pavilionPct = Math.round(
     ((1 + Math.min(0.6, Math.max(0, drillLevel - 1) * 0.03)) *
       (1 + Math.min(0.4, Math.max(0, pavilionLevel - 1) * 0.04)) -
@@ -260,37 +261,67 @@ export function SanguoDrillPanel({
             <div className="sgm-form-list">
               {FORMATION_PREFS.map((row) => {
                 const isActive = row.id === pref
+                const isExpanded = expandedPref === row.id
                 const dots = FORMATION_DOTS[row.id] ?? FORMATION_DOTS.balance
                 return (
-                  <button
-                    key={row.id}
-                    type="button"
-                    data-ui-id={`drill_pref_${row.id}`}
-                    className={isActive ? "sgm-form-card is-active" : "sgm-form-card"}
-                    onClick={() => onPref(row.id)}
-                  >
-                    <div className="sgm-form-dots" aria-hidden="true">
-                      {dots.map((role, idx) => (
-                        <span
-                          key={idx}
-                          className={
-                            role === "lead"
-                              ? "sgm-dot-cell is-lead"
-                              : role === "on"
-                                ? "sgm-dot-cell is-on"
-                                : "sgm-dot-cell"
-                          }
-                        />
-                      ))}
-                    </div>
-                    <div className="sgm-form-copy">
-                      <div className="sgm-gen-pick-name">
-                        {row.name}
-                        {isActive ? "（現用）" : ""}
+                  <div key={row.id} className={isExpanded ? "sgm-form-item is-open" : "sgm-form-item"}>
+                    <button
+                      type="button"
+                      data-ui-id={`drill_pref_${row.id}`}
+                      aria-expanded={isExpanded}
+                      className={isActive ? "sgm-form-card is-active" : "sgm-form-card"}
+                      onClick={() => {
+                        if (row.id === pref) {
+                          setExpandedPref((prev) => (prev === row.id ? null : row.id))
+                        } else {
+                          onPref(row.id)
+                          setExpandedPref(row.id)
+                        }
+                      }}
+                    >
+                      <div className="sgm-form-dots" aria-hidden="true">
+                        {dots.map((role, idx) => (
+                          <span
+                            key={idx}
+                            className={
+                              role === "lead"
+                                ? "sgm-dot-cell is-lead"
+                                : role === "on"
+                                  ? "sgm-dot-cell is-on"
+                                  : "sgm-dot-cell"
+                            }
+                          />
+                        ))}
                       </div>
-                      <div className="sgm-gen-pick-meta">{row.hint}</div>
-                    </div>
-                  </button>
+                      <div className="sgm-form-copy">
+                        <div className="sgm-gen-pick-name">
+                          {row.name}
+                          {isActive ? "（現用）" : ""}
+                        </div>
+                        <div className="sgm-gen-pick-meta">{row.hint}</div>
+                      </div>
+                      <span className="sgm-form-chevron" aria-hidden="true">
+                        {isExpanded ? "▴" : "▾"}
+                      </span>
+                    </button>
+                    {isExpanded ? (
+                      <div data-ui-id={`drill_pref_detail_${row.id}`} className="sgm-form-drawer">
+                        <div className="sgm-form-drawer-head">
+                          <strong>{row.archetype}</strong>
+                          <span>{row.positioning}</span>
+                        </div>
+                        <ul className="sgm-form-drawer-list">
+                          {row.details.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                        {row.tradeoff ? (
+                          <div className="sgm-form-drawer-tradeoff">代價：{row.tradeoff}</div>
+                        ) : null}
+                        <div className="sgm-form-drawer-best">適用：{row.bestFor}</div>
+                      </div>
+                    ) : null}
+                  </div>
                 )
               })}
             </div>

@@ -106,6 +106,7 @@ export function DrillPanel({
   const mineTotal = active ? troopsTotalOf(roster, active.id) : 0
   const minCount = config.formation.minCount
   const pref = roster.formationPref ?? "balance"
+  const [expandedPref, setExpandedPref] = useState<FormationPref | null>(pref)
   const prefMeta = FORMATION_PREFS.find((row) => row.id === pref) ?? FORMATION_PREFS[0]
   const pavilionPct = Math.round(((1 + Math.min(0.6, Math.max(0, drillLevel - 1) * 0.03)) * (1 + Math.min(0.4, Math.max(0, pavilionLevel - 1) * 0.04)) - 1) * 100)
 
@@ -465,19 +466,57 @@ export function DrillPanel({
           出戰陣勢（現用：{prefMeta.name}——{prefMeta.hint}；出征自動排左側出發區）
         </p>
         <div style={{ display: "flex", gap: 6 }}>
-          {FORMATION_PREFS.map((row) => (
-            <button
-              key={row.id}
-              type="button"
-              data-ui-id={`drill_pref_${row.id}`}
-              onClick={() => onPref(row.id)}
-              style={{ ...btn, flex: 1, background: row.id === pref ? STYLE.gold : STYLE.panelRaise, color: row.id === pref ? STYLE.border : STYLE.text }}
-            >
-              {row.name}
-              <span style={{ display: "block", fontSize: 10, color: row.id === pref ? STYLE.border : STYLE.textMuted }}>{row.hint}</span>
-            </button>
-          ))}
+          {FORMATION_PREFS.map((row) => {
+            const isExpanded = expandedPref === row.id
+            return (
+              <button
+                key={row.id}
+                type="button"
+                data-ui-id={`drill_pref_${row.id}`}
+                aria-expanded={isExpanded}
+                onClick={() => {
+                  if (row.id === pref) {
+                    setExpandedPref((prev) => (prev === row.id ? null : row.id))
+                  } else {
+                    onPref(row.id)
+                    setExpandedPref(row.id)
+                  }
+                }}
+                style={{ ...btn, flex: 1, background: row.id === pref ? STYLE.gold : STYLE.panelRaise, color: row.id === pref ? STYLE.border : STYLE.text }}
+              >
+                {row.name} {isExpanded ? "▴" : "▾"}
+                <span style={{ display: "block", fontSize: 10, color: row.id === pref ? STYLE.border : STYLE.textMuted }}>{row.hint}</span>
+              </button>
+            )
+          })}
         </div>
+        {expandedPref === pref ? (
+          <div
+            data-ui-id={`drill_pref_detail_${pref}`}
+            style={{
+              marginTop: 6,
+              padding: "6px 8px",
+              background: STYLE.panelRaise,
+              border: `1px solid ${STYLE.border}`,
+              fontSize: 11,
+              lineHeight: 1.55,
+              color: STYLE.text,
+            }}
+          >
+            <div>
+              <strong style={{ color: STYLE.gold }}>{prefMeta.archetype}</strong> · {prefMeta.positioning}
+            </div>
+            <ul style={{ margin: "3px 0", paddingLeft: 18 }}>
+              {prefMeta.details.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            {prefMeta.tradeoff ? (
+              <div style={{ color: STYLE.cinnabar }}>代價：{prefMeta.tradeoff}</div>
+            ) : null}
+            <div style={{ color: STYLE.textMuted }}>適用：{prefMeta.bestFor}</div>
+          </div>
+        ) : null}
       </div>
 
       {/* ② 掛機修煉 */}

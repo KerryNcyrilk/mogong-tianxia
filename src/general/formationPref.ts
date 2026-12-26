@@ -61,10 +61,56 @@ const FORMATION_EFFECTS_MAP: Readonly<Record<FormationPref, FormationEffects>> =
   },
 }
 
-export const FORMATION_PREFS: { id: FormationPref; name: string; hint: string }[] = [
-  { id: "balance", name: "平衡陣", hint: "勝場戰利・掉率・經驗 +20%" },
-  { id: "spear", name: "鋒矢陣", hint: "行軍 -20%・首回移動 +1；撤退折損 +5%" },
-  { id: "guard", name: "守禦陣", hint: "戰後 40% 折損轉傷兵返營" },
+export interface FormationPrefMeta {
+  id: FormationPref
+  name: string
+  hint: string
+  archetype: string
+  positioning: string
+  details: readonly string[]
+  tradeoff?: string
+  bestFor: string
+}
+
+export const FORMATION_PREFS: FormationPrefMeta[] = [
+  {
+    id: "balance",
+    name: "平衡陣",
+    hint: "勝場戰利・掉率・經驗 +20%",
+    archetype: "豐收養將",
+    positioning: "三列均衡交錯布陣，攻守兼備",
+    details: [
+      "主線勝場刀幣／糧草／資源戰利品 +20%",
+      "裝備掉落率 ×1.20",
+      "出戰武將戰鬥經驗 +20%",
+    ],
+    bestFor: "日常刷關、養將與積累資源",
+  },
+  {
+    id: "spear",
+    name: "鋒矢陣",
+    hint: "行軍 -20%・首回移動 +1；撤退折損 +5%",
+    archetype: "閃擊速通",
+    positioning: "主將居最前中線突擊，副將成錐形翼護",
+    details: [
+      "《山河卷》遠征單程行軍時間 -20%",
+      "主線戰鬥第 1 回合我軍全員移動力 +1",
+    ],
+    tradeoff: "主動撤退時額外折損 +5% 兵力",
+    bestFor: "搶點遠征、先手奪高地與速推關卡",
+  },
+  {
+    id: "guard",
+    name: "守禦陣",
+    hint: "戰後 40% 折損轉傷兵返營",
+    archetype: "零痛保兵",
+    positioning: "全員貼後兩列穩守，主將坐鎮中列迎敵",
+    details: [
+      "主線戰後 40% 折損兵力轉為傷兵返歸徵兵營（勝敗皆生效）",
+      "大幅壓低攻堅戰損與補兵壓力",
+    ],
+    bestFor: "越級開荒、硬仗攻堅或兵力吃緊時",
+  },
 ]
 
 export const DEFAULT_FORMATION_PREF: FormationPref = "balance"
