@@ -873,6 +873,15 @@ function snapshotOf(state: BoardState, unit: BoardUnit) {
   return { id: unit.type, atk: unit.atk, def: defenseNow(unit), spd: unit.spd, range: effectiveRange(state, unit), hp: unit.hp, side: unit.side }
 }
 
+function stateHashRoll(key: string): number {
+  let hash = 2166136261
+  for (let index = 0; index < key.length; index += 1) {
+    hash ^= key.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return (hash >>> 0) % 10000 / 10000
+}
+
 /**
  * WP-21 寶塔光環暴擊：確定性擲骰（回合＋攻守 id＋雙方現血），
  * 同一局面重跑結果一致，方便測試與回放；命中則該次傷害 ×1.5。
@@ -881,13 +890,15 @@ export function critRoll(state: BoardState, attacker: BoardUnit, defender: Board
   const rate = attacker.crit ?? 0
   if (rate <= 0) return false
   const key = `${state.turn}:${attacker.id}:${attacker.hp}:${defender.id}:${defender.hp}`
-  let hash = 2166136261
-  for (let index = 0; index < key.length; index += 1) {
-    hash ^= key.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  const roll = (hash >>> 0) % 10000 / 10000
-  return roll < rate
+  return stateHashRoll(key) < rate
+}
+
+/** WP-Balance：普攻傷害 ±15% 確定性浮動（同一局面重播一致），避免固定傷害形成 0／100 門檻。 */
+export const DAMAGE_VARIANCE = 0.15
+
+function damageVarianceRoll(state: BoardState, attacker: BoardUnit, defender: BoardUnit): number {
+  const key = `${state.turn}:${attacker.id}:${attacker.hp}:${defender.id}:${defender.hp}:v`
+  return 1 - DAMAGE_VARIANCE + 2 * DAMAGE_VARIANCE * stateHashRoll(key)
 }
 
 /**
@@ -984,6 +995,7 @@ function computeStrike(state: BoardState, attacker: BoardUnit, target: BoardUnit
   if (traitMul !== 1) damage = Math.round(damage * traitMul)
   const groundMul = attackerMul(state, attacker) * takenMul(state, target) * shieldMul(state, target)
   if (groundMul !== 1) damage = Math.max(1, Math.round(damage * groundMul))
+  damage = Math.max(1, Math.round(damage * damageVarianceRoll(state, attacker, target)))
   const crit = critRoll(state, attacker, target)
   if (crit) damage = Math.round(damage * 1.5)
   const wipe = damage >= target.hp && target.hp > 0

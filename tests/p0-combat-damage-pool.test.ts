@@ -77,7 +77,7 @@ describe("P0 戰鬥傷害與扣血同源", () => {
     // 舊雙重縮放會變 (126 × 1000) × 1000 ≈ 1.26 億，這裡直接排除。
     expect(entry.damage!).toBeLessThan(target.maxHp)
     expect(after.hp).toBe(target.hp - entry.damage!)
-    expect(entry.loss!).toBeGreaterThan(8)
+    expect(entry.loss!).toBeGreaterThanOrEqual(8)
     expect(entry.loss!).toBeLessThan(20)
     expect(aliveTroops(after)).toBe(target.count - entry.loss!)
   })

@@ -61,7 +61,7 @@ export const UNIT_GUIDES: Readonly<Record<string, BuildingGuide>> = {
   shield: { id: "unit_shield", title: "盾兵解鎖", body: "高防低攻：頂在最前吸收傷害，為弓兵護航。" },
   halberd: { id: "unit_halberd", title: "戟兵解鎖", body: "兩格長兵：隔位支援，正面剋制騎兵衝鋒。" },
   cavalry: { id: "unit_cavalry", title: "騎兵解鎖", body: "高速突進：一回合直插敵陣後排，專斬弓兵學者。" },
-  scholar: { id: "unit_scholar", title: "學者解鎖", body: "三格術法：範圍壓制與增益，皮薄需盾兵保護。" },
+  scholar: { id: "unit_scholar", title: "學者解鎖", body: "四格術法：範圍壓制與增益，皮薄需盾兵保護。" },
   beast: { id: "unit_beast", title: "神獸解鎖", body: "神壇神獸：高血高壓、數量稀少，攻堅破陣之用。" },
 }
 

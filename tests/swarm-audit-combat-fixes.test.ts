@@ -117,8 +117,9 @@ describe("Swarm audit combat/vfx/audio fixes", () => {
     const pDebuff = previewStrike(debuffed, "a", "d")!
     expect(pBuff.loss).toBeLessThan(pBase.loss)
     expect(pDebuff.loss).toBeGreaterThan(pBase.loss)
-    // 100 × 120 × 20 / (20 + 60 × 1.2) = 240000 / 92 ≈ 2609
-    expect(pBase.loss).toBe(2609)
+    // 100 × 120 × 20 / (20 + 60 × 1.2) = 240000 / 92 ≈ 2609；普攻再乘 ±15% 浮動。
+    expect(pBase.loss).toBeGreaterThanOrEqual(Math.round(2609 * 0.85))
+    expect(pBase.loss).toBeLessThanOrEqual(Math.round(2609 * 1.15))
 
     expect(applyCommand(buffed, { type: "attack", unitId: "a", targetId: "d" }).state.log.at(-1)?.damage).toBe(pBuff.loss)
     expect(applyCommand(debuffed, { type: "attack", unitId: "a", targetId: "d" }).state.log.at(-1)?.damage).toBe(pDebuff.loss)

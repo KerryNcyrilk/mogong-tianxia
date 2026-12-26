@@ -12,10 +12,14 @@ export const HALBERD_VS_CAVALRY = 0.5
 export const CAVALRY_CHARGE_MIN_CELLS = 2
 /** 騎兵衝鋒加傷（取代舊版「按攻擊距離 +6%／格」——騎兵射程 1，攻擊時距離必為 1，舊加成永遠係 0）。 */
 export const CAVALRY_CHARGE_BONUS = 0.15
-/** 盾兵所受遠程／法術傷害減免。蒙地卡羅校準：0.25 → 0.40。 */
+/** 盾兵所受遠程／法術傷害減免（射程 ≥3：弓、學者）。蒙地卡羅校準：0.25 → 0.40。 */
 export const SHIELD_RANGED_CUT = 0.4
-/** 刀兵破陣：對戟兵額外傷害（乘在既有 1.25 克制之上，合計 ×1.40）。 */
-export const BLADE_VS_HALBERD_BONUS = 0.12
+/** 盾兵對長柄（射程 2：戟）傷害減免；長柄屬近戰，只減 31%。 */
+export const SHIELD_VS_POLEARM_CUT = 0.31
+/** 盾兵抗騎兵衝鋒：騎兵衝鋒加成後再減 50% 傷害。 */
+export const SHIELD_VS_CAVALRY_CHARGE_CUT = 0.5
+/** 刀兵破陣：對戟兵額外傷害（乘在既有 1.25 克制之上，合計 ×1.30）。 */
+export const BLADE_VS_HALBERD_BONUS = 0.04
 /** 神獸兵力上限（與 `BEAST_CAP` 一致，鎖死不隨等級成長）。 */
 export const BEAST_CAP_LOCK = 20
 
@@ -34,14 +38,19 @@ export function atkTraitMultiplier(attacker: string, defender: string, _dist: nu
   let mul = 1
   if (HALBERD.has(attacker) && CAVALRY.has(defender)) mul *= 1 + HALBERD_VS_CAVALRY
   if (BLADE.has(attacker) && HALBERD.has(defender)) mul *= 1 + BLADE_VS_HALBERD_BONUS
-  if (CAVALRY.has(attacker) && movedCells >= CAVALRY_CHARGE_MIN_CELLS) mul *= 1 + CAVALRY_CHARGE_BONUS
+  if (CAVALRY.has(attacker) && movedCells >= CAVALRY_CHARGE_MIN_CELLS) {
+    mul *= 1 + CAVALRY_CHARGE_BONUS
+    if (SHIELD.has(defender)) mul *= 1 - SHIELD_VS_CAVALRY_CHARGE_CUT
+  }
   return mul
 }
 
-/** 受方減傷（盾兵擋遠程／法術）。攻擊方射程 >1 或實際距離 >1 即算遠程。 */
-export function takenTraitMultiplier(defender: string, dist: number, attackerRange: number): number {
-  const ranged = attackerRange > 1 || dist > 1
-  if (SHIELD.has(defender) && ranged) return 1 - SHIELD_RANGED_CUT
+/** 受方減傷（盾兵擋遠程／法術）。射程 ≥3 享 40% 減免；射程 2 長柄只減 31%。 */
+export function takenTraitMultiplier(defender: string, _dist: number, attackerRange: number): number {
+  if (SHIELD.has(defender)) {
+    if (attackerRange >= 3) return 1 - SHIELD_RANGED_CUT
+    if (attackerRange === 2) return 1 - SHIELD_VS_POLEARM_CUT
+  }
   return 1
 }
 
@@ -75,11 +84,11 @@ export interface UnitTraitCard {
 
 /** 七兵種特性卡（UI／信內引用同一份真話）。 */
 export const UNIT_TRAIT_CARDS: readonly UnitTraitCard[] = [
-  { id: "blade", name: "刀兵", move: "3", range: "1", trait: "低造價、破陣主力，對戟兵額外 +12% 傷害" },
+  { id: "blade", name: "刀兵", move: "3", range: "1", trait: "低造價、破陣主力，對戟兵額外 +4% 傷害" },
   { id: "halberd", name: "戟兵", move: "3", range: "1–2", trait: "隔格刺擊不受近戰反擊，對騎兵 +50%" },
   { id: "bow", name: "弓兵", move: "2", range: "4", trait: "遠距壓制（射程 4），移速較慢、怕被貼身" },
-  { id: "shield", name: "盾兵", move: "2", range: "1", trait: "高血防，所受遠程／法術傷害 −40%" },
+  { id: "shield", name: "盾兵", move: "2", range: "1", trait: "高血防，遠程／法術減傷 40%，長柄減 31%，抗騎兵衝鋒減 50%" },
   { id: "cavalry", name: "騎兵", move: "5", range: "1", trait: "本回合移動 ≥2 格後衝鋒 +15% 傷害" },
-  { id: "scholar", name: "學者", move: "2", range: "3", trait: "法術攻擊無視物理防禦" },
+  { id: "scholar", name: "學者", move: "2", range: "4", trait: "法術攻擊無視物理防禦" },
   { id: "beast", name: "機關神獸", move: "4", range: "1–2", trait: "高攻高血、不受兵種克制，上限鎖 20" },
 ]

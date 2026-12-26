@@ -7,6 +7,8 @@ import {
   CAVALRY_CHARGE_MIN_CELLS,
   HALBERD_VS_CAVALRY,
   SHIELD_RANGED_CUT,
+  SHIELD_VS_CAVALRY_CHARGE_CUT,
+  SHIELD_VS_POLEARM_CUT,
   UNIT_TRAIT_CARDS,
   atkTraitMultiplier,
   beastCap,
@@ -36,13 +38,13 @@ describe("WP-36B 七兵種移動力", () => {
 })
 
 describe("WP-36B 七兵種射程", () => {
-  it("沙盤射程：刀1／戟2／弓4／盾1／騎1／學3／獸2（弓兵校準後 4）", () => {
+  it("沙盤射程：刀1／戟2／弓4／盾1／騎1／學4／獸2", () => {
     expect(SANDBOX_UNITS.blade.range).toBe(1)
     expect(SANDBOX_UNITS.halberd.range).toBe(2)
     expect(SANDBOX_UNITS.bow.range).toBe(4)
     expect(SANDBOX_UNITS.shield.range).toBe(1)
     expect(SANDBOX_UNITS.cavalry.range).toBe(1)
-    expect(SANDBOX_UNITS.scholar.range).toBe(3)
+    expect(SANDBOX_UNITS.scholar.range).toBe(4)
     expect(SANDBOX_UNITS.beast.range).toBe(2)
   })
 
@@ -65,10 +67,10 @@ describe("WP-36B 兵種特性", () => {
     expect(atkTraitMultiplier("halberd", "blade", 1)).toBe(1)
   })
 
-  it("刀兵破陣：對戟兵額外 +12%，疊在 1.25 克制之上", () => {
-    expect(BLADE_VS_HALBERD_BONUS).toBe(0.12)
+  it("刀兵破陣：對戟兵額外 +4%，疊在 1.25 克制之上", () => {
+    expect(BLADE_VS_HALBERD_BONUS).toBe(0.04)
     expect(atkTraitMultiplier("blade", "halberd", 1)).toBeCloseTo(1 + BLADE_VS_HALBERD_BONUS, 5)
-    expect(atkTraitMultiplier("dao", "ji", 1)).toBeCloseTo(1.12, 5)
+    expect(atkTraitMultiplier("dao", "ji", 1)).toBeCloseTo(1.04, 5)
     expect(atkTraitMultiplier("blade", "shield", 1)).toBe(1)
   })
 
@@ -81,11 +83,19 @@ describe("WP-36B 兵種特性", () => {
     expect(atkTraitMultiplier("cavalry", "bow", 1, 4)).toBeCloseTo(1 + CAVALRY_CHARGE_BONUS, 5)
   })
 
-  it("盾兵受遠程傷害減 40%，受貼身近戰不減", () => {
+  it("盾兵遠程減 40%、長柄減 31%、抗騎兵衝鋒減 50%", () => {
     expect(SHIELD_RANGED_CUT).toBe(0.4)
-    expect(takenTraitMultiplier("shield", 3, 2)).toBeCloseTo(1 - SHIELD_RANGED_CUT, 5)
+    expect(SHIELD_VS_POLEARM_CUT).toBe(0.31)
+    expect(SHIELD_VS_CAVALRY_CHARGE_CUT).toBe(0.5)
+    expect(takenTraitMultiplier("shield", 3, 4)).toBeCloseTo(1 - SHIELD_RANGED_CUT, 5)
+    expect(takenTraitMultiplier("shield", 3, 3)).toBeCloseTo(1 - SHIELD_RANGED_CUT, 5)
+    expect(takenTraitMultiplier("shield", 2, 2)).toBeCloseTo(1 - SHIELD_VS_POLEARM_CUT, 5)
     expect(takenTraitMultiplier("shield", 1, 1)).toBe(1)
-    expect(takenTraitMultiplier("blade", 3, 2)).toBe(1)
+    expect(takenTraitMultiplier("blade", 3, 4)).toBe(1)
+    // 騎兵衝鋒打盾：先 +15%，再抗衝鋒減半 → 1.15 × 0.5 = 0.575。
+    expect(atkTraitMultiplier("cavalry", "shield", 1, 2)).toBeCloseTo((1 + CAVALRY_CHARGE_BONUS) * (1 - SHIELD_VS_CAVALRY_CHARGE_CUT), 5)
+    expect(atkTraitMultiplier("cavalry", "bow", 1, 2)).toBeCloseTo(1 + CAVALRY_CHARGE_BONUS, 5)
+    expect(atkTraitMultiplier("cavalry", "shield", 1, 1)).toBe(1)
   })
 
   it("學者普攻穿甲", () => {
