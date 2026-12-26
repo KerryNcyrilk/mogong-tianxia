@@ -1932,7 +1932,12 @@ export function CityScreen() {
       from: slot.kind ? slot.levelAtStart : 0,
       kind: slot.kind,
       total: slot.seconds,
-      fraction: slot.seconds > 0 ? Math.min(1, Math.max(0, (slot.seconds - Math.max(0, slot.remaining - drift)) / slot.seconds)) : 0,
+      fraction:
+        slot.status === "queued"
+          ? 0
+          : slot.seconds > 0
+            ? Math.min(1, Math.max(0, (slot.seconds - Math.max(0, slot.remaining - drift)) / slot.seconds))
+            : 0,
       seconds: slot.status === "queued" ? Math.floor(slot.remaining) : Math.max(0, Math.ceil(slot.remaining - drift)),
       status: (slot.status === "queued" ? "queued" : "building") as "building" | "queued",
       slotId: slot.id,
@@ -4438,7 +4443,7 @@ export function CityScreen() {
           messages={chats[chatTab]}
           draft={drafts[chatTab]}
           queueSlots={queueView}
-          jobs={queueView.filter((slot) => slot.kind !== "" && slot.status === "building")}
+          jobs={queueView.filter((slot) => slot.kind !== "" && (slot.status === "building" || slot.status === "queued"))}
           recruits={recruitJobView}
           onCancelRecruit={(id) => setCancelRecruitId(id)}
           onChatTab={(id) => {

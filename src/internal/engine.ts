@@ -306,6 +306,7 @@ export function tick(
       if (active >= buildCap) break
       if (slot.status === "queued" && slot.kind) {
         slot.status = "building"
+        slot.endsAt = Date.now() + slot.remaining * 1000
         active += 1
       }
     }
@@ -343,7 +344,7 @@ export function enqueue(
     ? ({ kind: ALTAR.id, label: ALTAR.label, cost: altarSpec?.cost ?? ALTAR.cost, seconds: altarSpec?.seconds ?? ALTAR.seconds } as BuildingDef)
     : config.buildings.find((item) => item.kind === kind)
   if (!building) return { state, ok: false, reason: "unknown-building" }
-  const free = next.slots.find((slot) => slot.kind === "" || slot.status === "queued")
+  const free = next.slots.find((slot) => slot.kind === "")
   if (!free) return { state, ok: false, reason: "queue-full" }
   // WP-55B：起神壇未建時由 0 級起建（唔可以當已建 Lv.1）。
   // WP-76：未列等級＝未建（Lv.0），由零建起；舊存檔已列者照舊。
@@ -392,8 +393,8 @@ export function enqueue(
   free.elapsed = 0
   free.status = builders < buildCap ? "building" : "queued"
   free.paid = clone(cost)
-  // WP-55A：記下牆鐘完工時間，重載後以 endsAt 精準接續倒數（刷新不清空）。
-  free.endsAt = Date.now() + seconds * 1000
+  // WP-55A：僅動工中的工程記下牆鐘完工時間，排隊中工程待輪替開工時再啟動倒數。
+  free.endsAt = free.status === "building" ? Date.now() + seconds * 1000 : undefined
   return { state: next, ok: true }
 }
 
@@ -563,7 +564,7 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
       const safeRemaining = typeof slot.remaining === "number" && Number.isFinite(slot.remaining) ? Math.max(0, slot.remaining) : 0
       const safeElapsed = typeof slot.elapsed === "number" && Number.isFinite(slot.elapsed) ? Math.max(0, slot.elapsed) : 0
       const cleanSlot = { ...slot, seconds: safeSeconds, remaining: safeRemaining, elapsed: safeElapsed }
-      if (cleanSlot.status !== "building" && cleanSlot.status !== "queued") return cleanSlot
+      if (cleanSlot.status !== "building") return cleanSlot
       if (!Number.isFinite(cleanSlot.endsAt)) {
         // 舊存檔無 endsAt：以下次讀檔時間為起點接續剩餘秒，避免突然完成或歸零。
         return { ...cleanSlot, endsAt: nowMs + cleanSlot.remaining * 1000 }
