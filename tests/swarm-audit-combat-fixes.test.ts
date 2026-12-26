@@ -306,7 +306,7 @@ describe("Swarm audit combat/vfx/audio fixes", () => {
     expect(viewSrc).toContain("runRef.current({ type: \"undoMove\"")
     expect(viewSrc).toContain("frontlinePendingId(released.state)")
     expect(viewSrc).toContain("window.clearTimeout(actingTimer.current)")
-    expect(viewSrc).toMatch(/useEffect\(\(\) => \{\s*if \(!active \|\| step < 3\) return/)
+    expect(viewSrc).toMatch(/useEffect\(\(\) => \{\s*if \(!active \|\| actionStep < 3\) return/)
   })
 
   it("10) audioManager 預設直走合成無 404，暫時 play() 拒絕不寫入 failedFiles；sfx 靜音清計時器", async () => {

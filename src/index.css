@@ -8,6 +8,7 @@
 @import "./sanguoHud.css";
 @import "./sanguoBattleBar.css";
 @import "./sanguoRandomEvents.css";
+@import "./starterGeneralIntro.css";
 
 @theme inline {
   --font-serif: "Songti TC", "Noto Serif TC", "WenQuanYi Micro Hei", serif;

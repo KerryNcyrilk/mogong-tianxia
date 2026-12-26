@@ -95,7 +95,7 @@ describe("P0-3 教學卡唔蓋全屏", () => {
     expect(battleViewSource).not.toContain("《戰場兵法指南》")
     // 青禾戰鬥卡固定在左下，不再鋪任何全屏遮罩
     expect(battleViewSource).toMatch(/data-ui-id="heroine_combat_tutorial"/)
-    expect(battleViewSource).toMatch(/left: 12,\s*bottom: "clamp\(64px, 9vh, 104px\)"/)
+    expect(battleViewSource).toMatch(/left: 12,\s*bottom: "clamp\(96px, 12vh, 128px\)"/)
   })
 })
 

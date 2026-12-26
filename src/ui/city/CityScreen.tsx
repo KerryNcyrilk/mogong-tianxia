@@ -48,6 +48,13 @@ import { asset } from "../../lib/asset.ts"
 import { V3WorldLayer } from "./V3WorldLayer.tsx"
 import { CityModal } from "./CityModal.tsx"
 import { RecruitCancelConfirm } from "./RecruitCancelConfirm.tsx"
+import {
+  StarterGeneralIntroModal,
+  isDevProfileSearch,
+  markStarterGeneralIntroSeen,
+  shouldOpenStarterGeneralIntro,
+  starterGeneralIntroSeen,
+} from "./StarterGeneralIntroModal.tsx"
 import { UpgradeDialog } from "./UpgradeDialog.tsx"
 const MochengChuliCutscene = lazy(() =>
   import("./MochengChuliCutscene.tsx").then((mod) => ({ default: mod.MochengChuliCutscene })),
@@ -360,6 +367,8 @@ export function CityScreen() {
   const [panel, setPanel] = useState(false)
   const [tavernOpen, setTavernOpen] = useState(false)
   const [drillOpen, setDrillOpen] = useState(false)
+  const [starterIntroOpen, setStarterIntroOpen] = useState(false)
+  const starterIntroShownRef = useRef(false)
   const [drillAutoNote, setDrillAutoNote] = useState("")
   const [leftOpen, setLeftOpen] = useState(false)
   const [marketOpen, setMarketOpen] = useState(false)
@@ -1054,6 +1063,7 @@ export function CityScreen() {
     mapOpen ||
     barrackOpen ||
     startOpen ||
+    starterIntroOpen ||
     drillOpen ||
     tavernOpen ||
     marketOpen ||
@@ -1666,6 +1676,7 @@ export function CityScreen() {
           claimedSteps: nextClaimed,
         }
     let nextRoster: RosterState = { ...row, tutorial: nextTutorial }
+    const prevGeneralCount = row.generals.length
     let starterGranted = false
     if ((nextCompleted || nextTutorial.step >= TUTORIAL_LAST_STEP) && nextRoster.generals.length === 0) {
       const granted = grantStarterGeneral(nextRoster, Date.now())
@@ -1679,6 +1690,7 @@ export function CityScreen() {
     setRoster(nextRoster)
     saveRoster(nextRoster)
     markSaved()
+    if (starterGranted) maybeOpenStarterIntro(prevGeneralCount, nextRoster.generals.length, nextRoster.tutorial)
     if (totalPrestige > 0) addPrestige(totalPrestige)
     playSfx("quest_complete")
     // P1 引導減負：完成一步只關掉舊面板，女俠對話框隨即彈回並提示下一步；
@@ -1697,20 +1709,45 @@ export function CityScreen() {
     notify(starterGranted ? `${stepNotice}｜${STARTER_GENERAL_NOTICE}` : stepNotice)
   }, [internal, roster, barrackOpen, drillOpen])
 
+  /** 若於正常引導第 10 步達成武將 0 → 1，僅觸發一次玄甲親衛長請纓登場儀式。 */
+  function maybeOpenStarterIntro(
+    prevGeneralCount: number,
+    nextGeneralCount: number,
+    tutorialState: RosterState["tutorial"],
+  ): boolean {
+    if (starterIntroShownRef.current) return false
+    if (
+      !shouldOpenStarterGeneralIntro(prevGeneralCount, nextGeneralCount, {
+        tutorial: tutorialState,
+        testUnlockAll: isTestUnlockAll(),
+        devMode: isDevProfileSearch(),
+        alreadyShown: starterGeneralIntroSeen(),
+      })
+    ) {
+      return false
+    }
+    starterIntroShownRef.current = true
+    markStarterGeneralIntroSeen()
+    setStarterIntroOpen(true)
+    return true
+  }
+
   /** Item 39（方案 A1）：打開點兵校場前同步兜底發放入門白將玄甲親衛長（嚴格冪等）。 */
-  function ensureStarterForDrill(): boolean {
+  function ensureStarterForDrill(): { granted: boolean; introOpened: boolean } {
     const current = rosterRef.current
     const drillLv = facilityLevel(internalRef.current.levels, "drill")
     if (!shouldAutoGrantStarterGeneral(current, { testUnlockAll, openingDrill: true, drillLevel: drillLv })) {
-      return false
+      return { granted: false, introOpened: false }
     }
+    const prevGeneralCount = current.generals.length
     const granted = grantStarterGeneral(current, Date.now())
-    if (!granted.granted) return false
+    if (!granted.granted) return { granted: false, introOpened: false }
     rosterRef.current = granted.roster
     setRoster(granted.roster)
     saveRoster(granted.roster)
     markSaved()
-    return true
+    const introOpened = maybeOpenStarterIntro(prevGeneralCount, granted.roster.generals.length, granted.roster.tutorial)
+    return { granted: true, introOpened }
   }
 
   // Item 39（方案 A1）：進入第 10 步「點兵入伍」、跳過／完成引導、測試全開或開點兵校場時自動請纓入陣。
@@ -1720,12 +1757,14 @@ export function CityScreen() {
     if (!shouldAutoGrantStarterGeneral(current, { testUnlockAll, openingDrill: drillOpen, drillLevel: drillLv })) {
       return
     }
+    const prevGeneralCount = current.generals.length
     const granted = grantStarterGeneral(current, Date.now())
     if (!granted.granted) return
     rosterRef.current = granted.roster
     setRoster(granted.roster)
     saveRoster(granted.roster)
     markSaved()
+    maybeOpenStarterIntro(prevGeneralCount, granted.roster.generals.length, granted.roster.tutorial)
     notify(STARTER_GENERAL_NOTICE)
   }, [
     drillOpen,
@@ -2254,10 +2293,14 @@ export function CityScreen() {
         openUpgrade("drill")
         return
       }
-      const starterGranted = ensureStarterForDrill()
+      const starterResult = ensureStarterForDrill()
       closeModals()
+      if (starterResult.introOpened) {
+        notify(STARTER_GENERAL_NOTICE)
+        return
+      }
       setDrillOpen(true)
-      notify(starterGranted ? STARTER_GENERAL_NOTICE : "點兵校場 · 主將／調兵／站位／修煉")
+      notify(starterResult.granted ? STARTER_GENERAL_NOTICE : "點兵校場 · 主將／調兵／站位／修煉")
       return
     }
     if (message === "MOCK_裝備") {
@@ -2800,7 +2843,7 @@ export function CityScreen() {
   const { compact, scale, leftW, barH, mapW, mapH, drawerScale } = cityFrame(vw, vh)
   // 任何彈窗開住時，入口掣一律讓位（唔好浮在彈窗上面擋住左上角）。
   const anyModalOpen =
-    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || startOpen || prologue !== null || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen || altarOpen
+    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || starterIntroOpen || startOpen || prologue !== null || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen || altarOpen
   // WP-88：玩家揀中（面板開緊）嘅建築 id——主城該棟保持微高亮，關閉面板即熄。
   const selectedZoneId: string | null =
     upgradeKind ??
@@ -2877,6 +2920,7 @@ export function CityScreen() {
       "game_start_",
       "lord_intro_",
       "mocheng_prologue",
+      "starter_general_",
       "upgrade",
       "recruit",
       "drill",
@@ -4108,6 +4152,25 @@ export function CityScreen() {
                 }}
               />
             </Suspense>
+          ) : null}
+          {starterIntroOpen ? (
+            createPortal(
+              <StarterGeneralIntroModal
+                useSanguoSkin={isSanguoHudActive(uiSkin)}
+                onAccept={() => {
+                  markStarterGeneralIntroSeen()
+                  setStarterIntroOpen(false)
+                  closeModals()
+                  setDrillOpen(true)
+                  notify("點兵校場 · 主將／調兵／站位／修煉")
+                }}
+                onClose={() => {
+                  markStarterGeneralIntroSeen()
+                  setStarterIntroOpen(false)
+                }}
+              />,
+              document.body,
+            )
           ) : null}
           {offline && !tutorialActive && !startOpen && !outboundOpen && !epilogueOpen && !defeatGuideOpen ? (
             <div
