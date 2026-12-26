@@ -8,6 +8,7 @@ import {
   autoCommands,
   aliveTroops,
   createBoard,
+  effectiveMove,
   effectiveRange,
   pathTo,
   reachable,
@@ -22,6 +23,7 @@ import {
   type BoardUnit,
   type SiegeBoardInit,
 } from "../combat/board.ts"
+import type { FormationPref } from "../general/formationPref.ts"
 import { cellKey } from "../combat/grid.ts"
 import { modifierOf, victoryLine } from "../config/stageModifiers.ts"
 import { formatStrikePreview, previewStrike, RAGE_MAX } from "../combat/board.ts"
@@ -247,6 +249,7 @@ function ManualBoard({
   field = "yecun",
   stageId,
   siege,
+  formationPref,
   onBoardReady,
   onBoardProgress,
   onBoardFail,
@@ -257,12 +260,20 @@ function ManualBoard({
   stageId?: string
   /** 北門烽火：守城參數（城防耐久／箭塔射界），缺省即標準戰役。 */
   siege?: SiegeBoardInit
+  /** 方向一：主戰陣勢偏好（鋒矢陣首回合我軍移動 +1）。 */
+  formationPref?: FormationPref
   /** 載入閘門：畫布與全部貼圖就緒才回呼，外層黑幕據此揭幕。 */
   onBoardReady?: () => void
   onBoardProgress?: (ratio: number) => void
   onBoardFail?: (reason: string) => void
 } = {}) {
-  const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads, stageId, siege) : boardWithGeneral()))
+  const [board, setBoard] = useState<BoardState>(() =>
+    squads
+      ? siege
+        ? createBoard(squads, stageId, siege)
+        : createBoard(squads, stageId, undefined, formationPref)
+      : boardWithGeneral(),
+  )
   const sanguoBattleBar = useSanguoBattleBarActive()
   const boardRef = useRef(board)
   boardRef.current = board
@@ -485,7 +496,7 @@ function ManualBoard({
         const mover = board.units.find((unit) => unit.id === command.unitId)
         const steps = reachable(board, command.unitId).get(cellKey(command.to.x, command.to.y))
         if (steps == null && mover) {
-          setNotice(`走不到這一格：這支部隊本回合最多走 ${mover.move} 格，路線不可被其他部隊或地形擋住。`)
+          setNotice(`走不到這一格：這支部隊本回合最多走 ${effectiveMove(board, mover)} 格，路線不可被其他部隊或地形擋住。`)
           return false
         }
       }
@@ -1721,6 +1732,7 @@ export function ExpeditionBoard({
   field,
   stageId,
   siege,
+  formationPref,
   onBoardReady,
   onBoardProgress,
   onBoardFail,
@@ -1732,6 +1744,8 @@ export function ExpeditionBoard({
   stageId?: string
   /** 北門烽火：守城參數（城防耐久／箭塔射界），缺省即標準戰役。 */
   siege?: SiegeBoardInit
+  /** 方向一：主戰陣勢偏好（鋒矢陣首回合我軍移動 +1）。 */
+  formationPref?: FormationPref
   onBoardReady?: () => void
   onBoardProgress?: (ratio: number) => void
   onBoardFail?: (reason: string) => void
@@ -1743,6 +1757,7 @@ export function ExpeditionBoard({
       field={field}
       stageId={stageId}
       siege={siege}
+      formationPref={formationPref}
       onBoardReady={onBoardReady}
       onBoardProgress={onBoardProgress}
       onBoardFail={onBoardFail}

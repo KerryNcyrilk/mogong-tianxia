@@ -107,7 +107,8 @@ describe("GB7-3 戰後結算", () => {
     for (let guard = 0; guard < 60 && !board.over; guard += 1) board = autoTurn(board).state
 
     expect(board.over).toBe("attacker")
-    const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed })
+    // 基準（非平衡陣 +20%）驗算原公式；平衡陣加成另見 formation-gameplay.test.ts。
+    const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed, formationPref: "spear" })
     const report = settled.report
     expect(report.outcome).toBe("win")
     // P0：S1 敵軍覆寫 80，戰利品每敵刀 6。
@@ -174,7 +175,8 @@ describe("GB7-3 戰後結算", () => {
     let board = createBoard(built.squads)
     for (let guard = 0; guard < 80 && !board.over; guard += 1) board = autoTurn(board).state
     expect(alive(board.units, "attacker").length).toBeGreaterThan(0)
-    const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed })
+    // 基準（非平衡陣 +20%）驗算經驗均分尾差。
+    const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed, formationPref: "spear" })
     const share = settled.report.expPerGeneral
     expect(settled.report.levels.length).toBe(3)
     expect(share * 3).toBeLessThanOrEqual(settled.report.enemyDeployed * 4)

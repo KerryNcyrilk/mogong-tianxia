@@ -13,6 +13,7 @@
  */
 
 import type { GeneralConfig, GeneralRecord, RosterState } from "../general/types.ts"
+import { formationEffectsOf } from "../general/formationPref.ts"
 import { stats2009 } from "../config/generals2009.ts"
 import { isGeneralInExpeditionSlots } from "../config/northGateDefense.ts"
 import type { ProgressionInput } from "../config/progression.ts"
@@ -424,6 +425,16 @@ export function isSoleGeneralExempt(roster: RosterState): boolean {
   return roster.generals.length <= 1
 }
 
+/** 計算套用出戰陣勢後的山河卷行軍時間係數（鋒矢陣額外 -20%，下限 0.4）。 */
+export function effectiveWorldMarchFactor(
+  baseMarchFactor: number | undefined,
+  formationPref?: RosterState["formationPref"],
+): number {
+  const base = Math.max(0.5, Math.min(1, baseMarchFactor ?? 1))
+  const mul = formationEffectsOf(formationPref).worldMarchMul
+  return Math.max(0.4, Math.min(1, base * mul))
+}
+
 export interface DispatchResult {
   ok: boolean
   reason?: DispatchFailReason
@@ -483,7 +494,7 @@ export function dispatchWorldOrder(
   }
 
   const now = params.now ?? Date.now()
-  const factor = Math.max(0.5, Math.min(1, params.marchFactor ?? 1))
+  const factor = effectiveWorldMarchFactor(params.marchFactor, roster.formationPref)
   const travelSeconds = Math.max(15, Math.round(node.marchSeconds * factor))
   const isEmergencyTarget = worldState.emergency?.nodeId === node.id
   const kind: WorldOrderKind =

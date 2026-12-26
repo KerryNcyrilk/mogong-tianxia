@@ -3,6 +3,7 @@ import { SANDBOX_UNITS } from "../sandbox/scenario.ts"
 import type { GeneralConfig, RosterState } from "../general/types.ts"
 import type { InternalConfig, InternalState } from "../internal/types.ts"
 import { EMPTY_SLOT, gainExp } from "../general/engine.ts"
+import { formationEffectsOf, type FormationPref } from "../general/formationPref.ts"
 import { addResourceClamped } from "../internal/engine.ts"
 import { overridesIdle, winExpPerEnemyOf } from "../dev/devOverrides.ts"
 import { WIN_COIN_PER_ENEMY, WIN_EXP_PER_ENEMY_BY_STAGE } from "../balance/wp13.ts"
@@ -52,10 +53,15 @@ export function settleBattle(input: {
   stage: Stage
   file: StageFile
   deployed: readonly DeployedSlot[]
+  /** 方向一：主戰陣勢覆寫（缺省讀 roster.formationPref，再回落 balance）。 */
+  formationPref?: FormationPref
+  /** 是否套用主戰陣勢加成（預設 true；北門守城傳 false）。 */
+  applyFormation?: boolean
 }): { roster: RosterState; internal: InternalState; report: SettleReport } {
   const { board, roster, internal, config, internalConfig, stage, file, deployed } = input
   const rules = file.settle
   const outcome = outcomeOf(board)
+  const formationFx = input.applyFormation === false ? null : formationEffectsOf(input.formationPref ?? roster.formationPref)
 
   const enemyUnits = board.units.filter((unit) => unit.side === "defender")
   const enemyDeployed = stage.enemy.reduce((total, draft) => total + draft.count, 0)
@@ -70,9 +76,13 @@ export function settleBattle(input: {
   // WP-13：S1–S3 勝場經驗由平衡層按關卡覆寫（data/stages.json 係紅線，不改）。
   const stageWinPer = WIN_EXP_PER_ENEMY_BY_STAGE[stage.id] ?? rules.winExpPerEnemy
   const winPer = overridesIdle() ? stageWinPer : winExpPerEnemyOf(stageWinPer)
-  const expTotal = Math.floor(outcome === "win" ? enemyDeployed * winPer : enemyKilled * rules.loseExpPerEnemy)
+  const baseExpTotal = Math.floor(outcome === "win" ? enemyDeployed * winPer : enemyKilled * rules.loseExpPerEnemy)
+  const expMul = outcome === "win" && formationFx ? formationFx.victoryExpMul : 1
+  const expTotal = Math.floor(baseExpTotal * expMul)
   // P0：勝場戰利品每敵刀幣 2 → 6（平衡層覆寫，唔改紅線 stages.json），令戰鬥成正循環。
-  const lootCoin = outcome === "win" ? Math.floor(enemyDeployed * WIN_COIN_PER_ENEMY) : 0
+  const baseLootCoin = outcome === "win" ? Math.floor(enemyDeployed * WIN_COIN_PER_ENEMY) : 0
+  const lootMul = outcome === "win" && formationFx ? formationFx.victoryLootMul : 1
+  const lootCoin = outcome === "win" ? Math.floor(baseLootCoin * lootMul) : 0
 
   const generalIds: string[] = []
   for (const slot of deployed) if (!generalIds.includes(slot.generalId)) generalIds.push(slot.generalId)
@@ -100,7 +110,11 @@ export function settleBattle(input: {
   const troops: Record<string, number> = { ...nextRoster.troops }
   const formation = (nextRoster.formation ?? []).map((cell) => ({ ...cell }))
   let returned = 0
+  let woundedReturned = 0
+  let retreatPenaltyLost = 0
   let lost = 0
+  const retreatExtraLossPct = formationFx?.retreatExtraLossPct ?? 0
+  const woundedReturnPct = formationFx?.woundedReturnPct ?? 0
   // P1 戰敗保護（未通關才生效，通關後回復真實存活，不容無限刷）：
   // 第一關 90%、第二關 70%、第三關 50%；第一、二關撤退仍全員歸營，第三關起撤退只帶回存活者。
   const guardActive = !(roster.clearedStages ?? []).includes(stage.id)
@@ -115,7 +129,17 @@ export function settleBattle(input: {
         : outcome === "lose"
           ? (guardedLoss > 0 ? Math.ceil(slot.count * guardedLoss) : 0)
           : 0
-    const back = Math.min(slot.count, Math.max(0, survivors, protectedBack))
+    const baseBack = Math.min(slot.count, Math.max(0, survivors, protectedBack))
+    // 鋒矢陣：主動撤退額外折損 +5%（按出戰兵數計，夾於 0..baseBack）。
+    const retreatPenalty =
+      outcome === "retreat" && retreatExtraLossPct > 0 && baseBack > 0
+        ? Math.min(baseBack, Math.round(slot.count * retreatExtraLossPct))
+        : 0
+    const back = Math.max(0, baseBack - retreatPenalty)
+    const rawLost = Math.max(0, slot.count - back)
+    // 守禦陣：戰後 40% 折損轉為傷兵歸入兵營池，嚴格守恆（returned + woundedReturned + lost === deployed）。
+    const savedWounded =
+      woundedReturnPct > 0 && rawLost > 0 ? Math.min(rawLost, Math.floor(rawLost * woundedReturnPct)) : 0
     const cell = formation[slot.slotIndex]
     if (cell && cell.generalId === slot.generalId) {
       // 麾下編隊格：存活者續留（全滅才空格），未出征的格與其他武將的格原樣不動。
@@ -125,12 +149,15 @@ export function settleBattle(input: {
       } else {
         Object.assign(cell, EMPTY_SLOT)
       }
+      if (savedWounded > 0) troops[slot.unit] = (troops[slot.unit] ?? 0) + savedWounded
     } else {
       // 兼容：格位已對不上（例如舊存檔／中途改隊）→ 退回兵營池，唔會蒸發。
-      troops[slot.unit] = (troops[slot.unit] ?? 0) + back
+      troops[slot.unit] = (troops[slot.unit] ?? 0) + back + savedWounded
     }
     returned += back
-    lost += slot.count - back
+    woundedReturned += savedWounded
+    retreatPenaltyLost += retreatPenalty
+    lost += rawLost - savedWounded
   }
 
   nextRoster = {
@@ -151,15 +178,32 @@ export function settleBattle(input: {
   // WP-62A：S1–S3 首通資源禮包（首通一次）／重打・一鍵掃蕩資源掉落（保證淨賺 ≥ 戰損補兵 × 1.8）。
   // 禮包允許暫時突破倉容上限，直接入賬不浪費；S4+ 未列關卡維持原結算。
   const firstClearReward = outcome === "win" && !(roster.clearedStages ?? []).includes(stage.id)
-  const bonus = outcome === "win" ? (firstClearReward ? stageFirstClearPack(stage.id) : stageRepeatDrop(stage.id)) : null
+  const rawBonus = outcome === "win" ? (firstClearReward ? stageFirstClearPack(stage.id) : stageRepeatDrop(stage.id)) : null
+  const formationBonusPct =
+    outcome === "win" && formationFx && formationFx.victoryLootMul > 1
+      ? Math.round((formationFx.victoryLootMul - 1) * 100)
+      : undefined
+  let bonus: SettleReport["bonusResources"] | undefined
   let resourcesAfterBonus = withLoot.resources
-  if (bonus) {
+  if (rawBonus) {
+    bonus = {}
     resourcesAfterBonus = { ...withLoot.resources }
     for (const key of ["coin", "food", "wood", "iron", "stone"] as const) {
-      const amount = bonus[key] ?? 0
-      if (amount > 0) resourcesAfterBonus[key] = (resourcesAfterBonus[key] ?? 0) + amount
+      const amount = rawBonus[key] ?? 0
+      if (amount > 0) {
+        const scaled = Math.floor(amount * lootMul)
+        bonus[key] = scaled
+        resourcesAfterBonus[key] = (resourcesAfterBonus[key] ?? 0) + scaled
+      }
     }
   }
+  const formationLogTag = [
+    formationBonusPct ? `平衡陣 +${formationBonusPct}%` : "",
+    woundedReturned > 0 ? `傷兵返營 ${woundedReturned}` : "",
+    retreatPenaltyLost > 0 ? `鋒矢撤損 ${retreatPenaltyLost}` : "",
+  ]
+    .filter(Boolean)
+    .join("　")
   const nextInternal: InternalState = {
     ...withLoot,
     resources: resourcesAfterBonus,
@@ -169,7 +213,7 @@ export function settleBattle(input: {
       {
         at: withLoot.clock,
         id: "battle",
-        label: `${stage.name} ${outcome === "win" ? "大勝" : outcome === "retreat" ? "撤退" : "敗退"}　殲敵 ${enemyKilled}　回兵 ${returned}`,
+        label: `${stage.name} ${outcome === "win" ? "大勝" : outcome === "retreat" ? "撤退" : "敗退"}　殲敵 ${enemyKilled}　回兵 ${returned}${formationLogTag ? `　${formationLogTag}` : ""}`,
       },
     ].slice(-50),
   }
@@ -185,10 +229,14 @@ export function settleBattle(input: {
       expPerGeneral: share,
       levels,
       lootCoin,
-      bonusResources: bonus ? { ...bonus } : undefined,
-      firstClearReward: bonus !== null && firstClearReward,
+      bonusResources: bonus,
+      firstClearReward: bonus !== undefined && firstClearReward,
       returned,
       lost,
+      formationPref: formationFx?.id,
+      ...(woundedReturned > 0 ? { woundedReturned } : {}),
+      ...(retreatPenaltyLost > 0 ? { retreatPenaltyLost } : {}),
+      ...(formationBonusPct ? { formationBonusPct } : {}),
       guardPct: outcome === "lose" && guardActive && (DEFEAT_GUARD[stage.id] ?? 0) > 0 ? DEFEAT_GUARD[stage.id] : undefined,
       moraleFrom,
       moraleTo,

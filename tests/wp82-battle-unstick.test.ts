@@ -7,7 +7,7 @@ describe("WP-82 戰鬥兩步制不再卡住", () => {
   it("移動失敗分開兩種成因：上一支仍待出手／超出移動力", () => {
     expect(src).toContain("已移動、仍待出手")
     expect(src).toContain("走不到這一格")
-    expect(src).toMatch(/最多走 \$\{mover\.move\} 格/)
+    expect(src).toMatch(/最多走 \$\{(?:mover\.move|effectiveMove\(board, mover\))\} 格/)
   })
 
   it("改點另一支部隊時，代上一支待機並交出回合", () => {
