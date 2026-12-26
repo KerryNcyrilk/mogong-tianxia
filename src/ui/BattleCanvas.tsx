@@ -17,6 +17,15 @@ import { GRID_COLS, GRID_ROWS, cellKey } from "../combat/grid.ts"
 import { TERRAIN, type TerrainCell } from "../config/stageModifiers.ts"
 import type { BossTelegraph } from "../combat/telegraph.ts"
 import { vfxOn } from "../config/vfxFlags.ts"
+import { useUiSkinFlags } from "../config/uiSkinFlags.ts"
+import {
+  AUTHENTIC_BOARD_COLORS,
+  BOARD_COL_LABELS,
+  BOARD_ROW_LABELS,
+  authenticFieldTextureKey,
+  authenticStageBackdropSrc,
+  isAuthenticBoardSkinActive,
+} from "./battle/authenticBoardSkin.ts"
 import { ATTACK_TIMING, ATTACK_TOTAL_MS, attackPose, idleBreath } from "../vfx/motion.ts"
 import { marchPath, marchPose } from "../vfx/march.ts"
 import { footAnchoredPosition } from "../vfx/motion.ts"
@@ -280,6 +289,9 @@ export function BattleCanvas({
    */
   const [failReason, setFailReason] = useState<string>("")
   const [attempt, setAttempt] = useState(0)
+  const skinFlags = useUiSkinFlags()
+  const authenticSkin = isAuthenticBoardSkinActive()
+  void skinFlags
   // WP-62B：入戰只載場上真正出場的兵種（整備期 squads 已定，入場後唔會換兵種）。
   const compositionRef = useRef<CombatComposition>({
     ally: [...new Set(squads.filter((squad) => squad.side === "attacker").map((squad) => squad.type))],
@@ -340,6 +352,16 @@ export function BattleCanvas({
       .then(async () => {
         const loaded = new Map<string, Texture>()
         const entries = [...allArtSlots(), ...combatSpriteSlots(field, compositionRef.current), ...Object.values(terrainSprites), boardTile, ...Object.values(overlaySprites), ...Object.values(chromeSprites)]
+        if (authenticSkin) {
+          entries.push({
+            key: authenticFieldTextureKey(field),
+            src: authenticStageBackdropSrc(field),
+            width: 1536,
+            height: 1024,
+            format: "jpg",
+            label: field,
+          })
+        }
         let finished = 0
         onProgress?.(0)
         await Promise.all(
@@ -402,7 +424,7 @@ export function BattleCanvas({
       release()
       host.replaceChildren()
     }
-  }, [field, attempt])
+  }, [field, attempt, authenticSkin])
 
   useEffect(() => {
     if (!ready) return
@@ -451,8 +473,9 @@ export function BattleCanvas({
         dead: [...rigDeadRef.current.entries()].map(([id, entry]) => ({ id, ...entry })),
         nowMs: now,
       },
+      authenticSkin,
     )
-  }, [ready, squads, highlightId, moveCells, attackCells, field, acting, terrain, decals, turn, arrowZoneMaxX, wallBreachMaxX, rigEnabled, rigEpoch])
+  }, [ready, squads, highlightId, moveCells, attackCells, field, acting, terrain, decals, turn, arrowZoneMaxX, wallBreachMaxX, rigEnabled, rigEpoch, authenticSkin])
 
   // WP-41A：記低邊支部隊幾時陣亡，旗幟倒下＋化煙用（純視覺，唔影響戰報）。
   useEffect(() => {
@@ -1096,8 +1119,14 @@ export function BattleCanvas({
 
   return (
     <div
-      className="relative w-full overflow-hidden border border-[#3A2A1C] bg-transparent"
+      className={
+        authenticSkin
+          ? "relative w-full overflow-hidden border border-[#C79F56] bg-[#16100A]"
+          : "relative w-full overflow-hidden border border-[#3A2A1C] bg-transparent"
+      }
       data-art-slot={artManifest.board.ground.key}
+      data-board-skin={authenticSkin ? "authentic-2009" : "classic"}
+      data-authentic-backdrop={authenticSkin ? authenticStageBackdropSrc(field) : undefined}
       data-ui-id={failed ? "battle_canvas_failed" : undefined}
     >
       {failed ? (
@@ -1187,6 +1216,7 @@ function paint(
   arrowZoneMaxX?: number,
   wallBreachMaxX?: number,
   rig?: RigPaintContext,
+  authenticSkin = false,
 ): Map<string, Container> {
   const stage = app.stage
   const layers = new Map<string, Container>()
@@ -1218,20 +1248,49 @@ function paint(
     }
   }
 
+  const boardW = CELL * GRID_COLS
+  const boardH = CELL * GRID_ROWS
   const fieldSlot = fieldSprites[field]
-  const fieldTexture = textures.get(fieldSlot.key)
+  const authenticTexture = authenticSkin ? textures.get(authenticFieldTextureKey(field)) : undefined
+  const fieldTexture = authenticTexture ?? textures.get(fieldSlot.key)
+
+  if (authenticSkin) {
+    drawBronzeBezelAndCoords(world, boardW, boardH)
+  }
+
   if (fieldTexture) {
     const terrain = new Sprite(fieldTexture)
-    terrain.x = PAD
-    terrain.y = PAD
-    terrain.width = CELL * GRID_COLS
-    terrain.height = CELL * GRID_ROWS
-    world.addChild(terrain)
+    if (authenticSkin) {
+      const texW = fieldTexture.width || boardW
+      const texH = fieldTexture.height || boardH
+      const coverScale = Math.max(boardW / texW, boardH / texH)
+      const drawW = texW * coverScale
+      const drawH = texH * coverScale
+      const mask = new Graphics().rect(PAD, PAD, boardW, boardH).fill({ color: 0xffffff })
+      terrain.x = PAD + (boardW - drawW) / 2
+      terrain.y = PAD + (boardH - drawH) / 2
+      terrain.width = drawW
+      terrain.height = drawH
+      world.addChild(mask)
+      terrain.mask = mask
+      world.addChild(terrain)
+      // 溫和四角暗角，讓峽谷／城闕實景呼吸並維持前景部隊與鎏金細線清晰度。
+      const edgeTint = new Graphics()
+      edgeTint.rect(PAD, PAD, boardW, boardH).stroke({ width: 18, color: 0x0e0a06, alpha: 0.28 })
+      edgeTint.rect(PAD, PAD, boardW, boardH).stroke({ width: 6, color: 0x0e0a06, alpha: 0.36 })
+      world.addChild(edgeTint)
+    } else {
+      terrain.x = PAD
+      terrain.y = PAD
+      terrain.width = boardW
+      terrain.height = boardH
+      world.addChild(terrain)
+    }
   }
 
   const tileTexture = textures.get(boardTile.key)
-  if (tileTexture) {
-    const tiling = new TilingSprite({ texture: tileTexture, width: CELL * GRID_COLS, height: CELL * GRID_ROWS })
+  if (tileTexture && !authenticSkin) {
+    const tiling = new TilingSprite({ texture: tileTexture, width: boardW, height: boardH })
     tiling.x = PAD
     tiling.y = PAD
     world.addChild(tiling)
@@ -1246,25 +1305,52 @@ function paint(
       const field = new Sprite(groundTexture)
       field.x = PAD
       field.y = PAD
-      field.width = CELL * GRID_COLS
-      field.height = CELL * GRID_ROWS
+      field.width = boardW
+      field.height = boardH
       world.addChild(field)
     } else {
       const missing = new Graphics()
-      missing.rect(PAD, PAD, CELL * GRID_COLS, CELL * GRID_ROWS).stroke({ width: 2, color: 0x7c312c })
+      missing.rect(PAD, PAD, boardW, boardH).stroke({ width: 2, color: 0x7c312c })
       world.addChild(missing)
     }
   }
 
   const grid = new Graphics()
-  const gridAlpha = tileTexture ? 0.12 : 0.28
-  for (let x = 0; x <= GRID_COLS; x += 1) {
-    const px = PAD + x * CELL
-    grid.moveTo(px, PAD).lineTo(px, PAD + CELL * GRID_ROWS).stroke({ width: 1, color: 0x1b1712, alpha: gridAlpha })
-  }
-  for (let y = 0; y <= GRID_ROWS; y += 1) {
-    const py = PAD + y * CELL
-    grid.moveTo(PAD, py).lineTo(PAD + CELL * GRID_COLS, py).stroke({ width: 1, color: 0x1b1712, alpha: gridAlpha })
+  if (authenticSkin) {
+    for (let x = 0; x <= GRID_COLS; x += 1) {
+      const px = PAD + x * CELL
+      grid.moveTo(px, PAD).lineTo(px, PAD + boardH).stroke({ width: 2, color: AUTHENTIC_BOARD_COLORS.gridShadow, alpha: 0.18 })
+      grid.moveTo(px, PAD).lineTo(px, PAD + boardH).stroke({ width: 1, color: AUTHENTIC_BOARD_COLORS.gridGold, alpha: 0.34 })
+    }
+    for (let y = 0; y <= GRID_ROWS; y += 1) {
+      const py = PAD + y * CELL
+      grid.moveTo(PAD, py).lineTo(PAD + boardW, py).stroke({ width: 2, color: AUTHENTIC_BOARD_COLORS.gridShadow, alpha: 0.18 })
+      grid.moveTo(PAD, py).lineTo(PAD + boardW, py).stroke({ width: 1, color: AUTHENTIC_BOARD_COLORS.gridGold, alpha: 0.34 })
+    }
+    // 交點微型菱形古銅鉚釘，呼應戰國兵棋盤工藝感。
+    for (let y = 1; y < GRID_ROWS; y += 1) {
+      const py = PAD + y * CELL
+      for (let x = 1; x < GRID_COLS; x += 1) {
+        const px = PAD + x * CELL
+        grid
+          .moveTo(px, py - 2.6)
+          .lineTo(px + 2.6, py)
+          .lineTo(px, py + 2.6)
+          .lineTo(px - 2.6, py)
+          .closePath()
+          .fill({ color: AUTHENTIC_BOARD_COLORS.gridRivet, alpha: 0.52 })
+      }
+    }
+  } else {
+    const gridAlpha = tileTexture ? 0.12 : 0.28
+    for (let x = 0; x <= GRID_COLS; x += 1) {
+      const px = PAD + x * CELL
+      grid.moveTo(px, PAD).lineTo(px, PAD + boardH).stroke({ width: 1, color: 0x1b1712, alpha: gridAlpha })
+    }
+    for (let y = 0; y <= GRID_ROWS; y += 1) {
+      const py = PAD + y * CELL
+      grid.moveTo(PAD, py).lineTo(PAD + boardW, py).stroke({ width: 1, color: 0x1b1712, alpha: gridAlpha })
+    }
   }
   world.addChild(grid)
 
@@ -1415,9 +1501,34 @@ function paint(
         node.alpha = 0.4
         wrap.addChild(node)
       }
-      // WP-59B：可行格＝青藍／翡翠，可打格＝朱紅／赤金，一眼分得開。
+      // WP-59B：可行格＝青藍／翡翠，可打格＝朱紅／赤金；方案原版 A 改為半透明鎏金／青玉／朱紅角標。
       const base = new Graphics()
-      if (isMove) {
+      if (authenticSkin) {
+        const cellTerrain = terrainCells?.find((item) => item.x === cx && item.y === cy)?.kind
+        const isBoost = cellTerrain === "highground" || cellTerrain === "tower"
+        if (isMove) {
+          if (isBoost) {
+            base.fill({ color: AUTHENTIC_BOARD_COLORS.boostFill, alpha: 0.26 }).rect(2, 2, CELL - 4, CELL - 4)
+            base.rect(2, 2, CELL - 4, CELL - 4).stroke({ width: 1.8, color: AUTHENTIC_BOARD_COLORS.boostBorder, alpha: 0.9 })
+            drawCornerBracketsPixi(base, 4, 4, CELL - 8, CELL - 8, 8, AUTHENTIC_BOARD_COLORS.selectInner, 1.5, 0.9)
+          } else {
+            base.fill({ color: AUTHENTIC_BOARD_COLORS.moveFill, alpha: 0.24 }).rect(2, 2, CELL - 4, CELL - 4)
+            base.rect(2, 2, CELL - 4, CELL - 4).stroke({ width: 1.4, color: AUTHENTIC_BOARD_COLORS.moveBorder, alpha: 0.72 })
+            drawCornerBracketsPixi(base, 4, 4, CELL - 8, CELL - 8, 6, AUTHENTIC_BOARD_COLORS.moveCore, 1.4, 0.85)
+          }
+          base
+            .moveTo(CELL / 2, CELL / 2 - 3.2)
+            .lineTo(CELL / 2 + 3.2, CELL / 2)
+            .lineTo(CELL / 2, CELL / 2 + 3.2)
+            .lineTo(CELL / 2 - 3.2, CELL / 2)
+            .closePath()
+            .fill({ color: isBoost ? AUTHENTIC_BOARD_COLORS.selectInner : AUTHENTIC_BOARD_COLORS.moveCore, alpha: 0.82 })
+        } else {
+          base.fill({ color: AUTHENTIC_BOARD_COLORS.attackFill, alpha: 0.34 }).rect(2, 2, CELL - 4, CELL - 4)
+          base.rect(2, 2, CELL - 4, CELL - 4).stroke({ width: 2, color: AUTHENTIC_BOARD_COLORS.attackBorder, alpha: 0.95 })
+          drawCornerBracketsPixi(base, 5, 5, CELL - 10, CELL - 10, 10, AUTHENTIC_BOARD_COLORS.attackBracket, 1.6, 0.9)
+        }
+      } else if (isMove) {
         base.fill({ color: 0x2C7C86, alpha: 0.42 }).rect(2, 2, CELL - 4, CELL - 4)
         base.rect(2, 2, CELL - 4, CELL - 4).stroke({ width: 2.5, color: 0x62C6B4 })
         base.circle(CELL / 2, CELL / 2, 3.2).fill({ color: 0xCFF3E8, alpha: 0.85 })
@@ -1475,19 +1586,29 @@ function paint(
     const cx = PAD + squad.x * CELL + CELL / 2
     const cy = PAD + squad.y * CELL + CELL / 2
     if (squad.id === highlightId) {
-      const ov = squad.side === "attacker" ? overlaySprites.selectAlly : overlaySprites.selectFoe
-      const ovTexture = textures.get(ov.key)
-      if (ovTexture) {
-        const halo = new Sprite(ovTexture)
-        halo.x = PAD + squad.x * CELL
-        halo.y = PAD + squad.y * CELL
-        halo.width = CELL
-        halo.height = CELL
+      if (authenticSkin) {
+        const halo = new Graphics()
+        const sx = PAD + squad.x * CELL
+        const sy = PAD + squad.y * CELL
+        halo.rect(sx + 2, sy + 2, CELL - 4, CELL - 4).fill({ color: AUTHENTIC_BOARD_COLORS.selectGold, alpha: 0.16 })
+        halo.rect(sx + 2, sy + 2, CELL - 4, CELL - 4).stroke({ width: 2.2, color: AUTHENTIC_BOARD_COLORS.selectGold, alpha: 0.96 })
+        drawCornerBracketsPixi(halo, sx + 5, sy + 5, CELL - 10, CELL - 10, 10, AUTHENTIC_BOARD_COLORS.selectInner, 1.8, 0.95)
         world.addChild(halo)
       } else {
-        const mark = new Graphics()
-        mark.rect(cx - CELL / 2 + 4, cy - CELL / 2 + 4, CELL - 8, CELL - 8).stroke({ width: 2, color: 0x8a6a32 })
-        world.addChild(mark)
+        const ov = squad.side === "attacker" ? overlaySprites.selectAlly : overlaySprites.selectFoe
+        const ovTexture = textures.get(ov.key)
+        if (ovTexture) {
+          const halo = new Sprite(ovTexture)
+          halo.x = PAD + squad.x * CELL
+          halo.y = PAD + squad.y * CELL
+          halo.width = CELL
+          halo.height = CELL
+          world.addChild(halo)
+        } else {
+          const mark = new Graphics()
+          mark.rect(cx - CELL / 2 + 4, cy - CELL / 2 + 4, CELL - 8, CELL - 8).stroke({ width: 2, color: 0x8a6a32 })
+          world.addChild(mark)
+        }
       }
     }
     if (squad.general) {
@@ -1525,7 +1646,11 @@ function paint(
       rigSprite.container.position.set(cx, feetY)
       rigSprite.setDepth(feetY)
       const shadow = new Graphics()
-      shadow.ellipse(cx, feetY - 3, CELL * 0.27, CELL * 0.085).fill({ color: 0x1b1712, alpha: 0.45 })
+      if (authenticSkin) {
+        shadow.ellipse(cx, feetY - 2, CELL * 0.34, CELL * 0.11).fill({ color: AUTHENTIC_BOARD_COLORS.shadow, alpha: 0.5 })
+      } else {
+        shadow.ellipse(cx, feetY - 3, CELL * 0.27, CELL * 0.085).fill({ color: 0x1b1712, alpha: 0.45 })
+      }
       body.addChild(shadow)
       shadowsOut?.set(squad.id, shadow)
       body.addChild(rigSprite.container)
@@ -1535,7 +1660,11 @@ function paint(
       const figWidth = figHeight * (FORMATION_SLOT.width / FORMATION_SLOT.height)
       // WP-41A：腳底橢圓影（跳起變細變淡、落地變實），先於人物加入。
       const shadow = new Graphics()
-      shadow.ellipse(cx, feetY - 3, CELL * 0.27, CELL * 0.085).fill({ color: 0x1b1712, alpha: 0.45 })
+      if (authenticSkin) {
+        shadow.ellipse(cx, feetY - 2, CELL * 0.34, CELL * 0.11).fill({ color: AUTHENTIC_BOARD_COLORS.shadow, alpha: 0.5 })
+      } else {
+        shadow.ellipse(cx, feetY - 3, CELL * 0.27, CELL * 0.085).fill({ color: 0x1b1712, alpha: 0.45 })
+      }
       body.addChild(shadow)
       shadowsOut?.set(squad.id, shadow)
 
@@ -1581,39 +1710,65 @@ function paint(
 
     // WP-26 第 2–3 項：兵力數字 + 精簡血條，固定在格底／精靈腳下外側，不遮雙腳。
     const barY = feetY + 3
-    const barW = 40
+    const barW = authenticSkin ? 46 : 40
     const ratio = squad.maxHp > 0 ? Math.max(0, Math.min(1, squad.hp / squad.maxHp)) : 0
-    const hpSlot = chromeSprites.hp
-    const hpTexture = textures.get(hpSlot.key)
-    if (hpTexture) {
-      const track = new Sprite(hpTexture)
-      track.position.set(cx - barW / 2, barY)
-      track.width = barW
-      track.height = 6
-      body.addChild(track)
+    if (authenticSkin) {
+      const plate = new Graphics()
+      const borderColor = squad.side === "attacker" ? AUTHENTIC_BOARD_COLORS.plateAllyBorder : AUTHENTIC_BOARD_COLORS.plateFoeBorder
+      plate.roundRect(cx - barW / 2 - 2, barY - 1, barW + 4, 21, 2).fill({ color: AUTHENTIC_BOARD_COLORS.plateBg, alpha: 0.86 })
+      plate.roundRect(cx - barW / 2 - 2, barY - 1, barW + 4, 21, 2).stroke({ width: 1, color: borderColor, alpha: 0.92 })
+      plate.rect(cx - barW / 2, barY + 1, barW, 4).fill({ color: 0x0b0805, alpha: 0.9 })
+      body.addChild(plate)
+      const fill = new Graphics()
+      const fillColor = squad.side === "attacker" ? 0x4cc4a4 : 0xdf5844
+      fill.rect(cx - barW / 2, barY + 1, barW * ratio, 4).fill({ color: fillColor, alpha: 0.96 })
+      body.addChild(fill)
+      const count = new Text({
+        text: formatDamage(squad.count),
+        style: {
+          fill: AUTHENTIC_BOARD_COLORS.plateText,
+          fontSize: 11,
+          fontWeight: "bold",
+          fontFamily: "serif",
+          stroke: { color: 0x120c08, width: 2.5 },
+        },
+      })
+      count.anchor.set(0.5, 0)
+      count.position.set(cx, barY + 5)
+      body.addChild(count)
     } else {
-      const track = new Graphics()
-      track.rect(cx - barW / 2, barY, barW, 6).fill({ color: 0x1b1712, alpha: 0.75 })
-      body.addChild(track)
-    }
-    const fill = new Graphics()
-    const fillColor = squad.side === "attacker" ? artTheme.hpAttacker : artTheme.hpDefender
-    fill.rect(cx - barW / 2, barY, barW * ratio, 6).fill({ color: Number.parseInt(fillColor.slice(1), 16), alpha: 0.92 })
-    body.addChild(fill)
+      const hpSlot = chromeSprites.hp
+      const hpTexture = textures.get(hpSlot.key)
+      if (hpTexture) {
+        const track = new Sprite(hpTexture)
+        track.position.set(cx - barW / 2, barY)
+        track.width = barW
+        track.height = 6
+        body.addChild(track)
+      } else {
+        const track = new Graphics()
+        track.rect(cx - barW / 2, barY, barW, 6).fill({ color: 0x1b1712, alpha: 0.75 })
+        body.addChild(track)
+      }
+      const fill = new Graphics()
+      const fillColor = squad.side === "attacker" ? artTheme.hpAttacker : artTheme.hpDefender
+      fill.rect(cx - barW / 2, barY, barW * ratio, 6).fill({ color: Number.parseInt(fillColor.slice(1), 16), alpha: 0.92 })
+      body.addChild(fill)
 
-    // 兵力數字：高對比（淺字深描邊），置於血條正下方，兩行都不壓腳。
-    const count = new Text({
-      text: formatDamage(squad.count),
-      style: {
-        fill: 0xf6efe2,
-        fontSize: 12,
-        fontFamily: "WenQuanYi Micro Hei, sans-serif",
-        stroke: { color: 0x1b1712, width: 3 },
-      },
-    })
-    count.anchor.set(0.5, 0)
-    count.position.set(cx, barY + 7)
-    body.addChild(count)
+      // 兵力數字：高對比（淺字深描邊），置於血條正下方，兩行都不壓腳。
+      const count = new Text({
+        text: formatDamage(squad.count),
+        style: {
+          fill: 0xf6efe2,
+          fontSize: 12,
+          fontFamily: "WenQuanYi Micro Hei, sans-serif",
+          stroke: { color: 0x1b1712, width: 3 },
+        },
+      })
+      count.anchor.set(0.5, 0)
+      count.position.set(cx, barY + 7)
+      body.addChild(count)
+    }
   }
   while (terrainDrawIndex < terrainQueue.length) {
     const cell = terrainQueue[terrainDrawIndex]
@@ -1659,6 +1814,76 @@ function paint(
   }
 
   return layers
+}
+
+function drawCornerBracketsPixi(
+  g: Graphics,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  len: number,
+  color: number,
+  width: number,
+  alpha: number,
+): void {
+  g.moveTo(x, y + len).lineTo(x, y).lineTo(x + len, y)
+  g.moveTo(x + w - len, y).lineTo(x + w, y).lineTo(x + w, y + len)
+  g.moveTo(x, y + h - len).lineTo(x, y + h).lineTo(x + len, y + h)
+  g.moveTo(x + w - len, y + h).lineTo(x + w, y + h).lineTo(x + w, y + h - len)
+  g.stroke({ width, color, alpha })
+}
+
+/** 方案原版 A：於既定 PAD=36 邊框內繪製雕銅戰盤外框、四角雲雷紋角飾與一..十二／甲..辛經緯座標。 */
+function drawBronzeBezelAndCoords(world: Container, boardW: number, boardH: number): void {
+  const bezel = new Graphics()
+  bezel.rect(0, 0, WIDTH, HEIGHT).fill({ color: AUTHENTIC_BOARD_COLORS.bezelDark })
+  bezel.rect(4, 4, WIDTH - 8, HEIGHT - 8).fill({ color: AUTHENTIC_BOARD_COLORS.bezelMid })
+  bezel.rect(4, 4, WIDTH - 8, HEIGHT - 8).stroke({ width: 2, color: AUTHENTIC_BOARD_COLORS.bezelOuterBorder })
+  bezel.rect(PAD - 3, PAD - 3, boardW + 6, boardH + 6).stroke({ width: 1.5, color: AUTHENTIC_BOARD_COLORS.bezelInnerLip })
+  const corners: readonly [number, number][] = [
+    [2, 2],
+    [WIDTH - 22, 2],
+    [2, HEIGHT - 22],
+    [WIDTH - 22, HEIGHT - 22],
+  ]
+  for (const [cx, cy] of corners) {
+    bezel.rect(cx, cy, 20, 20).fill({ color: AUTHENTIC_BOARD_COLORS.cornerFill })
+    bezel.rect(cx + 1, cy + 1, 18, 18).stroke({ width: 1.6, color: AUTHENTIC_BOARD_COLORS.cornerGold })
+    bezel.rect(cx + 5, cy + 5, 10, 10).stroke({ width: 1, color: AUTHENTIC_BOARD_COLORS.bezelOuterBorder })
+    bezel.circle(cx + 10, cy + 10, 1.8).fill({ color: AUTHENTIC_BOARD_COLORS.cornerGold })
+  }
+  world.addChild(bezel)
+
+  const style = {
+    fill: AUTHENTIC_BOARD_COLORS.coordText,
+    fontSize: 11,
+    fontWeight: "bold" as const,
+    fontFamily: "serif",
+    stroke: { color: AUTHENTIC_BOARD_COLORS.coordStroke, width: 2 },
+  }
+  for (let x = 0; x < GRID_COLS; x += 1) {
+    const label = BOARD_COL_LABELS[x] ?? String(x + 1)
+    const top = new Text({ text: label, style })
+    top.anchor.set(0.5, 0.5)
+    top.position.set(PAD + x * CELL + CELL / 2, PAD / 2 + 1)
+    world.addChild(top)
+    const bottom = new Text({ text: label, style })
+    bottom.anchor.set(0.5, 0.5)
+    bottom.position.set(PAD + x * CELL + CELL / 2, PAD + boardH + PAD / 2 - 1)
+    world.addChild(bottom)
+  }
+  for (let y = 0; y < GRID_ROWS; y += 1) {
+    const label = BOARD_ROW_LABELS[y] ?? String(y + 1)
+    const left = new Text({ text: label, style })
+    left.anchor.set(0.5, 0.5)
+    left.position.set(PAD / 2 + 1, PAD + y * CELL + CELL / 2)
+    world.addChild(left)
+    const right = new Text({ text: label, style })
+    right.anchor.set(0.5, 0.5)
+    right.position.set(PAD + boardW + PAD / 2 - 1, PAD + y * CELL + CELL / 2)
+    world.addChild(right)
+  }
 }
 
 function labelAt(x: number, y: number, text: string) {
