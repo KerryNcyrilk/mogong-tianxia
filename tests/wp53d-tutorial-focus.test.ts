@@ -19,11 +19,17 @@ describe("WP-53D 引導解說卡", () => {
     for (const step of [3, 4, 5, 7, 8]) expect(cardForStep(step)).toBeNull()
   })
 
-  it("建築職能卡覆蓋後期九座，每張有 title 與 body", () => {
+  it("建築職能卡覆蓋後期十一座（含池塘與醫館），每張有 title、body 與結構化欄位", () => {
     expect(Object.keys(BUILDING_GUIDES)).toEqual([
-      "market", "tavern", "workshop", "academy", "stable", "pavilion", "shrine", "gate_n", "altar",
+      "market", "tavern", "workshop", "gate_n", "stable", "pavilion", "academy", "pond", "shrine", "altar", "infirmary",
     ])
-    for (const guide of Object.values(BUILDING_GUIDES)) expect(guide.body.length).toBeGreaterThan(6)
+    for (const guide of Object.values(BUILDING_GUIDES)) {
+      expect(guide.body.length).toBeGreaterThan(6)
+      expect(guide.kind).toBe("building")
+      expect(guide.tag).toBe("新建築解鎖")
+      expect(guide.specialties.length).toBeGreaterThan(0)
+      expect(guide.playstyle.length).toBeGreaterThan(6)
+    }
   })
 
   it("後期解鎖引導去重：每座只回一次，且跳過未解鎖", () => {

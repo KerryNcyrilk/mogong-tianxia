@@ -114,7 +114,7 @@ import { SanguoStageMap } from "../expedition/SanguoStageMap.tsx"
 import { weatherEffectsActive } from "../../config/godAltar.ts"
 import { syncSeasonBoost } from "../../config/seasons.ts"
 import { AltarPanel } from "./AltarPanel.tsx"
-import { nextBuildingGuide, nextUnitGuide, type BuildingGuide } from "../../config/tutorialGuides.ts"
+import { freshBuildingGuides, freshUnitGuides, nextBuildingGuide, nextUnitGuide, type BuildingGuide } from "../../config/tutorialGuides.ts"
 import { TutorialCompleteSeal, TutorialGuideCard, TutorialSpotlight, TutorialUnlockBurst } from "../../vfx/TutorialFocus.tsx"
 import { STYLE } from "./tokens.ts"
 import { ACADEMY_NAME, isAcademyZone } from "./zoneName.ts"
@@ -1570,8 +1570,9 @@ export function CityScreen() {
   // WP-53C：引導期間，世界層只亮出已輪到的建築（完成過的步驟保持亮）。
   const [burstKey, setBurstKey] = useState(0)
   const [sealKey, setSealKey] = useState(0)
-  const [buildingGuide, setBuildingGuide] = useState<BuildingGuide | null>(null)
-  const [unitGuide, setUnitGuide] = useState<BuildingGuide | null>(null)
+  const [guideQueue, setGuideQueue] = useState<BuildingGuide[]>([])
+  const activeGuide = guideQueue[0] ?? null
+  const buildingGuide = activeGuide?.kind === "building" ? activeGuide : null
   const prevTutorialRef = useRef<{ step: number; completed: boolean } | null>(null)
   const prevUnlockedRef = useRef<ReadonlySet<string> | null>(null)
   const prevUnitsRef = useRef<ReadonlySet<string> | null>(null)
@@ -1833,6 +1834,19 @@ export function CityScreen() {
   // 墨氏·青禾對話框已逐步解說，引導期書面解說卡全面停用（唔再彈出擋女俠／Focus 金框）；
   // 新建築／新兵種解說卡（buildingGuide／unitGuide）引導後照常。
 
+  function enqueueGuides(incoming: readonly BuildingGuide[]) {
+    if (incoming.length === 0) return
+    setGuideQueue((prev) => {
+      const seen = new Set(prev.map((item) => item.id))
+      const additions = incoming.filter((item) => !seen.has(item.id))
+      return additions.length > 0 ? [...prev, ...additions] : prev
+    })
+  }
+
+  function setUnitGuide(guide: BuildingGuide | null) {
+    if (guide) enqueueGuides([guide])
+  }
+
   useEffect(() => {
     const unlocked = progression
       ? FACILITIES.filter((item) => facilityUnlockInfo(item.id, progression).unlocked).map((item) => item.id)
@@ -1843,16 +1857,17 @@ export function CityScreen() {
     }
     // 引導期間不記「已解鎖」快照，否則引導內解鎖的建築（如升官府開市集）永遠輪不到解說。
     if (tutorialActive || !progression) return
-    // 只教「今次新解鎖」的建築，避免引導一完成就連環彈九張卡。
+    // 只教「今次新解鎖」的建築，避免引導一完成就連環彈多張卡；同次多座解鎖全數入列依序展示。
     const prev = prevUnlockedRef.current
     prevUnlockedRef.current = new Set(unlocked)
     if (!prev) return
     const fresh = unlocked.filter((id) => !prev.has(id))
-    const next = nextBuildingGuide(fresh, roster.tutorial?.guidedBuildings ?? [])
-    if (next) setBuildingGuide(next)
+    const guided = roster.tutorial?.guidedBuildings ?? []
+    const next = nextBuildingGuide(fresh, guided)
+    if (next) enqueueGuides(freshBuildingGuides(fresh, guided))
   }, [tutorialActive, progression, roster.tutorial?.guidedBuildings])
 
-  // WP-59D：七兵種純建築解鎖——解鎖當下彈一次定位解說，持久化去重。
+  // WP-59D：七兵種純建築解鎖——解鎖當下彈一次定位解說，持久化去重；併入同一 FIFO 隊列不重疊。
   useEffect(() => {
     if (tutorialActive || !progression) return
     const open = GENERAL_CONFIG.troops
@@ -1862,39 +1877,38 @@ export function CityScreen() {
     prevUnitsRef.current = new Set(open)
     if (!prev) return
     const fresh = open.filter((unit) => !prev.has(unit))
-    const next = nextUnitGuide(fresh, roster.tutorial?.unlockedUnits ?? [])
-    if (!next) return
-    setUnitGuide(next)
+    const guided = roster.tutorial?.unlockedUnits ?? []
+    const next = nextUnitGuide(fresh, guided)
+    if (next) setUnitGuide(next)
+    const more = freshUnitGuides(fresh, guided).slice(1)
+    if (more.length > 0) enqueueGuides(more)
   }, [tutorialActive, progression, roster.tutorial?.unlockedUnits])
 
-  function dismissUnitGuide() {
-    const guide = unitGuide
+  function dismissActiveGuide() {
+    const guide = activeGuide
     if (!guide) return
-    setUnitGuide(null)
+    setGuideQueue((prev) => prev.filter((item) => item.id !== guide.id))
     const row = rosterRef.current
     if (!row.tutorial) return
-    const saved: RosterState = {
-      ...row,
-      tutorial: { ...row.tutorial, unlockedUnits: Array.from(new Set([...(row.tutorial.unlockedUnits ?? []), guide.id])) },
-    }
+    const saved: RosterState =
+      guide.kind === "unit"
+        ? {
+            ...row,
+            tutorial: {
+              ...row.tutorial,
+              unlockedUnits: Array.from(new Set([...(row.tutorial.unlockedUnits ?? []), guide.id])),
+            },
+          }
+        : {
+            ...row,
+            tutorial: {
+              ...row.tutorial,
+              guidedBuildings: Array.from(new Set([...(row.tutorial.guidedBuildings ?? []), guide.id])),
+            },
+          }
     rosterRef.current = saved
     setRoster(saved)
     saveRoster(saved)
-    markSaved()
-  }
-
-  function dismissBuildingGuide() {
-    const guide = buildingGuide
-    if (!guide) return
-    setBuildingGuide(null)
-    const row = rosterRef.current
-    if (!row.tutorial) return
-    const next: RosterState = {
-      ...row,
-      tutorial: { ...row.tutorial, guidedBuildings: [...(row.tutorial.guidedBuildings ?? []), guide.id] },
-    }
-    setRoster(next)
-    saveRoster(next)
     markSaved()
   }
 
@@ -3354,11 +3368,13 @@ export function CityScreen() {
             {buildingGuide && !startOpen && !inBattle && !anyModalOpen && !tutorialBarShown ? (
               <TutorialSpotlight targetId={buildingGuide.id} hint="新解鎖建築" />
             ) : null}
-            {buildingGuide && !startOpen && !inBattle && !anyModalOpen && !tutorialBarShown ? (
-              <TutorialGuideCard title={buildingGuide.title} lines={[buildingGuide.body]} onClose={dismissBuildingGuide} />
-            ) : null}
-            {unitGuide && !startOpen && !inBattle && !anyModalOpen && !tutorialBarShown ? (
-              <TutorialGuideCard title={unitGuide.title} lines={[unitGuide.body]} onClose={dismissUnitGuide} />
+            {activeGuide && !startOpen && !inBattle && !anyModalOpen && !tutorialBarShown ? (
+              <TutorialGuideCard
+                guide={activeGuide}
+                remainingCount={Math.max(0, guideQueue.length - 1)}
+                useSanguoSkin={isSanguoHudActive(uiSkin)}
+                onClose={dismissActiveGuide}
+              />
             ) : null}
             <TutorialUnlockBurst trigger={burstKey} />
             <TutorialCompleteSeal trigger={sealKey} />
