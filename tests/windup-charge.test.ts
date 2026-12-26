@@ -9,7 +9,7 @@ function squad(id: string, side: "attacker" | "defender", type: UnitType, x: num
 }
 
 describe("弓兵拉弓／學者詠唱", () => {
-  it("弓兵未拉弓不可普攻，要先 charge；完成後下一回合可射擊並消耗準備", () => {
+  it("弓兵未拉弓不可普攻，要先 charge；完成後下一回合可射擊，且準備狀態保持", () => {
     let board: BoardState = createBoard([squad("b1", "attacker", "bow", 0, 0), squad("e1", "defender", "blade", 3, 0)])
     expect(needsCharge("bow")).toBe(true)
     expect(applyCommand(board, { type: "attack", unitId: "b1", targetId: "e1" }).reason).toBe("not-charged")
@@ -27,8 +27,21 @@ describe("弓兵拉弓／學者詠唱", () => {
     expect(back.turn).toBe(2)
     const shot = applyCommand(back, { type: "attack", unitId: "b1", targetId: "e1" })
     expect(shot.ok).toBe(true)
-    expect(shot.state.units.find((unit) => unit.id === "b1")?.charged).toBe(false)
+    expect(shot.state.units.find((unit) => unit.id === "b1")?.charged).toBe(true)
     expect(shot.state.units.find((unit) => unit.id === "e1")!.hp).toBeLessThan(shot.state.units.find((unit) => unit.id === "e1")!.maxHp)
+  })
+
+  it("準備狀態會保持：射擊後再過一回合可直接攻擊，不用重新拉弓", () => {
+    let board: BoardState = createBoard([squad("b1", "attacker", "bow", 0, 0), squad("e1", "defender", "blade", 3, 0, 99)])
+    board = applyCommand(board, { type: "charge", unitId: "b1" }).state
+    board = applyCommand(board, { type: "wait", unitId: "e1" }).state
+    const first = applyCommand(board, { type: "attack", unitId: "b1", targetId: "e1" })
+    expect(first.ok).toBe(true)
+    expect(first.state.units.find((unit) => unit.id === "b1")?.charged).toBe(true)
+    board = applyCommand(first.state, { type: "wait", unitId: "e1" }).state
+    const second = applyCommand(board, { type: "attack", unitId: "b1", targetId: "e1" })
+    expect(second.ok).toBe(true)
+    expect(second.state.units.find((unit) => unit.id === "b1")?.charged).toBe(true)
   })
 
   it("移動後同回合可以拉弓／詠唱，下一回合再攻擊", () => {

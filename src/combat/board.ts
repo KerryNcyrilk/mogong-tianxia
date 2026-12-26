@@ -53,7 +53,7 @@ export interface BoardUnit {
   skillBoost?: number
   /** WP-21 寶塔光環：暴擊率（0–1）。 */
   crit?: number
-  /** 弓兵拉弓／學者詠唱：完成準備後，下一次普攻才可出手。 */
+  /** 弓兵拉弓／學者詠唱：完成準備後才可普攻；準備狀態完成一次後永久保持。 */
   charged?: boolean
   /**
    * Phase 2：手動怒氣（0–RAGE_MAX）。只在造成或承受傷害時 +1，滿了才可手動施放既有技能。
@@ -1223,7 +1223,6 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     const strike = computeStrike(next, moving, striking)
     // P0：血池扣減、損兵、戰報、飄字全部由同一次 applyDamage 產生。
     const applied = applyDamage(moving, striking, strike.loss)
-    if (needsCharge(unit.type)) moving.charged = false
     clearPending(next, unit.id)
     next.acted.push(unit.id)
     next.log.push({

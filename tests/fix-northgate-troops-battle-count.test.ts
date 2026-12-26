@@ -10,6 +10,7 @@ import { aliveTroops, createBoard } from "../src/combat/board.ts"
 import type { ProgressionInput } from "../src/config/progression.ts"
 import { buildSquads, slotsToDeploy } from "../src/demo/squads.ts"
 import { STAGE_FILE } from "../src/demo/stages.ts"
+import { SANDBOX_UNITS } from "../src/sandbox/scenario.ts"
 import { assignTroops, autoFormation, fillGeneral } from "../src/general/camp.ts"
 import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { createRoster, load as loadRoster } from "../src/general/engine.ts"
@@ -209,8 +210,8 @@ describe("北門出戰補兵與戰場兵數", () => {
       expect(built.ok).toBe(true)
       const unit = createBoard(built.squads).units.find((item) => item.side === "attacker" && item.type === "blade")
       expect(unit).toBeDefined()
-      expect(unit!.hpPer).toBe(11)
-      expect(unit!.hp).toBe(count * 11)
+      expect(unit!.hpPer).toBe(SANDBOX_UNITS.blade.hpPer)
+      expect(unit!.hp).toBe(count * SANDBOX_UNITS.blade.hpPer)
       expect(unit!.count).toBe(count)
       expect(aliveTroops(unit!)).toBe(count)
       expect(aliveTroops(unit!)).not.toBe(unit!.hp)

@@ -6,6 +6,7 @@ import { createRoster, setFormation } from "../src/general/engine.ts"
 import { createState } from "../src/internal/engine.ts"
 import { applyHpDamage, createBoard } from "../src/combat/board.ts"
 import { STAGE_FILE, stageById } from "../src/demo/stages.ts"
+import { SANDBOX_UNITS } from "../src/sandbox/scenario.ts"
 import { buildSquads } from "../src/demo/squads.ts"
 import { fieldTroopsOf, settleBattle, survivorsOf } from "../src/demo/settle.ts"
 import { assignTroops, recallUnit } from "../src/general/camp.ts"
@@ -64,8 +65,9 @@ describe("P0 兵力守恆全鏈路", () => {
     const roster = rosterWithOne(480)
     const { stage, internal, built, board } = setup(roster)
     const attacker = board.units.find((unit) => unit.side === "attacker")!
-    // 打掉四成血池：480 兵 × 11 血 → 5,280 血池，扣 2,112 → 剩 3,168 血 = 288 兵。
-    applyHpDamage(attacker, 2_112)
+    // 打掉四成血池：480 兵 → 剩 288 兵。
+    const hpPer = SANDBOX_UNITS.blade.hpPer
+    applyHpDamage(attacker, (480 - 288) * hpPer)
     expect(attacker.count).toBe(288)
 
     board.over = "attacker"
@@ -92,7 +94,8 @@ describe("P0 兵力守恆全鏈路", () => {
     const roster = rosterWithOne(480)
     const first = setup(roster)
     const attacker = first.board.units.find((unit) => unit.side === "attacker")!
-    applyHpDamage(attacker, 2_640) // 剩 240 兵（480×11 − 240×11）
+    const hpPer = SANDBOX_UNITS.blade.hpPer
+    applyHpDamage(attacker, (480 - 240) * hpPer) // 剩 240 兵
     first.board.over = "attacker"
     const settled = settleBattle({
       board: first.board,
@@ -111,7 +114,7 @@ describe("P0 兵力守恆全鏈路", () => {
     const again = second.board.units.find((unit) => unit.side === "attacker")!
     expect(again.maxHp).toBe(240 * again.hpPer)
     expect(again.count).toBe(240)
-    applyHpDamage(again, 1_320)
+    applyHpDamage(again, 120 * hpPer)
     expect(again.count).toBe(120)
     second.board.over = "attacker"
     const settled2 = settleBattle({
