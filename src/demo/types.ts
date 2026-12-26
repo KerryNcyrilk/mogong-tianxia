@@ -71,6 +71,10 @@ export interface SettleReport {
   formationPref?: "balance" | "spear" | "guard"
   /** 守禦陣：自折損兵力救回並歸入兵營池的傷兵數。 */
   woundedReturned?: number
+  /** item:56 醫館：自剩餘折損兵力搶救入醫館傷兵床的人數。 */
+  hospitalized?: number
+  /** item:56 醫館：因病床已滿而轉為永久陣亡的溢出傷兵數。 */
+  infirmaryOverflow?: number
   /** 鋒矢陣：主動撤退額外扣除的折損兵數。 */
   retreatPenaltyLost?: number
   /** 平衡陣：勝場戰利品／資源／掉率／經驗加成百分比（如 20）。 */

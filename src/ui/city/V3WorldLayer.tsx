@@ -15,6 +15,7 @@ import { pavilionBuiltLevel } from "../../config/cityEvents20.ts"
 import { facilityUnlockInfo, facilityLockNotice, type ProgressionInput } from "../../config/progression.ts"
 import { zoneDisplayName } from "./zoneName.ts"
 import { ALTAR_HOTSPOT } from "../../config/altar.ts"
+import { INFIRMARY_HOTSPOT } from "../../config/infirmary.ts"
 import { useSanguoHudActive } from "../../config/uiSkinFlags.ts"
 import { BronzeHammerIcon } from "./BronzeHammerIcon.tsx"
 import { WIDE_WORLD } from "./rects.ts"
@@ -43,6 +44,9 @@ interface Props {
   /** WP-55B：起神壇熱區／名牌（官府中期解鎖後才亮出）。 */
   altar?: { visible: boolean; built: boolean; level?: number }
   onAltarClick?: () => void
+  /** item:56：墨城醫館熱區／名牌（徵兵營 Lv.3 解鎖；零紅線 UI 疊層）。 */
+  infirmary?: { visible: boolean; unlocked: boolean; level: number; wounded?: number }
+  onInfirmaryClick?: () => void
   /** WP-74：城市分層切片模式——空城底圖由 CityScreen 提供，這裡逐棟疊回並可單獨抬升。 */
   split?: "v1" | "v2" | null
   /** WP-55B：改用 pano 4096×2000 寬世界框，令核心區外嘅手繪熱區都渲染得到。 */
@@ -76,6 +80,8 @@ export function V3WorldLayer({
   revealedIds = null,
   altar,
   onAltarClick,
+  infirmary,
+  onInfirmaryClick,
   wide,
   split = null,
   sanguoHud,
@@ -272,6 +278,62 @@ export function V3WorldLayer({
               }}
             >
               {altar.built ? `起神壇 Lv.${Math.max(1, altar.level ?? 1)}` : "起神壇（可興建）"}
+            </span>
+          </div>
+        ) : null}
+        {infirmary?.visible ? (
+          <div
+            data-ui-id="v3_infirmary_hotspot"
+            data-zone-id="infirmary"
+            role="button"
+            tabIndex={0}
+            aria-label={
+              !infirmary.unlocked
+                ? "醫館（需徵兵營 Lv.3 解鎖）"
+                : infirmary.level > 0
+                  ? `醫館 Lv.${infirmary.level}${infirmary.wounded ? ` · 傷兵 ${infirmary.wounded}` : ""}`
+                  : "醫館（待建）"
+            }
+            onClick={() => onInfirmaryClick?.()}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") onInfirmaryClick?.()
+            }}
+            style={{
+              position: "absolute",
+              // item:56：對位主城右上城牆青綠雙層飛簷主殿（2496×1440 核心座標），零改 data/cityLayoutV3.json。
+              left: pctL(INFIRMARY_HOTSPOT.x),
+              top: pctT(INFIRMARY_HOTSPOT.y),
+              width: `${(INFIRMARY_HOTSPOT.w / W) * 100}%`,
+              height: `${(INFIRMARY_HOTSPOT.h / H) * 100}%`,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "flex-end",
+              cursor: "pointer",
+              zIndex: 6,
+              boxShadow: `inset 0 0 0 ${Math.max(1, Math.round(1 * scale))}px ${infirmary.level > 0 ? SKIN.skinGold : SKIN.bronzeEdge}`,
+            }}
+          >
+            <span
+              className={isSanguo ? "sg-map-plaque" : undefined}
+              style={{
+                background: SKIN.badgeBg,
+                color: infirmary.level > 0 ? SKIN.badgeOn : SKIN.badgeOff,
+                border: `1px solid ${infirmary.unlocked ? STYLE.gold : SKIN.bronzeEdge}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: Math.round(11 * scale),
+                lineHeight: 1.3,
+                padding: "1px 7px",
+                marginBottom: Math.round(2 * scale),
+                whiteSpace: "nowrap",
+                pointerEvents: "none",
+              }}
+            >
+              {!infirmary.unlocked
+                ? "醫館（未解鎖）"
+                : infirmary.level > 0
+                  ? `醫館 Lv.${infirmary.level}${infirmary.wounded ? ` · 傷${infirmary.wounded}` : ""}`
+                  : "醫館（待建）"}
             </span>
           </div>
         ) : null}

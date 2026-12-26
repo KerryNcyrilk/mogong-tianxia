@@ -1,4 +1,5 @@
 import type { CityEventState } from "../config/cityEvents20.ts"
+import type { InfirmaryHealJob } from "../config/infirmary.ts"
 import type { NorthGateDefenseState } from "../config/northGateDefense.ts"
 
 export type ResourceKey = "pop" | "jade" | "coin" | "food" | "wood" | "iron" | "stone"
@@ -95,6 +96,12 @@ export interface InternalState {
   altarIncense?: number
   /** WP-57B：神獸祝福（指定兵種於時限內攻防加成）。 */
   altarBlessing?: { unit: string; until: number } | null
+  /** item:56：墨城醫館等級（0＝未建；不污染 17 棟登記表）。 */
+  infirmaryLevel?: number
+  /** item:56：醫館病床內待治傷兵數（按兵種 ID 記錄）。 */
+  infirmaryWounded?: Record<string, number>
+  /** item:56：醫館進行中與排隊中之治療任務（牆鐘持久化）。 */
+  infirmaryHealJobs?: InfirmaryHealJob[]
 }
 
 export interface TickResult {
