@@ -117,7 +117,7 @@
   border: 1px solid #df8b7c;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
   color: #fdf4e3;
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 700;
   line-height: 1.1;
   border-radius: 2px;
@@ -126,7 +126,7 @@
 .sg-mkt-banner-h1 {
   margin: 0;
   font-family: "DFKai-SB", "BiauKai", "KaiTi", "Noto Serif TC", "PMingLiU", serif;
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 700;
   letter-spacing: 0.18em;
   color: #f6ead0;
@@ -154,7 +154,7 @@
   border: 1px solid #b69254;
   border-radius: 2px;
   color: #f4e7ca;
-  font-size: 12.5px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -165,46 +165,55 @@
 }
 
 .sg-mkt-upg-btn {
-  padding: 0 16px;
-  height: 32px;
+  padding: 0 18px;
+  min-height: 40px;
+  height: 40px;
+  margin-right: 6px;
+  border-radius: 4px;
   background-color: transparent;
   background-position: center center;
   background-size: 100% 100%;
   background-repeat: no-repeat;
-  border: 0;
+  border: 1.5px solid #f3cf7a;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.08em;
   white-space: nowrap;
   flex: 0 0 auto;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 198, 0.52),
+    0 2px 8px rgba(0, 0, 0, 0.48);
 }
 
 .sg-mkt-upg-btn.is-ready {
-  background-image:
-    linear-gradient(180deg, rgba(20, 13, 6, 0.36) 0%, rgba(14, 9, 4, 0.48) 100%),
-    var(--sg-mkt-btn-bg, none);
-  color: #fff3d6;
+  background-image: linear-gradient(180deg, #c78628 0%, #8a4b12 100%);
+  color: #fff2cc;
   text-shadow:
-    0 1px 2px #090603,
-    0 0 5px rgba(9, 6, 3, 0.96);
+    0 1px 2px #1a0c02,
+    0 0 6px rgba(26, 12, 2, 0.72);
   cursor: pointer;
+}
+
+.sg-mkt-upg-btn.is-ready:hover {
+  background-image: linear-gradient(180deg, #d89836 0%, #9b5819 100%);
+  border-color: #ffe299;
 }
 
 .sg-mkt-upg-btn.is-disabled {
   background-image:
-    linear-gradient(180deg, rgba(16, 16, 18, 0.48) 0%, rgba(12, 12, 14, 0.58) 100%),
+    linear-gradient(180deg, rgba(24, 20, 16, 0.72) 0%, rgba(16, 13, 10, 0.82) 100%),
     var(--sg-mkt-btn-bg, none);
-  color: #eee7d9;
-  text-shadow:
-    0 1px 2px #080706,
-    0 0 4px rgba(8, 7, 6, 0.92);
+  border-color: #7c6b53;
+  color: #d8cebc;
+  text-shadow: 0 1px 2px #080706;
   cursor: not-allowed;
 }
 
 /* 卡內右上角「關閉」專鈕 */
 .sg-mkt-close-btn {
-  padding: 6px 15px;
+  min-height: 40px;
+  padding: 6px 18px;
   background: linear-gradient(180deg, #3c2a1b 0%, #22170e 100%);
   border: 1.5px solid #d4af68;
   box-shadow:
@@ -212,7 +221,7 @@
     0 2px 6px rgba(0, 0, 0, 0.55);
   color: #f6ead0;
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.16em;
   border-radius: 3px;
@@ -245,7 +254,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 16px 18px 15px;
+  padding: 10px 16px 10px;
   border-right: 1px solid rgba(90, 68, 42, 0.24);
   min-width: 0;
 }
@@ -266,17 +275,17 @@
   writing-mode: vertical-rl;
   text-orientation: upright;
   font-family: "DFKai-SB", "BiauKai", "KaiTi", "PMingLiU", serif;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  line-height: 1.1;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  line-height: 1.02;
   color: rgba(37, 30, 22, 0.85);
 }
 
 .sg-mkt-poem-chop {
-  padding: 2px 3px;
+  padding: 1px 3px;
   border: 1px solid #a42b22;
   color: #a42b22;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
 }
@@ -296,7 +305,7 @@
   border: 1px solid var(--sg-mkt-box-border);
   background: var(--sg-mkt-chip-bg);
   color: var(--sg-mkt-ink-main);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
   white-space: nowrap;
@@ -307,7 +316,7 @@
   border: 1px solid #b68432;
   background: var(--sg-mkt-amber-bg);
   color: var(--sg-mkt-amber);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -317,26 +326,26 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 134px;
-  margin: 4px 0 8px;
+  height: 112px;
+  margin: 2px 0 8px;
 }
 
 .sg-mkt-hero-img {
-  width: 184px;
-  max-width: 76%;
-  max-height: 128px;
+  width: 168px;
+  max-width: 74%;
+  max-height: 108px;
   object-fit: contain;
   filter: drop-shadow(0 6px 12px rgba(28, 21, 14, 0.38));
 }
 
 /* 焦點傳聞紅印卷條 */
 .sg-mkt-rumor-box {
-  padding: 7px 10px;
+  padding: 5px 9px;
   background: rgba(250, 245, 234, 0.72);
   border: 1px solid #8a6e42;
   border-left: 3px solid #9e2a22;
-  font-size: 12px;
-  line-height: 1.48;
+  font-size: 14px;
+  line-height: 1.4;
   color: var(--sg-mkt-ink-main);
 }
 
@@ -359,14 +368,14 @@
   justify-content: space-between;
   gap: 6px;
   margin-bottom: 5px;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--sg-mkt-ink-sub);
 }
 
 .sg-mkt-sub-kicker small {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 400;
   letter-spacing: 0.02em;
   color: var(--sg-mkt-ink-muted);
@@ -382,12 +391,12 @@
 
 .sg-mkt-quote-row {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) 64px;
+  grid-template-columns: 92px minmax(0, 1fr) 82px;
   align-items: center;
   gap: 6px;
   padding: 5px 9px;
   border-bottom: 1px solid rgba(86, 68, 46, 0.16);
-  font-size: 12px;
+  font-size: 14.5px;
 }
 
 .sg-mkt-quote-row:last-child {
@@ -423,7 +432,7 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 14px;
   color: var(--sg-mkt-ink-sub);
 }
 
@@ -436,7 +445,7 @@
 
 .sg-mkt-stamp {
   padding: 1px 5px;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 700;
   border: 1px solid currentColor;
   line-height: 1.15;
@@ -471,7 +480,7 @@
 
 .sg-mkt-left-foot-note {
   margin: 6px 0 0;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--sg-mkt-ink-muted);
   line-height: 1.4;
 }
@@ -484,7 +493,7 @@
   background: var(--sg-mkt-chip-bg);
   color: var(--sg-mkt-ink-main);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -508,14 +517,14 @@
   gap: 8px;
   padding-bottom: 6px;
   border-bottom: 1px solid var(--sg-mkt-ink-rule);
-  font-size: 14px;
+  font-size: 16.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
   color: var(--sg-mkt-ink-sub);
 }
 
 .sg-mkt-ledger-kicker small {
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 400;
   letter-spacing: 0.02em;
   color: var(--sg-mkt-ink-muted);
@@ -530,7 +539,7 @@
   background: var(--sg-mkt-red-bg);
   border: 1px solid var(--sg-mkt-red-border);
   color: var(--sg-mkt-red);
-  font-size: 11.5px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -541,12 +550,12 @@
 .sg-mkt-lock-bar span {
   display: block;
   color: var(--sg-mkt-ink-sub);
-  font-size: 10.5px;
+  font-size: 13px;
 }
 
 /* 付出 ⇄ 換取目標選擇卡 */
 .sg-mkt-pair-row {
-  margin-top: 10px;
+  margin-top: 7px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
@@ -554,7 +563,7 @@
 }
 
 .sg-mkt-pair-box {
-  padding: 7px 9px;
+  padding: 5px 9px;
   background: var(--sg-mkt-box-bg);
   border: 1px solid var(--sg-mkt-box-border);
   min-width: 0;
@@ -562,7 +571,7 @@
 
 .sg-mkt-pair-lbl {
   display: block;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--sg-mkt-ink-muted);
   margin-bottom: 3px;
 }
@@ -590,7 +599,7 @@
   border: 0;
   color: var(--sg-mkt-ink-main);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 15.5px;
   font-weight: 700;
   line-height: 1.3;
   cursor: pointer;
@@ -607,7 +616,7 @@
 
 .sg-mkt-pair-sub {
   margin-top: 3px;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--sg-mkt-ink-sub);
   white-space: nowrap;
   overflow: hidden;
@@ -621,7 +630,7 @@
   background: linear-gradient(180deg, #efe2c4 0%, #d8c394 100%);
   color: #362514;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 15.5px;
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
@@ -634,19 +643,19 @@
 
 /* 快捷數額籌碼 */
 .sg-mkt-quick-row {
-  margin-top: 10px;
+  margin-top: 7px;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 
 .sg-mkt-quick-chip {
-  padding: 6px 4px;
+  padding: 5px 4px;
   background: var(--sg-mkt-box-bg);
   border: 1px solid var(--sg-mkt-box-border);
   color: var(--sg-mkt-ink-main);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
   text-align: center;
   cursor: pointer;
@@ -666,17 +675,17 @@
 
 /* 自訂兌換量 */
 .sg-mkt-custom-row {
-  margin-top: 9px;
+  margin-top: 6px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 4px 10px;
   background: var(--sg-mkt-box-bg);
   border: 1px solid var(--sg-mkt-box-border);
 }
 
 .sg-mkt-custom-row label {
-  font-size: 12px;
+  font-size: 14.5px;
   color: var(--sg-mkt-ink-sub);
   white-space: nowrap;
 }
@@ -690,7 +699,7 @@
   border: 1px solid #9e8357;
   text-align: right;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16.5px;
   font-weight: 700;
   color: var(--sg-mkt-ink-main);
   box-sizing: border-box;
@@ -701,15 +710,15 @@
 }
 
 .sg-mkt-custom-cap {
-  font-size: 11px;
+  font-size: 13.5px;
   color: var(--sg-mkt-ink-muted);
   white-space: nowrap;
 }
 
 /* 平準核算預覽盒 */
 .sg-mkt-preview {
-  margin-top: 10px;
-  padding: 11px 13px;
+  margin-top: 7px;
+  padding: 7px 12px;
   background: rgba(252, 248, 238, 0.78);
   border: 1px solid #8a6e42;
   box-shadow: inset 0 0 18px rgba(130, 102, 58, 0.1);
@@ -717,23 +726,23 @@
 }
 
 .sg-mkt-preview-holding {
-  font-size: 11.5px;
+  font-size: 14px;
   color: var(--sg-mkt-ink-sub);
 }
 
 .sg-mkt-preview-equation {
-  margin-top: 5px;
+  margin-top: 2px;
   display: flex;
   align-items: baseline;
   justify-content: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 13.5px;
+  font-size: 16px;
   color: var(--sg-mkt-ink-main);
 }
 
 .sg-mkt-preview-equation strong {
-  font-size: 22px;
+  font-size: 26px;
   color: var(--sg-mkt-green);
 }
 
@@ -743,13 +752,13 @@
 }
 
 .sg-mkt-preview-meta {
-  margin-top: 5px;
+  margin-top: 3px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 14px;
   color: var(--sg-mkt-ink-sub);
 }
 
@@ -770,17 +779,17 @@
 /* 底部雕龍主按鈕區 */
 .sg-mkt-action-area {
   margin-top: auto;
-  padding-top: 11px;
+  padding-top: 7px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .sg-mkt-trade-btn {
   width: 100%;
   max-width: 300px;
-  height: 48px;
+  height: 44px;
   border: 0;
   padding: 0 38px;
   background-color: transparent;
@@ -795,7 +804,7 @@
 
 .sg-mkt-trade-btn.is-ready {
   color: #f6e7c2;
-  font-size: 14px;
+  font-size: 16.5px;
   letter-spacing: 0.18em;
   text-shadow:
     0 1px 3px rgba(10, 6, 3, 0.96),
@@ -805,14 +814,14 @@
 
 .sg-mkt-trade-btn.is-disabled {
   color: #d6ccba;
-  font-size: 13.5px;
+  font-size: 16px;
   letter-spacing: 0.14em;
   text-shadow: 0 1px 2px #100e0c;
   cursor: not-allowed;
 }
 
 .sg-mkt-action-note {
-  font-size: 11px;
+  font-size: 13.5px;
   color: var(--sg-mkt-ink-sub);
   text-align: center;
 }
@@ -820,7 +829,7 @@
 /* ── 底部通欄：現時倉廩持倉畫軸 ── */
 .sg-mkt-holdings-strip {
   position: relative;
-  padding: 8px 16px;
+  padding: 6px 16px;
   border-top: 1px solid rgba(90, 68, 42, 0.32);
   background-color: #ecdcb9;
   background-position: center center;
@@ -846,7 +855,7 @@
 .sg-mkt-holdings-label {
   position: relative;
   z-index: 1;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: #362514;
@@ -865,7 +874,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
   color: #241a10;
   white-space: nowrap;

@@ -813,7 +813,14 @@ export function CityScreen() {
       return
     }
     closeModals()
-    if (zone === "tavern") setTavernOpen(true)
+    if (zone === "tavern") {
+      if (facilityLevel(internal.levels, "tavern") <= 0) {
+        openUpgrade("tavern")
+        notify("營建：酒館")
+        return
+      }
+      setTavernOpen(true)
+    }
     else if (zone === "drill") {
       ensureStarterForDrill()
       setDrillOpen(true)
@@ -1808,7 +1815,7 @@ export function CityScreen() {
     const bladeInLine = roster.formation.reduce((sum, slot) => (slot.generalId && slot.unit === "blade" ? sum + slot.count : sum), 0)
     const leaderName = activeGeneral?.name ?? monarch?.name ?? "主將"
     if (step === 7) return `進度：徵兵營 ${goal("barrack")}`
-    if (step === 8) return `進度：已徵刀兵 ${bladeInArmy}／100（於徵兵營拉滿徵召）`
+    if (step === 8) return `進度：已徵刀兵 ${bladeInArmy}／100（於徵兵營移至滿額徵召）`
     if (step === 9) return `進度：點兵校場 ${goal("drill")}`
     return `進度：麾下刀兵 ${bladeInLine}／已徵刀兵 ${bladeInArmy}（於點兵校場編入${leaderName}麾下）`
   }
@@ -1925,7 +1932,12 @@ export function CityScreen() {
       from: slot.kind ? slot.levelAtStart : 0,
       kind: slot.kind,
       total: slot.seconds,
-      fraction: slot.seconds > 0 ? Math.min(1, Math.max(0, (slot.seconds - Math.max(0, slot.remaining - drift)) / slot.seconds)) : 0,
+      fraction:
+        slot.status === "queued"
+          ? 0
+          : slot.seconds > 0
+            ? Math.min(1, Math.max(0, (slot.seconds - Math.max(0, slot.remaining - drift)) / slot.seconds))
+            : 0,
       seconds: slot.status === "queued" ? Math.floor(slot.remaining) : Math.max(0, Math.ceil(slot.remaining - drift)),
       status: (slot.status === "queued" ? "queued" : "building") as "building" | "queued",
       slotId: slot.id,
@@ -2230,6 +2242,10 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_招賢") {
+      if (facilityLevel(internal.levels, "tavern") <= 0) {
+        openUpgrade("tavern")
+        return
+      }
       closeModals()
       setTavernOpen(true)
       notify("酒館 · 招賢納士")
@@ -2283,6 +2299,10 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_酒館") {
+      if (facilityLevel(internal.levels, "tavern") <= 0) {
+        openUpgrade("tavern")
+        return
+      }
       closeModals()
       setTavernOpen(true)
       notify("酒館 · 尋訪／招募／設宴")
@@ -2300,7 +2320,7 @@ export function CityScreen() {
         return
       }
       setDrillOpen(true)
-      notify(starterResult.granted ? STARTER_GENERAL_NOTICE : "點兵校場 · 主將／調兵／站位／修煉")
+      if (starterResult.granted) notify(STARTER_GENERAL_NOTICE)
       return
     }
     if (message === "MOCK_裝備") {
@@ -3061,16 +3081,16 @@ export function CityScreen() {
             ? { selector: ['[data-ui-id="recruit-progress-blade"]', '[data-ui-id="recruit-timer-blade"]'], hint: "等倒數完，刀兵自動入營" }
             : {
                 selector: ['[data-ui-id="recruit-slider-blade"]', '[data-ui-id="recruit-confirm-blade"]'],
-                hint: "自己拉到最右",
-                hints: ["自己拉到最右", "徵兵 ×100"],
+                hint: "移至滿額",
+                hints: ["移至滿額", "確認徵召"],
               }
         : drillOpen && tutorialStep === 10
           ? tutorialAssigned
             ? { selector: '[data-ui-id="drill_close"]', hint: "按「關閉」回城" }
             : {
                 selector: ['[data-ui-id="drill_slider_blade"]', '[data-ui-id="drill_assign_blade"]'],
-                hint: "自己拉到最右",
-                hints: ["自己拉到最右", "按「補兵」編入"],
+                hint: "移至滿額",
+                hints: ["移至滿額", "編入陣中"],
               }
           : upgradeKind !== null && tutorialBuildStep
             ? { selector: '[data-ui-id="upgrade_confirm"]', hint: "確認營造" }
@@ -3791,6 +3811,10 @@ export function CityScreen() {
                   }}
                   onOpenTavern={() => {
                     if (facilityDenied("tavern")) return
+                    if (facilityLevel(internal.levels, "tavern") <= 0) {
+                      openUpgrade("tavern")
+                      return
+                    }
                     closeModals()
                     setTavernOpen(true)
                   }}
@@ -3886,7 +3910,7 @@ export function CityScreen() {
                     data-skin="sanguo-ink"
                     className="sg-gate-modal"
                     style={{
-                      width: Math.round(940 * Math.min(scale, 1)),
+                      width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * Math.min(scale, 1)),
                       maxWidth: "100%",
                       boxSizing: "border-box",
                     }}
@@ -3922,7 +3946,14 @@ export function CityScreen() {
                               { id: "garrison" as const, label: "城防駐守" },
                               { id: "wall" as const, label: "城牆升級" },
                               { id: "world" as const, label: "天下圖" },
-                            ].map((tab) => (
+                            ]
+                              .filter((tab) => {
+                                if (tab.id === "expedition" || testUnlockAll || devOn) return true
+                                if (tab.id === "garrison" || tab.id === "wall") return facilityUnlockInfo("gate_n", progression).unlocked
+                                if (tab.id === "world") return stageNow >= 2 || facilityLevel(internal.levels, "gov") >= 3 || (roster.clearedStages?.length ?? 0) >= 1
+                                return true
+                              })
+                              .map((tab) => (
                               <button
                                 key={tab.id}
                                 type="button"
@@ -3979,7 +4010,14 @@ export function CityScreen() {
                         { id: "garrison" as const, label: "城防駐守" },
                         { id: "wall" as const, label: "城牆防禦升級" },
                         { id: "world" as const, label: "天下圖（40×40）" },
-                      ].map((tab) => (
+                      ]
+                        .filter((tab) => {
+                          if (tab.id === "expedition" || testUnlockAll || devOn) return true
+                          if (tab.id === "garrison" || tab.id === "wall") return facilityUnlockInfo("gate_n", progression).unlocked
+                          if (tab.id === "world") return stageNow >= 2 || facilityLevel(internal.levels, "gov") >= 3 || (roster.clearedStages?.length ?? 0) >= 1
+                          return true
+                        })
+                        .map((tab) => (
                         <button
                           key={tab.id}
                           type="button"
@@ -4405,7 +4443,7 @@ export function CityScreen() {
           messages={chats[chatTab]}
           draft={drafts[chatTab]}
           queueSlots={queueView}
-          jobs={queueView.filter((slot) => slot.kind !== "" && slot.status === "building")}
+          jobs={queueView.filter((slot) => slot.kind !== "" && (slot.status === "building" || slot.status === "queued"))}
           recruits={recruitJobView}
           onCancelRecruit={(id) => setCancelRecruitId(id)}
           onChatTab={(id) => {
@@ -4816,11 +4854,16 @@ export function CityScreen() {
               wallet,
               rank: peerageOf(prestige).rank,
               prestige,
+              lineupCap: lineupLimit(prestige, progression),
               tavernLevel: facilityLevel(internal.levels, "tavern"),
               now,
               locked: !facilityUnlockInfo("tavern", progression).unlocked,
               lockReason: facilityUnlockInfo("tavern", progression).reason,
               onClose: () => setTavernOpen(false),
+              onUpgrade: () => {
+                setTavernOpen(false)
+                openUpgrade("tavern")
+              },
               onRefresh: () => {
                 const level = facilityLevel(internal.levels, "tavern")
                 const next = freeRefresh(rosterRef.current, GENERAL_CONFIG, Date.now(), level)

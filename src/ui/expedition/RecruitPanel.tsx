@@ -4,7 +4,7 @@ import { PanelHeader, panelBtn } from "../city/PanelHeader.tsx"
 import { HUD } from "../city/hudAssets.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
-import { heldOf, recruitLimits, recruitPreview, RECRUIT_BATCH } from "../../demo/recruit.ts"
+import { applyOrderedPick, heldBeforeOrder, recruitLimits, recruitPreview, RECRUIT_BATCH } from "../../demo/recruit.ts"
 import { popCapBonus, popSpeedReduction } from "../../config/troopCaps.ts"
 import { recruitJobSeconds } from "../../config/recruitQueue.ts"
 import { loadMonarch, loadMonarchBonus } from "../../config/monarch.ts"
@@ -80,6 +80,7 @@ export function RecruitPanel({
 }) {
   // WP-77：引導第 7 步不再替玩家預填——由玩家自己把滑桿拉到最右，才准徵兵。
   const [picks, setPicks] = useState<Record<string, number>>({} as Record<string, number>)
+  const [pickOrder, setPickOrder] = useState<string[]>([])
   const monarch = loadMonarch()
   const monarchBonus = loadMonarchBonus(undefined, levels.gov ?? 1)
   const building = jobs.filter((job) => job.seconds > 0)
@@ -217,7 +218,8 @@ export function RecruitPanel({
       ) : null}
 
       {orderedTroops(GENERAL_CONFIG.troops).map((troupe) => {
-        const held = season ? heldOf(picks, troupe.id, season) : heldOf(picks, troupe.id)
+        const held = heldBeforeOrder(picks, pickOrder, troupe.id, season)
+        const orderIdx = (picks[troupe.id] ?? 0) > 0 ? pickOrder.indexOf(troupe.id) : -1
         const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, barrackLevel, troupe.id, held, internal.resources.pop, progression, season)
         const current = Math.floor(roster.troops[troupe.id] ?? 0)
         // 四階段：兵種未解鎖 → 整行暗化＋🔒，slider／快捷鍵／徵兵全部停用。
@@ -247,8 +249,28 @@ export function RecruitPanel({
         const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortAny || limits.max <= 0 || notMaxed
         const setPick = (value: number) => {
           if (rowLocked || !unlock.unlocked) return
-          const clamped = Math.max(0, Math.min(limits.max, Math.floor(value)))
-          setPicks((prev) => ({ ...prev, [troupe.id]: clamped }))
+          const next = applyOrderedPick(
+            picks,
+            pickOrder,
+            troupe.id,
+            value,
+            (unit, unitHeld) =>
+              recruitLimits(
+                roster,
+                internal,
+                GENERAL_CONFIG,
+                INTERNAL_CONFIG,
+                barrackLevel,
+                unit,
+                unitHeld,
+                internal.resources.pop,
+                progression,
+                season,
+              ).max,
+            season,
+          )
+          setPicks(next.picks)
+          setPickOrder(next.pickOrder)
         }
         const costColor = (short: boolean) => (short ? STYLE.cinnabar : STYLE.complete)
         const dim = !unlock.unlocked
@@ -267,9 +289,14 @@ export function RecruitPanel({
               <span data-ui-id={`recruit-have-${troupe.id}`} style={{ width: 140, fontFamily: STYLE.fontValue, color: STYLE.textMuted }}>
                 現有 {current.toLocaleString()}／{Number.isFinite(unitCap) ? unitCap.toLocaleString() : "∞"}
               </span>
+              {orderIdx >= 0 ? (
+                <span data-ui-id={`recruit-lock-order-${troupe.id}`} style={{ color: STYLE.gold, fontFamily: STYLE.fontValue, fontSize: 11 }}>
+                  🔒 已鎖資材 · 序 {orderIdx + 1}
+                </span>
+              ) : null}
               {notMaxed ? (
                 <span data-ui-id={`recruit-pull-max-${troupe.id}`} style={{ color: STYLE.gold, fontFamily: STYLE.fontValue, fontSize: 11 }}>
-                  引導：請自己把滑桿拉到最右
+                  請將金鈕移至盡處（滿額徵召）
                 </span>
               ) : null}
               <span
@@ -413,7 +440,7 @@ export function RecruitPanel({
                 disabled={disabled}
                 title={
                   notMaxed
-                    ? `引導：先把滑桿拉到最右（${limits.max.toLocaleString()} 名）`
+                    ? `請先移至滿額（${limits.max.toLocaleString()} 名）`
                     : disabled
                       ? limits.max <= 0
                         ? "無可徵額度"
@@ -426,6 +453,7 @@ export function RecruitPanel({
                     : () => {
                         onRecruit(troupe.id, picked)
                         setPicks((prev) => ({ ...prev, [troupe.id]: 0 }))
+                        setPickOrder((prev) => prev.filter((id) => id !== troupe.id))
                       }
                 }
                 style={{
@@ -448,7 +476,7 @@ export function RecruitPanel({
                   cursor: disabled ? "not-allowed" : "pointer",
                 }}
               >
-                <span>{notMaxed ? "拉滿" : limits.max <= 0 ? "無額度" : shortCoin || shortFood || shortIron ? "資源不足" : "徵　兵"}</span>
+                <span>{notMaxed ? "待移滿額" : limits.max <= 0 ? "無額度" : shortCoin || shortFood || shortIron ? "資源不足" : "徵　兵"}</span>
                 <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, letterSpacing: 0 }}>
                   {limits.max <= 0 ? "—" : shortAny ? "欠資源" : `×${picked.toLocaleString()}`}
                 </span>

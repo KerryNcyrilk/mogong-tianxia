@@ -16,6 +16,7 @@ import { facilityUnlockInfo, facilityLockNotice, type ProgressionInput } from ".
 import { zoneDisplayName } from "./zoneName.ts"
 import { ALTAR_HOTSPOT } from "../../config/altar.ts"
 import { useSanguoHudActive } from "../../config/uiSkinFlags.ts"
+import { BronzeHammerIcon } from "./BronzeHammerIcon.tsx"
 import { WIDE_WORLD } from "./rects.ts"
 
 /** 階段中文序數（鎖定名牌用）。 */
@@ -451,15 +452,19 @@ export function V3WorldLayer({
                 aria-hidden="true"
                 style={{
                   position: "absolute",
-                  left: `calc(${left} + ${Math.round(34 * scale)}px)`,
-                  top: `calc(${top} - ${Math.round(16 * scale)}px)`,
-                  width: `${Math.max(12, Math.round(20 * scale))}px`,
-                  height: `${Math.max(13, Math.round(22 * scale))}px`,
+                  left: `calc(${left} + ${Math.round((isSanguo ? 42 : 34) * scale)}px)`,
+                  top: `calc(${top} - ${Math.round((isSanguo ? 26 : 16) * scale)}px)`,
+                  width: `${Math.max(isSanguo ? 34 : 12, Math.round((isSanguo ? 46 : 20) * scale))}px`,
+                  height: `${Math.max(isSanguo ? 34 : 13, Math.round((isSanguo ? 46 : 22) * scale))}px`,
                   transform: "translate(-50%, -50%)",
                   pointerEvents: "none",
                 }}
               >
-                <img className="mg-hammer" src={HUD.status.hammer} alt="" width="100%" height="100%" />
+                {isSanguo ? (
+                  <BronzeHammerIcon className="mg-hammer-svg" />
+                ) : (
+                  <img className="mg-hammer" src={HUD.status.hammer} alt="" width="100%" height="100%" />
+                )}
               </div>
             ) : null}
             {slot ? (
