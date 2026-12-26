@@ -1,4 +1,4 @@
-import { Component, type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react"
+import { Component, type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button.tsx"
 import { chromeSprites, commandPodium, commandPodium1x, type FieldId } from "../art/manifest.ts"
 import { createBattle, isAlive, sideHp, step, type BattleState } from "../combat/battle.ts"
@@ -48,8 +48,21 @@ import { SanguoBattleBottomHud } from "./battle/SanguoBattleActionBar.tsx"
 import { decalFor, pushDecal, type Decal } from "../vfx/decals.ts"
 import { cutinFor } from "../vfx/cinema.ts"
 import { CAMERA_TOTAL_MS } from "../vfx/camera.ts"
-import { vfxOn } from "../config/vfxFlags.ts"
+import {
+  isCompactUltCutin,
+  prefersReducedMotion,
+  setCompactUltCutin,
+  subscribeCompactUltCutin,
+  vfxOn,
+} from "../config/vfxFlags.ts"
+import {
+  buildActiveSkillVfx,
+  resolveSkillVfxTrigger,
+  skillVfxSpecOf,
+  type ActiveSkillVfx,
+} from "../vfx/skillVfx.ts"
 import { CutinOverlay, DrumSealOverlay } from "./battle/CinemaOverlay.tsx"
+import { SkillUltCutinOverlay, SkillVfxCanvasOverlay } from "./battle/SkillVfxOverlay.tsx"
 import { GENERAL_CONFIG } from "../general/config.ts"
 import { makeGeneral, statsOf } from "../general/engine.ts"
 import { BattleCanvas } from "./BattleCanvas.tsx"
@@ -305,6 +318,15 @@ function ManualBoard({
   // WP-41B：大招切屏與微運鏡（受 battleCinemaVfx 管控）。
   const [cutin, setCutin] = useState<{ generalId: string; name: string; line: string; system: "brawler" | "strategist"; key: number } | null>(null)
   const cutinKeyRef = useRef(0)
+  // 21 招技能即時水墨特效 & 暗金大招真實立繪 Cut-in。
+  const [activeSkillVfx, setActiveSkillVfx] = useState<ActiveSkillVfx | null>(null)
+  const skillVfxKeyRef = useRef(0)
+  const compactUlt = useSyncExternalStore(subscribeCompactUltCutin, isCompactUltCutin, () => false)
+  const compactUltRef = useRef(compactUlt)
+  compactUltRef.current = compactUlt
+  const onSkillVfxDone = useCallback((doneKey: number) => {
+    setActiveSkillVfx((prev) => (prev && prev.key === doneKey ? null : prev))
+  }, [])
   const [cameraHot, setCameraHot] = useState(false)
   const actingTimer = useRef<number | null>(null)
   const flashActing = (id: string) => {
@@ -349,6 +371,8 @@ function ManualBoard({
       /* 私隱模式寫不得入 localStorage 時只影響記憶，不報錯 */
     }
   }
+  const speedRef = useRef<1 | 2>(speed)
+  speedRef.current = speed
   // P0：場上無敵人（board.over）即自動觸發結算，唔再卡空盤等玩家按鈕。
   const settledRef = useRef(false)
   const finishRef = useRef(onFinish)
@@ -777,6 +801,7 @@ function ManualBoard({
       return
     }
     const now = performance.now()
+    const newLogs = board.log.slice(Math.max(0, seenLogRef.current))
     const result = queueFromLog(board.log, seenLogRef.current, {
       id: vfxIdRef.current,
       bornMs: now,
@@ -789,11 +814,31 @@ function ManualBoard({
     })
     seenLogRef.current = result.seenLength
     vfxIdRef.current = result.nextId
+
+    // 21 招技能 VFX：直接讀增量日誌，補齊必暴 `dg_shashen`/`dg_yuenujian` 與零傷 buff/混亂技。
+    const cinemaOn = vfxOn("battleCinemaVfx")
+    const skillTrigger = cinemaOn ? resolveSkillVfxTrigger(newLogs, board.units) : null
+    if (skillTrigger) {
+      skillVfxKeyRef.current += 1
+      setActiveSkillVfx(
+        buildActiveSkillVfx(skillVfxKeyRef.current, skillTrigger, {
+          speed: speedRef.current,
+          auto: board.auto,
+          compactUlt: compactUltRef.current,
+          reducedMotion: prefersReducedMotion(),
+          vfxEnabled: cinemaOn,
+        }),
+      )
+      if (skillTrigger.spec.isUltimate) setCameraHot(true)
+    }
+
     if (result.events.length === 0) return
     setVfx((previous) => [...pruneVfx(previous, now), ...result.events])
-    if (!vfxOn("battleCinemaVfx")) return
-    // 暗金專屬技才切屏；同一批事件只播一次。
-    const skillEvent = result.events.find((event) => event.kind === "skill" && cutinFor(event.skillId))
+    if (!cinemaOn) return
+    // 舊版 CutinOverlay 僅處理未納入 21 招 VFX 表的技能，避免雙重疊加切屏。
+    const skillEvent = result.events.find(
+      (event) => event.kind === "skill" && !skillVfxSpecOf(event.skillId) && cutinFor(event.skillId),
+    )
     const info = skillEvent ? cutinFor(skillEvent.skillId) : null
     if (info) {
       cutinKeyRef.current += 1
@@ -995,6 +1040,7 @@ function ManualBoard({
         <div
           ref={boardWrapRef}
           style={{
+            position: "relative",
             width: "min(96vw, calc(88vh * 1.4384))",
             maxWidth: "min(94%, calc((100vh - 196px) * 1.4384))",
             transform: cameraHot && vfxOn("battleCinemaVfx") ? "scale(1.05) rotate(0.8deg)" : "scale(1) rotate(0deg)",
@@ -1003,36 +1049,40 @@ function ManualBoard({
           }}
         >
           <Board3D>
-            <CanvasBoundary>
-              <BattleCanvas
-                squads={squadList}
-                highlightId={mine?.id ?? null}
-                onCellClick={onCellClick}
-                moveCells={moveCells}
-                attackCells={attackCells}
-                previewPath={previewPath}
-                previewType={mine?.type ?? null}
-                onCellHover={(cell) => setHoverCell(cell)}
-                attackHint={attackHint}
-                damagePreview={damagePreview}
-                telegraph={telegraph}
-                field={field}
-                acting={acting}
-                vfx={vfx}
-                terrain={stageRule?.terrain}
-                decals={decals}
-                turn={board.turn}
-                arrowZoneMaxX={board.siege?.arrowZoneMaxX}
-                wallBreachMaxX={board.siege?.breachMaxX}
-                onReady={onBoardReady}
-                onProgress={onBoardProgress}
-                onFail={onBoardFail}
-              />
-            </CanvasBoundary>
+            <div style={{ position: "relative" }}>
+              <CanvasBoundary>
+                <BattleCanvas
+                  squads={squadList}
+                  highlightId={mine?.id ?? null}
+                  onCellClick={onCellClick}
+                  moveCells={moveCells}
+                  attackCells={attackCells}
+                  previewPath={previewPath}
+                  previewType={mine?.type ?? null}
+                  onCellHover={(cell) => setHoverCell(cell)}
+                  attackHint={attackHint}
+                  damagePreview={damagePreview}
+                  telegraph={telegraph}
+                  field={field}
+                  acting={acting}
+                  vfx={vfx}
+                  terrain={stageRule?.terrain}
+                  decals={decals}
+                  turn={board.turn}
+                  arrowZoneMaxX={board.siege?.arrowZoneMaxX}
+                  wallBreachMaxX={board.siege?.breachMaxX}
+                  onReady={onBoardReady}
+                  onProgress={onBoardProgress}
+                  onFail={onBoardFail}
+                />
+              </CanvasBoundary>
+              <SkillVfxCanvasOverlay cast={activeSkillVfx} onDone={onSkillVfxDone} />
+            </div>
           </Board3D>
         </div>
         <DrumSealOverlay playKey={1} />
         <CutinOverlay cutin={cutin} onDone={() => setCutin(null)} />
+        <SkillUltCutinOverlay cast={activeSkillVfx} />
       </div>
 
       {board.siege ? (
@@ -1294,6 +1344,13 @@ function ManualBoard({
           onClick={toggleSpeed}
           label={`${speed}×`}
           title={speed === 1 ? "切換 2 倍速（託管與敵軍回合同步加快）" : "切回 1 倍速"}
+        />
+        <ToolButton
+          id="battle_compact_ult"
+          active={compactUlt}
+          onClick={() => setCompactUltCutin(!compactUlt)}
+          label={compactUlt ? "精簡" : "全效"}
+          title={compactUlt ? "目前為精簡大招演出（略過暗金半暗切屏）；點擊恢復完整 0.7s 將領切屏" : "精簡大招演出：略過暗金大招 0.7s 半暗切屏，僅保留戰場特效與短閃"}
         />
         <ToolButton
           id="battle_audio_toggle"
