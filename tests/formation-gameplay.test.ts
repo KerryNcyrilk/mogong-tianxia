@@ -189,7 +189,7 @@ describe("鋒矢陣：WP-38 行軍 -20%／首回合移動 +1／撤退額外折�
     const built = buildSquads(roster, GENERAL_CONFIG, stage, STAGE_FILE)
     const board = createBoard(built.squads, stage.id, undefined, "spear")
     const ally = board.units.find((u) => u.side === "attacker")!
-    applyHpDamage(ally, 1_000) // 剩 300 兵，原本折損 100
+    applyHpDamage(ally, Math.round(100 * ally.hpPer)) // 剩 300 兵，原本折損 100
     const retreated = retreat(board)
 
     const settled = settleBattle({
@@ -242,7 +242,7 @@ describe("守禦陣：戰後 40% 折損轉傷兵返歸兵營池（嚴格守恆�
     const ally = board.units.find((u) => u.side === "attacker")!
 
     // 損 200 兵（剩 280）：40% × 200 = 80 傷兵返兵營，淨損 120
-    applyHpDamage(ally, 2_000)
+    applyHpDamage(ally, Math.round(200 * ally.hpPer))
     board.over = "attacker"
 
     const settled = settleBattle({

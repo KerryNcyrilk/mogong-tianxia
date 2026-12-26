@@ -614,6 +614,12 @@ export function buildProgressionInput(
   testUnlockAll?: boolean,
 ): ProgressionInput {
   const tutorial = roster.tutorial
+  // FORMAL_START／舊存檔省略 tavern 鍵時，facilityLevel("tavern") 視作 Lv.1；
+  // 若顯式寫入 0（未建空地）則必須保持 0，故僅在 undefined 時正規化為 1。
+  const levels =
+    internal.levels.tavern === undefined
+      ? { ...internal.levels, tavern: 1 }
+      : internal.levels
   return {
     govLevel: internal.levels.gov ?? 1,
     clearedStages: roster.clearedStages ?? [],
@@ -624,7 +630,7 @@ export function buildProgressionInput(
     // 舊存檔缺 tutorial 欄 → 視為已完成引導（向下相容）。
     tutorialStep: tutorial?.step ?? TUTORIAL_LAST_STEP,
     tutorialCompleted: tutorial ? tutorial.completed || tutorial.skipped : true,
-    levels: internal.levels,
+    levels,
     altarLevel: internal.altarLevel ?? 0,
   }
 }
