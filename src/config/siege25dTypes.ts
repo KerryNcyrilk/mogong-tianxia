@@ -114,8 +114,8 @@ export const SIEGE_25D_ASSET_SPECS: readonly Siege25dAssetSpec[] = [
     width: 512,
     height: 512,
     anchorX: 0.5,
-    anchorY: 0.86,
-    drawWidthRatio: 0.068,
+    anchorY: 0.84,
+    drawWidthRatio: 0.095,
     note: "破門衝車 RGBA 透明底立繪，撞槌朝左上北門",
   },
   {
@@ -124,8 +124,8 @@ export const SIEGE_25D_ASSET_SPECS: readonly Siege25dAssetSpec[] = [
     width: 512,
     height: 512,
     anchorX: 0.5,
-    anchorY: 0.88,
-    drawWidthRatio: 0.048,
+    anchorY: 0.86,
+    drawWidthRatio: 0.072,
     note: "雲梯先鋒 RGBA 透明底立繪，朝左上推進",
   },
   {
@@ -135,7 +135,7 @@ export const SIEGE_25D_ASSET_SPECS: readonly Siege25dAssetSpec[] = [
     height: 512,
     anchorX: 0.5,
     anchorY: 0.9,
-    drawWidthRatio: 0.056,
+    drawWidthRatio: 0.082,
     note: "秦軍主將 RGBA 透明底立繪，玄甲披風戰戟",
   },
   {
@@ -145,7 +145,7 @@ export const SIEGE_25D_ASSET_SPECS: readonly Siege25dAssetSpec[] = [
     height: 512,
     anchorX: 0.5,
     anchorY: 0.9,
-    drawWidthRatio: 0.052,
+    drawWidthRatio: 0.068,
     note: "守將親衛 RGBA 透明底立繪，墨家盾甲旗陣朝右下",
   },
 ] as const

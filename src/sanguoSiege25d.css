@@ -297,3 +297,10 @@
   .ng25-reinforce { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ng25-canvas-tip { display: none; }
 }
+
+@media (max-width: 640px) {
+  .ng25-shell { overflow-y: auto; }
+  .ng25-canvas-box { flex: 0 0 260px; height: 260px; }
+  .ng25-canvas-log { display: none; }
+  .ng25-rally-chip { font-size: 11px; padding: 3px 8px; }
+}

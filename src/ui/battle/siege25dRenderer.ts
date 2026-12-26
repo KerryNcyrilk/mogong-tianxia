@@ -17,6 +17,13 @@ import {
 import { siege25dAliveCount, siege25dDeconflictLabels } from "../../combat/siege25dEngine.ts"
 import { getSiege25dAssetSpec, type LoadedSiege25dImages } from "../city/skins/siege25d/siege25dAssets.ts"
 
+export interface Siege25dBgRect {
+  dx: number
+  dy: number
+  dw: number
+  dh: number
+}
+
 export interface Siege25dViewport {
   w: number
   h: number
@@ -25,9 +32,28 @@ export interface Siege25dViewport {
   hh: number
   ox: number
   oy: number
+  bgRect: Siege25dBgRect | null
 }
 
-export function computeSiege25dViewport(w: number, h: number, dpr = 1): Siege25dViewport {
+/**
+ * 豆包 `north-gate-25d-bg.webp`（2048×1152）實測四角透視錨點（正規化 UV）：
+ * - gx=0 貼合護城河「南岸（外堤）」三橋出口，確保全體單位皆站立於實景夯土／石坪（絕不踩入河水）
+ *   左木橋南口 (u≈0.26, v≈0.69)｜石拱橋南口 (u≈0.50, v≈0.62)｜右木橋南口 (u≈0.71, v≈0.56)
+ * - gx=1.0..10.0 覆蓋下方整片夯土古道與車轍交戰坪
+ */
+const BG_QUAD = {
+  tl: { u: 0.14, v: 0.72 },
+  tr: { u: 0.85, v: 0.52 },
+  bl: { u: 0.28, v: 0.96 },
+  br: { u: 0.97, v: 0.76 },
+} as const
+
+export function computeSiege25dViewport(
+  w: number,
+  h: number,
+  dpr = 1,
+  bgImg?: HTMLImageElement | null,
+): Siege25dViewport {
   const safeW = Math.max(320, Math.round(w))
   const safeH = Math.max(260, Math.round(h))
   const scaleX = safeW / 17.8
@@ -36,10 +62,49 @@ export function computeSiege25dViewport(w: number, h: number, dpr = 1): Siege25d
   const hw = hh * 2
   const ox = safeW * 0.43
   const oy = Math.max(Math.min(162, safeH * 0.34), safeH - 14 * hh - 28)
-  return { w: safeW, h: safeH, dpr: Math.min(2, dpr), hw, hh, ox, oy }
+
+  let bgRect: Siege25dBgRect | null = null
+  if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+    const ir = bgImg.naturalWidth / bgImg.naturalHeight
+    const vr = safeW / safeH
+    let dw = safeW
+    let dh = safeH
+    let dx = 0
+    let dy = 0
+    if (ir > vr) {
+      dw = safeH * ir
+      dx = (safeW - dw) * 0.48
+    } else {
+      dh = safeW / ir
+      // 保留城樓烽火與前景三橋／夯土古道最佳比例
+      dy = (safeH - dh) * 0.6
+    }
+    bgRect = { dx, dy, dw, dh }
+  }
+  return { w: safeW, h: safeH, dpr: Math.min(2, dpr), hw, hh, ox, oy, bgRect }
+}
+
+function bilerpBgUv(gx: number, gy: number): { u: number; v: number } {
+  const tx = gx / SIEGE_25D_COLS
+  const ty = gy / SIEGE_25D_ROWS
+  const uTop = BG_QUAD.tl.u + (BG_QUAD.tr.u - BG_QUAD.tl.u) * ty
+  const vTop = BG_QUAD.tl.v + (BG_QUAD.tr.v - BG_QUAD.tl.v) * ty
+  const uBot = BG_QUAD.bl.u + (BG_QUAD.br.u - BG_QUAD.bl.u) * ty
+  const vBot = BG_QUAD.bl.v + (BG_QUAD.br.v - BG_QUAD.bl.v) * ty
+  return {
+    u: uTop + (uBot - uTop) * tx,
+    v: vTop + (vBot - vTop) * tx,
+  }
 }
 
 export function isoToScreen(vp: Siege25dViewport, gx: number, gy: number, elev = 0): { x: number; y: number } {
+  if (vp.bgRect) {
+    const { u, v } = bilerpBgUv(gx, gy)
+    return {
+      x: vp.bgRect.dx + u * vp.bgRect.dw,
+      y: vp.bgRect.dy + v * vp.bgRect.dh - elev,
+    }
+  }
   return {
     x: vp.ox + (gx - gy) * vp.hw,
     y: vp.oy + (gx + gy) * vp.hh - elev,
@@ -47,6 +112,26 @@ export function isoToScreen(vp: Siege25dViewport, gx: number, gy: number, elev =
 }
 
 export function screenToIsoGrid(vp: Siege25dViewport, sx: number, sy: number): { gx: number; gy: number } {
+  if (vp.bgRect) {
+    const uTarget = (sx - vp.bgRect.dx) / vp.bgRect.dw
+    const vTarget = (sy - vp.bgRect.dy) / vp.bgRect.dh
+    let tx = 0.5
+    let ty = 0.5
+    for (let i = 0; i < 8; i += 1) {
+      const { u, v } = bilerpBgUv(tx * SIEGE_25D_COLS, ty * SIEGE_25D_ROWS)
+      const eu = uTarget - u
+      const ev = vTarget - v
+      const duTx = (BG_QUAD.bl.u - BG_QUAD.tl.u) + ((BG_QUAD.br.u - BG_QUAD.tr.u) - (BG_QUAD.bl.u - BG_QUAD.tl.u)) * ty
+      const dvTx = (BG_QUAD.bl.v - BG_QUAD.tl.v) + ((BG_QUAD.br.v - BG_QUAD.tr.v) - (BG_QUAD.bl.v - BG_QUAD.tl.v)) * ty
+      const duTy = (BG_QUAD.tr.u - BG_QUAD.tl.u) + ((BG_QUAD.br.u - BG_QUAD.bl.u) - (BG_QUAD.tr.u - BG_QUAD.tl.u)) * tx
+      const dvTy = (BG_QUAD.tr.v - BG_QUAD.tl.v) + ((BG_QUAD.br.v - BG_QUAD.bl.v) - (BG_QUAD.tr.v - BG_QUAD.tl.v)) * tx
+      const det = duTx * dvTy - duTy * dvTx
+      if (Math.abs(det) < 1e-6) break
+      tx += (eu * dvTy - ev * duTy) / det
+      ty += (duTx * ev - dvTx * eu) / det
+    }
+    return { gx: tx * SIEGE_25D_COLS, gy: ty * SIEGE_25D_ROWS }
+  }
   const dx = (sx - vp.ox) / vp.hw
   const dy = (sy - vp.oy) / vp.hh
   return { gx: (dx + dy) * 0.5, gy: (dy - dx) * 0.5 }
@@ -371,11 +456,13 @@ function drawUnitSpriteOrProcedural(
   const spriteImg = m.spriteKey ? images.sprites[m.spriteKey] : undefined
   if (spriteImg && spriteImg.complete && spriteImg.naturalWidth > 0) {
     const spec = getSiege25dAssetSpec(m.spriteKey!)
-    const drawW = Math.max(40, vp.w * spec.drawWidthRatio)
+    // 依實景底圖遠近景做微幅透視縮放（近景較大、橋頭略收）
+    const depthScale = vp.bgRect ? 0.84 + Math.max(0, Math.min(1, u.gx / SIEGE_25D_COLS)) * 0.34 : 1
+    const drawW = Math.max(46, vp.w * spec.drawWidthRatio * depthScale)
     const drawH = drawW * (spriteImg.naturalHeight / spriteImg.naturalWidth)
-    ctx.fillStyle = "rgba(0,0,0,0.42)"
+    ctx.fillStyle = "rgba(0,0,0,0.44)"
     ctx.beginPath()
-    ctx.ellipse(pt.x, pt.y + 3, drawW * 0.42, drawW * 0.17, 0, 0, Math.PI * 2)
+    ctx.ellipse(pt.x, pt.y + 3, drawW * 0.36, drawW * 0.14, 0, 0, Math.PI * 2)
     ctx.fill()
     ctx.drawImage(spriteImg, pt.x - drawW * spec.anchorX, pt.y - drawH * spec.anchorY, drawW, drawH)
     return
@@ -414,50 +501,112 @@ function drawUnitSpriteOrProcedural(
   const sway = Math.sin(now * 0.007 + u.phase) * 1.4
   const bodyFill = u.hitFlash > 0 ? "#FFF1D0" : ALLY_BODY[u.kind] ?? "#5A4832"
   const trim = ALLY_TRIM[u.kind] ?? "#C8A96B"
+  const figScale = vp.bgRect ? 1.15 : 1
   for (let i = 0; i < figN; i += 1) {
     const col = (i % 3) - 1
     const row = Math.floor(i / 3) - 0.35
-    const fx = pt.x + col * 8.5 + row * 3
-    const fy = pt.y + row * 5.5 + sway * (i % 2 ? 0.5 : -0.5)
-    ctx.fillStyle = "rgba(0,0,0,0.34)"
+    const fx = pt.x + col * 10 * figScale + row * 3.5
+    const fy = pt.y + row * 6.5 * figScale + sway * (i % 2 ? 0.5 : -0.5)
+    // 接地柔影
+    ctx.fillStyle = "rgba(0,0,0,0.42)"
     ctx.beginPath()
-    ctx.ellipse(fx, fy + 2, 5, 2.3, 0, 0, Math.PI * 2)
+    ctx.ellipse(fx, fy + 2, 6 * figScale, 2.7 * figScale, 0, 0, Math.PI * 2)
     ctx.fill()
-    ctx.fillStyle = bodyFill
-    ctx.fillRect(fx - 3.4, fy - 11, 6.8, 11)
-    ctx.fillStyle = "#2E2118"
+    // 披風／甲袍梯形剪影（去方塊積木感）
+    ctx.fillStyle = u.side === "ally" ? "#212A22" : "#3A1614"
     ctx.beginPath()
-    ctx.arc(fx, fy - 13, 3.1, 0, Math.PI * 2)
+    ctx.moveTo(fx - 3.6 * figScale, fy - 11 * figScale)
+    ctx.lineTo(fx + 3.6 * figScale, fy - 11 * figScale)
+    ctx.lineTo(fx + 5.2 * figScale, fy + 1)
+    ctx.lineTo(fx - 5.2 * figScale, fy + 1)
+    ctx.closePath()
+    ctx.fill()
+    // 札甲胸鎧
+    ctx.fillStyle = bodyFill
+    ctx.beginPath()
+    ctx.moveTo(fx - 3.5 * figScale, fy - 11.5 * figScale)
+    ctx.lineTo(fx + 3.5 * figScale, fy - 11.5 * figScale)
+    ctx.lineTo(fx + 3.1 * figScale, fy - 3 * figScale)
+    ctx.lineTo(fx - 3.1 * figScale, fy - 3 * figScale)
+    ctx.closePath()
+    ctx.fill()
+    // 頭盔與纓飾
+    ctx.fillStyle = "#241912"
+    ctx.beginPath()
+    ctx.arc(fx, fy - 14 * figScale, 3.3 * figScale, 0, Math.PI * 2)
     ctx.fill()
     ctx.fillStyle = trim
-    ctx.fillRect(fx - 2.4, fy - 15.6, 4.8, 2.1)
-    if (m.shape === "shield") {
-      ctx.fillStyle = u.side === "ally" ? "#3B5237" : "#441B1A"
-      ctx.fillRect(fx + (u.faceLeft ? -5.5 : 2), fy - 10, 4, 8)
-    } else if (m.shape === "halberd" || m.shape === "ladder") {
-      ctx.strokeStyle = "#D8C27A"
-      ctx.lineWidth = 1.3
+    ctx.beginPath()
+    ctx.arc(fx, fy - 15 * figScale, 2.7 * figScale, Math.PI, 0)
+    ctx.fill()
+    if (i % 2 === 0) {
+      ctx.fillStyle = u.side === "ally" ? "#C99A3B" : "#B8342A"
       ctx.beginPath()
-      ctx.moveTo(fx + 2.5, fy)
-      ctx.lineTo(fx + (u.faceLeft ? -4.5 : 6.5), fy - 19)
+      ctx.moveTo(fx, fy - 17.5 * figScale)
+      ctx.lineTo(fx + (u.faceLeft ? 4 : -4) * figScale, fy - 19 * figScale)
+      ctx.lineTo(fx + (u.faceLeft ? 2 : -2) * figScale, fy - 16 * figScale)
+      ctx.closePath()
+      ctx.fill()
+    }
+    // 寫實武器輪廓（盾／長戟／強弓／環首刀）
+    if (m.shape === "shield") {
+      ctx.fillStyle = u.side === "ally" ? "#3A5440" : "#441B1A"
+      ctx.strokeStyle = trim
+      ctx.lineWidth = 1
+      const sx = fx + (u.faceLeft ? -6.2 : 1.5) * figScale
+      ctx.fillRect(sx, fy - 10.5 * figScale, 4.6 * figScale, 9 * figScale)
+      ctx.strokeRect(sx, fy - 10.5 * figScale, 4.6 * figScale, 9 * figScale)
+    } else if (m.shape === "halberd" || m.shape === "ladder") {
+      ctx.strokeStyle = "#8C7046"
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.moveTo(fx + 2, fy)
+      ctx.lineTo(fx + (u.faceLeft ? -6 : 8) * figScale, fy - 22 * figScale)
+      ctx.stroke()
+      ctx.fillStyle = "#D8D0C0"
+      ctx.beginPath()
+      const tx = fx + (u.faceLeft ? -6 : 8) * figScale
+      const ty = fy - 22 * figScale
+      ctx.moveTo(tx, ty - 4)
+      ctx.lineTo(tx + (u.faceLeft ? -2.5 : 2.5), ty + 2)
+      ctx.lineTo(tx, ty + 3)
+      ctx.closePath()
+      ctx.fill()
+    } else if (m.shape === "bow") {
+      ctx.strokeStyle = "#D9BD78"
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.arc(fx + (u.faceLeft ? -2.5 : 2.5) * figScale, fy - 8 * figScale, 5.5 * figScale, u.faceLeft ? 2.1 : -1.1, u.faceLeft ? 4.2 : 1.1)
+      ctx.stroke()
+    } else {
+      ctx.strokeStyle = "#CFC8BA"
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.moveTo(fx + (u.faceLeft ? -2 : 2) * figScale, fy - 7 * figScale)
+      ctx.lineTo(fx + (u.faceLeft ? -9 : 9) * figScale, fy - 15 * figScale)
       ctx.stroke()
     }
   }
-  const flagWave = Math.sin(now * 0.008 + u.phase) * 3
+  // 燕尾軍旗
+  const flagWave = Math.sin(now * 0.008 + u.phase) * 3.2
   ctx.strokeStyle = "#2A1B12"
-  ctx.lineWidth = 1.6
+  ctx.lineWidth = 1.8
   ctx.beginPath()
-  ctx.moveTo(pt.x - 8, pt.y - 16)
-  ctx.lineTo(pt.x - 8, pt.y - 36)
+  ctx.moveTo(pt.x - 10, pt.y - 16)
+  ctx.lineTo(pt.x - 10, pt.y - 40)
   ctx.stroke()
   ctx.fillStyle = u.side === "ally" ? (u.kind === "hero" || rallyOn ? "#C9982E" : "#3E6B47") : "#9E2A22"
   ctx.beginPath()
-  ctx.moveTo(pt.x - 8, pt.y - 36)
-  ctx.lineTo(pt.x + 5, pt.y - 33 + flagWave * 0.4)
-  ctx.lineTo(pt.x + 3, pt.y - 24 + flagWave * 0.35)
-  ctx.lineTo(pt.x - 8, pt.y - 26)
+  ctx.moveTo(pt.x - 10, pt.y - 40)
+  ctx.lineTo(pt.x + 8, pt.y - 36 + flagWave * 0.45)
+  ctx.lineTo(pt.x + 2, pt.y - 32 + flagWave * 0.3)
+  ctx.lineTo(pt.x + 7, pt.y - 27 + flagWave * 0.4)
+  ctx.lineTo(pt.x - 10, pt.y - 28)
   ctx.closePath()
   ctx.fill()
+  ctx.strokeStyle = "#F2D98A"
+  ctx.lineWidth = 0.8
+  ctx.stroke()
 }
 
 export function renderSiege25dFrame(
@@ -477,31 +626,25 @@ export function renderSiege25dFrame(
     ctx.translate((Math.sin(now * 0.09) * amp) / 2, (Math.cos(now * 0.13) * amp) / 2)
   }
 
-  const hasBg = Boolean(images.bg && images.bg.complete && images.bg.naturalWidth > 0)
-  if (hasBg && images.bg) {
-    // 使用豆包 2K 寫實等距底圖（cover 裁切填滿畫布）
-    const ir = images.bg.naturalWidth / images.bg.naturalHeight
-    const vr = vp.w / vp.h
-    let dw = vp.w
-    let dh = vp.h
-    let dx = 0
-    let dy = 0
-    if (ir > vr) {
-      dw = vp.h * ir
-      dx = (vp.w - dw) * 0.5
-    } else {
-      dh = vp.w / ir
-      dy = (vp.h - dh) * 0.5
+  const hasBg = Boolean(vp.bgRect && images.bg)
+  if (hasBg && images.bg && vp.bgRect) {
+    // 使用豆包 2K 寫實等距底圖（透視四角對齊實景三橋與夯土古道）
+    ctx.drawImage(images.bg, vp.bgRect.dx, vp.bgRect.dy, vp.bgRect.dw, vp.bgRect.dh)
+    // 輕微漂浮烽火餘燼增添實景動態
+    ctx.fillStyle = "rgba(255, 198, 108, 0.42)"
+    for (let i = 0; i < 16; i += 1) {
+      const ex = (i * 119 + now * 0.018) % vp.w
+      const ey = ((i * 83 - now * 0.014) % vp.h + vp.h) % vp.h
+      ctx.fillRect(ex, ey, 2, 2)
     }
-    ctx.drawImage(images.bg, dx, dy, dw, dh)
-    // 懸停戰術微格提示（不蓋底圖質感）
-    if (state.selectedId && hoverGx >= 0.5 && hoverGx < SIEGE_25D_COLS && hoverGy >= 0 && hoverGy < SIEGE_25D_ROWS) {
+    // 懸停戰術微格提示（不遮擋底圖寫實石磚與古道）
+    if (state.selectedId && hoverGx >= 0.3 && hoverGx < SIEGE_25D_COLS && hoverGy >= 0 && hoverGy < SIEGE_25D_ROWS) {
       const gx = Math.floor(hoverGx)
       const gy = Math.floor(hoverGy)
       poly(
         ctx,
         [isoToScreen(vp, gx, gy), isoToScreen(vp, gx + 1, gy), isoToScreen(vp, gx + 1, gy + 1), isoToScreen(vp, gx, gy + 1)],
-        "rgba(242,217,138,0.18)",
+        "rgba(242,217,138,0.16)",
         "rgba(242,217,138,0.72)",
         1.6,
       )
@@ -590,39 +733,45 @@ export function renderSiege25dFrame(
     ctx.fill()
   }
 
-  // 深度排序單位
-  const sorted = state.units.slice().sort((a, b) => a.gx + a.gy - (b.gx + b.gy))
+  // 深度排序單位（實景底圖以螢幕 y 軸排序確保遠近景遮擋嚴格正確）
+  const sorted = state.units.slice().sort((a, b) => {
+    if (vp.bgRect) return isoToScreen(vp, a.gx, a.gy).y - isoToScreen(vp, b.gx, b.gy).y
+    return a.gx + a.gy - (b.gx + b.gy)
+  })
   const labelAnchors: LabelAnchor[] = []
   const unitMetaMap = new Map<number, { u: Siege25dUnit; pt: { x: number; y: number }; tag: string; pct: number; bw: number }>()
 
   for (const u of sorted) {
-    const onBridge = u.gx >= 0.9 && u.gx <= 2.05 && u.gy >= 1.9 && u.gy <= 4.05
+    const onBridge = !vp.bgRect && u.gx >= 0.9 && u.gx <= 2.05 && u.gy >= 1.9 && u.gy <= 4.05
     const pt = isoToScreen(vp, u.gx, u.gy, onBridge ? 7 : 0)
     const m = SIEGE_25D_UNIT_META[u.kind]
+    const hasSprite = Boolean(m.spriteKey && images.sprites[m.spriteKey]?.complete && images.sprites[m.spriteKey]?.naturalWidth)
+    const ringScale = hasSprite && vp.bgRect ? (0.9 + Math.max(0, u.gx / SIEGE_25D_COLS) * 0.25) : 1
     if (u.id === state.selectedId) {
-      const pulse = 1 + Math.sin(now * 0.008) * 0.08
+      const pulse = (1 + Math.sin(now * 0.008) * 0.08) * ringScale
       ctx.strokeStyle = "#F5D97E"
-      ctx.lineWidth = 2.5
+      ctx.lineWidth = 2.6
       ctx.beginPath()
-      ctx.ellipse(pt.x, pt.y + 1, 22 * pulse, 11 * pulse, 0, 0, Math.PI * 2)
+      ctx.ellipse(pt.x, pt.y + 1, 28 * pulse, 12 * pulse, 0, 0, Math.PI * 2)
       ctx.stroke()
     } else if (state.units.some((a) => a.id === state.selectedId && a.targetId === u.id) || hoverEnemyId === u.id) {
       ctx.save()
       ctx.strokeStyle = "#F0563E"
-      ctx.lineWidth = 2.2
+      ctx.lineWidth = 2.4
       ctx.setLineDash([5, 3])
       ctx.beginPath()
-      ctx.ellipse(pt.x, pt.y + 1, 21, 10.5, 0, 0, Math.PI * 2)
+      ctx.ellipse(pt.x, pt.y + 1, 27 * ringScale, 12 * ringScale, 0, 0, Math.PI * 2)
       ctx.stroke()
       ctx.restore()
     }
     drawUnitSpriteOrProcedural(ctx, vp, u, pt, now, images, state.rallySec > 0)
     const pct = Math.max(0, Math.min(1, u.hp / Math.max(1, u.maxHp)))
-    const bw = m.isRam ? 46 : 36
+    const bw = m.isRam ? 50 : 38
     const tag = m.isRam ? `衝車 ${Math.round(pct * 100)}%` : `${m.short} ${siege25dAliveCount(u)}`
     ctx.font = "bold 10px 'Noto Sans SC', sans-serif"
     const tw = Math.max(bw + 2, ctx.measureText(tag).width + 8)
-    labelAnchors.push({ id: u.id, x: pt.x, y: pt.y - (m.isRam ? 50 : 44), w: tw, h: 14 })
+    const labelLift = hasSprite ? (m.isRam ? 86 : 74) : (m.isRam ? 50 : 44)
+    labelAnchors.push({ id: u.id, x: pt.x, y: pt.y - labelLift, w: tw, h: 14 })
     unitMetaMap.set(u.id, { u, pt, tag, pct, bw })
   }
 

@@ -204,7 +204,8 @@ function Siege25dHost({
     (canvas: HTMLCanvasElement, nowMs: number, hoverGx: number, hoverGy: number, hoverEnemyId: number | null) => {
       const rect = canvas.getBoundingClientRect()
       const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1
-      const vp = computeSiege25dViewport(rect.width || 960, rect.height || 440, dpr)
+      const bg = imagesRef.current?.bg ?? null
+      const vp = computeSiege25dViewport(rect.width || 960, rect.height || 440, dpr, bg)
       const targetW = Math.round(vp.w * vp.dpr)
       const targetH = Math.round(vp.h * vp.dpr)
       if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -221,7 +222,8 @@ function Siege25dHost({
   const onPointerCanvas = useCallback(
     (canvas: HTMLCanvasElement, sx: number, sy: number, isClick: boolean) => {
       const rect = canvas.getBoundingClientRect()
-      const vp = computeSiege25dViewport(rect.width || 960, rect.height || 440, 1)
+      const bg = imagesRef.current?.bg ?? null
+      const vp = computeSiege25dViewport(rect.width || 960, rect.height || 440, 1, bg)
       const cur = simRef.current
       const enemyHit = hitTestSiege25dUnit(vp, cur, sx, sy, "enemy")
       const g = screenToIsoGrid(vp, sx, sy)
