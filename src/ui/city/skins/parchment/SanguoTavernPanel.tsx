@@ -37,9 +37,11 @@ export function SanguoTavernPanel({
   wallet,
   rank,
   prestige,
+  lineupCap,
   tavernLevel,
   now,
   onClose,
+  onUpgrade,
   onRefresh,
   onRefreshPaid,
   onRefreshJade,
@@ -56,9 +58,11 @@ export function SanguoTavernPanel({
   wallet: { coin: number; jade: number }
   rank: number
   prestige: number
+  lineupCap?: number
   tavernLevel: number
   now: number
   onClose: () => void
+  onUpgrade?: () => void
   onRefresh: () => void
   onRefreshPaid: () => void
   onRefreshJade?: () => void
@@ -74,6 +78,7 @@ export function SanguoTavernPanel({
   const [selected, setSelected] = useState<string | null>(null)
   const odds = oddsFor(tavernLevel)
   const room = hireRoom(roster, rank, prestige)
+  const maxLineup = lineupCap ?? lineupLimit(prestige)
   const freeRemain = freeRemainMs(roster, now)
   const locked = lockedProp
   const owned = roster.generals
@@ -127,8 +132,21 @@ export function SanguoTavernPanel({
           <div className="sgm-banner-right-tools">
             <span className="sgm-banner-level-pill">
               <strong>Lv.{tavernLevel}</strong>
-              <span> · 出戰位 {lineupLimit(prestige)}/4</span>
+              <span>
+                {" "}· 麾下 {roster.generals.length} 將 · 出戰位{" "}
+                {Math.min(roster.generals.length, maxLineup)}/{maxLineup}
+              </span>
             </span>
+            {onUpgrade ? (
+              <button
+                type="button"
+                data-ui-id="tavern_upgrade_btn"
+                className="sgm-banner-action-chip"
+                onClick={onUpgrade}
+              >
+                ⬆ 升級酒館
+              </button>
+            ) : null}
             {onOpenRoster ? (
               <button
                 type="button"
@@ -173,9 +191,9 @@ export function SanguoTavernPanel({
             {tavernArt ? <img src={tavernArt} alt="酒館" /> : null}
           </div>
           <div className="sgm-summary-mid">
-            <div className="sgm-summary-title">
-              名冊 {roster.generals.length} 人（不設上限）· 聲望 {prestige}（同時出戰上限{" "}
-              {lineupLimit(prestige)}/4 · 聲望席次 {room.byPrestige}）
+            <div className="sgm-summary-title" title={`聲望席次上限 ${room.byPrestige}`}>
+              麾下 {roster.generals.length} 人（名冊不設上限）· 當前可出戰 {maxLineup}/4 位 · 聲望{" "}
+              {Math.floor(prestige).toLocaleString()}
             </div>
             <div className="sgm-tavern-odds-row">
               <div data-ui-id="tavern_odds" className="sgm-odds-pills">
@@ -197,11 +215,11 @@ export function SanguoTavernPanel({
           <div className="sgm-stock-pills">
             <span className="sgm-stock-pill">
               {HUD.res.res_coin ? <img src={HUD.res.res_coin} alt="刀幣" /> : null}
-              <span>{wallet.coin.toLocaleString()}</span>
+              <span>{Math.floor(wallet.coin).toLocaleString()}</span>
             </span>
             <span className="sgm-stock-pill">
               {HUD.res.res_jade ? <img src={HUD.res.res_jade} alt="玉石" /> : null}
-              <span>{wallet.jade.toLocaleString()}</span>
+              <span>{Math.floor(wallet.jade).toLocaleString()}</span>
             </span>
           </div>
         </div>

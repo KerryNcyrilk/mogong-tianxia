@@ -804,7 +804,14 @@ export function CityScreen() {
       return
     }
     closeModals()
-    if (zone === "tavern") setTavernOpen(true)
+    if (zone === "tavern") {
+      if (facilityLevel(internal.levels, "tavern") <= 0) {
+        openUpgrade("tavern")
+        notify("營建：酒館")
+        return
+      }
+      setTavernOpen(true)
+    }
     else if (zone === "drill") {
       ensureStarterForDrill()
       setDrillOpen(true)
@@ -2191,6 +2198,10 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_招賢") {
+      if (facilityLevel(internal.levels, "tavern") <= 0) {
+        openUpgrade("tavern")
+        return
+      }
       closeModals()
       setTavernOpen(true)
       notify("酒館 · 招賢納士")
@@ -2244,6 +2255,10 @@ export function CityScreen() {
       return
     }
     if (message === "MOCK_酒館") {
+      if (facilityLevel(internal.levels, "tavern") <= 0) {
+        openUpgrade("tavern")
+        return
+      }
       closeModals()
       setTavernOpen(true)
       notify("酒館 · 尋訪／招募／設宴")
@@ -3746,6 +3761,10 @@ export function CityScreen() {
                   }}
                   onOpenTavern={() => {
                     if (facilityDenied("tavern")) return
+                    if (facilityLevel(internal.levels, "tavern") <= 0) {
+                      openUpgrade("tavern")
+                      return
+                    }
                     closeModals()
                     setTavernOpen(true)
                   }}
@@ -4766,11 +4785,16 @@ export function CityScreen() {
               wallet,
               rank: peerageOf(prestige).rank,
               prestige,
+              lineupCap: lineupLimit(prestige, progression),
               tavernLevel: facilityLevel(internal.levels, "tavern"),
               now,
               locked: !facilityUnlockInfo("tavern", progression).unlocked,
               lockReason: facilityUnlockInfo("tavern", progression).reason,
               onClose: () => setTavernOpen(false),
+              onUpgrade: () => {
+                setTavernOpen(false)
+                openUpgrade("tavern")
+              },
               onRefresh: () => {
                 const level = facilityLevel(internal.levels, "tavern")
                 const next = freeRefresh(rosterRef.current, GENERAL_CONFIG, Date.now(), level)

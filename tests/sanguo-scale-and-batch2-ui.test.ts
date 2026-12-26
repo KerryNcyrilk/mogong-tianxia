@@ -255,5 +255,17 @@ describe("Part B：第二批戰備建築（徵兵營／點兵校場／酒館）�
     ]) {
       expect(sanguoTavernSource).toContain(sym)
     }
+    expect(sanguoTavernSource).toContain('data-ui-id="tavern_upgrade_btn"')
+    expect(sanguoTavernSource).toContain("⬆ 升級酒館")
+    expect(sanguoTavernSource).toContain("const maxLineup = lineupCap ?? lineupLimit(prestige)")
+    expect(sanguoTavernSource).toContain("Math.floor(wallet.coin).toLocaleString()")
+    expect(sanguoTavernSource).toContain("Math.floor(wallet.jade).toLocaleString()")
+    expect(sanguoTavernSource).toContain("Math.floor(prestige).toLocaleString()")
+    expect(classicTavernSource).toContain('data-ui-id="tavern_upgrade_btn"')
+    expect(classicTavernSource).toContain("Math.floor(wallet.coin).toLocaleString()")
+    expect(classicTavernSource).toContain("Math.floor(wallet.jade).toLocaleString()")
+    expect(screenSource).toContain("lineupCap: lineupLimit(prestige, progression)")
+    expect(screenSource).toContain('openUpgrade("tavern")')
+    expect(militaryCss).not.toContain("max-width: 240px;")
   })
 })

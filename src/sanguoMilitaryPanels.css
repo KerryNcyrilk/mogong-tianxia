@@ -143,9 +143,7 @@
   color: #e4d2ae;
   font-size: 14.5px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 240px;
+  flex: 0 0 auto;
 }
 
 .sgm-banner-right-tools {
@@ -1513,6 +1511,10 @@
   .sgm-banner-cap-left,
   .sgm-banner-cap-right {
     width: 58px;
+  }
+  .sgm-banner-sub-tag {
+    white-space: normal;
+    max-width: 100%;
   }
   .sgm-banner-h1 {
     font-size: 20px;
