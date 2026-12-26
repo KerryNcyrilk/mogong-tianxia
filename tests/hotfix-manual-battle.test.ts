@@ -71,7 +71,7 @@ describe("HOTFIX-MANUAL-FOE／CLICK：手動戰鬥唔識郁", () => {
     const after = drainFoeTurn(handed)
     const foeLogs = after.log.slice(before).filter((entry) => entry.side === "defender")
     expect(foeLogs.length).toBeGreaterThan(0)
-    for (const entry of foeLogs) expect(["move", "attack", "wait", "skill"]).toContain(entry.kind)
+    for (const entry of foeLogs) expect(["move", "attack", "charge", "wait", "skill"]).toContain(entry.kind)
   })
 
   test("源碼：敵方回合有自動代打、提示橫幅、結束回合", () => {

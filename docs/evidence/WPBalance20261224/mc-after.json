@@ -1,0 +1,603 @@
+{
+  "deployEqual": {
+    "matrix": {
+      "blade": {
+        "halberd": 0.333,
+        "bow": 0,
+        "shield": 0,
+        "cavalry": 0.41433333333333333,
+        "scholar": 0.20733333333333334,
+        "beast": 0
+      },
+      "halberd": {
+        "blade": 0.6626666666666666,
+        "bow": 0.19733333333333333,
+        "shield": 0,
+        "cavalry": 0.5233333333333333,
+        "scholar": 0.4046666666666667,
+        "beast": 0
+      },
+      "bow": {
+        "blade": 1,
+        "halberd": 0.8096666666666666,
+        "shield": 0.49566666666666664,
+        "cavalry": 0.7196666666666667,
+        "scholar": 0.755,
+        "beast": 0
+      },
+      "shield": {
+        "blade": 1,
+        "halberd": 1,
+        "bow": 0.49433333333333335,
+        "cavalry": 0.31066666666666665,
+        "scholar": 0,
+        "beast": 0
+      },
+      "cavalry": {
+        "blade": 0.578,
+        "halberd": 0.4573333333333333,
+        "bow": 0.2793333333333333,
+        "shield": 0.681,
+        "scholar": 0.3863333333333333,
+        "beast": 0
+      },
+      "scholar": {
+        "blade": 0.8056666666666666,
+        "halberd": 0.5836666666666667,
+        "bow": 0.249,
+        "shield": 1,
+        "cavalry": 0.6173333333333333,
+        "beast": 0
+      },
+      "beast": {
+        "blade": 1,
+        "halberd": 1,
+        "bow": 1,
+        "shield": 1,
+        "cavalry": 1,
+        "scholar": 1
+      }
+    },
+    "stats": {
+      "blade": {
+        "halberd": {
+          "wa": 999,
+          "wb": 2001,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 0,
+          "wb": 3000,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 0,
+          "wb": 3000,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 1243,
+          "wb": 1757,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 622,
+          "wb": 2378,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 0,
+          "wb": 3000,
+          "dr": 0
+        }
+      },
+      "halberd": {
+        "blade": {
+          "wa": 1988,
+          "wb": 1012,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 592,
+          "wb": 2408,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 0,
+          "wb": 3000,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 1570,
+          "wb": 1430,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 1214,
+          "wb": 1786,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 0,
+          "wb": 3000,
+          "dr": 0
+        }
+      },
+      "bow": {
+        "blade": {
+          "wa": 3000,
+          "wb": 0,
+          "dr": 0
+        },
+        "halberd": {
+          "wa": 2429,
+          "wb": 571,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 1487,
+          "wb": 1513,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 2159,
+          "wb": 841,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 2265,
+          "wb": 735,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 0,
+          "wb": 3000,
+          "dr": 0
+        }
+      },
+      "shield": {
+        "blade": {
+          "wa": 3000,
+          "wb": 0,
+          "dr": 0
+        },
+        "halberd": {
+          "wa": 3000,
+          "wb": 0,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 1483,
+          "wb": 1517,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 932,
+          "wb": 2068,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 0,
+          "wb": 3000,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 0,
+          "wb": 3000,
+          "dr": 0
+        }
+      },
+      "cavalry": {
+        "blade": {
+          "wa": 1734,
+          "wb": 1266,
+          "dr": 0
+        },
+        "halberd": {
+          "wa": 1372,
+          "wb": 1628,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 838,
+          "wb": 2162,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 2043,
+          "wb": 957,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 1159,
+          "wb": 1841,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 0,
+          "wb": 3000,
+          "dr": 0
+        }
+      },
+      "scholar": {
+        "blade": {
+          "wa": 2417,
+          "wb": 583,
+          "dr": 0
+        },
+        "halberd": {
+          "wa": 1751,
+          "wb": 1249,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 747,
+          "wb": 2253,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 3000,
+          "wb": 0,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 1852,
+          "wb": 1148,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 0,
+          "wb": 3000,
+          "dr": 0
+        }
+      },
+      "beast": {
+        "blade": {
+          "wa": 3000,
+          "wb": 0,
+          "dr": 0
+        },
+        "halberd": {
+          "wa": 3000,
+          "wb": 0,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 3000,
+          "wb": 0,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 3000,
+          "wb": 0,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 3000,
+          "wb": 0,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 3000,
+          "wb": 0,
+          "dr": 0
+        }
+      }
+    },
+    "n": 3000,
+    "counts": {
+      "blade": 100,
+      "halberd": 100,
+      "bow": 100,
+      "shield": 100,
+      "cavalry": 100,
+      "scholar": 100,
+      "beast": 100
+    }
+  },
+  "deployBudget": {
+    "matrix": {
+      "blade": {
+        "halberd": 1,
+        "bow": 0,
+        "shield": 1,
+        "cavalry": 1,
+        "scholar": 1,
+        "beast": 1
+      },
+      "halberd": {
+        "blade": 0,
+        "bow": 0,
+        "shield": 0,
+        "cavalry": 1,
+        "scholar": 0.3925,
+        "beast": 1
+      },
+      "bow": {
+        "blade": 1,
+        "halberd": 1,
+        "shield": 1,
+        "cavalry": 1,
+        "scholar": 1,
+        "beast": 1
+      },
+      "shield": {
+        "blade": 0,
+        "halberd": 1,
+        "bow": 0,
+        "cavalry": 1,
+        "scholar": 1,
+        "beast": 1
+      },
+      "cavalry": {
+        "blade": 0,
+        "halberd": 0,
+        "bow": 0,
+        "shield": 0,
+        "scholar": 0.3805,
+        "beast": 1
+      },
+      "scholar": {
+        "blade": 0,
+        "halberd": 0.6125,
+        "bow": 0,
+        "shield": 0,
+        "cavalry": 0.5925,
+        "beast": 1
+      },
+      "beast": {
+        "blade": 0,
+        "halberd": 0,
+        "bow": 0,
+        "shield": 0,
+        "cavalry": 0,
+        "scholar": 0
+      }
+    },
+    "stats": {
+      "blade": {
+        "halberd": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        }
+      },
+      "halberd": {
+        "blade": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 785,
+          "wb": 1215,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        }
+      },
+      "bow": {
+        "blade": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "halberd": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        }
+      },
+      "shield": {
+        "blade": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "halberd": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        }
+      },
+      "cavalry": {
+        "blade": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "halberd": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 761,
+          "wb": 1239,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        }
+      },
+      "scholar": {
+        "blade": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "halberd": {
+          "wa": 1225,
+          "wb": 775,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 1185,
+          "wb": 815,
+          "dr": 0
+        },
+        "beast": {
+          "wa": 2000,
+          "wb": 0,
+          "dr": 0
+        }
+      },
+      "beast": {
+        "blade": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "halberd": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "bow": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "shield": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "cavalry": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        },
+        "scholar": {
+          "wa": 0,
+          "wb": 2000,
+          "dr": 0
+        }
+      }
+    },
+    "n": 2000,
+    "counts": {
+      "blade": 442,
+      "halberd": 193,
+      "bow": 387,
+      "shield": 258,
+      "cavalry": 136,
+      "scholar": 140,
+      "beast": 20
+    }
+  },
+  "budget": {
+    "blade": 442,
+    "halberd": 193,
+    "bow": 387,
+    "shield": 258,
+    "cavalry": 136,
+    "scholar": 140,
+    "beast": 20
+  }
+}

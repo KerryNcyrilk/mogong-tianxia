@@ -7,6 +7,7 @@
 
 import { useMemo, useState } from "react"
 import type { GeneralConfig, RosterState } from "../general/types.ts"
+import { formationEffectsOf } from "../general/formationPref.ts"
 import { isGeneralInExpeditionSlots } from "../config/northGateDefense.ts"
 import type { ProgressionInput } from "../config/progression.ts"
 import {
@@ -20,6 +21,7 @@ import {
   battleForecast,
   busyWorldGeneralIds,
   calcArmyPower,
+  effectiveWorldMarchFactor,
   formatCountdownMMSS,
   isSoleGeneralExempt,
   totalTroopsCount,
@@ -122,7 +124,10 @@ export function NodeOrderModal({
   const playerPower = calcArmyPower(chosenGeneral, troops, config)
   const targetPower = isEmergencyHere ? emergency!.enemyPower : node.enemyPower
   const forecast = battleForecast(playerPower, targetPower)
-  const travelSec = Math.max(15, Math.round(node.marchSeconds * Math.max(0.5, Math.min(1, marchFactor))))
+  const formationFx = formationEffectsOf(roster.formationPref)
+  const effectiveFactor = effectiveWorldMarchFactor(marchFactor, roster.formationPref)
+  const travelSec = Math.max(15, Math.round(node.marchSeconds * effectiveFactor))
+  const marchBonusPct = Math.round((1 - formationFx.worldMarchMul) * 100)
   const firstClearItems = formatResourceList(node.firstClearReward)
   const tributeItems = formatResourceList(node.tributePerHour as Record<string, number>)
 
@@ -222,6 +227,15 @@ export function NodeOrderModal({
             <span className="wm-chip">
               單程行軍 {formatCountdownMMSS(travelSec * 1000)}
             </span>
+            {marchBonusPct > 0 ? (
+              <span
+                className="wm-chip"
+                data-ui-id="wm_formation_march_bonus"
+                style={{ borderColor: "#2e4a36", color: "#2e4a36", fontWeight: 700 }}
+              >
+                {formationFx.name} · 行軍 -{marchBonusPct}%
+              </span>
+            ) : null}
             {node.kind !== "capital" ? (
               <span className="wm-chip">
                 {isEmergencyHere ? "敵軍來犯" : "守軍兵勢"} {targetPower}

@@ -8,6 +8,7 @@ import {
   autoCommands,
   aliveTroops,
   createBoard,
+  effectiveMove,
   effectiveRange,
   pathTo,
   reachable,
@@ -15,11 +16,14 @@ import {
   hasAttackTarget,
   frontlinePendingId,
   isFrontlineUnit,
+  needsCharge,
+  chargeVerb,
   settleSides,
   type BoardState,
   type BoardUnit,
   type SiegeBoardInit,
 } from "../combat/board.ts"
+import type { FormationPref } from "../general/formationPref.ts"
 import { cellKey } from "../combat/grid.ts"
 import { modifierOf, victoryLine } from "../config/stageModifiers.ts"
 import { formatStrikePreview, previewStrike, RAGE_MAX } from "../combat/board.ts"
@@ -32,6 +36,14 @@ import { formatDamage, formatEvent, formatWinner, squadName } from "../sandbox/f
 import { createScenario } from "../sandbox/scenario.ts"
 import type { SkillRef, Squad } from "../combat/types.ts"
 import { useSanguoBattleBarActive } from "../config/uiSkinFlags.ts"
+import {
+  COMBAT_TUTORIAL_KEY,
+  COMBAT_TUTORIAL_LINES,
+  combatTutorialButtonMeta,
+  resolveCombatTutorialActionStep,
+  resolveCombatTutorialPageStep,
+  type CombatTutorialPage,
+} from "./combatTutorialState.ts"
 import { SanguoBattleBottomHud } from "./battle/SanguoBattleActionBar.tsx"
 import { decalFor, pushDecal, type Decal } from "../vfx/decals.ts"
 import { cutinFor } from "../vfx/cinema.ts"
@@ -120,14 +132,15 @@ const REASON_TEXT: Record<string, string> = {
   "no-rage": "怒氣未滿，還不能施放怒氣技。",
   "skill-locked": "此技能尚未解鎖，需提升主將等級。",
   "frontline-first": "先動前排：刀兵／盾兵仍有部隊未行動，前排動完才到後排。",
+  "not-charged": "弓兵要先拉弓、學者要先詠唱，完成準備後下一回合才可攻擊。",
 }
 
-const COMBAT_TUTORIAL_KEY = "mogong.battle.heroineTutorial.v1"
-/** P1 女俠戰鬥教學三步：移動 → 普攻 → 技能，按戰報 log 自動推進；只喺第一關首次出現。 */
+/** P1 女俠戰鬥教學三步：移動 → 普攻 → 技能或待機，支援手動翻頁與戰報 log 自動推進；只喺第一關首次出現。 */
 function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?: string }) {
   const [dismissed, setDismissed] = useState(() => {
     try { return Boolean(window.localStorage.getItem(COMBAT_TUTORIAL_KEY)) } catch { return false }
   })
+  const [manualStep, setManualStep] = useState<CombatTutorialPage>(0)
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth <= 480)
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -135,27 +148,19 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
     window.addEventListener("resize", onResize)
     return () => window.removeEventListener("resize", onResize)
   }, [])
-  const mine = board.log.filter((entry) => entry.side === "attacker")
-  // 第三步兼容「無技能可用」：按「待機」令全軍休整亦算完成，不會卡死教學。
-  const skilled = mine.some((entry) => entry.kind === "skill") || mine.some((entry) => entry.kind === "wait")
-  const step = !mine.some((entry) => entry.kind === "move")
-    ? 0
-    : !mine.some((entry) => entry.kind === "attack")
-      ? 1
-      : !skilled
-        ? 2
-        : 3
+  const actionStep = resolveCombatTutorialActionStep(board.log)
   const active = !dismissed && stageId === "s_yecun" && !board.over
-  useEffect(() => {
-    if (!active || step < 3) return
+  const persistDismiss = () => {
+    setDismissed(true)
     try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 私隱模式忽略 */ }
-  }, [active, step])
-  if (!active || step >= 3) return null
-  const lines = [
-    "第一步・移動：先點我方那一隊，腳下會亮起金框虛線——那是這回合走得到的格。點金框格，部隊便行軍。",
-    "第二步・普攻：流寇有兩隊，先打人數少那隊。敵軍進到一格之內，直接點它便開戰，我方先手。",
-    "第三步・技能或待機：精神足夠便按技能掣、再點敵軍施放；未有技能可用就按右上「待機」，全軍休整後秦軍自會還擊，下一回合再來。",
-  ]
+  }
+  useEffect(() => {
+    if (!active || actionStep < 3) return
+    try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 私隱模式忽略 */ }
+  }, [active, actionStep])
+  if (!active || actionStep >= 3) return null
+  const pageStep = resolveCombatTutorialPageStep(actionStep, manualStep)
+  const buttonMeta = combatTutorialButtonMeta(pageStep)
   return (
     // bottom 抬到底部操作列之上：卡放大後不得壓住技能／攻擊／待機，否則點不到。
     <div
@@ -177,7 +182,7 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
           : {
               position: "fixed",
               left: 12,
-              bottom: "clamp(64px, 9vh, 104px)",
+              bottom: "clamp(96px, 12vh, 128px)",
               zIndex: 140,
               display: "flex",
               alignItems: "flex-end",
@@ -226,12 +231,33 @@ function HeroineCombatTutorial({ board, stageId }: { board: BoardState; stageId?
               }
         }
       >
-        <b style={{ color: STYLE.gold, fontSize: narrow ? 13 : "clamp(15px, 1.6vw, 18px)" }}>墨氏·青禾（戰鬥教學 {step + 1}／3）</b>
+        <b style={{ color: STYLE.gold, fontSize: narrow ? 13 : "clamp(15px, 1.6vw, 18px)" }}>墨氏·青禾（戰鬥教學 {pageStep + 1}／3）</b>
         <div style={{ color: STYLE.textMuted, fontSize: narrow ? 11 : "clamp(12px, 1.2vw, 14px)" }}>打贏這一場，我才好把老師的圖卷交給你。</div>
-        <div>{lines[step]}</div>
-        <button type="button" data-ui-id="heroine_combat_tutorial_close" onClick={() => { setDismissed(true); try { window.localStorage.setItem(COMBAT_TUTORIAL_KEY, "1") } catch { /* 忽略 */ } }} style={{ marginTop: narrow ? 4 : 6, background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "2px 10px" }}>
-          知悉
-        </button>
+        <div>{COMBAT_TUTORIAL_LINES[pageStep]}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: narrow ? 5 : 8, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            data-ui-id="heroine_combat_tutorial_next"
+            onClick={() => {
+              if (buttonMeta.dismiss) {
+                persistDismiss()
+              } else if (buttonMeta.nextManualStep !== null) {
+                setManualStep(buttonMeta.nextManualStep)
+              }
+            }}
+            style={{ background: STYLE.panelRaise, color: STYLE.text, border: `1px solid ${STYLE.gold}`, fontFamily: STYLE.fontTitle, cursor: "pointer", padding: "3px 12px" }}
+          >
+            {buttonMeta.label}
+          </button>
+          <button
+            type="button"
+            data-ui-id="heroine_combat_tutorial_close"
+            onClick={persistDismiss}
+            style={{ background: "transparent", color: STYLE.textMuted, border: `1px solid ${STYLE.border}`, fontFamily: STYLE.fontTitle, fontSize: narrow ? 11 : 12, cursor: "pointer", padding: "3px 9px" }}
+          >
+            略過教學
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -244,6 +270,7 @@ function ManualBoard({
   field = "yecun",
   stageId,
   siege,
+  formationPref,
   onBoardReady,
   onBoardProgress,
   onBoardFail,
@@ -254,12 +281,20 @@ function ManualBoard({
   stageId?: string
   /** 北門烽火：守城參數（城防耐久／箭塔射界），缺省即標準戰役。 */
   siege?: SiegeBoardInit
+  /** 方向一：主戰陣勢偏好（鋒矢陣首回合我軍移動 +1）。 */
+  formationPref?: FormationPref
   /** 載入閘門：畫布與全部貼圖就緒才回呼，外層黑幕據此揭幕。 */
   onBoardReady?: () => void
   onBoardProgress?: (ratio: number) => void
   onBoardFail?: (reason: string) => void
 } = {}) {
-  const [board, setBoard] = useState<BoardState>(() => (squads ? createBoard(squads, stageId, siege) : boardWithGeneral()))
+  const [board, setBoard] = useState<BoardState>(() =>
+    squads
+      ? siege
+        ? createBoard(squads, stageId, siege)
+        : createBoard(squads, stageId, undefined, formationPref)
+      : boardWithGeneral(),
+  )
   const sanguoBattleBar = useSanguoBattleBarActive()
   const boardRef = useRef(board)
   boardRef.current = board
@@ -445,6 +480,7 @@ function ManualBoard({
   const damagePreview = useMemo(() => {
     if (!mine || board.auto || board.over || board.side !== "attacker" || !hoverCell || skillMode || ultimateMode) return null
     if (board.acted.includes(mine.id)) return null
+    if (needsCharge(mine.type) && !mine.charged) return null
     const foe = board.units.find((unit) => unit.hp > 0 && unit.side !== "attacker" && unit.x === hoverCell.x && unit.y === hoverCell.y)
     if (!foe) return null
     const preview = previewStrike(board, mine.id, foe.id)
@@ -481,7 +517,7 @@ function ManualBoard({
         const mover = board.units.find((unit) => unit.id === command.unitId)
         const steps = reachable(board, command.unitId).get(cellKey(command.to.x, command.to.y))
         if (steps == null && mover) {
-          setNotice(`走不到這一格：這支部隊本回合最多走 ${mover.move} 格，路線不可被其他部隊或地形擋住。`)
+          setNotice(`走不到這一格：這支部隊本回合最多走 ${effectiveMove(board, mover)} 格，路線不可被其他部隊或地形擋住。`)
           return false
         }
       }
@@ -498,11 +534,18 @@ function ManualBoard({
       // WP-59B：新位置射程內零敵軍（且無可施放的自輔／友輔技）＝無後續可做，
       // 直接代為待機交棒，免玩家白點一下空棋盤。
       if (!hasAttackTarget(result.state, command.unitId)) {
-        const skip = applyCommand(result.state, { type: "wait", unitId: command.unitId })
+        const movedUnit = result.state.units.find((unit) => unit.id === command.unitId)
+        const canPrepare = movedUnit && needsCharge(movedUnit.type) && !movedUnit.charged
+        const skip = applyCommand(result.state, canPrepare ? { type: "charge", unitId: command.unitId } : { type: "wait", unitId: command.unitId })
         if (skip.ok) {
           setSelected(null)
           setBoard(adjustBoardHit(result.state, skip))
-          setNotice(`${board.units.find((unit) => unit.id === command.unitId)?.general?.name ?? "此部隊"}：射程內無敵軍，已自動跳過攻擊階段。`)
+          const verb = movedUnit ? chargeVerb(movedUnit.type) : null
+          setNotice(
+            canPrepare && verb
+              ? `${movedUnit?.general?.name ?? "此部隊"}：射程內無敵軍，已${verb}，下一回合可攻擊。`
+              : `${movedUnit?.general?.name ?? "此部隊"}：射程內無敵軍，已自動跳過攻擊階段。`,
+          )
           setHoverCell(null)
           setAttackHint(false)
           return true
@@ -519,9 +562,17 @@ function ManualBoard({
       playBattleStrike(actor?.type, "atk")
       flashActing(command.unitId)
     }
+    if (command.type === "charge") {
+      const actor = board.units.find((unit) => unit.id === command.unitId)
+      const verb = actor ? chargeVerb(actor.type) : null
+      setSkillMode(null)
+      setUltimateMode(false)
+      setAttackHint(false)
+      setNotice(verb ? `${verb}完成：下一回合可攻擊。` : "準備完成：下一回合可攻擊。")
+    }
     if (result.state.over) playSfx("unit_down")
     // WP-61C：出手／待機後該部隊已入 acted，清掉選中，避免青藍格與紅底殘留成「可以再動」的假象。
-    if ((command.type === "attack" || command.type === "skill" || command.type === "wait") && result.state.acted.includes(command.unitId)) {
+    if ((command.type === "attack" || command.type === "skill" || command.type === "wait" || command.type === "charge") && result.state.acted.includes(command.unitId)) {
       setSelected(null)
     }
     setHoverCell(null)
@@ -627,6 +678,11 @@ function ManualBoard({
       if (skillMode) {
         const cast = run({ type: "skill", unitId: moverId, skillId: skillMode, targetId: foe.id })
         if (cast) setSkillMode(null)
+        return
+      }
+      const shooter = board.units.find((unit) => unit.id === moverId)
+      if (shooter && needsCharge(shooter.type) && !shooter.charged) {
+        run({ type: "charge", unitId: moverId })
         return
       }
       run({ type: "attack", unitId: moverId, targetId: foe.id })
@@ -882,11 +938,19 @@ function ManualBoard({
   }
 
   const handleAttackClick = () => {
+    if (!mine) return
+    if (needsCharge(mine.type) && !mine.charged) {
+      setSelected(mine.id)
+      setAttackHint(false)
+      run({ type: "charge", unitId: mine.id })
+      return
+    }
     setAttackHint((current) => !current)
     setSkillMode(null)
     setUltimateMode(false)
-    setSelected(mine?.id ?? null)
-    setNotice(attackHint ? "" : "已選攻擊：請點射程內閃紅框的敵軍。")
+    setSelected(mine.id)
+    const verb = chargeVerb(mine.type)
+    setNotice(attackHint ? "" : verb ? `已${verb}完成：請點射程內閃紅框的敵軍。` : "已選攻擊：請點射程內閃紅框的敵軍。")
   }
 
   return (
@@ -1352,6 +1416,8 @@ function ManualBoard({
                             ? ` 施 ${entry.skillId ?? "技"} 於 ${entry.targetId}（${struck}）`
                             : entry.kind === "attack"
                               ? ` 攻 ${entry.targetId}（${struck}${entry.crit ? " · 暴擊" : ""}）`
+                              : entry.kind === "charge"
+                                ? entry.chargeType === "bow" ? " 拉弓" : " 詠唱"
                               : entry.kind === "move"
                                 ? ` 移至 ${entry.to ? `${entry.to.x},${entry.to.y}` : "?"}`
                                 : entry.kind === "wait"
@@ -1562,16 +1628,20 @@ function ManualBoard({
           <ToolButton
             id="battle_btn_attack"
             active={attackHint}
-            onClick={() => {
-              setAttackHint((current) => !current)
-              setSkillMode(null)
-              setUltimateMode(false)
-              setSelected(mine?.id ?? null)
-              setNotice(attackHint ? "" : "已選攻擊：請點射程內閃紅框的敵軍。")
-            }}
+            onClick={handleAttackClick}
             disabled={!mine || Boolean(board.over)}
-            label="攻擊"
-            title="開攻擊模式：射程內敵格閃紅框，點敵軍即攻"
+            label={
+              mine && needsCharge(mine.type) && !mine.charged
+                ? chargeVerb(mine.type) ?? "攻擊"
+                : mine && needsCharge(mine.type) && mine.charged
+                  ? mine.type === "bow" ? "射擊" : "施法"
+                  : "攻擊"
+            }
+            title={
+              mine && needsCharge(mine.type) && !mine.charged
+                ? `${chargeVerb(mine.type)}：先完成準備，下一回合才可攻擊`
+                : "開攻擊模式：射程內敵格閃紅框，點敵軍即攻"
+            }
           />
           <ToolButton
             id="battle_wait"
@@ -1683,6 +1753,7 @@ export function ExpeditionBoard({
   field,
   stageId,
   siege,
+  formationPref,
   onBoardReady,
   onBoardProgress,
   onBoardFail,
@@ -1694,6 +1765,8 @@ export function ExpeditionBoard({
   stageId?: string
   /** 北門烽火：守城參數（城防耐久／箭塔射界），缺省即標準戰役。 */
   siege?: SiegeBoardInit
+  /** 方向一：主戰陣勢偏好（鋒矢陣首回合我軍移動 +1）。 */
+  formationPref?: FormationPref
   onBoardReady?: () => void
   onBoardProgress?: (ratio: number) => void
   onBoardFail?: (reason: string) => void
@@ -1705,6 +1778,7 @@ export function ExpeditionBoard({
       field={field}
       stageId={stageId}
       siege={siege}
+      formationPref={formationPref}
       onBoardReady={onBoardReady}
       onBoardProgress={onBoardProgress}
       onBoardFail={onBoardFail}

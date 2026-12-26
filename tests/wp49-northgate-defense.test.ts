@@ -560,10 +560,13 @@ describe("WP-49B 即時馳援守城戰（城牆、波次、開閘抽兵、3 技�
     expect(settled.roster.siege?.clearedWaves).toBe(1)
     expect(settled.internal.northGateDefense?.defenseMedals).toBe(settled.roster.northGateDefense?.defenseMedals)
 
-    // 殘存援軍退返後，兵營兵力嚴格 <= 開戰前庫存且絕無憑空複製
+    // 殘存援軍退返後，兵營兵力嚴格守恆：開戰前庫存 − 已抽調 + 殘存退返，絕不憑空複製
+    const dispatchedTotal = d1.dispatched + d2.dispatched + d3.dispatched
     const finalBarrackTotal = Object.values(settled.roster.troops).reduce((s, n) => s + (n ?? 0), 0)
     expect(finalBarrackTotal).toBeLessThanOrEqual(initialBarrackTotal)
-    expect(settled.returnedTotal).toBeGreaterThan(0)
+    expect(finalBarrackTotal).toBe(initialBarrackTotal - dispatchedTotal + settled.returnedTotal)
+    expect(settled.returnedTotal).toBeGreaterThanOrEqual(0)
+    expect(settled.returnedTotal).toBeLessThanOrEqual(dispatchedTotal)
 
     // 測試主動撤退與避戰：扣減非負、防 NaN、兵力守恆
     const freshSim = dispatchReinforcement(

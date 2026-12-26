@@ -24,6 +24,7 @@ import { towerAura } from "../../config/scenic.ts"
 import { codexAuraOf } from "../../config/codexAura.ts"
 import { grantItems } from "../../general/treasury.ts"
 import { GENERAL_CONFIG } from "../../general/config.ts"
+import { DEFAULT_FORMATION_PREF, formationEffectsOf } from "../../general/formationPref.ts"
 import { INTERNAL_CONFIG } from "../../internal/config.ts"
 import { troopRows } from "../../general/engine.ts"
 import { buildSquads } from "../../demo/squads.ts"
@@ -133,6 +134,9 @@ export function ExpeditionView({
     }
   }, [entry])
   const built = useMemo(() => buildSquads(entry.roster, GENERAL_CONFIG, stage, file, aura, entry.season), [entry, stage, file, aura])
+  /** 方向一：主戰套用出戰陣勢加成（北門烽火守城不疊加）。 */
+  const battleFormationPref = siegePlan ? undefined : (entry.roster.formationPref ?? DEFAULT_FORMATION_PREF)
+  const battleFormationFx = battleFormationPref ? formationEffectsOf(battleFormationPref) : null
   /** 北門烽火：棋盤開局注入的守城參數（無 siegePlan 即標準戰役）。 */
   const siegeInit: SiegeBoardInit | undefined = siegePlan
     ? {
@@ -204,6 +208,8 @@ export function ExpeditionView({
       stage,
       file,
       deployed: built.deployed,
+      formationPref: battleFormationPref,
+      applyFormation: !siegePlan,
     })
     // WP-20c：戰後回寫武將精神力（技能消耗／戰魂光環每回合回 2 都記在棋盤上的 general）。
     const spirits: Record<string, number> = {}
@@ -286,7 +292,7 @@ export function ExpeditionView({
         pity: bag.pity,
         counter: bag.counter,
         seed: seedOf(stage.id, bag.counter, Date.now() % 1000),
-        dropRateMult: dropRateMultOf(),
+        dropRateMult: dropRateMultOf() * (battleFormationFx?.victoryLootMul ?? 1),
       })
       const nextLoot = addDrops({ ...bag, pity: roll.pity, counter: roll.counter }, roll.drops)
       patched = { ...patched, roster: { ...patched.roster, loot: nextLoot }, drops: roll.drops, pityAfter: roll.pity, pityTriggered: roll.pityTriggered }
@@ -335,7 +341,7 @@ export function ExpeditionView({
    */
   function sweep() {
     try {
-      let board = createBoard(built.squads, siegePlan ? stage.id : undefined, siegeInit)
+      let board = createBoard(built.squads, siegePlan ? stage.id : undefined, siegeInit, battleFormationPref)
       for (let step = 0; step < 240 && !board.over; step += 1) {
         const next = autoTurn(board)
         if (next.commands.length === 0 && !next.state.over) break
@@ -442,6 +448,7 @@ export function ExpeditionView({
             第 {siegePlan.wave.wave} 波 · {siegePlan.tier.label} · 城牆 Lv.{siegePlan.wallLevel}
           </span>
         ) : (
+          <>
           <span
             data-ui-id="stage_prestige"
             style={{
@@ -454,6 +461,21 @@ export function ExpeditionView({
           >
             首通聲望 +{firstClearPrestigeOf(stage)}
           </span>
+          {battleFormationFx ? (
+            <span
+              data-ui-id="expedition_formation_badge"
+              style={{
+                color: STYLE.gold,
+                fontSize: 12,
+                background: "#241A12",
+                padding: "2px 8px",
+                boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+              }}
+            >
+              {battleFormationFx.name}
+            </span>
+          ) : null}
+          </>
         )}
         <span style={{ color: STYLE.textMuted, fontSize: 12 }}>
           出戰 {built.deployed.map((slot) => `${slot.unit} ${slot.count}`).join("｜") || "無"}　敵兵{" "}
@@ -598,6 +620,7 @@ export function ExpeditionView({
               field={FIELD_OF_STAGE[stage.id] ?? "yecun"}
               stageId={stage.id}
               siege={siegeInit}
+              formationPref={battleFormationPref}
               onBoardReady={() => {
                 setBoardFail(null)
                 setBoardReady(true)
@@ -726,6 +749,15 @@ function SettlementPanel({
     ["武將經驗", `+${formatReward(report.expTotal)}`],
     ["繳獲刀幣", `+${formatReward(report.lootCoin)}`],
   ]
+  if (report.formationBonusPct && report.formationBonusPct > 0) {
+    summaryRows.push(["平衡陣加成", `+${report.formationBonusPct}%（戰利・經驗・掉率）`])
+  }
+  if (report.woundedReturned && report.woundedReturned > 0) {
+    summaryRows.push(["守禦陣救回傷兵", `+${formatReward(report.woundedReturned)}（返營）`])
+  }
+  if (report.retreatPenaltyLost && report.retreatPenaltyLost > 0) {
+    summaryRows.push(["鋒矢陣撤退折損", `-${formatReward(report.retreatPenaltyLost)}`])
+  }
   // WP-62A：S1–S3 首通軍餉／重打掠獲資源一併列於戰績冊。
   const bonus = report.bonusResources
   if (bonus) {
@@ -821,6 +853,19 @@ function SettlementPanel({
         <p data-ui-id="settle_defeat_guard" style={{ margin: "5px 8px 0", color: "#7C5A1E", fontSize: 12, lineHeight: 1.6 }}>
           戰敗保護　返還 {Math.round(report.guardPct * 100)}% 兵力：折損 {formatReward(report.lost)} 人，{formatReward(report.returned)} 人歸營
           <span style={{ color: "#6C5A43", fontSize: 11 }}>（此關未通關方有保護，通關後按真實戰損結算）</span>
+        </p>
+      ) : null}
+      {report.woundedReturned && report.woundedReturned > 0 ? (
+        <p data-ui-id="settle_formation_bonus" style={{ margin: "5px 8px 0", color: "#2E4A36", fontSize: 12, lineHeight: 1.6 }}>
+          守禦陣救回傷兵 +{formatReward(report.woundedReturned)}（已歸入兵營，實際折損 {formatReward(report.lost)} 人）
+        </p>
+      ) : report.formationBonusPct && report.formationBonusPct > 0 ? (
+        <p data-ui-id="settle_formation_bonus" style={{ margin: "5px 8px 0", color: "#7C5A1E", fontSize: 12, lineHeight: 1.6 }}>
+          平衡陣加成 +{report.formationBonusPct}%：勝場刀幣、糧草資源、裝備掉率與出戰武將經驗同步提升
+        </p>
+      ) : report.retreatPenaltyLost && report.retreatPenaltyLost > 0 ? (
+        <p data-ui-id="settle_formation_bonus" style={{ margin: "5px 8px 0", color: STYLE.cinnabar, fontSize: 12, lineHeight: 1.6 }}>
+          鋒矢陣撤退折損：額外損失 {formatReward(report.retreatPenaltyLost)} 人（出戰兵數 +5%）
         </p>
       ) : null}
       <p style={{ margin: "7px 8px 0", color: "#6C5A43", fontSize: 11, lineHeight: 1.6 }}>

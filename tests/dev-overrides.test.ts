@@ -288,6 +288,8 @@ describe("DEV-CONSOLE-V1 覆寫層", () => {
       stage,
       file: STAGE_FILE,
       deployed: built.deployed,
+      // 基準（非平衡陣 +20%）單測 winExpMultiplier 本身倍率。
+      formationPref: "spear" as const,
     }
     // P0 平衡：S1 敵軍 120 → 80（30+50），經驗 80 × 4 = 320。
     expect(settleBattle(input).report.expPerGeneral).toBe(320)

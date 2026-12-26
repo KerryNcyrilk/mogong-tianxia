@@ -1,0 +1,1042 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-23T15:39:06.102Z",
+    "seed": 20261223,
+    "equalN": 6000,
+    "budgetN": 3000,
+    "fullN": 2000,
+    "budget": 14600,
+    "costPer100": {
+      "blade": 1400,
+      "bow": 1600,
+      "shield": 2400,
+      "halberd": 3200,
+      "scholar": 4400,
+      "cavalry": 4550,
+      "beast": 73000
+    }
+  },
+  "deployEqual": {
+    "matrix": {
+      "blade": {
+        "halberd": 0.3355,
+        "bow": 0,
+        "shield": 0,
+        "cavalry": 0.4132,
+        "scholar": 0.1862,
+        "beast": 0
+      },
+      "halberd": {
+        "blade": 0.6715,
+        "bow": 0.0075,
+        "shield": 0.7992,
+        "cavalry": 0.545,
+        "scholar": 0.3908,
+        "beast": 0
+      },
+      "bow": {
+        "blade": 1,
+        "halberd": 0.9902,
+        "shield": 1,
+        "cavalry": 0.8473,
+        "scholar": 0.992,
+        "beast": 0
+      },
+      "shield": {
+        "blade": 1,
+        "halberd": 0.2058,
+        "bow": 0,
+        "cavalry": 0.3305,
+        "scholar": 0,
+        "beast": 0
+      },
+      "cavalry": {
+        "blade": 0.5797,
+        "halberd": 0.4725,
+        "bow": 0.149,
+        "shield": 0.6698,
+        "scholar": 0.3918,
+        "beast": 0
+      },
+      "scholar": {
+        "blade": 0.7968,
+        "halberd": 0.5997,
+        "bow": 0.0078,
+        "shield": 1,
+        "cavalry": 0.6088,
+        "beast": 0
+      },
+      "beast": {
+        "blade": 1,
+        "halberd": 1,
+        "bow": 1,
+        "shield": 1,
+        "cavalry": 1,
+        "scholar": 1
+      }
+    },
+    "stats": {
+      "blade": {
+        "halberd": {
+          "winsA": 2013,
+          "winsB": 3987,
+          "draws": 0,
+          "avgTurns": 3.94
+        },
+        "bow": {
+          "winsA": 0,
+          "winsB": 6000,
+          "draws": 0,
+          "avgTurns": 3.14
+        },
+        "shield": {
+          "winsA": 0,
+          "winsB": 6000,
+          "draws": 0,
+          "avgTurns": 5.14
+        },
+        "cavalry": {
+          "winsA": 2479,
+          "winsB": 3521,
+          "draws": 0,
+          "avgTurns": 2.86
+        },
+        "scholar": {
+          "winsA": 1117,
+          "winsB": 4883,
+          "draws": 0,
+          "avgTurns": 2.41
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 6000,
+          "draws": 0,
+          "avgTurns": 2.55
+        }
+      },
+      "halberd": {
+        "blade": {
+          "winsA": 4029,
+          "winsB": 1971,
+          "draws": 0,
+          "avgTurns": 3.94
+        },
+        "bow": {
+          "winsA": 45,
+          "winsB": 5955,
+          "draws": 0,
+          "avgTurns": 3.14
+        },
+        "shield": {
+          "winsA": 4795,
+          "winsB": 1205,
+          "draws": 0,
+          "avgTurns": 7.92
+        },
+        "cavalry": {
+          "winsA": 3270,
+          "winsB": 2730,
+          "draws": 0,
+          "avgTurns": 2.45
+        },
+        "scholar": {
+          "winsA": 2345,
+          "winsB": 3655,
+          "draws": 0,
+          "avgTurns": 2.32
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 6000,
+          "draws": 0,
+          "avgTurns": 3.24
+        }
+      },
+      "bow": {
+        "blade": {
+          "winsA": 6000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 3.14
+        },
+        "halberd": {
+          "winsA": 5941,
+          "winsB": 59,
+          "draws": 0,
+          "avgTurns": 3.13
+        },
+        "shield": {
+          "winsA": 6000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 4.3
+        },
+        "cavalry": {
+          "winsA": 5084,
+          "winsB": 916,
+          "draws": 0,
+          "avgTurns": 2.76
+        },
+        "scholar": {
+          "winsA": 5952,
+          "winsB": 48,
+          "draws": 0,
+          "avgTurns": 2.27
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 6000,
+          "draws": 0,
+          "avgTurns": 2.34
+        }
+      },
+      "shield": {
+        "blade": {
+          "winsA": 6000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 5.15
+        },
+        "halberd": {
+          "winsA": 1235,
+          "winsB": 4765,
+          "draws": 0,
+          "avgTurns": 7.89
+        },
+        "bow": {
+          "winsA": 0,
+          "winsB": 6000,
+          "draws": 0,
+          "avgTurns": 4.3
+        },
+        "cavalry": {
+          "winsA": 1983,
+          "winsB": 4017,
+          "draws": 0,
+          "avgTurns": 5.15
+        },
+        "scholar": {
+          "winsA": 0,
+          "winsB": 6000,
+          "draws": 0,
+          "avgTurns": 4.76
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 6000,
+          "draws": 0,
+          "avgTurns": 4.37
+        }
+      },
+      "cavalry": {
+        "blade": {
+          "winsA": 3478,
+          "winsB": 2522,
+          "draws": 0,
+          "avgTurns": 2.87
+        },
+        "halberd": {
+          "winsA": 2835,
+          "winsB": 3165,
+          "draws": 0,
+          "avgTurns": 2.47
+        },
+        "bow": {
+          "winsA": 894,
+          "winsB": 5106,
+          "draws": 0,
+          "avgTurns": 2.76
+        },
+        "shield": {
+          "winsA": 4019,
+          "winsB": 1981,
+          "draws": 0,
+          "avgTurns": 5.15
+        },
+        "scholar": {
+          "winsA": 2351,
+          "winsB": 3649,
+          "draws": 0,
+          "avgTurns": 2.65
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 6000,
+          "draws": 0,
+          "avgTurns": 3.08
+        }
+      },
+      "scholar": {
+        "blade": {
+          "winsA": 4781,
+          "winsB": 1219,
+          "draws": 0,
+          "avgTurns": 2.41
+        },
+        "halberd": {
+          "winsA": 3598,
+          "winsB": 2402,
+          "draws": 0,
+          "avgTurns": 2.32
+        },
+        "bow": {
+          "winsA": 47,
+          "winsB": 5953,
+          "draws": 0,
+          "avgTurns": 2.27
+        },
+        "shield": {
+          "winsA": 6000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 4.78
+        },
+        "cavalry": {
+          "winsA": 3653,
+          "winsB": 2347,
+          "draws": 0,
+          "avgTurns": 2.65
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 6000,
+          "draws": 0,
+          "avgTurns": 2.37
+        }
+      },
+      "beast": {
+        "blade": {
+          "winsA": 6000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.53
+        },
+        "halberd": {
+          "winsA": 6000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 3.24
+        },
+        "bow": {
+          "winsA": 6000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.36
+        },
+        "shield": {
+          "winsA": 6000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 4.37
+        },
+        "cavalry": {
+          "winsA": 6000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 3.07
+        },
+        "scholar": {
+          "winsA": 6000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.36
+        }
+      }
+    },
+    "n": 6000,
+    "counts": {
+      "blade": 100,
+      "halberd": 100,
+      "bow": 100,
+      "shield": 100,
+      "cavalry": 100,
+      "scholar": 100,
+      "beast": 100
+    }
+  },
+  "deployBudget": {
+    "matrix": {
+      "blade": {
+        "halberd": 1,
+        "bow": 0,
+        "shield": 1,
+        "cavalry": 1,
+        "scholar": 1,
+        "beast": 1
+      },
+      "halberd": {
+        "blade": 0,
+        "bow": 0,
+        "shield": 0,
+        "cavalry": 1,
+        "scholar": 0.393,
+        "beast": 1
+      },
+      "bow": {
+        "blade": 1,
+        "halberd": 1,
+        "shield": 1,
+        "cavalry": 1,
+        "scholar": 1,
+        "beast": 1
+      },
+      "shield": {
+        "blade": 0,
+        "halberd": 1,
+        "bow": 0,
+        "cavalry": 1,
+        "scholar": 1,
+        "beast": 1
+      },
+      "cavalry": {
+        "blade": 0,
+        "halberd": 0,
+        "bow": 0,
+        "shield": 0,
+        "scholar": 0.3977,
+        "beast": 1
+      },
+      "scholar": {
+        "blade": 0,
+        "halberd": 0.6013,
+        "bow": 0,
+        "shield": 0,
+        "cavalry": 0.6097,
+        "beast": 1
+      },
+      "beast": {
+        "blade": 0,
+        "halberd": 0,
+        "bow": 0,
+        "shield": 0,
+        "cavalry": 0,
+        "scholar": 0
+      }
+    },
+    "stats": {
+      "blade": {
+        "halberd": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.59
+        },
+        "bow": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 3.13
+        },
+        "shield": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 5.65
+        },
+        "cavalry": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.3
+        },
+        "scholar": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.83
+        },
+        "beast": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.45
+        }
+      },
+      "halberd": {
+        "blade": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.58
+        },
+        "bow": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.15
+        },
+        "shield": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 5.76
+        },
+        "cavalry": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.66
+        },
+        "scholar": {
+          "winsA": 1179,
+          "winsB": 1821,
+          "draws": 0,
+          "avgTurns": 2.94
+        },
+        "beast": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.29
+        }
+      },
+      "bow": {
+        "blade": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 3.13
+        },
+        "halberd": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.14
+        },
+        "shield": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 3.27
+        },
+        "cavalry": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.12
+        },
+        "scholar": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.3
+        },
+        "beast": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.03
+        }
+      },
+      "shield": {
+        "blade": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 5.62
+        },
+        "halberd": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 5.74
+        },
+        "bow": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 3.3
+        },
+        "cavalry": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 4.17
+        },
+        "scholar": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 4.3
+        },
+        "beast": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.68
+        }
+      },
+      "cavalry": {
+        "blade": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.3
+        },
+        "halberd": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.65
+        },
+        "bow": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.13
+        },
+        "shield": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 4.16
+        },
+        "scholar": {
+          "winsA": 1193,
+          "winsB": 1807,
+          "draws": 0,
+          "avgTurns": 2.65
+        },
+        "beast": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.14
+        }
+      },
+      "scholar": {
+        "blade": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.82
+        },
+        "halberd": {
+          "winsA": 1804,
+          "winsB": 1196,
+          "draws": 0,
+          "avgTurns": 2.93
+        },
+        "bow": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.29
+        },
+        "shield": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 4.28
+        },
+        "cavalry": {
+          "winsA": 1829,
+          "winsB": 1171,
+          "draws": 0,
+          "avgTurns": 2.65
+        },
+        "beast": {
+          "winsA": 3000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.35
+        }
+      },
+      "beast": {
+        "blade": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.45
+        },
+        "halberd": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.3
+        },
+        "bow": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.04
+        },
+        "shield": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.68
+        },
+        "cavalry": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.14
+        },
+        "scholar": {
+          "winsA": 0,
+          "winsB": 3000,
+          "draws": 0,
+          "avgTurns": 2.34
+        }
+      }
+    },
+    "n": 3000,
+    "counts": {
+      "blade": 1042,
+      "halberd": 456,
+      "bow": 912,
+      "shield": 608,
+      "cavalry": 320,
+      "scholar": 331,
+      "beast": 20
+    }
+  },
+  "fullEqual": {
+    "matrix": {
+      "blade": {
+        "halberd": 0.3485,
+        "bow": 0.1505,
+        "shield": 0,
+        "cavalry": 0.352,
+        "scholar": 0.2825,
+        "beast": 0
+      },
+      "halberd": {
+        "blade": 0.6375,
+        "bow": 0.2005,
+        "shield": 0.752,
+        "cavalry": 0.4625,
+        "scholar": 0.459,
+        "beast": 0
+      },
+      "bow": {
+        "blade": 0.8555,
+        "halberd": 0.798,
+        "shield": 0.909,
+        "cavalry": 0.677,
+        "scholar": 0.7985,
+        "beast": 0
+      },
+      "shield": {
+        "blade": 1,
+        "halberd": 0.2325,
+        "bow": 0.0925,
+        "cavalry": 0.2765,
+        "scholar": 0.098,
+        "beast": 0
+      },
+      "cavalry": {
+        "blade": 0.627,
+        "halberd": 0.504,
+        "bow": 0.329,
+        "shield": 0.701,
+        "scholar": 0.5095,
+        "beast": 0
+      },
+      "scholar": {
+        "blade": 0.7415,
+        "halberd": 0.5615,
+        "bow": 0.215,
+        "shield": 0.9045,
+        "cavalry": 0.5135,
+        "beast": 0
+      },
+      "beast": {
+        "blade": 1,
+        "halberd": 1,
+        "bow": 1,
+        "shield": 1,
+        "cavalry": 1,
+        "scholar": 1
+      }
+    },
+    "stats": {
+      "blade": {
+        "halberd": {
+          "winsA": 697,
+          "winsB": 1303,
+          "draws": 0,
+          "avgTurns": 3.42
+        },
+        "bow": {
+          "winsA": 301,
+          "winsB": 1699,
+          "draws": 0,
+          "avgTurns": 2.64
+        },
+        "shield": {
+          "winsA": 0,
+          "winsB": 2000,
+          "draws": 0,
+          "avgTurns": 4.56
+        },
+        "cavalry": {
+          "winsA": 704,
+          "winsB": 1296,
+          "draws": 0,
+          "avgTurns": 2.32
+        },
+        "scholar": {
+          "winsA": 565,
+          "winsB": 1435,
+          "draws": 0,
+          "avgTurns": 1.86
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 2000,
+          "draws": 0,
+          "avgTurns": 2.18
+        }
+      },
+      "halberd": {
+        "blade": {
+          "winsA": 1275,
+          "winsB": 725,
+          "draws": 0,
+          "avgTurns": 3.41
+        },
+        "bow": {
+          "winsA": 401,
+          "winsB": 1599,
+          "draws": 0,
+          "avgTurns": 2.6
+        },
+        "shield": {
+          "winsA": 1504,
+          "winsB": 496,
+          "draws": 0,
+          "avgTurns": 7.19
+        },
+        "cavalry": {
+          "winsA": 925,
+          "winsB": 1075,
+          "draws": 0,
+          "avgTurns": 2.08
+        },
+        "scholar": {
+          "winsA": 918,
+          "winsB": 1082,
+          "draws": 0,
+          "avgTurns": 1.73
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 2000,
+          "draws": 0,
+          "avgTurns": 2.86
+        }
+      },
+      "bow": {
+        "blade": {
+          "winsA": 1711,
+          "winsB": 289,
+          "draws": 0,
+          "avgTurns": 2.64
+        },
+        "halberd": {
+          "winsA": 1596,
+          "winsB": 404,
+          "draws": 0,
+          "avgTurns": 2.59
+        },
+        "shield": {
+          "winsA": 1818,
+          "winsB": 182,
+          "draws": 0,
+          "avgTurns": 3.96
+        },
+        "cavalry": {
+          "winsA": 1354,
+          "winsB": 646,
+          "draws": 0,
+          "avgTurns": 2.14
+        },
+        "scholar": {
+          "winsA": 1597,
+          "winsB": 403,
+          "draws": 0,
+          "avgTurns": 1.67
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 2000,
+          "draws": 0,
+          "avgTurns": 1.92
+        }
+      },
+      "shield": {
+        "blade": {
+          "winsA": 2000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 4.58
+        },
+        "halberd": {
+          "winsA": 465,
+          "winsB": 1535,
+          "draws": 0,
+          "avgTurns": 7.23
+        },
+        "bow": {
+          "winsA": 185,
+          "winsB": 1815,
+          "draws": 0,
+          "avgTurns": 3.96
+        },
+        "cavalry": {
+          "winsA": 553,
+          "winsB": 1447,
+          "draws": 0,
+          "avgTurns": 4.56
+        },
+        "scholar": {
+          "winsA": 196,
+          "winsB": 1804,
+          "draws": 0,
+          "avgTurns": 3.96
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 2000,
+          "draws": 0,
+          "avgTurns": 3.9
+        }
+      },
+      "cavalry": {
+        "blade": {
+          "winsA": 1254,
+          "winsB": 746,
+          "draws": 0,
+          "avgTurns": 2.37
+        },
+        "halberd": {
+          "winsA": 1008,
+          "winsB": 992,
+          "draws": 0,
+          "avgTurns": 2.06
+        },
+        "bow": {
+          "winsA": 658,
+          "winsB": 1342,
+          "draws": 0,
+          "avgTurns": 2.15
+        },
+        "shield": {
+          "winsA": 1402,
+          "winsB": 598,
+          "draws": 0,
+          "avgTurns": 4.62
+        },
+        "scholar": {
+          "winsA": 1019,
+          "winsB": 981,
+          "draws": 0,
+          "avgTurns": 2.07
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 2000,
+          "draws": 0,
+          "avgTurns": 2.79
+        }
+      },
+      "scholar": {
+        "blade": {
+          "winsA": 1483,
+          "winsB": 517,
+          "draws": 0,
+          "avgTurns": 1.84
+        },
+        "halberd": {
+          "winsA": 1123,
+          "winsB": 877,
+          "draws": 0,
+          "avgTurns": 1.73
+        },
+        "bow": {
+          "winsA": 430,
+          "winsB": 1570,
+          "draws": 0,
+          "avgTurns": 1.65
+        },
+        "shield": {
+          "winsA": 1809,
+          "winsB": 191,
+          "draws": 0,
+          "avgTurns": 3.98
+        },
+        "cavalry": {
+          "winsA": 1027,
+          "winsB": 973,
+          "draws": 0,
+          "avgTurns": 2.08
+        },
+        "beast": {
+          "winsA": 0,
+          "winsB": 2000,
+          "draws": 0,
+          "avgTurns": 1.92
+        }
+      },
+      "beast": {
+        "blade": {
+          "winsA": 2000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.17
+        },
+        "halberd": {
+          "winsA": 2000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.85
+        },
+        "bow": {
+          "winsA": 2000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 1.91
+        },
+        "shield": {
+          "winsA": 2000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 3.93
+        },
+        "cavalry": {
+          "winsA": 2000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 2.78
+        },
+        "scholar": {
+          "winsA": 2000,
+          "winsB": 0,
+          "draws": 0,
+          "avgTurns": 1.94
+        }
+      }
+    },
+    "n": 2000,
+    "counts": {
+      "blade": 100,
+      "halberd": 100,
+      "bow": 100,
+      "shield": 100,
+      "cavalry": 100,
+      "scholar": 100,
+      "beast": 100
+    }
+  },
+  "budgetCounts": {
+    "blade": 1042,
+    "halberd": 456,
+    "bow": 912,
+    "shield": 608,
+    "cavalry": 320,
+    "scholar": 331,
+    "beast": 20
+  }
+}

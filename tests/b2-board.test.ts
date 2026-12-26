@@ -59,6 +59,7 @@ describe("GB2-1 一格一步", () => {
 describe("GB2-2 射程（曼哈頓）", () => {
   it("弓兵距 4 可攻、距 5 out-of-range", () => {
     const near = createBoard([squad("b1", "attacker", "bow", 0, 0, 0), squad("e1", "defender", "blade", 4, 0, 0)])
+    near.units.find((unit) => unit.id === "b1")!.charged = true
     const hit = applyCommand(near, { type: "attack", unitId: "b1", targetId: "e1" })
     expect(hit.ok).toBe(true)
     expect(hit.state.units.find((unit) => unit.id === "e1")?.hp).toBeLessThan(1000)

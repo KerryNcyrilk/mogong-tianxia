@@ -103,6 +103,7 @@ describe("Phase 2 傷害預覽", () => {
       squad({ id: "a", side: "attacker", type: "bow", x: 0, y: 0, range: 4, crit: 1 }),
       squad({ id: "d", side: "defender", type: "shield", x: 3, y: 0, hp: 900, def: 30 }),
     ])
+    state.units[0]!.charged = true
     const preview = previewStrike(state, "a", "d")!
     expect(preview.crit).toBe(true)
     const result = applyCommand(state, { type: "attack", unitId: "a", targetId: "d" })

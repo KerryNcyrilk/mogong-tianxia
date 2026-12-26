@@ -31,6 +31,7 @@ export const NEW_GAME_RESET_KEYS: readonly string[] = [
   "mogong.prologue.v1",
   "mogong.monarchBladeBonus.v1",
   "mogong.battle.heroineTutorial.v1",
+  "mogong.starterGeneralIntro.v1",
   "mogong.worldMap.v1",
   "mogong.worldReports.v1",
   "mg_dev_overrides_v1",
