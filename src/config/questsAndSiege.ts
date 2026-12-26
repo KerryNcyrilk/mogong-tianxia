@@ -148,9 +148,15 @@ export function currentQuest(ctx: QuestContext): QuestDef | null {
   return QUESTS.find((quest) => !questDone(quest, ctx)) ?? null
 }
 
-/** 可領取：已完成但未記入 claimed。 */
+/** 可領取：嚴格依卷序從頭掃描，遇第一個既未完成又未領取的卷宗即停。 */
 export function claimableQuests(claimed: readonly string[], ctx: QuestContext): QuestDef[] {
-  return QUESTS.filter((quest) => questDone(quest, ctx) && !claimed.includes(quest.id))
+  const ready: QuestDef[] = []
+  for (const quest of QUESTS) {
+    if (claimed.includes(quest.id)) continue
+    if (!questDone(quest, ctx)) break
+    ready.push(quest)
+  }
+  return ready
 }
 
 export function questProgress(claimed: readonly string[]): { done: number; total: number } {

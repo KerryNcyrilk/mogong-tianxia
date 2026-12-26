@@ -17,6 +17,7 @@ const CN_NUM = ["零", "壹", "貳", "叁", "肆", "伍", "陸", "柒", "捌", "
 function cnNum(n: number): string {
   if (n <= 10) return CN_NUM[Math.max(0, n)] ?? String(n)
   if (n < 20) return `拾${CN_NUM[n - 10]}`
+  if (n === 20) return "貳拾"
   return `貳${CN_NUM[n - 20]}`
 }
 
@@ -43,7 +44,7 @@ const axisBtn: CSSProperties = {
   color: SKIN.badgeOff,
   border: `1px solid ${SKIN.woodHighlight}`,
   fontFamily: STYLE.fontTitle,
-  fontSize: 11,
+  fontSize: 12,
   lineHeight: 1,
   padding: "5px 6px",
   cursor: "pointer",
@@ -181,9 +182,9 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
           gap: 8,
         }}
       >
-        <span style={{ color: SKIN.badgeOff, fontSize: 11 }}>卷</span>
+        <span style={{ color: SKIN.badgeOff, fontSize: 12 }}>卷</span>
         墨門卷宗
-        <span style={{ marginLeft: "auto", fontFamily: STYLE.fontValue, fontSize: 11, color: SKIN.badgeOff, letterSpacing: 0 }}>
+        <span style={{ marginLeft: "auto", fontFamily: STYLE.fontValue, fontSize: 12, color: SKIN.badgeOff, letterSpacing: 0 }}>
           {done}/{QUEST_COUNT}
         </span>
       </button>
@@ -213,7 +214,7 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
         }}
       >
         <span style={{ color: SKIN.badgeOn, fontSize: 15, letterSpacing: 3 }}>墨門卷宗</span>
-        <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: SKIN.cardMuted, letterSpacing: 1 }}>
+        <span style={{ fontFamily: STYLE.fontValue, fontSize: 12, color: SKIN.cardMuted, letterSpacing: 1 }}>
           {done}/{QUEST_COUNT} 卷
         </span>
         <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
@@ -257,7 +258,7 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
         }}
       >
         {/* 進度帶：20 格，金=已入卷、朱=可領賞、褐=未達 */}
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginBottom: 3, fontFamily: STYLE.fontValue, fontSize: 10, color: SKIN.timer }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginBottom: 4, fontFamily: STYLE.fontValue, fontSize: 12, color: SKIN.timer }}>
           <span><span style={{ color: SKIN.skinGold }}>■</span> 已入卷</span>
           <span><span style={{ color: SKIN.warn }}>■</span> 待領賞</span>
           <span><span style={{ color: SKIN.paperShade }}>■</span> 未達</span>
@@ -266,11 +267,20 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
           {QUESTS.map((quest) => {
             const isClaimed = claimed.includes(quest.id)
             const isReady = !isClaimed && ready.some((item) => item.id === quest.id)
-            const isCurrent = current?.id === quest.id
+            const isCurrent = !isClaimed && !isReady && current?.id === quest.id
+            const cellStateLabel = isClaimed
+              ? "「已入卷」"
+              : isReady
+                ? "「可領賞」"
+                : isCurrent
+                  ? "「當下卷」"
+                  : "（完成前置卷宗後開啟）"
             return (
               <span
                 key={quest.id}
-                title={`${quest.id} ${quest.title}${isClaimed ? "「已入卷」" : isReady ? "「可領賞」" : ""}`}
+                data-quest-step={quest.step}
+                data-quest-state={isClaimed ? "claimed" : isReady ? "ready" : isCurrent ? "current" : "locked"}
+                title={`第 ${quest.step} 卷 · ${quest.title}${cellStateLabel}`}
                 style={{
                   flex: 1,
                   height: isCurrent ? 9 : 6,
@@ -287,11 +297,11 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
         {ready.length > 0 ? (
           <div data-ui-id="sect_ready" style={{ marginBottom: 9, borderLeft: `3px solid ${SKIN.warn}`, paddingLeft: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 5 }}>
-              <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: SKIN.warn, letterSpacing: 2 }}>待領 · {ready.length} 項</span>
+              <span style={{ fontFamily: STYLE.fontValue, fontSize: 12, color: SKIN.warn, letterSpacing: 2 }}>待領 · {ready.length} 項</span>
               <button
                 type="button"
                 data-ui-id="sect_claim_all"
-                style={{ ...paperBtn, marginLeft: "auto", padding: "3px 8px", fontSize: 11 }}
+                style={{ ...paperBtn, marginLeft: "auto", padding: "3px 8px", fontSize: 12 }}
                 onClick={() => ready.forEach((quest) => onClaim(quest.id))}
                 title="一次領盡所有已成之卷"
               >
@@ -300,15 +310,15 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
             </div>
             {ready.slice(0, 3).map((quest) => (
               <div key={quest.id} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                <span style={{ flex: 1, fontSize: 12, color: SKIN.ink }}>
-                  <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: SKIN.timer, marginRight: 5 }}>{quest.id}</span>
+                <span style={{ flex: 1, fontSize: 13, color: SKIN.ink }}>
+                  <span style={{ fontFamily: STYLE.fontValue, fontSize: 12, color: SKIN.timer, marginRight: 5 }}>卷{cnNum(quest.step)}</span>
                   {quest.title}
-                  <span style={{ color: SKIN.valueInk, marginLeft: 6, fontSize: 11 }}>已成</span>
+                  <span style={{ color: SKIN.valueInk, marginLeft: 6, fontSize: 12 }}>已成</span>
                 </span>
                 <button
                   type="button"
                   data-ui-id={`sect_claim_${quest.id}`}
-                  style={{ ...paperBtn, padding: "4px 10px", fontSize: 11 }}
+                  style={{ ...paperBtn, padding: "4px 10px", fontSize: 12 }}
                   onClick={() => onClaim(quest.id)}
                 >
                   領賞
@@ -316,7 +326,7 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
               </div>
             ))}
             {ready.length > 3 ? (
-              <div style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: SKIN.timer }}>另有 {ready.length - 3} 項待領，逐卷領取後再現。</div>
+              <div style={{ fontFamily: STYLE.fontValue, fontSize: 12, color: SKIN.timer }}>另有 {ready.length - 3} 項待領，逐卷領取後再現。</div>
             ) : null}
           </div>
         ) : null}
@@ -351,22 +361,22 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
                   <span style={{ fontSize: 16, color: SKIN.ink, letterSpacing: 1 }}>{current.title}</span>
-                  <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: SKIN.timer }}>{current.id}</span>
+                  <span style={{ fontFamily: STYLE.fontValue, fontSize: 12, color: SKIN.timer }}>第 {current.step} 卷</span>
                 </div>
-                <div style={{ fontFamily: STYLE.fontValue, fontSize: 11, color: SKIN.timer, lineHeight: 1.7, marginTop: 2 }}>{current.brief}</div>
+                <div style={{ fontFamily: STYLE.fontValue, fontSize: 12, color: SKIN.timer, lineHeight: 1.65, marginTop: 2 }}>{current.brief}</div>
               </div>
             </div>
 
             <div
               data-ui-id="sect_progress"
-              style={{ display: "flex", gap: 6, marginTop: 5, fontFamily: STYLE.fontValue, fontSize: 11, color: SKIN.valueInk }}
+              style={{ display: "flex", gap: 6, marginTop: 6, fontFamily: STYLE.fontValue, fontSize: 12, color: SKIN.valueInk }}
             >
               <span style={{ flex: "0 0 auto", color: SKIN.timer }}>進度</span>
               <span>{questProgressText(current, ctx)}</span>
             </div>
 
             <div style={{ marginTop: 8 }}>
-              <span style={{ fontFamily: STYLE.fontValue, fontSize: 10, color: SKIN.warn, letterSpacing: 2 }}>賞格</span>
+              <span style={{ fontFamily: STYLE.fontValue, fontSize: 12, color: SKIN.warn, letterSpacing: 2 }}>賞格</span>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
                 {rewardChips(current.reward).map((chip) => (
                   <span
@@ -379,11 +389,11 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
                       boxShadow: `inset 0 0 0 1px ${SKIN.woodHighlight}`,
                       padding: "2px 6px",
                       fontFamily: STYLE.fontValue,
-                      fontSize: 11,
+                      fontSize: 12,
                       color: SKIN.ink,
                     }}
                   >
-                    <span style={{ color: SKIN.timer, fontSize: 10 }}>{chip.label}</span>
+                    <span style={{ color: SKIN.timer, fontSize: 12 }}>{chip.label}</span>
                     <b style={{ color: SKIN.valueInk, fontWeight: 600 }}>{chip.value}</b>
                   </span>
                 ))}
@@ -413,7 +423,7 @@ export function SectPanel({ ctx, claimed, onClaim, onGo, onClose }: SectPanelPro
             paddingTop: 6,
             borderTop: `1px dashed ${SKIN.woodHighlight}`,
             fontFamily: STYLE.fontValue,
-            fontSize: 10,
+            fontSize: 12,
             color: SKIN.timer,
             display: "flex",
             justifyContent: "space-between",
