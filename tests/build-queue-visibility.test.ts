@@ -3,11 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import { INTERNAL_CONFIG } from "../src/internal/config.ts"
 import { createState, deserialize, enqueue, serialize, tick } from "../src/internal/engine.ts"
+import type { InternalState } from "../src/internal/types.ts"
 import { BottomBar } from "../src/ui/city/BottomBar.tsx"
 import type { MockQueueSlot } from "../src/ui/city/mock.ts"
 
 describe("營造工程排隊顯示與槽位不覆寫（#121）", () => {
-  const makeRichState = () => {
+  const makeRichState = (): InternalState => {
     const base = createState(INTERNAL_CONFIG, 1_700_000_000_000)
     return {
       ...base,
