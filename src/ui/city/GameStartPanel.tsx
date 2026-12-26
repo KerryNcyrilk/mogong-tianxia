@@ -3,6 +3,7 @@ import { SKIN, STYLE } from "./tokens.ts"
 import { GAME_START_ART, GAME_START_CROWN } from "../../art/gameStartArt.ts"
 import { LordIntroBurnOverlay } from "./LordIntroBurnOverlay.tsx"
 import { shouldPlayIntro } from "./lordIntro.ts"
+import "../../gameStartCinematic.css"
 import {
   DEFAULT_MONARCH,
   MONARCH_AVATARS,
@@ -110,10 +111,13 @@ export function GameStartPanel({
 
   return (
     <div
+      className="mg-start-panel"
       data-ui-id="game_start_panel"
       style={{
-        position: "absolute",
+        position: "fixed",
         inset: 0,
+        width: "100vw",
+        height: "100dvh",
         display: portraitNarrow ? "flex" : "grid",
         ...(portraitNarrow
           ? { flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 14 }
@@ -124,35 +128,29 @@ export function GameStartPanel({
         overflow: "hidden",
       }}
     >
-      {/* 寬螢幕（16:9 等）下舞台按底圖 3:2 收放，左右本會留黑邊；
-          此層以同一張底圖 cover + 虛化壓暗補滿四周，舞台再壓內陰影過渡，不再出現硬黑條。 */}
+      {/* 寬螢幕與直向窄屏以同一張底圖外擴虛化鋪滿視口（避免模糊邊緣露出暗縫），
+          前景舞台邊緣以 CSS mask 柔化融入，無黑條亦無生硬接縫。 */}
       <div
         aria-hidden
+        className="mg-start-backdrop-art"
         data-ui-id="game_start_backdrop_art"
         style={{
-          position: "absolute",
-          inset: 0,
           backgroundImage: `url(${GAME_START_ART})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          backgroundRepeat: "no-repeat",
-          filter: "blur(22px) brightness(0.88)",
-          zIndex: 0,
         }}
       />
       <div
+        className={portraitNarrow ? "mg-start-stage mg-start-stage--portrait" : "mg-start-stage"}
         data-ui-id="game_start_stage"
         style={{
           position: "relative",
-          width: portraitNarrow ? "100%" : "min(100%, calc(100vh * 1.5))",
+          width: portraitNarrow ? "100%" : "min(100%, calc(100dvh * 1.5))",
           aspectRatio: "1440 / 960",
-          maxHeight: portraitNarrow ? "none" : "100%",
+          maxHeight: portraitNarrow ? "none" : "100dvh",
           flexShrink: 0,
           backgroundImage: `url(${GAME_START_ART})`,
           backgroundSize: "100% 100%",
           backgroundRepeat: "no-repeat",
           zIndex: 1,
-          boxShadow: `0 0 ${Math.round(20)}px 0 ${STYLE.border}`,
         }}
       >
         {/* 標題已在底圖（開局立號雙龍金字）；保留 plaque id 供檢查定位 */}
