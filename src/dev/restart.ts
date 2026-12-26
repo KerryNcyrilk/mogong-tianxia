@@ -13,6 +13,7 @@ export const PREFERENCE_KEYS: readonly string[] = [
   "mogong.sfx.volume",
   "mogong.battle.speed",
   "mogong.vfx.v1",
+  "mogong.vfx.compactUlt.v1",
   "mogong.uiSkin.v1",
   "mogong.combat.spriteRig.v1",
   "mogong.calibrator.v1",
