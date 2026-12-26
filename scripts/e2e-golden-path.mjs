@@ -682,11 +682,14 @@ async function flow5TutorialEightSteps() {
     await sleep(400)
     // 玄甲親衛長請纓登場儀式：若在第 10 步觸發，先按「授印納將 · 前往點兵」進入校場
     const starterAccept = page.locator('[data-ui-id="starter_general_accept"]').first()
-    if (await starterAccept.waitFor({ state: "visible", timeout: 4000 }).then(() => true).catch(() => false)) {
+    let starterIntroHandled = false
+    if (await starterAccept.waitFor({ state: "visible", timeout: 6000 }).then(() => true).catch(() => false)) {
       await tap(page, "starter_general_accept")
+      starterIntroHandled = true
       await sleep(400)
     }
-    await expectStep(page, 10)
+    // 走登場儀式時校場已由「授印納將」直接打開（引導條已讀退場），以校場面板出現代替第 10 步標題判定
+    if (!starterIntroHandled) await expectStep(page, 10)
 
     // ⑩ 點兵入伍：開面板，玩家自己拉滿再按「補兵」（與玩家自行點熱區同一路徑）
     // 若剛剛透過登場儀式已直接打開校場，直接沿用；否則點擊校場熱區重試開啟。
