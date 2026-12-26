@@ -53,7 +53,7 @@ const TABS: { id: TreasuryTab; label: string }[] = [
 
 /**
  * WP-36A 墨城寶庫（道具庫）：分類頁籤、圖標＋數量＋書面語說明、「使用／使用全部」。
- * 只負責展示與派發意圖，結算一律交回主城（資源入庫／經驗發放／工期扣減）。
+ * 只負責展示與派發意圖，結算一律交回主城（資源入庫／經驗發放／建造工時扣減）。
  */
 export function TreasuryPanel({
   roster,

@@ -187,7 +187,7 @@ export function SanguoGovUpgradePanel({
                     ? `未建 ➔ Lv.${nextGov}`
                     : `Lv.${level} ➔ Lv.${nextGov}`}
               </strong>
-              {level >= cap ? "" : ` · 工期 ${fmt(seconds)}`}
+              {level >= cap ? "" : ` · 建造工時 ${fmt(seconds)}`}
             </span>
             {onClose ? (
               <button

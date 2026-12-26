@@ -30,13 +30,13 @@ export interface ConsumableDef {
   grant?: ConsumableGrant
   /** 經驗書：每本授予武將經驗。 */
   exp?: number
-  /** 急築令：每枚扣減工期（秒）。 */
+  /** 急築令：每枚扣減建造工時（秒）。 */
   rushSeconds?: number
   /** 「前往」快捷：工坊／營造隊列。 */
   goTo?: "forge" | "build"
 }
 
-/** 急築令每枚扣減工期（秒）：15 分鐘。 */
+/** 急築令每枚扣減建造工時（秒）：15 分鐘。 */
 export const RUSH_SECONDS = 15 * 60
 
 export const CONSUMABLES: ConsumableDef[] = [
@@ -45,7 +45,7 @@ export const CONSUMABLES: ConsumableDef[] = [
     name: "急築令",
     category: "speed",
     sprite: systemItemSprites.speedup30,
-    desc: "頒於營造或徵兵隊列，每枚即時扣減十五分鐘工期。",
+    desc: "頒於營造或徵兵隊列，每枚即時扣減十五分鐘建造工時。",
     rushSeconds: RUSH_SECONDS,
     goTo: "build",
   },

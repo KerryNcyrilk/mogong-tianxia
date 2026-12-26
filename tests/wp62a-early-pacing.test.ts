@@ -91,7 +91,7 @@ describe("WP-62A 建造時間快曲線", () => {
   })
 })
 
-describe("WP-62A 徵兵工期快曲線", () => {
+describe("WP-62A 徵兵耗時快曲線", () => {
   it("Lv.1–2 兵營單批 15–30 秒；Lv.4+ 維持原節奏", () => {
     resetRecruitQueueForTest()
     const lv1 = recruitJobSeconds("blade", 100, 1, 1, 0)

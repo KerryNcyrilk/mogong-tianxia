@@ -1,5 +1,5 @@
 /**
- * WP-19 內政經濟：徵兵工期、刀幣上限、城稅、兵營儲兵、城牆耐久、九階俸祿、真升級接線。
+ * WP-19 內政經濟：徵兵耗時、刀幣上限、城稅、兵營儲兵、城牆耐久、九階俸祿、真升級接線。
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import {
@@ -26,7 +26,7 @@ describe("WP-19 economy", () => {
     resetRecruitQueueForTest()
   })
 
-  it("徵兵工期：基礎秒數 × 人數 ÷ 點兵場縮速", () => {
+  it("徵兵耗時：基礎秒數 × 人數 ÷ 點兵場縮速", () => {
     expect(recruitSeconds("blade", 100, 1)).toBe(150)
     expect(recruitSeconds("shield", 100, 1)).toBe(200)
     expect(recruitSeconds("beast", 20, 1)).toBe(300)
@@ -75,7 +75,7 @@ describe("WP-19 economy", () => {
 
   it("徵兵隊列：到期先取、取消即離隊", () => {
     const job = pushRecruitQueue("blade", 100, 1, 1, 0)
-    // WP-62A：Lv.1 兵營前期快曲線，100 刀兵工期 15 秒。
+    // WP-62A：Lv.1 兵營前期快曲線，100 刀兵建造工時 15 秒。
     expect(job.seconds).toBe(15)
     expect(remainingOf(job, 5_000)).toBe(10)
     expect(takeReadyRecruits(5_000)).toHaveLength(0)

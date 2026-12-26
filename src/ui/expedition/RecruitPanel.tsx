@@ -212,7 +212,7 @@ export function RecruitPanel({
             fontSize: 11,
           }}
         >
-          {season === "summer" ? "夏季天時 · 烈日行軍：徵兵工期 -15%" : "冬季天時 · 寒冬固守：徵兵耗糧 +15%"}
+          {season === "summer" ? "夏季天時 · 烈日行軍：徵兵耗時 -15%" : "冬季天時 · 寒冬固守：徵兵耗糧 +15%"}
         </p>
       ) : null}
 
@@ -475,7 +475,7 @@ export function RecruitPanel({
               {preview.cost.jade > 0 ? (
                 <span style={{ color: costColor(shortJade) }}>玉石 {preview.cost.jade.toLocaleString()}</span>
               ) : null}
-              <span style={{ color: STYLE.textMuted }}>工期 {formatSeconds(seconds)}</span>
+              <span style={{ color: STYLE.textMuted }}>徵兵耗時 {formatSeconds(seconds)}</span>
               {limits.max <= 0 ? (
                 <span style={{ color: STYLE.cinnabar }}>
                   {limits.unitRoom <= 0
@@ -511,7 +511,7 @@ export function RecruitPanel({
         {totals.jade > 0 ? `、玉石 ${totals.jade.toLocaleString()}` : ""}
       </p>
       <p style={{ margin: "4px 0 0", color: notice ? STYLE.cinnabar : STYLE.textMuted, lineHeight: 1.6 }}>
-        {notice || `確認後即扣資源並入徵兵隊列（點兵場 Lv.${drillLevel}、徵兵營 Lv.${barrackLevel} 共同決定工期）。`}
+        {notice || `確認後即扣資源並入徵兵隊列（點兵場 Lv.${drillLevel}、徵兵營 Lv.${barrackLevel} 共同決定徵兵耗時）。`}
       </p>
     </div>
   )

@@ -71,7 +71,7 @@ describe("WP-32C 徵兵營精修", () => {
     expect(bag.pop).toBeCloseTo(shield.pop)
   })
 
-  it("徵兵營每級縮 5% 工期，封頂 65%", () => {
+  it("徵兵營每級縮 5% 建造工時，封頂 65%", () => {
     const lv1 = recruitSeconds("blade", 100, 1, 1)
     const lv2 = recruitSeconds("blade", 100, 1, 2)
     expect(lv2).toBeLessThan(lv1)

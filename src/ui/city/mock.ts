@@ -14,7 +14,7 @@ export interface MockQueueSlot {
   level: number
   seconds: number
   status: "building" | "queued"
-  /** WP-19 工部隊列：起始級、建築 kind、總工期與進度。 */
+  /** WP-19 工部隊列：起始級、建築 kind、總建造工時與進度。 */
   from?: number
   kind?: string
   total?: number

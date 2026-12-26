@@ -249,7 +249,7 @@ export function AltarPanel({
                 )
               })}
               <div style={cell}>
-                <div style={{ fontSize: Math.round(10 * s) }}>工期</div>
+                <div style={{ fontSize: Math.round(10 * s) }}>建造工時</div>
                 <div style={{ fontSize: Math.round(13 * s), fontWeight: 700, color: PARCHMENT.value }}>{fmt(spec.seconds)}</div>
               </div>
             </div>

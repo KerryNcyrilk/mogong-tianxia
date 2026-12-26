@@ -186,7 +186,7 @@ describe("P0-ADD 人口正向加成", () => {
     expect(lv5Pop0).toBeGreaterThan(lv1Pop0)
   })
 
-  it("人口加速入徵兵隊列，且總工期保底不低於原 35%", () => {
+  it("人口加速入徵兵隊列，且總建造工時保底不低於原 35%", () => {
     beforeEach(() => resetRecruitQueueForTest())
     resetRecruitQueueForTest()
     // WP-62A：pushRecruitQueue 走 recruitJobSeconds（含 Lv.1 兵營前期快曲線）。

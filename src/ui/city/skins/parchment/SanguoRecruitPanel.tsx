@@ -164,7 +164,7 @@ export function SanguoRecruitPanel({
           <div className="sgm-banner-right-tools">
             <span className="sgm-banner-level-pill">
               <strong>Lv.{barrackLevel}</strong>
-              <span> · 工期×{speedMul.toFixed(2)}</span>
+              <span> · 徵兵耗時×{speedMul.toFixed(2)}</span>
             </span>
             <button
               type="button"
@@ -259,7 +259,7 @@ export function SanguoRecruitPanel({
                 data-ui-id="recruit_season_note"
                 className={season === "summer" ? "sgm-buff-pill is-good" : "sgm-buff-pill is-warn"}
               >
-                {season === "summer" ? "夏季天時 · 烈日行軍：徵兵工期 -15%" : "冬季天時 · 寒冬固守：徵兵耗糧 +15%"}
+                {season === "summer" ? "夏季天時 · 烈日行軍：徵兵耗時 -15%" : "冬季天時 · 寒冬固守：徵兵耗糧 +15%"}
               </span>
             ) : null}
           </div>
@@ -508,7 +508,7 @@ export function SanguoRecruitPanel({
                       玉石 {preview.cost.jade.toLocaleString()}
                     </span>
                   ) : null}
-                  <span>工期 {formatSeconds(seconds)}</span>
+                  <span>徵兵耗時 {formatSeconds(seconds)}</span>
                   {limits.max <= 0 && unlock.unlocked ? (
                     <span className="is-short">
                       {limits.unitRoom <= 0
@@ -534,7 +534,7 @@ export function SanguoRecruitPanel({
           })}
         </div>
 
-        {/* 底部預選合計與工期提示 */}
+        {/* 底部預選合計與徵兵耗時提示 */}
         <footer className="sgm-footer-bar">
           <strong data-ui-id="recruit_basket">
             本次合計 {totals.men.toLocaleString()} 兵：刀幣 {totals.coin.toLocaleString()} · 糧食{" "}
@@ -545,7 +545,7 @@ export function SanguoRecruitPanel({
             {totals.jade > 0 ? ` · 玉石 ${totals.jade.toLocaleString()}` : ""}
           </strong>
           <span className={notice ? "is-notice" : ""}>
-            {notice || `確認後即扣資源並入徵兵隊列（點兵場 Lv.${drillLevel}、徵兵營 Lv.${barrackLevel} 共同決定工期）。`}
+            {notice || `確認後即扣資源並入徵兵隊列（點兵場 Lv.${drillLevel}、徵兵營 Lv.${barrackLevel} 共同決定徵兵耗時）。`}
           </span>
         </footer>
       </div>

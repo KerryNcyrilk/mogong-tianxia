@@ -48,7 +48,7 @@ describe("WP-85 引導先建築、後徵兵／編隊", () => {
     expect(tutorialGoalMet(10, { drill: 1 }, { troops: { blade: 80 }, formation: [{ generalId: "g", unit: "blade", count: 80 }] } as never)).toBe(true)
   })
 
-  it("徵兵工期壓縮只由第 8 步起，營造徵兵營那步唔壓", () => {
+  it("徵兵耗時壓縮只由第 8 步起，營造徵兵營那步唔壓", () => {
     expect(tutorialRecruitCapSeconds({ step: 7, completed: false })).toBeNull()
     expect(tutorialRecruitCapSeconds({ step: 8, completed: false })).toBe(3)
     expect(tutorialRecruitCapSeconds({ step: 10, completed: false })).toBe(3)

@@ -179,7 +179,7 @@ describe("WP-50 城池四季循環與巡檢回歸", () => {
   })
 
   // WP-53B：四季加成暫停（等起神壇）；恢復時把 SEASON_MODIFIERS_ACTIVE 扳 true 並移除 skip。
-  it.skip("夏季：徵兵工期 -15% 與出征武將精神力消耗 -15%", () => {
+  it.skip("夏季：徵兵耗時 -15% 與出征武將精神力消耗 -15%", () => {
     const baseSec = recruitSeconds("blade", 200, 1, 1, "spring")
     const summerSec = recruitSeconds("blade", 200, 1, 1, "summer")
     expect(summerSec).toBe(Math.max(1, Math.round(baseSec * 0.85)))

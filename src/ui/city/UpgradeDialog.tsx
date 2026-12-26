@@ -85,12 +85,12 @@ export function UpgradeDialog({
   const level = internal.levels[building.kind] ?? 0
   const next = level + 1
   const founding = level <= 0
-  // 新手引導：目標建築升 Lv.2 時採用特惠造價與快速工期（與 enqueue 同一真相）。
+  // 新手引導：目標建築升 Lv.2 時採用特惠造價與快速建造（與 enqueue 同一真相）。
   const tutorialSpec = progression
     ? tutorialBuildSpec(facility?.id ?? building.kind, next, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
     : null
   // 預覽同 enqueue 實扣同源：含主公加成（公輸般建造 +5%／木材 -3%），
-  // 面板顯示工期／木材需求即實際值，資源不足判斷亦以折後價為準。
+  // 面板顯示建造工時／木材需求即實際值，資源不足判斷亦以折後價為準。
   const rawSeconds = tutorialSpec?.seconds ?? duration(building, next)
   const seconds = applyBuildSeconds(rawSeconds)
   const monarchBonus = loadMonarchBonus()
@@ -159,7 +159,7 @@ export function UpgradeDialog({
         </div>
         <div className="mg-upgrade-header-meta">
           <span data-ui-id={facility?.id === "gov" ? "gov_duration" : undefined} className="mg-upgrade-duration">
-            {founding ? `未建 → Lv.${next}` : `Lv.${level} → Lv.${next}`}　工期 {fmt(seconds)}
+            {founding ? `未建 → Lv.${next}` : `Lv.${level} → Lv.${next}`}　建造工時 {fmt(seconds)}
             {monarchBonus.buildSpeedMul > 1 && seconds < rawSeconds
               ? `（主公${monarchName}建造加成 ${fmt(rawSeconds)} → ${fmt(seconds)}）`
               : monarchBonus.text
@@ -289,7 +289,7 @@ export function UpgradeDialog({
                   </div>
                 ))}
                 <p className="mg-benefit-note" style={{ gridColumn: "1 / -1" }}>
-                  神獸維持 20；每升 1 級徵兵工期再減 3%（最高加速 50%）
+                  神獸維持 20；每升 1 級徵兵耗時再減 3%（最高加速 50%）
                 </p>
               </div>
             ) : null}
@@ -309,7 +309,7 @@ export function UpgradeDialog({
               </div>
             ) : null}
             {!isGov && !hasSpecificGain ? (
-              <div className="mg-generic-gain"><span>升級後等級</span><strong>Lv.{next}</strong><small>工期 {fmt(seconds)}</small></div>
+              <div className="mg-generic-gain"><span>升級後等級</span><strong>Lv.{next}</strong><small>建造工時 {fmt(seconds)}</small></div>
             ) : null}
             {facility && tech ? (
               <p data-ui-id="upgrade_tech" className="mg-benefit-note">
@@ -340,7 +340,7 @@ export function UpgradeDialog({
                   : facility.id === "house" && season === "spring"
                     ? "人口增速 +20%"
                     : facility.id === "barrack" && season === "summer"
-                      ? "徵兵工期 -15%"
+                      ? "徵兵耗時 -15%"
                       : facility.id === "market" && season === "autumn"
                         ? "市集兌換優惠 +20%"
                         : facility.id === "house" && season === "autumn"

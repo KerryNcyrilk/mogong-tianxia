@@ -46,7 +46,7 @@ describe("WP-39B-1 徵兵按時間比例取消", () => {
     expect(plan.refundRatio).toBeCloseTo(0.01, 6)
   })
 
-  it("邊界：0 秒工期、超時、負時間都不會出現負數或超出", () => {
+  it("邊界：0 秒建造工時、超時、負時間都不會出現負數或超出", () => {
     const zero = planRecruitCancel(job(80, 0), 10)
     expect(zero.progress).toBe(1)
     expect(zero.completed).toBe(80)

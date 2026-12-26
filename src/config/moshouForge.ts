@@ -91,7 +91,7 @@ export const MOSHOU_FORGE_RECIPES: readonly MoshouForgeRecipe[] = [
     kind: "consumable",
     reward: { itemId: "item_rush_order", itemCount: 2 },
     cost: { medal: 5, iron: 0, coin: 300 },
-    summary: "急築令 ×2 寫入寶庫，加速營造隊列工期。",
+    summary: "急築令 ×2 寫入寶庫，縮短營造隊列建造工時。",
   },
   {
     id: "mf_exp_books",

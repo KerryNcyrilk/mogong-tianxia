@@ -2620,7 +2620,7 @@ export function CityScreen() {
     consumeTreasuryItem("item_rush_order", 1)
   }
 
-  /** WP-36A：寶庫使用道具——資源箱入庫（按倉容封頂）、經驗書發經驗、急築令扣營造工期並同步 endsAt。 */
+  /** WP-36A：寶庫使用道具——資源箱入庫（按倉容封頂）、經驗書發經驗、急築令扣減營造建造工時並同步 endsAt。 */
   function consumeTreasuryItem(id: string, count: number) {
     const def = consumableOf(id)
     if (!def) return
@@ -2659,7 +2659,7 @@ export function CityScreen() {
       applySettlement({ roster: taken.state, internal: { ...curInternal, slots } })
       markSaved()
       playSfx("city_build")
-      notify(`急築令 ×${taken.taken}：工期扣減 ${Math.round((taken.taken * rush) / 60)} 分鐘`)
+      notify(`急築令 ×${taken.taken}：建造工時扣減 ${Math.round((taken.taken * rush) / 60)} 分鐘`)
       return
     }
     if (def.grant) {
@@ -3847,7 +3847,7 @@ export function CityScreen() {
                             cursor: blocked ? "not-allowed" : "pointer",
                           }}
                         >
-                          {blocked || "前往升級（查看費用與工期）"}
+                          {blocked || "前往升級（查看費用與建造工時）"}
                         </button>
                       </>
                     )
@@ -5144,7 +5144,7 @@ export function CityScreen() {
               onRecruit: (unit: string, amount: number) => {
                 const barrack = facilityLevel(internal.levels, "barrack")
                 const pop = internal.resources.pop
-                // P0：人口只作正面加成（上限＋工期），不再扣除、不再鎖死徵兵。
+                // P0：人口只作正面加成（上限＋縮短徵兵耗時），不再扣除、不再鎖死徵兵。
                 const result = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, unit, amount, barrack, pop, progression, effectSeason)
                 if (!result.ok) {
                   if (result.reason === "locked") {
@@ -5163,7 +5163,7 @@ export function CityScreen() {
                 applySettlement({ roster, internal: result.internal })
                 playSfx("city_recruit")
                 markSaved()
-                setRecruitNotice(`已下單 ${result.added} 兵（點兵場 Lv.${drill} 工期 ${Math.round(job.seconds / 60 * 10) / 10} 分，人口加速 -${Math.round(popSpeedReduction(pop) * 100)}%），完成後入兵額；扣刀幣 ${result.cost?.coin}／糧 ${result.cost?.food}`)
+                setRecruitNotice(`已下單 ${result.added} 兵（點兵場 Lv.${drill} 徵兵耗時 ${Math.round(job.seconds / 60 * 10) / 10} 分，人口加速 -${Math.round(popSpeedReduction(pop) * 100)}%），完成後入兵額；扣刀幣 ${result.cost?.coin}／糧 ${result.cost?.food}`)
                 notify(`徵兵 ${unit} ×${result.added ?? 0} 已入隊列（${job.seconds}s）`)
               },
               onClose: () => setRecruitUnit(null),

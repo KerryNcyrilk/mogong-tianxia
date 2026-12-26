@@ -40,7 +40,7 @@ export interface TreasureGood {
 
 /** ④ 寶庫「珍寶兌換」三款。 */
 export const TREASURE_GOODS: readonly TreasureGood[] = [
-  { id: "item_rush_order", name: "急築令 ×1", jade: 10, desc: "營造隊列即扣 15 分鐘工期（可疊加施用）" },
+  { id: "item_rush_order", name: "急築令 ×1", jade: 10, desc: "營造隊列即扣 15 分鐘建造工時（可疊加施用）" },
   { id: "spirit_pill", name: "回神丹 ×1", jade: 15, desc: "全體武將精神力即時回滿" },
   { id: "forge_favor", name: "工坊祝福符 ×1", jade: 25, desc: "下一次裝備強化必成（不耗碎片以外資源）" },
 ]

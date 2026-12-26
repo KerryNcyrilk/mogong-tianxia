@@ -7,7 +7,7 @@
  * 3) 舊存檔（缺 tutorial 欄）向下相容：視為已完成引導，資源／兵力／建築零截斷。
  * 4) 基礎 8 棟 vs 後期 9 棟三層階梯與雙守衛。
  * 5) 未解鎖建築互動守衛（canOpenFacilityPanel／V3WorldLayer 直接 return／CityScreen 全面攔截）。
- * 6) 五步引導端對端：每步資源充足、賞賜正確、總工期 < 180 秒、持久化與跳過生效。
+ * 6) 五步引導端對端：每步資源充足、賞賜正確、總建造工時 < 180 秒、持久化與跳過生效。
  * 7) testUnlockAll 切換與靜態檢核（零 rgba(／opacity／console.）。
  */
 import { readFileSync } from "node:fs"
@@ -340,7 +340,7 @@ describe("5. 未解鎖建築硬性互動守衛", () => {
 })
 
 describe("6. 十步墨翟引導端對端模擬（WP-85 再拆營造／操作）", () => {
-  it("每步造價／工期／賞賜精確，總工期 < 180 秒，零卡死", () => {
+  it("每步造價／建造工時／賞賜精確，總建造工時 < 180 秒，零卡死", () => {
     let { roster, internal } = freshBoot()
     const elapsed: string[] = []
     let totalSeconds = 0
@@ -348,7 +348,7 @@ describe("6. 十步墨翟引導端對端模擬（WP-85 再拆營造／操作）"
 
     const prog = () => buildProgressionInput(internal, roster, 0, false)
 
-    // 工期間有微量自然產出（WP-60C 刀幣 1,200/時），故以「不得低於預期、且僅高出容差」驗算（容差 16，遠小於任何一筆賞賜）。
+    // 建造工時間有微量自然產出（WP-60C 刀幣 1,200/時），故以「不得低於預期、且僅高出容差」驗算（容差 16，遠小於任何一筆賞賜）。
     function expectNear(actual: number, target: number): void {
       expect(actual).toBeGreaterThanOrEqual(target)
       expect(actual).toBeLessThanOrEqual(target + 16)
@@ -449,7 +449,7 @@ describe("6. 十步墨翟引導端對端模擬（WP-85 再拆營造／操作）"
     construct("barrack", { coin: 90, wood: 65 }, 6)
     expect(roster.tutorial?.step).toBe(8)
     expect(internal.levels.barrack).toBe(1)
-    // 第 8 步：徵召 100 刀兵（工期壓縮至 3 秒）
+    // 第 8 步：徵召 100 刀兵（建造工時壓縮至 3 秒）
     expect(tutorialRecruitCapSeconds(roster.tutorial)).toBe(3)
     const recruited = recruitTroops(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, "blade", 100, 1, 150, prog())
     expect(recruited.ok).toBe(true)

@@ -1,7 +1,7 @@
 /**
  * WP-19 內政經濟底座（單一真相）。
  *
- * 一次定義：徵兵工期、刀幣儲存上限、民居城稅、徵兵營儲兵上限、北門城牆耐久／減傷、九階俸祿。
+ * 一次定義：徵兵耗時、刀幣儲存上限、民居城稅、徵兵營儲兵上限、北門城牆耐久／減傷、九階俸祿。
  * 全部係純函數 + 兩個 localStorage 時間戳，唔改任何紅線檔。
  */
 import { facilityLevel } from "./facilities.ts"
@@ -21,7 +21,7 @@ export const RECRUIT_SECONDS: Readonly<Record<string, number>> = {
   beast: 15,
 }
 
-/** 點兵場每級縮短徵兵工期 3.5%，Lv.20 封頂 −66.5%。 */
+/** 點兵場每級縮短徵兵耗時 3.5%，Lv.20 封頂 −66.5%。 */
 export const DRILL_SPEED_PER_LEVEL = 0.035
 export const DRILL_SPEED_FLOOR = 0.335
 
@@ -30,7 +30,7 @@ export function drillSpeed(drillLevel: number): number {
   return Math.max(DRILL_SPEED_FLOOR, 1 - DRILL_SPEED_PER_LEVEL * (lv - 1))
 }
 
-/** 徵兵總工期（秒，最少 1 秒）；WP-32C：徵兵營每級再縮 3%，封頂 −50%；WP-50：夏季 -15%；WP-48A：奇遇徵兵加速增益。 */
+/** 徵兵總耗時（秒，最少 1 秒）；WP-32C：徵兵營每級再縮 3%，封頂 −50%；WP-50：夏季 -15%；WP-48A：奇遇徵兵加速增益。 */
 export function recruitSeconds(
   unit: string,
   men: number,

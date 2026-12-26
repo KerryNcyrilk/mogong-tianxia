@@ -89,7 +89,7 @@ export function loadMonarchBonus(storage?: MonarchStorage, govLevel?: number): M
   return monarchBonusFor(loadMonarch(storage)?.avatarId, govLevel ?? govLevelFromStorage(storage))
 }
 
-/** 共用加成套用（實際扣費／工期與面板預覽同源，避免顯示同實扣不一致）。 */
+/** 共用加成套用（實際扣費／建造工時與面板預覽同源，避免顯示同實扣不一致）。 */
 export function applyWoodCost(wood: number, bonus: MonarchBonus = loadMonarchBonus()): number {
   return Math.max(0, Math.floor(wood * bonus.woodCostMul))
 }

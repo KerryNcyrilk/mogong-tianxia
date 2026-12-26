@@ -4,11 +4,11 @@ import screenSource from "../src/ui/city/CityScreen.tsx?raw"
 import { capTiersOf, popCapacity } from "../src/config/facilities.ts"
 
 describe("WP-30 官府升級彈窗", () => {
-  it("頂欄：官府牌＋級數→級數＋黑底工期＋關閉", () => {
+  it("頂欄：官府牌＋級數→級數＋黑底建造工時＋關閉", () => {
     expect(upgradeSource).toContain('data-ui-id={facility?.id === "gov" ? "gov_banner" : undefined}')
     expect(upgradeSource).toContain("官府 · ${level}級 → ${next}級")
     expect(upgradeSource).toContain('"gov_duration"')
-    expect(upgradeSource).toContain("工期")
+    expect(upgradeSource).toContain("建造工時")
     expect(upgradeSource).toContain("關閉")
   })
 

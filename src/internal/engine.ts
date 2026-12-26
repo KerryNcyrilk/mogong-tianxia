@@ -337,7 +337,7 @@ export function enqueue(
   const next = clone(state)
   // WP-55B：起神壇唔入設施登記表（17 棟同 17 熱區一對一），用獨立配置。
   const isAltar = kind === ALTAR.id
-  // WP-57B：神壇可由 Lv.1 逐級升至 Lv.5，造價與工期按等級查表。
+  // WP-57B：神壇可由 Lv.1 逐級升至 Lv.5，造價與建造工時按等級查表。
   const altarSpec = isAltar ? altarUpgradeSpec(altarLevelOf(next) + 1) : null
   const building = isAltar
     ? ({ kind: ALTAR.id, label: ALTAR.label, cost: altarSpec?.cost ?? ALTAR.cost, seconds: altarSpec?.seconds ?? ALTAR.seconds } as BuildingDef)
@@ -363,7 +363,7 @@ export function enqueue(
   }
   if (!isAltar && level >= capForKind(kind, gov)) return { state, ok: false, reason: "max-level" }
   // WP-13：第 2 次起加價並加生鐵出口（官方表 × 倍率，見 balance/wp13.ts）。
-  // 新手引導：目標建築升 Lv.2 時改用特惠造價與快速工期（引導結束／升 Lv.3+ 回復標準曲線）。
+  // 新手引導：目標建築升 Lv.2 時改用特惠造價與快速建造工時（引導結束／升 Lv.3+ 回復標準曲線）。
   const tutorialSpec = progression
     ? tutorialBuildSpec(kind, level + 1, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
     : null
