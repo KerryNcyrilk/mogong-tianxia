@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import * as mod from "../src/config/stageModifiers.ts"
+import { isArmyUnderstrength } from "../src/config/battleCompare.ts"
 
 const read = (p: string): string => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8")
 
@@ -28,12 +29,47 @@ describe("WP-60B ② S1–S10 逐關解鎖", () => {
   })
 })
 
-describe("WP-60B ③ 兵馬未足改比對敵軍總兵量", () => {
-  it("以關卡敵軍總兵量為門檻，含 0 兵", () => {
-    const src = read("ui/expedition/StageMap.tsx")
-    expect(src).toContain("stage.enemy.reduce((sum, draft) => sum + draft.count, 0)")
-    expect(src).toContain("ours <= 0 || ours < enemyTotal")
-    expect(src).not.toContain("cap * 0.3")
+describe("WP-60B ③ 兵馬未足改依推薦兵力與戰力對比判定", () => {
+  it("StageMap 與 SanguoStageMap 皆改用共用 isArmyUnderstrength（推薦兵力＋stageCompare），不含舊三成上限", () => {
+    for (const file of ["ui/expedition/StageMap.tsx", "ui/expedition/SanguoStageMap.tsx"]) {
+      const src = read(file)
+      expect(src).toContain("isArmyUnderstrength(")
+      expect(src).toContain("recommendedTroops(")
+      expect(src).toContain("stageCompare(")
+      expect(src).not.toContain("cap * 0.3")
+      expect(src).not.toContain("ours <= 0 || ours < enemyTotal")
+    }
+    expect(read("ui/expedition/SanguoStageMap.tsx")).toContain("低於推薦 ${fmt(activeRecTroops)} 兵且戰力處弱，出戰將彈補兵提醒。")
+  })
+
+  it("isArmyUnderstrength：勝券在握（S4 案例）不誤報，僅無兵／空將／兵弱雙缺才提醒", () => {
+    // S4 函谷關案例：現有 1,080 < 敵 1,100，但 > 推薦 397 且戰力 66,570 vs 24,429 → 不誤報
+    expect(
+      isArmyUnderstrength({
+        ours: 1080,
+        idleCount: 0,
+        recTroops: 397,
+        enemyTotal: 1100,
+        ourPower: 66570,
+        enemyPower: 24429,
+      }),
+    ).toBe(false)
+    // 無兵 → 提醒
+    expect(
+      isArmyUnderstrength({ ours: 0, idleCount: 0, recTroops: 397, enemyTotal: 1100, ourPower: 0, enemyPower: 24429 }),
+    ).toBe(true)
+    // 有 0 兵空將 → 提醒
+    expect(
+      isArmyUnderstrength({ ours: 1080, idleCount: 1, recTroops: 397, enemyTotal: 1100, ourPower: 66570, enemyPower: 24429 }),
+    ).toBe(true)
+    // 兵數低於推薦且戰力處弱 → 提醒
+    expect(
+      isArmyUnderstrength({ ours: 200, idleCount: 0, recTroops: 397, enemyTotal: 1100, ourPower: 12000, enemyPower: 24429 }),
+    ).toBe(true)
+    // 兵數雖少但戰力足以壓制 → 不誤報
+    expect(
+      isArmyUnderstrength({ ours: 200, idleCount: 0, recTroops: 397, enemyTotal: 1100, ourPower: 30000, enemyPower: 24429 }),
+    ).toBe(false)
   })
 
   it("彈窗刪去「現時總帶兵 X／上限 Y，不足三成」數字行，只留勸補兵文案", () => {

@@ -6,7 +6,7 @@ import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
 import { asset } from "../../lib/asset.ts"
 import type { Stage, StageFile } from "../../demo/types.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
-import { recommendedTroops, stageCompare, type CompareTone } from "../../config/battleCompare.ts"
+import { isArmyUnderstrength, recommendedTroops, stageCompare, type CompareTone } from "../../config/battleCompare.ts"
 import { firstClearPrestigeOf, isStageCleared } from "../../city/prestigeTrack.ts"
 import { modifierOf, victoryLine, TERRAIN } from "../../config/stageModifiers.ts"
 import { isTestUnlockAll } from "../../config/progression.ts"
@@ -144,9 +144,24 @@ export function SanguoStageMap({
 
   const pickOrAsk = (id: string) => {
     const stage = file.stages.find((row) => row.id === id)
-    const enemyTotal = stage ? stage.enemy.reduce((sum, draft) => sum + draft.count, 0) : 0
+    if (!stage) {
+      onPick(id)
+      return
+    }
+    const enemyTotal = stage.enemy.reduce((sum, draft) => sum + draft.count, 0)
     const ours = army?.total ?? 0
-    if (ours <= 0 || ours < enemyTotal) {
+    const cmp = stageCompare(stage, roster ?? null, config ?? null, unlockedSet)
+    const rec = recommendedTroops(stage, roster ?? null, config ?? null)
+    if (
+      isArmyUnderstrength({
+        ours,
+        idleCount: army?.idle.length ?? 0,
+        recTroops: rec,
+        enemyTotal,
+        ourPower: cmp.ours,
+        enemyPower: cmp.theirs,
+      })
+    ) {
       setAskStage(id)
       return
     }
@@ -517,8 +532,15 @@ export function SanguoStageMap({
                 </>
               ) : activeCleared ? (
                 "12×8 手動棋盤；已首通關卡可直接一鍵掃蕩結算。"
-              ) : (army?.total ?? 0) < activeTotal ? (
-                `敗傷兵${resolvedIndex < 2 ? "首敗保護不逾 10%" : " 40%"}；現有 ${fmt(army?.total ?? 0)} 兵低於敵 ${fmt(activeTotal)} 兵將彈補兵提醒。`
+              ) : isArmyUnderstrength({
+                  ours: army?.total ?? 0,
+                  idleCount: army?.idle.length ?? 0,
+                  recTroops: activeRecTroops,
+                  enemyTotal: activeTotal,
+                  ourPower: activeCmp.ours,
+                  enemyPower: activeCmp.theirs,
+                }) ? (
+                `敗傷兵${resolvedIndex < 2 ? "首敗保護不逾 10%" : " 40%"}；現有 ${fmt(army?.total ?? 0)} 兵低於推薦 ${fmt(activeRecTroops)} 兵且戰力處弱，出戰將彈補兵提醒。`
               ) : resolvedIndex < 2 ? (
                 "12×8 手動棋盤；一、二關首敗保護：敗傷兵不逾 10%、撤退保留 100%。"
               ) : (

@@ -134,8 +134,8 @@ describe("⑮ 出戰低兵力防呆", () => {
     expect(src).toContain('data-ui-id="stage_troop_warn"')
     expect(src).toContain('data-ui-id="stage_troop_go_drill"')
     expect(src).toContain('data-ui-id="stage_troop_force_go"')
-    // WP-60B：防呆門檻由「帶兵上限三成」改為「我方總帶兵 < 該關敵軍總兵量」。
-    expect(src).toContain("ours < enemyTotal")
+    // WP-60B／#105：防呆改走共用 isArmyUnderstrength（推薦兵力＋戰力對比）。
+    expect(src).toContain("isArmyUnderstrength(")
     expect(src).toContain("陣中有武將未帶一兵")
     expect(src).toContain("仍要出戰")
     expect(src).toContain("前往補兵")
