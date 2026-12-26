@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import panelSource from "../src/ui/expedition/RecruitPanel.tsx?raw"
 import recruitSource from "../src/demo/recruit.ts?raw"
 import screenSource from "../src/ui/city/CityScreen.tsx?raw"
-import { RECRUIT_STEP, heldOf, recruitLimits, recruitPreview, troopCapOf } from "../src/demo/recruit.ts"
+import { RECRUIT_STEP, applyOrderedPick, heldBeforeOrder, heldOf, recruitLimits, recruitPreview, troopCapOf } from "../src/demo/recruit.ts"
 import { barrackSpeedMul, troopCapFor } from "../src/config/troopCaps.ts"
 import { recruitSeconds } from "../src/config/economy.ts"
 import { createRoster } from "../src/general/engine.ts"
@@ -80,6 +80,53 @@ describe("WP-32C 徵兵營精修", () => {
     expect(barrackSpeedMul(10)).toBeCloseTo(0.55, 5)
   })
 
+  it("有序鎖定預扣：先拉動的兵種鎖住資源，後面兵種絕不擠壓或帶動前面滑桿", () => {
+    const roster = zeroTroops(createRoster(GENERAL_CONFIG))
+    const base = createState(INTERNAL_CONFIG)
+    const internal = {
+      ...base,
+      resources: { ...base.resources, coin: 1200, food: 1e6, iron: 1e6, wood: 1e6, stone: 1e6, jade: 1e6 },
+    }
+    const maxFor = (unit: string, held: ReturnType<typeof heldOf>) =>
+      recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, 3, unit, held).max
+
+    // 1. 先拉刀兵至 60（鎖序 1）
+    const s1 = applyOrderedPick({}, [], "blade", 60, maxFor)
+    expect(s1.picks.blade).toBe(60)
+    expect(s1.pickOrder).toEqual(["blade"])
+    const bladeMaxBefore = maxFor("blade", heldBeforeOrder(s1.picks, s1.pickOrder, "blade"))
+
+    // 2. 再拉盾兵至 30（鎖序 2）：刀兵的 limits.max 與 picks.blade 必須紋絲不動
+    const bladeCost = recruitPreview("blade", 60).cost
+    const expectedShieldMax = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, 3, "shield", {
+      coin: bladeCost.coin,
+      food: bladeCost.food,
+      iron: bladeCost.iron,
+      wood: bladeCost.wood,
+      stone: bladeCost.stone,
+      jade: bladeCost.jade,
+      pop: bladeCost.pop,
+    }).max
+    const s2 = applyOrderedPick(s1.picks, s1.pickOrder, "shield", 30, maxFor)
+    expect(s2.picks.blade).toBe(60)
+    expect(s2.pickOrder).toEqual(["blade", "shield"])
+    expect(maxFor("blade", heldBeforeOrder(s2.picks, s2.pickOrder, "blade"))).toBe(bladeMaxBefore)
+    expect(maxFor("shield", heldBeforeOrder(s2.picks, s2.pickOrder, "shield"))).toBe(expectedShieldMax)
+
+    // 3. 最後拉弓兵：同時扣除刀兵＋盾兵成本，刀兵與盾兵皆不動
+    const s3 = applyOrderedPick(s2.picks, s2.pickOrder, "bow", 999, maxFor)
+    const heldForBow = heldBeforeOrder(s3.picks, s3.pickOrder, "bow")
+    const shieldCost = recruitPreview("shield", s2.picks.shield!).cost
+    expect(heldForBow.coin).toBe(bladeCost.coin + shieldCost.coin)
+    expect(s3.picks.blade).toBe(60)
+    expect(s3.picks.shield).toBe(s2.picks.shield)
+
+    // 4. 確認／清零刀兵後釋放鎖定，盾兵與弓兵可用上限擴大
+    const s4 = applyOrderedPick(s3.picks, s3.pickOrder, "blade", 0, maxFor)
+    expect(s4.pickOrder.includes("blade")).toBe(false)
+    expect(maxFor("shield", heldBeforeOrder(s4.picks, s4.pickOrder, "shield"))).toBeGreaterThan(expectedShieldMax)
+  })
+
   it("面板：單行倒數＋進度條＋只鎖該兵種＋升級鈕＋七兵種上限概覽", () => {
     // WP-36B：取消獨立計時卡，改為「正在徵兵的那一行滑桿整列變倒數條」。
     expect(panelSource).not.toContain("recruit_timer_card")
@@ -92,7 +139,8 @@ describe("WP-32C 徵兵營精修", () => {
     expect(panelSource).toContain("troopCapsOf(")
     expect(panelSource).toContain("recruit_basket")
     expect(panelSource).toContain('type="range"')
-    expect(panelSource).toContain("heldOf(picks, troupe.id)")
+    expect(panelSource).toContain("heldBeforeOrder(picks, pickOrder, troupe.id")
+    expect(panelSource).toContain("applyOrderedPick(")
     // 舊「徵兵營總容量」字樣必須絕跡
     expect(panelSource).not.toContain("容量 {total")
     expect(panelSource).not.toContain("barrackCapFor")

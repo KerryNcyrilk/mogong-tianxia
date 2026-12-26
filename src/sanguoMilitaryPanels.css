@@ -1488,6 +1488,18 @@
   color: var(--sgm-amber);
 }
 
+.sgm-lock-order-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  background: rgba(182, 128, 42, 0.18);
+  border: 1px solid rgba(154, 108, 36, 0.65);
+  color: #6b430d;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .sgm-empty-note {
   padding: 12px;
   background: var(--sgm-box-bg);

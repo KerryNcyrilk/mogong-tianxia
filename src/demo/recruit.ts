@@ -215,6 +215,88 @@ export function heldOf(picks: Record<string, number>, excludeUnit?: string, seas
   return total
 }
 
+/**
+ * 依鎖定順序預扣：
+ * - 若 `unitId` 已在 `pickOrder` 中，只扣排在它「之前」的兵種（後來拉動的兵種絕不擠壓先鎖者上限）；
+ * - 若 `unitId` 尚未排入，則扣全部已鎖兵種。
+ */
+export function heldBeforeOrder(
+  picks: Record<string, number>,
+  pickOrder: readonly string[],
+  unitId: string,
+  season?: Season | null,
+): HeldCost {
+  const idx = pickOrder.indexOf(unitId)
+  const active = idx >= 0 ? pickOrder.slice(0, idx) : pickOrder
+  const total: HeldCost = { ...EMPTY_HELD }
+  for (const unit of active) {
+    if (unit === unitId) continue
+    const safe = Math.max(0, Math.floor(picks[unit] ?? 0))
+    if (safe === 0) continue
+    const priced = priceForMen(unit, safe, season)
+    total.coin += priced.coin
+    total.food += priced.food
+    total.iron += priced.iron
+    total.wood += priced.wood
+    total.stone += priced.stone
+    total.jade += priced.jade
+    total.pop += priced.pop
+  }
+  return total
+}
+
+/**
+ * 套用有順序鎖定的徵兵數量變更：
+ * - 先以「排在 `unitId` 之前」的鎖定資源夾緊 `unitId`；
+ * - 若 >0 且未在序列則附加到尾端；若 <=0 則移除並歸零；
+ * - 僅依序重新夾緊排在 `unitId`「之後」的兵種（歸零者移除），絕不動前面已鎖者。
+ */
+export function applyOrderedPick(
+  picks: Record<string, number>,
+  pickOrder: readonly string[],
+  unitId: string,
+  rawValue: number,
+  maxForFn: (unit: string, held: HeldCost) => number,
+  season?: Season | null,
+): { picks: Record<string, number>; pickOrder: string[] } {
+  const nextPicks: Record<string, number> = { ...picks }
+  let nextOrder: string[] = pickOrder.filter((id) => (picks[id] ?? 0) > 0)
+  const prevIdx = nextOrder.indexOf(unitId)
+
+  const heldForUnit = heldBeforeOrder(nextPicks, nextOrder, unitId, season)
+  const maxForUnit = Math.max(0, Math.floor(maxForFn(unitId, heldForUnit)))
+  const safeRaw = Number.isFinite(rawValue) ? Math.floor(rawValue) : 0
+  const clamped = Math.max(0, Math.min(maxForUnit, safeRaw))
+  nextPicks[unitId] = clamped
+
+  let startAfterIdx = nextOrder.length
+  if (clamped > 0) {
+    if (prevIdx >= 0) {
+      startAfterIdx = prevIdx + 1
+    } else {
+      nextOrder.push(unitId)
+      startAfterIdx = nextOrder.length
+    }
+  } else if (prevIdx >= 0) {
+    nextOrder.splice(prevIdx, 1)
+    startAfterIdx = prevIdx
+  }
+
+  // 僅重新夾緊排在此兵種之後的項目，確保前面已鎖者永不跳動。
+  const kept: string[] = nextOrder.slice(0, startAfterIdx)
+  for (let i = startAfterIdx; i < nextOrder.length; i++) {
+    const id = nextOrder[i]!
+    const heldDown = heldBeforeOrder(nextPicks, kept, id, season)
+    const maxDown = Math.max(0, Math.floor(maxForFn(id, heldDown)))
+    const prevVal = Math.max(0, Math.floor(nextPicks[id] ?? 0))
+    const clampedDown = Math.min(prevVal, maxDown)
+    nextPicks[id] = clampedDown
+    if (clampedDown > 0) kept.push(id)
+  }
+
+  return { picks: nextPicks, pickOrder: kept }
+}
+
 /** 即時預覽：確認前唔扣任何資源。 */
 export function recruitPreview(
   unit: string,

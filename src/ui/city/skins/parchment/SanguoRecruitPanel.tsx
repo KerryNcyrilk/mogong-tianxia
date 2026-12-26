@@ -3,7 +3,7 @@ import { buildingArt } from "../../../../art/buildings.ts"
 import { HUD } from "../../hudAssets.ts"
 import { GENERAL_CONFIG } from "../../../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../../../internal/config.ts"
-import { heldOf, recruitLimits, recruitPreview, RECRUIT_BATCH } from "../../../../demo/recruit.ts"
+import { applyOrderedPick, heldBeforeOrder, recruitLimits, recruitPreview, RECRUIT_BATCH } from "../../../../demo/recruit.ts"
 import { barrackSpeedMul, popCapBonus, popSpeedReduction, troopCapsOf } from "../../../../config/troopCaps.ts"
 import { recruitJobSeconds } from "../../../../config/recruitQueue.ts"
 import { loadMonarch, loadMonarchBonus } from "../../../../config/monarch.ts"
@@ -81,6 +81,7 @@ export function SanguoRecruitPanel({
   const s = Math.min(scale, 1)
   // WP-77：引導第 7 步不再替玩家預填——由玩家自己把滑桿拉到最右，才准徵兵。
   const [picks, setPicks] = useState<Record<string, number>>({} as Record<string, number>)
+  const [pickOrder, setPickOrder] = useState<string[]>([])
   const monarch = loadMonarch()
   const monarchBonus = loadMonarchBonus(undefined, levels.gov ?? 1)
   const building = jobs.filter((job) => job.seconds > 0)
@@ -268,7 +269,8 @@ export function SanguoRecruitPanel({
         {/* 七兵種軍籍表 */}
         <div className="sgm-recruit-list">
           {orderedTroops(GENERAL_CONFIG.troops).map((troupe) => {
-            const held = season ? heldOf(picks, troupe.id, season) : heldOf(picks, troupe.id)
+            const held = heldBeforeOrder(picks, pickOrder, troupe.id, season)
+            const orderIdx = (picks[troupe.id] ?? 0) > 0 ? pickOrder.indexOf(troupe.id) : -1
             const limits = recruitLimits(
               roster,
               internal,
@@ -320,8 +322,28 @@ export function SanguoRecruitPanel({
 
             const setPick = (value: number) => {
               if (rowLocked || !unlock.unlocked) return
-              const clamped = Math.max(0, Math.min(limits.max, Math.floor(value)))
-              setPicks((prev) => ({ ...prev, [troupe.id]: clamped }))
+              const next = applyOrderedPick(
+                picks,
+                pickOrder,
+                troupe.id,
+                value,
+                (unit, unitHeld) =>
+                  recruitLimits(
+                    roster,
+                    internal,
+                    GENERAL_CONFIG,
+                    INTERNAL_CONFIG,
+                    barrackLevel,
+                    unit,
+                    unitHeld,
+                    internal.resources.pop,
+                    progression,
+                    season,
+                  ).max,
+                season,
+              )
+              setPicks(next.picks)
+              setPickOrder(next.pickOrder)
             }
 
             const rowClass = [
@@ -356,6 +378,11 @@ export function SanguoRecruitPanel({
                   <span data-ui-id={`recruit-have-${troupe.id}`} className="sgm-unit-cap">
                     現有 {current.toLocaleString()}／{Number.isFinite(unitCap) ? unitCap.toLocaleString() : "∞"}
                   </span>
+                  {orderIdx >= 0 ? (
+                    <span data-ui-id={`recruit-lock-order-${troupe.id}`} className="sgm-lock-order-chip">
+                      🔒 已鎖資材 · 序 {orderIdx + 1}
+                    </span>
+                  ) : null}
                   {notMaxed ? (
                     <span data-ui-id={`recruit-pull-max-${troupe.id}`} className="sgm-pull-max-hint">
                       請將金鈕移至盡處（滿額徵召）
@@ -472,6 +499,7 @@ export function SanguoRecruitPanel({
                           : () => {
                               onRecruit(troupe.id, picked)
                               setPicks((prev) => ({ ...prev, [troupe.id]: 0 }))
+                              setPickOrder((prev) => prev.filter((id) => id !== troupe.id))
                             }
                       }
                     >

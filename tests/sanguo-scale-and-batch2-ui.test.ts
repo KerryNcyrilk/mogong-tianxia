@@ -126,7 +126,8 @@ describe("Part B：第二批戰備建築（徵兵營／點兵校場／酒館）�
     }
     for (const sym of [
       "troopCapsOf",
-      "heldOf",
+      "heldBeforeOrder",
+      "applyOrderedPick",
       "recruitLimits",
       "recruitPreview",
       "RECRUIT_BATCH",
