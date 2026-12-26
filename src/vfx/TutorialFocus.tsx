@@ -5,9 +5,19 @@
  * 由 CityScreen 按引導狀態掛載；`vfxFlags.cityAtmosphereVfx` 无关，另受 `tutorialFocusVfx` 開關。
  */
 
-import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react"
+import { useEffect, useId, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react"
 import { createPortal } from "react-dom"
+import { buildingArt } from "../art/buildings.ts"
+import { TUTORIAL_HEROINE } from "../art/tutorialHeroine.ts"
+import type { BuildingGuide } from "../config/tutorialGuides.ts"
 import { subscribeVfxFlags, vfxOn } from "../config/vfxFlags.ts"
+import { HUD } from "../ui/city/hudAssets.ts"
+import avatarFrameAUrl from "../ui/city/skins/hud/assets/sanguo-avatar-frame-a.webp"
+import inkScrollDarkUrl from "../ui/city/skins/hud/assets/sanguo-ink-scroll-dark.webp"
+import bronzeCornerBlUrl from "../ui/city/skins/parchment/assets/bronze-corner-bl-v2.webp"
+import bronzeCornerBrUrl from "../ui/city/skins/parchment/assets/bronze-corner-br-v2.webp"
+import bronzeCornerTlUrl from "../ui/city/skins/parchment/assets/bronze-corner-tl-v2.webp"
+import bronzeCornerTrUrl from "../ui/city/skins/parchment/assets/bronze-corner-tr-v2.webp"
 
 function useTutorialFocusVfx(): boolean {
   return useSyncExternalStore(
@@ -252,64 +262,171 @@ export function TutorialCompleteSeal({ trigger }: { trigger: number }) {
   )
 }
 
-/** 解說卡（墨門卷宗／主城介面／建築職能）：暗底＋羊皮紙說明＋繼續。 */
-export function TutorialGuideCard({
-  title,
-  lines,
-  onClose,
-}: {
-  title: string
-  lines: readonly string[]
+const BUILDING_GLYPH_FALLBACK: Readonly<Record<string, string>> = {
+  academy: "書",
+  altar: "壇",
+  infirmary: "醫",
+  pond: "池",
+  pavilion: "亭",
+  tavern: "酒",
+  workshop: "工",
+  stable: "馬",
+  market: "市",
+  shrine: "塔",
+  gate_n: "門",
+}
+
+export interface TutorialGuideCardProps {
+  guide?: BuildingGuide
+  title?: string
+  lines?: readonly string[]
+  /** 佇列中尚餘待閱數量（不含當前這一張）。 */
+  remainingCount?: number
+  useSanguoSkin?: boolean
   onClose: () => void
-}) {
-  return createPortal(
+}
+
+/** 墨青禾解鎖引導卡純視圖（可供 SSR／Vitest 直接驗證，不含 Portal）。 */
+export function TutorialGuideCardView({
+  guide,
+  title,
+  lines = [],
+  remainingCount = 0,
+  useSanguoSkin = true,
+  onClose,
+}: TutorialGuideCardProps) {
+  const isUnit = guide?.kind === "unit"
+  const heading = guide?.title ?? title ?? "墨門引導"
+  const tag = guide?.tag ?? "墨門提點"
+  const unlockSource = guide?.unlockSource
+  const statsLine = guide?.statsLine
+  const voice = guide?.qingheVoice
+  const specialties = guide?.specialties ?? lines
+  const playstyle = guide?.playstyle
+  const iconKey = guide?.iconKey ?? (guide?.kind === "building" ? guide.id : undefined)
+  const artSrc = iconKey ? (isUnit ? HUD.unit[iconKey] ?? null : buildingArt(iconKey)) : null
+  const glyph = iconKey ? BUILDING_GLYPH_FALLBACK[iconKey] ?? "墨" : "墨"
+  const ctaLabel = remainingCount > 0 ? `知悉（下一則，尚餘 ${remainingCount} 則）` : "知悉"
+  const cardStyle = useSanguoSkin
+    ? ({ "--qhg-scroll-bg": `url("${inkScrollDarkUrl}")` } as CSSProperties)
+    : undefined
+
+  return (
     <div
       data-ui-id="tutorial_guide_card"
-      style={{ position: "fixed", inset: 0, zIndex: 76, background: "rgba(8, 6, 4, 0.66)", display: "grid", placeItems: "center" }}
+      className="qhg-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="qhg-card-title"
     >
       <div
-        style={{
-          width: "min(560px, 88vw)",
-          background: "linear-gradient(135deg, #E2CFAA 0%, #F5EBCF 46%, #E4D0A7 100%)",
-          border: "1px solid #8B6D3E",
-          boxShadow: "0 18px 54px rgba(0,0,0,0.55), inset 0 0 26px rgba(105,73,32,0.16)",
-          padding: "20px 24px 18px",
-          color: "#4A3B2C",
-          fontFamily: "var(--mg-font-title, serif)",
-        }}
+        className={useSanguoSkin ? "qhg-card" : "qhg-card qhg-classic"}
+        data-skin={useSanguoSkin ? "sanguo" : "classic"}
+        style={cardStyle}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-          <span style={{ width: 10, height: 10, background: "#A63A2E", transform: "rotate(45deg)" }} />
-          <span style={{ fontSize: 20, letterSpacing: 2 }}>{title}</span>
-          <span style={{ flex: 1, height: 1, background: "#8B6D3E" }} />
+        {useSanguoSkin ? (
+          <>
+            <img className="qhg-corner qhg-corner-tl" src={bronzeCornerTlUrl} alt="" aria-hidden="true" />
+            <img className="qhg-corner qhg-corner-tr" src={bronzeCornerTrUrl} alt="" aria-hidden="true" />
+            <img className="qhg-corner qhg-corner-bl" src={bronzeCornerBlUrl} alt="" aria-hidden="true" />
+            <img className="qhg-corner qhg-corner-br" src={bronzeCornerBrUrl} alt="" aria-hidden="true" />
+          </>
+        ) : null}
+
+        <div className="qhg-header">
+          <div className="qhg-header-badges">
+            <span className="qhg-chop">墨門引導 · 墨青禾</span>
+            <span className={isUnit ? "qhg-tag is-unit" : "qhg-tag"}>{tag}</span>
+            {unlockSource ? <span className="qhg-unlock-source">{unlockSource}</span> : null}
+          </div>
+          <button
+            type="button"
+            data-ui-id="tutorial_guide_close"
+            className="qhg-close-btn"
+            aria-label="關閉"
+            onClick={onClose}
+          >
+            關閉
+          </button>
         </div>
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.9 }}>
-          {lines.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+
+        <div className="qhg-hero">
+          <div className={useSanguoSkin ? "qhg-heroine-wrap" : "qhg-heroine-wrap is-classic"}>
+            <img className="qhg-heroine-img" src={TUTORIAL_HEROINE} alt="墨青禾" />
+            {useSanguoSkin ? (
+              <img className="qhg-heroine-frame" src={avatarFrameAUrl} alt="" aria-hidden="true" />
+            ) : null}
+          </div>
+
+          <div className="qhg-hero-main">
+            <div className="qhg-title-row">
+              <div className={isUnit ? "qhg-subject-frame is-unit" : "qhg-subject-frame"}>
+                {artSrc ? (
+                  <img
+                    className={isUnit ? "qhg-subject-img is-unit" : "qhg-subject-img"}
+                    src={artSrc}
+                    alt={heading}
+                  />
+                ) : (
+                  <span className="qhg-subject-glyph" aria-hidden="true">{glyph}</span>
+                )}
+              </div>
+              <div className="qhg-title-meta">
+                <h2 id="qhg-card-title" className="qhg-title">{heading}</h2>
+                {statsLine ? <span className="qhg-stats-pill">{statsLine}</span> : null}
+              </div>
+            </div>
+
+            {voice ? (
+              <p className="qhg-quote">
+                <span className="qhg-speaker">墨青禾：</span>
+                「{voice}」
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        {specialties.length > 0 ? (
+          <div className="qhg-section">
+            <div className="qhg-section-head">
+              <span className="qhg-diamond" aria-hidden="true" />
+              <span>核心特色</span>
+              <span className="qhg-section-line" aria-hidden="true" />
+            </div>
+            <ul className="qhg-list">
+              {specialties.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {playstyle ? (
+          <div className="qhg-playstyle">
+            <span className="qhg-playstyle-label">實戰玩法</span>
+            <p className="qhg-playstyle-text">{playstyle}</p>
+          </div>
+        ) : null}
+
+        <div className="qhg-footer">
+          {remainingCount > 0 ? (
+            <span className="qhg-queue-note">尚有 {remainingCount} 則解鎖引導待閱</span>
+          ) : null}
           <button
             type="button"
             data-ui-id="tutorial_guide_continue"
+            className="qhg-cta-btn"
             onClick={onClose}
-            style={{
-              minWidth: 120,
-              height: 34,
-              background: "#80623A",
-              color: "#F6E3A6",
-              border: "1px solid #3E2A20",
-              fontFamily: "var(--mg-font-title, serif)",
-              fontSize: 14,
-              letterSpacing: 2,
-              cursor: "pointer",
-            }}
           >
-            繼續
+            {ctaLabel}
           </button>
         </div>
       </div>
-    </div>,
-    document.body,
+    </div>
   )
+}
+
+/** 解說卡（建築／兵種解鎖與墨青禾提點）：Portal 掛於 document.body。 */
+export function TutorialGuideCard(props: TutorialGuideCardProps) {
+  return createPortal(<TutorialGuideCardView {...props} />, document.body)
 }

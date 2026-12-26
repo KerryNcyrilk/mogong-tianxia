@@ -301,8 +301,10 @@ describe("Swarm audit city-ui fixes regression suite", () => {
     expect(citySrc).toContain("十步引導已畢，八處基業皆立")
     expect(citySrc).not.toContain("八件事都做完了")
     expect(citySrc).toContain('notify("先按「確認營造」，別處先別動")')
-    expect(citySrc).toContain("function dismissUnitGuide()")
-    expect(citySrc).toContain("onClose={dismissUnitGuide}")
+    expect(citySrc).toContain("function dismissActiveGuide()")
+    expect(citySrc).toContain("onClose={dismissActiveGuide}")
+    expect(citySrc).toContain("unlockedUnits: Array.from(new Set(")
+    expect(citySrc).toContain("guidedBuildings: Array.from(new Set(")
 
     // Bundle split (#28): ExpeditionView lazy-loads BattleView
     expect(expeditionSrc).toContain('import("../BattleView.tsx")')

@@ -10,6 +10,7 @@
 @import "./sanguoSkillVfx.css";
 @import "./sanguoRandomEvents.css";
 @import "./starterGeneralIntro.css";
+@import "./qingheGuideCard.css";
 
 @theme inline {
   --font-serif: "Songti TC", "Noto Serif TC", "WenQuanYi Micro Hei", serif;
