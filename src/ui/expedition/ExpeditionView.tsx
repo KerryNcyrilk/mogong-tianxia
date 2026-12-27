@@ -927,6 +927,94 @@ function SettlementPanel({
         殲敵 {formatReward(report.enemyKilled)} / {formatReward(report.enemyDeployed)}　·　民心 {Math.round(report.moraleFrom)} → {Math.round(report.moraleTo)}　·　刀幣 {formatReward(before.coin)} → {formatReward(coinAfter)}
       </p>
 
+      {/* WP-63A：出征陣容殘兵比例＋一鍵補滿再戰（由徵兵營庫存撥兵，免返城免開校場）。 */}
+      <div data-ui-id="settle_refill" style={{ marginTop: 10, ...card, minWidth: 260 }}>
+        <p style={label}>出征陣容</p>
+        <p data-ui-id="settle_force_pct" style={{ ...value, color: hasGap ? STYLE.cinnabar : "#7C5A1E" }}>
+          陣容兵力：{readout.pct}%（{readout.current}／{readout.full}）
+        </p>
+        <p data-ui-id="settle_force_hint" style={{ margin: "4px 0 0", color: "#6C5A43", fontSize: 11, lineHeight: 1.6 }}>
+          {hasGap
+            ? "補滿即接戰：直接由徵兵營現有庫存撥兵，免返城、免開點兵校場。"
+            : "陣容已滿編，可直接接戰或返回主城。"}
+        </p>
+        {refill && refill.deficits.length > 0 ? (
+          <>
+            <p data-ui-id="settle_refill_deficits" style={{ margin: "4px 0 0", color: STYLE.cinnabar, fontSize: 11, lineHeight: 1.6 }}>
+              徵兵營庫存不足，已盡補：{deficitsText(refill.deficits)}
+            </p>
+            <button
+              type="button"
+              data-ui-id="settle_go_recruit"
+              onClick={() => onGoRecruit?.()}
+              style={{
+                marginTop: 6,
+                minHeight: 26,
+                padding: "0 12px",
+                background: "#3A2A1C",
+                color: STYLE.gold,
+                border: `1px solid ${STYLE.gold}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: 12,
+                letterSpacing: "0.08em",
+                cursor: onGoRecruit ? "pointer" : "default",
+              }}
+            >
+              前往徵兵
+            </button>
+          </>
+        ) : null}
+      </div>
+
+      <div data-ui-id="settle_primary" style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 18, marginTop: 12 }}>
+{hasGap && (onNextStage || onRetry) ? (
+          <button
+            type="button"
+            data-ui-id={win && hasNextStage ? "settle-refill-next" : "settle-refill"}
+            aria-label={nextLabel}
+            title="由徵兵營庫存按出征陣容補滿，補完即開戰"
+            onClick={refillThenFight}
+            style={{
+              flex: "0 1 240px",
+              minWidth: 168,
+              minHeight: 42,
+              background: "linear-gradient(180deg, #C8A96B 0%, #9A7B3F 100%)",
+              color: "#20180F",
+              border: "1px solid #8F8057",
+              boxShadow: "inset 0 0 0 2px rgba(60,44,24,0.55), 0 2px 4px rgba(42,31,18,0.35)",
+              fontFamily: STYLE.fontTitle,
+              fontSize: 16,
+              letterSpacing: "0.12em",
+              cursor: "pointer",
+            }}
+          >
+            {nextLabel}
+          </button>
+        ) : null}
+        {!hasGap && win && hasNextStage && onNextStage ? (
+          <button
+            type="button"
+            data-ui-id="settle-next-stage"
+            onClick={() => onNextStage(settled.roster)}
+            style={{
+              flex: "0 1 240px",
+              minWidth: 168,
+              minHeight: 42,
+              background: "linear-gradient(180deg, #C8A96B 0%, #9A7B3F 100%)",
+              color: "#20180F",
+              border: "1px solid #8F8057",
+              boxShadow: "inset 0 0 0 2px rgba(60,44,24,0.55), 0 2px 4px rgba(42,31,18,0.35)",
+              fontFamily: STYLE.fontTitle,
+              fontSize: 16,
+              letterSpacing: "0.12em",
+              cursor: "pointer",
+            }}
+          >
+            挑 戰 下 一 關
+          </button>
+        ) : null}
+      </div>
+
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
         {settled.siegeSummary ? (
           <div style={{ ...card, borderLeft: "3px solid #8F6B24" }}>

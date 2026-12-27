@@ -88,8 +88,8 @@ export function HudQueueCard({
             whiteSpace: "nowrap",
           }}
         >
-          <span aria-hidden="true" style={{ color: row.done ? STYLE.complete : STYLE.gold, fontSize: 9 }}>
-            {row.kind === "build" ? "營" : "兵"}
+          <span aria-hidden="true" style={{ color: row.done ? STYLE.complete : STYLE.gold, fontSize: 11 }}>
+            {row.kind === "build" ? "建" : "募"}
           </span>
           <span data-ui-id={`hud_queue_title_${row.target}`} style={{ flex: "1 1 auto", overflow: "hidden" }}>
             {row.title}

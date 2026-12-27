@@ -1,0 +1,99 @@
+name: layout-e2e
+
+# WP-63A：主城版面稽核（四視口）＋ 出征補兵／佇列牌端到端驗收。
+# 與 visual-qa 同法：另起獨立 job，唔拖慢 ci-gates；PR 對 main、push main、手動皆跑。
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: layout-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  layout:
+    name: 版面稽核（1440／1512／2560／390）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Playwright
+        run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install --with-deps chromium
+
+      - name: Layout audit（零溢出、零遮擋、佇列牌現身）
+        env:
+          QA_BASE: http://127.0.0.1:4173/
+          QA_OUT: layout-audit-out
+        run: node scripts/layout-audit.mjs
+
+      - name: Upload layout screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-audit-screenshots
+          path: layout-audit-out/
+          retention-days: 14
+          if-no-files-found: warn
+
+  e2e:
+    name: 出征補兵與佇列牌端到端
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Playwright
+        run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install --with-deps chromium
+
+      - name: E2E（全軍補滿、補滿再戰、營造令佇列牌）
+        env:
+          QA_BASE: http://127.0.0.1:4173/
+          QA_OUT: e2e-out
+        run: node scripts/e2e.mjs
+
+      - name: Upload e2e screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: e2e-out/
+          retention-days: 14
+          if-no-files-found: warn
