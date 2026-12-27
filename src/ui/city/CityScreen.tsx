@@ -114,6 +114,20 @@ import { SanguoStageMap } from "../expedition/SanguoStageMap.tsx"
 import { weatherEffectsActive } from "../../config/godAltar.ts"
 import { syncSeasonBoost } from "../../config/seasons.ts"
 import { AltarPanel } from "./AltarPanel.tsx"
+import { InfirmaryPanel } from "./InfirmaryPanel.tsx"
+import {
+  INFIRMARY,
+  cancelHealJob,
+  infirmaryBuildingDef,
+  infirmaryLevelOf,
+  infirmaryLockNotice,
+  infirmaryUnlocked,
+  infirmaryWoundedTotal,
+  rushHealJob,
+  settleInfirmaryJobs,
+  startHeal,
+  startHealAll,
+} from "../../config/infirmary.ts"
 import { freshBuildingGuides, freshUnitGuides, nextBuildingGuide, nextUnitGuide, type BuildingGuide } from "../../config/tutorialGuides.ts"
 import { TutorialCompleteSeal, TutorialGuideCard, TutorialSpotlight, TutorialUnlockBurst } from "../../vfx/TutorialFocus.tsx"
 import { STYLE } from "./tokens.ts"
@@ -334,6 +348,8 @@ export function CityScreen() {
   const [upgradeKind, setUpgradeKind] = useState<string | null>(param("dialog"))
   // WP-55B：起神壇建造面板。
   const [altarOpen, setAltarOpen] = useState(false)
+  // item:56：墨城醫館面板。
+  const [infirmaryOpen, setInfirmaryOpen] = useState(false)
   // WP-54A：升級面板皮膚開關；關閉時 100% 走原 UpgradeDialog。
   const uiSkin = useUiSkinFlags()
   const [audio, setAudioState] = useState(() => getAudioSettings())
@@ -1236,6 +1252,22 @@ export function CityScreen() {
         next = rolled.state
         rolledEvents = rolled.events
       }
+      // item:56：同步結算已到期之醫館治療佇列，傷兵歸還徵兵營兵池。
+      const healed = settleInfirmaryJobs(next, rosterRef.current.troops, Date.now())
+      if (healed.changed) {
+        next = healed.internal
+        if (healed.completed.length > 0) {
+          const updatedRoster = { ...rosterRef.current, troops: healed.troops }
+          rosterRef.current = updatedRoster
+          setRoster(updatedRoster)
+          saveRoster(updatedRoster)
+          save(next)
+          for (const done of healed.completed) {
+            const uname = GENERAL_CONFIG.troops.find((t) => t.id === done.unit)?.name ?? done.unit
+            notify(`醫館治療完成：${uname} +${done.men.toLocaleString()} 名已歸營`)
+          }
+        }
+      }
       internalRef.current = next
       setInternal(next)
       if (prestigeGained > 0) addPrestige(prestigeGained)
@@ -1855,6 +1887,10 @@ export function CityScreen() {
     if (progression && altarUnlocked(progression, internal.levels.gov ?? 1) && !unlocked.includes(ALTAR.id)) {
       unlocked.push(ALTAR.id)
     }
+    // item:56：墨城醫館不在 FACILITIES（由 infirmary.ts 掌管），徵兵營 Lv.3 解鎖後同樣出解說卡。
+    if (progression && infirmaryUnlocked(progression, facilityLevel(internal.levels, "barrack")) && !unlocked.includes(INFIRMARY.id)) {
+      unlocked.push(INFIRMARY.id)
+    }
     // 引導期間不記「已解鎖」快照，否則引導內解鎖的建築（如升官府開市集）永遠輪不到解說。
     if (tutorialActive || !progression) return
     // 只教「今次新解鎖」的建築，避免引導一完成就連環彈多張卡；同次多座解鎖全數入列依序展示。
@@ -2149,12 +2185,26 @@ export function CityScreen() {
     setUpgradePreview(null)
     setUpgradeForce(null)
     setAltarOpen(false)
+    setInfirmaryOpen(false)
     setCityEventFlow(null)
     setNorthGateAlertOpen(false)
     setPatrolResolution(null)
   }
 
   function openUpgrade(kind: string) {
+    if (kind === INFIRMARY.id) {
+      const barrackLv = facilityLevel(internal.levels, "barrack")
+      if (!infirmaryUnlocked(liveProgression(), barrackLv)) {
+        notify(infirmaryLockNotice(barrackLv))
+        playSfx("ui_denied")
+        return
+      }
+      closeModals()
+      setUpgradePreview(null)
+      setUpgradeForce(null)
+      setUpgradeKind(kind)
+      return
+    }
     const building = INTERNAL_CONFIG.buildings.find((item) => item.kind === kind)
     if (!building) return
     // 硬性互動守衛：未解鎖建築（含 gate_n 城牆強化）一律禁開升級彈窗。
@@ -2174,6 +2224,13 @@ export function CityScreen() {
     if (kind === ALTAR.id) {
       if (!altarUnlocked(progression, internal.levels.gov ?? 1)) {
         notify(altarLockNotice(progression, internal.levels.gov ?? 1))
+        playSfx("ui_denied")
+        return false
+      }
+    } else if (kind === INFIRMARY.id) {
+      const barrackLv = facilityLevel(internal.levels, "barrack")
+      if (!infirmaryUnlocked(progression, barrackLv)) {
+        notify(infirmaryLockNotice(barrackLv))
         playSfx("ui_denied")
         return false
       }
@@ -2204,7 +2261,7 @@ export function CityScreen() {
     save(result.state)
     markSaved()
     playSfx("city_build")
-    notify(`${kind === ALTAR.id ? ALTAR.label : INTERNAL_CONFIG.buildings.find((item) => item.kind === kind)?.label ?? ""} 開始升級`)
+    notify(`${kind === ALTAR.id ? ALTAR.label : kind === INFIRMARY.id ? INFIRMARY.label : INTERNAL_CONFIG.buildings.find((item) => item.kind === kind)?.label ?? ""} 開始升級`)
     setUpgradeKind(null)
     return true
   }
@@ -2877,7 +2934,7 @@ export function CityScreen() {
   const { compact, scale, leftW, barH, mapW, mapH, drawerScale } = cityFrame(vw, vh)
   // 任何彈窗開住時，入口掣一律讓位（唔好浮在彈窗上面擋住左上角）。
   const anyModalOpen =
-    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || starterIntroOpen || startOpen || prologue !== null || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen || altarOpen
+    drillOpen || tavernOpen || mapOpen || panel || barrackOpen || marketOpen || treasuryOpen || techOpen || stableOpen || forgeOpen || rosterOpen || skillOpen || equipOpen || starterIntroOpen || startOpen || prologue !== null || scenicKind !== null || recruitUnit !== null || upgradeKind !== null || stageId !== null || siegeOpen || siegeRun !== null || cityEventFlow !== null || northGateAlertOpen || altarOpen || infirmaryOpen
   // WP-88：玩家揀中（面板開緊）嘅建築 id——主城該棟保持微高亮，關閉面板即熄。
   const selectedZoneId: string | null =
     upgradeKind ??
@@ -2889,7 +2946,9 @@ export function CityScreen() {
           ? "market"
           : altarOpen
             ? "altar"
-            : techOpen
+            : infirmaryOpen
+              ? "infirmary"
+              : techOpen
               ? "academy"
               : tavernOpen
                 ? "tavern"
@@ -2925,7 +2984,17 @@ export function CityScreen() {
     w: WIDE_WORLD.w * worldK,
     h: WIDE_WORLD.h * worldK,
   }
-  const upgradeBuilding = upgradeKind ? INTERNAL_CONFIG.buildings.find((item) => item.kind === upgradeKind) : undefined
+  const upgradeBuilding = upgradeKind
+    ? upgradeKind === INFIRMARY.id
+      ? infirmaryBuildingDef(infirmaryLevelOf(internal))
+      : INTERNAL_CONFIG.buildings.find((item) => item.kind === upgradeKind)
+    : undefined
+  const infirmaryLv = infirmaryLevelOf(internal)
+  const infirmaryUpgradeReason = internal.slots.some((slot) => slot.kind === INFIRMARY.id)
+    ? "醫館已在營造"
+    : infirmaryLv >= INFIRMARY.maxLevel
+      ? "醫館已達最高等級"
+      : null
   // WP-57B：神壇可由 Lv.1 逐級升至 Lv.5；造價按等級查表。
   const altarLevel = altarLevelOf(internal)
   const altarNext = altarUpgradeSpec(Math.min(ALTAR_MAX_LEVEL, altarLevel + 1))
@@ -3345,6 +3414,26 @@ export function CityScreen() {
                 }
                 closeModals()
                 setAltarOpen(true)
+              }}
+              infirmary={{
+                visible: true,
+                unlocked: infirmaryUnlocked(progression, facilityLevel(internal.levels, "barrack")),
+                level: infirmaryLv,
+                wounded: infirmaryWoundedTotal(internal),
+              }}
+              onInfirmaryClick={() => {
+                const barrackLv = facilityLevel(internal.levels, "barrack")
+                if (!infirmaryUnlocked(progression, barrackLv)) {
+                  notify(infirmaryLockNotice(barrackLv))
+                  playSfx("ui_denied")
+                  return
+                }
+                if (infirmaryLv <= 0) {
+                  openUpgrade(INFIRMARY.id)
+                  return
+                }
+                closeModals()
+                setInfirmaryOpen(true)
               }}
             />
             <CityAtmosphereCanvas
@@ -5502,6 +5591,75 @@ export function CityScreen() {
             />
             )}
           </CityModal>
+          ) : null}
+          {infirmaryOpen ? (
+            <CityModal label="infirmary" frame={{ left: leftW, bottom: barH }} hideModalClose onClose={() => setInfirmaryOpen(false)}>
+              <InfirmaryPanel
+                internal={internal}
+                nowMs={now}
+                scale={scale}
+                sanguoSkin={uiSkin.parchmentUpgradeUi}
+                upgradeReason={infirmaryUpgradeReason}
+                onHeal={(unit, men) => {
+                  const res = startHeal(internalRef.current, unit, men, Date.now())
+                  if (!res.ok) {
+                    notify(res.reason === "not-enough-resource" ? "刀幣或糧食不足" : "無可治療傷兵")
+                    playSfx("ui_denied")
+                    return
+                  }
+                  internalRef.current = res.state
+                  setInternal(res.state)
+                  save(res.state)
+                  markSaved()
+                  const uname = GENERAL_CONFIG.troops.find((t) => t.id === unit)?.name ?? unit
+                  notify(`已送入醫館治療：${uname} ${men.toLocaleString()} 名`)
+                }}
+                onHealAll={() => {
+                  const res = startHealAll(internalRef.current, Date.now())
+                  if (!res.ok) {
+                    notify(res.reason === "not-enough-resource" ? `資源不足（需刀幣 ${res.cost.coin.toLocaleString()} · 糧食 ${res.cost.food.toLocaleString()}）` : "目前無待治傷兵")
+                    playSfx("ui_denied")
+                    return
+                  }
+                  internalRef.current = res.state
+                  setInternal(res.state)
+                  save(res.state)
+                  markSaved()
+                  notify(`一鍵全治已入列：共 ${res.totalMen.toLocaleString()} 名傷兵`)
+                }}
+                onCancelJob={(jobId) => {
+                  const res = cancelHealJob(internalRef.current, jobId, Date.now())
+                  if (!res.ok) return
+                  internalRef.current = res.state
+                  setInternal(res.state)
+                  save(res.state)
+                  markSaved()
+                  notify(`已取消治療，傷兵退回病床（退刀幣 ${res.refunded.coin} · 糧食 ${res.refunded.food}）`)
+                }}
+                onRushJob={(jobId) => {
+                  const res = rushHealJob(internalRef.current, rosterRef.current.troops, jobId, Date.now())
+                  if (!res.ok) {
+                    notify(res.reason === "not-enough-resource" ? "玉石不足，無法速成治療" : "無法速成")
+                    playSfx("ui_denied")
+                    return
+                  }
+                  const updatedRoster = { ...rosterRef.current, troops: res.troops }
+                  rosterRef.current = updatedRoster
+                  setRoster(updatedRoster)
+                  saveRoster(updatedRoster)
+                  internalRef.current = res.internal
+                  setInternal(res.internal)
+                  save(res.internal)
+                  markSaved()
+                  if (res.completed) {
+                    const uname = GENERAL_CONFIG.troops.find((t) => t.id === res.completed?.unit)?.name ?? res.completed.unit
+                    notify(`玉石速成完成（-${res.jadeSpent} 玉）：${uname} +${res.completed.men.toLocaleString()} 名歸營`)
+                  }
+                }}
+                onUpgrade={() => openUpgrade(INFIRMARY.id)}
+                onClose={() => setInfirmaryOpen(false)}
+              />
+            </CityModal>
           ) : null}
           {altarOpen ? (
             <CityModal label="altar" frame={{ left: leftW, bottom: barH }} hideModalClose onClose={() => setAltarOpen(false)}>

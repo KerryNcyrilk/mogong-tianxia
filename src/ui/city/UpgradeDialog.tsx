@@ -5,6 +5,7 @@ import { canPay, duration } from "../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../internal/types.ts"
 import { buildCostForLevel } from "../../balance/wp13.ts"
 import { FACILITIES, capFor, capTiersOf, facilityLevel, popCapacity, productionDelta, productionPerHour, upgradeBlock } from "../../config/facilities.ts"
+import { INFIRMARY, infirmaryBedCap, infirmaryLevelOf, infirmaryLockNotice, infirmarySpeedReduction, infirmaryUnlocked, infirmaryUpgradeSpec } from "../../config/infirmary.ts"
 import { coinCapFor, taxPerBatch, wallDurability, wallReduction, type PeerageRow } from "../../config/economy.ts"
 import { SEASON_META, type Season } from "../../config/seasons.ts"
 import { troopCapFor } from "../../config/troopCaps.ts"
@@ -76,13 +77,18 @@ export function UpgradeDialog({
   eventCoinTaxMult?: number
 }) {
   const facility = FACILITIES.find((item) => item.id === building.kind || (building.kind === "gate" && item.id === "gate_n"))
+  const isInfirmary = building.kind === INFIRMARY.id
   const gov = facilityLevel(internal.levels, "gov")
-  const cap = facility ? capFor(facility.id, gov) : Number.POSITIVE_INFINITY
-  const capped = facility ? upgradeBlock(facility.id, internal.levels, progression) : ""
+  const barrackLv = facilityLevel(internal.levels, "barrack")
+  const cap = isInfirmary ? INFIRMARY.maxLevel : facility ? capFor(facility.id, gov) : Number.POSITIVE_INFINITY
+  const infUnlocked = isInfirmary ? infirmaryUnlocked(progression, barrackLv) : true
+  const capped = isInfirmary
+    ? (!infUnlocked ? infirmaryLockNotice(barrackLv) : infirmaryLevelOf(internal) >= INFIRMARY.maxLevel ? "已達最高等級" : "")
+    : facility ? upgradeBlock(facility.id, internal.levels, progression) : ""
   const lockInfo = facility && progression ? facilityUnlockInfo(facility.id, progression) : null
-  const locked = lockInfo !== null && !lockInfo.unlocked
+  const locked = isInfirmary ? !infUnlocked : lockInfo !== null && !lockInfo.unlocked
   // WP-76：未建＝Lv.0，由空地建起；舊存檔已有等級者照舊遞升。
-  const level = internal.levels[building.kind] ?? 0
+  const level = isInfirmary ? infirmaryLevelOf(internal) : (internal.levels[building.kind] ?? 0)
   const next = level + 1
   const founding = level <= 0
   // 新手引導：目標建築升 Lv.2 時採用特惠造價與快速建造（與 enqueue 同一真相）。
@@ -91,11 +97,14 @@ export function UpgradeDialog({
     : null
   // 預覽同 enqueue 實扣同源：含主公加成（公輸般建造 +5%／木材 -3%），
   // 面板顯示建造工時／木材需求即實際值，資源不足判斷亦以折後價為準。
-  const rawSeconds = tutorialSpec?.seconds ?? duration(building, next)
+  const infSpec = isInfirmary ? infirmaryUpgradeSpec(next) : null
+  const rawSeconds = isInfirmary ? (infSpec?.seconds ?? building.seconds) : (tutorialSpec?.seconds ?? duration(building, next))
   const seconds = applyBuildSeconds(rawSeconds)
   const monarchBonus = loadMonarchBonus()
   const monarchName = loadMonarch()?.name ?? "" 
-  const rawCost = (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next, building.kind, facilityLevel(internal.levels, "gov"))) as Partial<Record<ResourceKey, number>>
+  const rawCost = (isInfirmary
+    ? (infSpec?.cost ?? building.cost)
+    : (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, next, building.kind, facilityLevel(internal.levels, "gov")))) as Partial<Record<ResourceKey, number>>
   const cost: Partial<Record<ResourceKey, number>> = { ...rawCost }
   if (cost.wood) cost.wood = applyWoodCost(cost.wood)
   const affordable = canPay(internal, cost)
@@ -129,7 +138,7 @@ export function UpgradeDialog({
   const stagePreview = nextDef
     ? nextDef.facilities.map((id) => FACILITIES.find((item) => item.id === id)?.label ?? id).join(" · ")
     : ""
-  const hasSpecificGain = Boolean(facility?.product || facility?.id === "house" || facility?.id === "barrack" || facility?.id === "gate_n")
+  const hasSpecificGain = Boolean(isInfirmary || facility?.product || facility?.id === "house" || facility?.id === "barrack" || facility?.id === "gate_n")
 
   return (
     <section
@@ -194,7 +203,7 @@ export function UpgradeDialog({
         <div data-ui-id="upgrade_lock_bar" className="mg-upgrade-lock" title={`🔒 ${lockInfo?.reason ?? ""}`}>
           <img src={HUD.status.lock} alt="未解鎖" width={34} height={34} />
           <div>
-            <strong>🔒 {facility?.label ?? building.label}未解鎖：{lockInfo?.reason}</strong>
+            <strong>🔒 {facility?.label ?? building.label}未解鎖：{isInfirmary ? `需徵兵營 Lv.${INFIRMARY.unlockBarrack}（現 Lv.${barrackLv}）` : lockInfo?.reason}</strong>
             <span>條件達成後方可興建與升級；未解鎖前不開放介面操作。</span>
           </div>
         </div>
@@ -271,6 +280,25 @@ export function UpgradeDialog({
               <div data-ui-id="upgrade_wall_defence" className="mg-wall-gains">
                 <div><span>城牆耐久</span><strong>{wallDurability(level).toLocaleString()} → {wallDurability(next).toLocaleString()}</strong></div>
                 <div><span>守城減傷</span><strong>{(wallReduction(level) * 100).toFixed(1)}% → {(wallReduction(next) * 100).toFixed(1)}%</strong></div>
+              </div>
+            ) : null}
+            {isInfirmary ? (
+              <div data-ui-id="upgrade_infirmary_gains" className="mg-wall-gains">
+                <div>
+                  <span>傷兵床位上限</span>
+                  <strong>
+                    {infirmaryBedCap(level).toLocaleString()} → {infirmaryBedCap(Math.min(INFIRMARY.maxLevel, next)).toLocaleString()}
+                  </strong>
+                </div>
+                <div>
+                  <span>治療耗時加速</span>
+                  <strong>
+                    -{Math.round(infirmarySpeedReduction(level) * 100)}% → -{Math.round(infirmarySpeedReduction(Math.min(INFIRMARY.maxLevel, next)) * 100)}%
+                  </strong>
+                </div>
+                <p className="mg-benefit-note" style={{ gridColumn: "1 / -1" }}>
+                  戰後陣亡 30% 轉傷兵（與守禦陣疊加合計救回 58%）；治療費固定為重徵糧幣 35%（免鐵／木／石／玉）。
+                </p>
               </div>
             ) : null}
             {facility?.id === "barrack" ? (

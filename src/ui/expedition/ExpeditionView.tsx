@@ -755,6 +755,9 @@ function SettlementPanel({
   if (report.woundedReturned && report.woundedReturned > 0) {
     summaryRows.push(["守禦陣救回傷兵", `+${formatReward(report.woundedReturned)}（返營）`])
   }
+  if (report.hospitalized && report.hospitalized > 0) {
+    summaryRows.push(["醫館搶救傷兵", `+${formatReward(report.hospitalized)}（入床）`])
+  }
   if (report.retreatPenaltyLost && report.retreatPenaltyLost > 0) {
     summaryRows.push(["鋒矢陣撤退折損", `-${formatReward(report.retreatPenaltyLost)}`])
   }
@@ -857,7 +860,7 @@ function SettlementPanel({
       ) : null}
       {report.woundedReturned && report.woundedReturned > 0 ? (
         <p data-ui-id="settle_formation_bonus" style={{ margin: "5px 8px 0", color: "#2E4A36", fontSize: 12, lineHeight: 1.6 }}>
-          守禦陣救回傷兵 +{formatReward(report.woundedReturned)}（已歸入兵營，實際折損 {formatReward(report.lost)} 人）
+          守禦陣救回傷兵 +{formatReward(report.woundedReturned)}（已歸入兵營，永久陣亡 {formatReward(report.lost)} 人）
         </p>
       ) : report.formationBonusPct && report.formationBonusPct > 0 ? (
         <p data-ui-id="settle_formation_bonus" style={{ margin: "5px 8px 0", color: "#7C5A1E", fontSize: 12, lineHeight: 1.6 }}>
@@ -866,6 +869,16 @@ function SettlementPanel({
       ) : report.retreatPenaltyLost && report.retreatPenaltyLost > 0 ? (
         <p data-ui-id="settle_formation_bonus" style={{ margin: "5px 8px 0", color: STYLE.cinnabar, fontSize: 12, lineHeight: 1.6 }}>
           鋒矢陣撤退折損：額外損失 {formatReward(report.retreatPenaltyLost)} 人（出戰兵數 +5%）
+        </p>
+      ) : null}
+      {(report.hospitalized && report.hospitalized > 0) || (report.infirmaryOverflow && report.infirmaryOverflow > 0) ? (
+        <p data-ui-id="settle_infirmary_rescue" style={{ margin: "4px 8px 0", color: "#1F5438", fontSize: 12, lineHeight: 1.6 }}>
+          {report.hospitalized && report.hospitalized > 0
+            ? `醫館搶救傷兵 +${formatReward(report.hospitalized)} 人入傷兵床（永久陣亡 ${formatReward(report.lost)} 人）`
+            : ""}
+          {report.infirmaryOverflow && report.infirmaryOverflow > 0
+            ? `${report.hospitalized && report.hospitalized > 0 ? "；" : ""}病床已滿，溢出 ${formatReward(report.infirmaryOverflow)} 人轉永久陣亡`
+            : ""}
         </p>
       ) : null}
       <p style={{ margin: "7px 8px 0", color: "#6C5A43", fontSize: 11, lineHeight: 1.6 }}>

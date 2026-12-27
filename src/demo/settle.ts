@@ -4,6 +4,13 @@ import type { GeneralConfig, RosterState } from "../general/types.ts"
 import type { InternalConfig, InternalState } from "../internal/types.ts"
 import { EMPTY_SLOT, gainExp } from "../general/engine.ts"
 import { formationEffectsOf, type FormationPref } from "../general/formationPref.ts"
+import {
+  INFIRMARY,
+  computeInfirmaryRescue,
+  infirmaryLevelOf,
+  infirmaryOccupiedBeds,
+  infirmaryWoundedOf,
+} from "../config/infirmary.ts"
 import { addResourceClamped } from "../internal/engine.ts"
 import { overridesIdle, winExpPerEnemyOf } from "../dev/devOverrides.ts"
 import { WIN_COIN_PER_ENEMY, WIN_EXP_PER_ENEMY_BY_STAGE } from "../balance/wp13.ts"
@@ -111,10 +118,15 @@ export function settleBattle(input: {
   const formation = (nextRoster.formation ?? []).map((cell) => ({ ...cell }))
   let returned = 0
   let woundedReturned = 0
+  let hospitalized = 0
+  let infirmaryOverflow = 0
   let retreatPenaltyLost = 0
   let lost = 0
   const retreatExtraLossPct = formationFx?.retreatExtraLossPct ?? 0
   const woundedReturnPct = formationFx?.woundedReturnPct ?? 0
+  const infLevel = infirmaryLevelOf(internal)
+  const nextInfWounded = infirmaryWoundedOf(internal)
+  let occupiedBeds = infirmaryOccupiedBeds(internal)
   // P1 戰敗保護（未通關才生效，通關後回復真實存活，不容無限刷）：
   // 第一關 90%、第二關 70%、第三關 50%；第一、二關撤退仍全員歸營，第三關起撤退只帶回存活者。
   const guardActive = !(roster.clearedStages ?? []).includes(stage.id)
@@ -137,9 +149,18 @@ export function settleBattle(input: {
         : 0
     const back = Math.max(0, baseBack - retreatPenalty)
     const rawLost = Math.max(0, slot.count - back)
-    // 守禦陣：戰後 40% 折損轉為傷兵歸入兵營池，嚴格守恆（returned + woundedReturned + lost === deployed）。
+    // 守禦陣：戰後 40% 折損轉為傷兵直返兵營池。
     const savedWounded =
       woundedReturnPct > 0 && rawLost > 0 ? Math.min(rawLost, Math.floor(rawLost * woundedReturnPct)) : 0
+    // item:56 醫館：對守禦陣後剩餘之折損兵力再搶救 30% 入傷兵床（受床位上限限制，嚴格守恆）。
+    const remainAfterGuard = Math.max(0, rawLost - savedWounded)
+    const potentialRescue = infLevel > 0 ? Math.floor(remainAfterGuard * INFIRMARY.rescueRate) : 0
+    const savedHospital = infLevel > 0 ? computeInfirmaryRescue(remainAfterGuard, infLevel, occupiedBeds) : 0
+    if (savedHospital > 0) {
+      nextInfWounded[slot.unit] = (nextInfWounded[slot.unit] ?? 0) + savedHospital
+      occupiedBeds += savedHospital
+    }
+    const bedOverflow = Math.max(0, potentialRescue - savedHospital)
     const cell = formation[slot.slotIndex]
     if (cell && cell.generalId === slot.generalId) {
       // 麾下編隊格：存活者續留（全滅才空格），未出征的格與其他武將的格原樣不動。
@@ -156,8 +177,10 @@ export function settleBattle(input: {
     }
     returned += back
     woundedReturned += savedWounded
+    hospitalized += savedHospital
+    infirmaryOverflow += bedOverflow
     retreatPenaltyLost += retreatPenalty
-    lost += rawLost - savedWounded
+    lost += remainAfterGuard - savedHospital
   }
 
   nextRoster = {
@@ -200,6 +223,8 @@ export function settleBattle(input: {
   const formationLogTag = [
     formationBonusPct ? `平衡陣 +${formationBonusPct}%` : "",
     woundedReturned > 0 ? `傷兵返營 ${woundedReturned}` : "",
+    hospitalized > 0 ? `入醫館 ${hospitalized}` : "",
+    infirmaryOverflow > 0 ? `床滿溢出 ${infirmaryOverflow}` : "",
     retreatPenaltyLost > 0 ? `鋒矢撤損 ${retreatPenaltyLost}` : "",
   ]
     .filter(Boolean)
@@ -208,6 +233,7 @@ export function settleBattle(input: {
     ...withLoot,
     resources: resourcesAfterBonus,
     morale: moraleTo,
+    ...(infLevel > 0 || hospitalized > 0 ? { infirmaryWounded: nextInfWounded } : {}),
     eventLog: [
       ...(withLoot.eventLog ?? []),
       {
@@ -235,6 +261,8 @@ export function settleBattle(input: {
       lost,
       formationPref: formationFx?.id,
       ...(woundedReturned > 0 ? { woundedReturned } : {}),
+      ...(hospitalized > 0 ? { hospitalized } : {}),
+      ...(infirmaryOverflow > 0 ? { infirmaryOverflow } : {}),
       ...(retreatPenaltyLost > 0 ? { retreatPenaltyLost } : {}),
       ...(formationBonusPct ? { formationBonusPct } : {}),
       guardPct: outcome === "lose" && guardActive && (DEFEAT_GUARD[stage.id] ?? 0) > 0 ? DEFEAT_GUARD[stage.id] : undefined,
