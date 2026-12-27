@@ -30,6 +30,14 @@ import { troopRows } from "../../general/engine.ts"
 import { buildSquads } from "../../demo/squads.ts"
 import { aggregateTech } from "../../config/techTree.ts"
 import { fieldTroopsOf, settleBattle } from "../../demo/settle.ts"
+import {
+  canLaunchAfterRefill,
+  deficitsText,
+  forceReadoutOf,
+  refillLineup,
+  type LineupOrder,
+  type RefillResult,
+} from "../../general/refill.ts"
 import type { SettleReport, Stage, StageFile } from "../../demo/types.ts"
 import { addDrops, dropRateMultOf, lootOf, pityLabel, rollStageDrops, seedOf } from "../../engine/lootTable.ts"
 import { frameOf } from "../../art/items.ts"
@@ -89,6 +97,8 @@ export function ExpeditionView({
   onGoDrill,
   onClose,
   onRetry,
+  onNextStage,
+  onGoRecruit,
   autoResolve = false,
   onLog,
   siegePlan,
@@ -105,6 +115,10 @@ export function ExpeditionView({
   onClose: () => void
   /** P0：結算畫面「再戰此關」——父層收到戰後真實殘兵 roster，重開同一關。 */
   onRetry?: (roster: RosterState) => void
+  /** WP-63A：結算頁「補滿挑戰下一關」——父層收到已補滿的 roster 並切到下一關。 */
+  onNextStage?: (roster: RosterState) => void
+  /** WP-63A：庫存不足時「前往徵兵」——回主城開徵兵營。 */
+  onGoRecruit?: () => void
   /** WP-37A：一鍵掃蕩——不進棋盤，headless 跑完整場後直接出戰報。 */
   autoResolve?: boolean
   onLog: (message: string) => void
@@ -574,8 +588,12 @@ export function ExpeditionView({
             settled={settled}
             stage={stage}
             deployed={built.deployed.reduce((sum, slot) => sum + Math.max(0, Math.round(slot.count)), 0)}
+            orders={built.deployed.map((slot) => ({ generalId: slot.generalId, unit: slot.unit }))}
+            hasNextStage={!siegePlan && !autoResolve}
             onClose={leaveToCity}
             onRetry={onRetry}
+            onNextStage={onNextStage}
+            onGoRecruit={onGoRecruit}
           />
         </SettleBoundary>
         ) : null}
@@ -718,15 +736,25 @@ function SettlementPanel({
   settled,
   stage,
   deployed,
+  orders,
+  hasNextStage = false,
   onClose,
   onRetry,
+  onNextStage,
+  onGoRecruit,
 }: {
   before: { rows: { name: string; count: number }[]; coin: number; levels: { id: string; name: string; level: number }[] }
   settled: Settled
   stage: Stage
   deployed: number
+  /** WP-63A：出征陣容（將 × 兵種），補滿以此為基準，唔靠已被清空的編隊格。 */
+  orders: readonly LineupOrder[]
+  /** WP-63A：勝利且尚有下一關時顯示「補滿挑戰下一關」。 */
+  hasNextStage?: boolean
   onClose: () => void
   onRetry?: (roster: RosterState) => void
+  onNextStage?: (roster: RosterState) => void
+  onGoRecruit?: () => void
 }) {
   const report = settled.report
   const win = report.outcome === "win"
@@ -735,6 +763,19 @@ function SettlementPanel({
   // P0：再戰只可讀戰後真實殘兵。麾下（編隊格）為 0 即禁用，禁止 0 兵或免費滿兵再戰。
   const remaining = fieldTroopsOf(settled.roster)
   const canRetry = remaining > 0 && Boolean(onRetry)
+  // WP-63A：結算頁即時補兵——以兵營現有庫存按出征陣容缺口撥滿，補完即接戰。
+  const [refill, setRefill] = useState<RefillResult | null>(null)
+  const readout = refill?.after ?? forceReadoutOf(settled.roster, GENERAL_CONFIG, orders)
+  const hasGap = readout.missing > 0
+  const nextLabel = win && hasNextStage ? "補 滿 挑 戰 下 一 關" : "補 滿 再 戰"
+  const refillThenFight = () => {
+    const result = refillLineup(settled.roster, GENERAL_CONFIG, orders)
+    setRefill(result)
+    // 守衛：補完仍無兵（0 兵 0 庫存）絕不開戰，維持 WP-51 不變量。
+    if (!canLaunchAfterRefill(result)) return
+    if (win && hasNextStage && onNextStage) onNextStage(result.state)
+    else onRetry?.(result.state)
+  }
   const seal = win ? "大勝" : retreat ? "撤退" : "惜敗"
   const resultText = win ? (report.enemyKilled >= report.enemyDeployed ? "全殲敵軍" : "達成勝利條件") : retreat ? "保存實力" : "整軍再戰"
   const coinAfter = Math.floor(settled.internal?.resources?.coin ?? 0)
@@ -746,6 +787,7 @@ function SettlementPanel({
     ["出戰兵力", formatReward(deployed)],
     ["存留兵力", formatReward(report.returned)],
     ["折損兵力", formatReward(report.lost)],
+    ["陣容兵力", `${readout.pct}%`],
     ["武將經驗", `+${formatReward(report.expTotal)}`],
     ["繳獲刀幣", `+${formatReward(report.lootCoin)}`],
   ]
@@ -884,6 +926,94 @@ function SettlementPanel({
       <p style={{ margin: "7px 8px 0", color: "#6C5A43", fontSize: 11, lineHeight: 1.6 }}>
         殲敵 {formatReward(report.enemyKilled)} / {formatReward(report.enemyDeployed)}　·　民心 {Math.round(report.moraleFrom)} → {Math.round(report.moraleTo)}　·　刀幣 {formatReward(before.coin)} → {formatReward(coinAfter)}
       </p>
+
+      {/* WP-63A：出征陣容殘兵比例＋一鍵補滿再戰（由徵兵營庫存撥兵，免返城免開校場）。 */}
+      <div data-ui-id="settle_refill" style={{ marginTop: 10, ...card, minWidth: 260 }}>
+        <p style={label}>出征陣容</p>
+        <p data-ui-id="settle_force_pct" style={{ ...value, color: hasGap ? STYLE.cinnabar : "#7C5A1E" }}>
+          陣容兵力：{readout.pct}%（{readout.current}／{readout.full}）
+        </p>
+        <p data-ui-id="settle_force_hint" style={{ margin: "4px 0 0", color: "#6C5A43", fontSize: 11, lineHeight: 1.6 }}>
+          {hasGap
+            ? "補滿即接戰：直接由徵兵營現有庫存撥兵，免返城、免開點兵校場。"
+            : "陣容已滿編，可直接接戰或返回主城。"}
+        </p>
+        {refill && refill.deficits.length > 0 ? (
+          <>
+            <p data-ui-id="settle_refill_deficits" style={{ margin: "4px 0 0", color: STYLE.cinnabar, fontSize: 11, lineHeight: 1.6 }}>
+              徵兵營庫存不足，已盡補：{deficitsText(refill.deficits)}
+            </p>
+            <button
+              type="button"
+              data-ui-id="settle_go_recruit"
+              onClick={() => onGoRecruit?.()}
+              style={{
+                marginTop: 6,
+                minHeight: 26,
+                padding: "0 12px",
+                background: "#3A2A1C",
+                color: STYLE.gold,
+                border: `1px solid ${STYLE.gold}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: 12,
+                letterSpacing: "0.08em",
+                cursor: onGoRecruit ? "pointer" : "default",
+              }}
+            >
+              前往徵兵
+            </button>
+          </>
+        ) : null}
+      </div>
+
+      <div data-ui-id="settle_primary" style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 18, marginTop: 12 }}>
+        {hasGap && (onNextStage || onRetry) ? (
+          <button
+            type="button"
+            data-ui-id={win && hasNextStage ? "settle-refill-next" : "settle-refill"}
+            aria-label={nextLabel}
+            title="由徵兵營庫存按出征陣容補滿，補完即開戰"
+            onClick={refillThenFight}
+            style={{
+              flex: "0 1 240px",
+              minWidth: 168,
+              minHeight: 42,
+              background: "linear-gradient(180deg, #C8A96B 0%, #9A7B3F 100%)",
+              color: "#20180F",
+              border: "1px solid #8F8057",
+              boxShadow: "inset 0 0 0 2px rgba(60,44,24,0.55), 0 2px 4px rgba(42,31,18,0.35)",
+              fontFamily: STYLE.fontTitle,
+              fontSize: 16,
+              letterSpacing: "0.12em",
+              cursor: "pointer",
+            }}
+          >
+            {nextLabel}
+          </button>
+        ) : null}
+        {!hasGap && win && hasNextStage && onNextStage ? (
+          <button
+            type="button"
+            data-ui-id="settle-next-stage"
+            onClick={() => onNextStage(settled.roster)}
+            style={{
+              flex: "0 1 240px",
+              minWidth: 168,
+              minHeight: 42,
+              background: "linear-gradient(180deg, #C8A96B 0%, #9A7B3F 100%)",
+              color: "#20180F",
+              border: "1px solid #8F8057",
+              boxShadow: "inset 0 0 0 2px rgba(60,44,24,0.55), 0 2px 4px rgba(42,31,18,0.35)",
+              fontFamily: STYLE.fontTitle,
+              fontSize: 16,
+              letterSpacing: "0.12em",
+              cursor: "pointer",
+            }}
+          >
+            挑 戰 下 一 關
+          </button>
+        ) : null}
+      </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
         {settled.siegeSummary ? (

@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { STYLE } from "../city/tokens.ts"
 import { HUD } from "../city/hudAssets.ts"
+import { deficitsText, forceReadoutOf, lineupOrdersOf, type RefillDeficit } from "../../general/refill.ts"
 import { WIN_EXP_PER_ENEMY_BY_STAGE } from "../../balance/wp13.ts"
 import { bossSprites, type FieldId } from "../../art/manifest.ts"
 import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
@@ -40,6 +41,8 @@ export function StageMap({
   onClose,
   unlockedUnits,
   focusStage,
+  onFillAll,
+  onGoRecruit,
 }: {
   file: StageFile
   formation: readonly string[]
@@ -58,6 +61,10 @@ export function StageMap({
   unlockedUnits?: readonly string[]
   /** 引導收尾帶入的首戰關卡：卡面加「首戰」金標，玩家一眼認得打哪一關。 */
   focusStage?: string
+  /** WP-63A：全軍一鍵補滿（由兵營庫存撥兵），回傳實補與缺口供就地顯示。 */
+  onFillAll?: () => { added: number; deficits: RefillDeficit[] }
+  /** WP-63A：缺口時的「前往徵兵」入口。 */
+  onGoRecruit?: () => void
 }) {
   /** WP-59B 第 5 項：低兵力防呆——確認框留住待出征關卡 id。 */
   const [askStage, setAskStage] = useState<string | null>(null)
@@ -104,6 +111,12 @@ export function StageMap({
     }
     onPick(id)
   }
+  // WP-63A：補滿結果就地回饋（實補幾兵、尚欠幾兵），不用全局提示蓋住戰力對比。
+  const [fillNote, setFillNote] = useState<{ added: number; deficits: RefillDeficit[] } | null>(null)
+  const orders = roster && config ? lineupOrdersOf(roster) : []
+  const readout = roster && config ? forceReadoutOf(roster, config, orders) : null
+  const full = readout ? readout.missing === 0 : true
+  const canFill = Boolean(onFillAll) && ready && !full
 
   return (
     <div
@@ -154,6 +167,82 @@ export function StageMap({
         點兵校場陣容：{formation.join("／") || "空"}
         {ready ? "" : `　（${blocker ?? "未編隊"}）`}
       </p>
+      {/* WP-63A：全軍一鍵補滿——出征前一次補齊，免回城開徵兵營。 */}
+      <div
+        data-ui-id="stage_fill_row"
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: 8,
+          marginBottom: 10,
+          padding: "6px 8px",
+          background: STYLE.panel,
+          boxShadow: `inset 0 0 0 1px ${STYLE.gold}, inset 0 0 0 2px ${STYLE.border}`,
+        }}
+      >
+        <button
+          type="button"
+          data-ui-id="stage_fill_all"
+          data-fill-state={full ? "full" : canFill ? "ready" : "blocked"}
+          disabled={!canFill}
+          onClick={() => {
+            if (!onFillAll) return
+            setFillNote(onFillAll())
+          }}
+          style={{
+            minHeight: 30,
+            padding: "0 14px",
+            background: canFill ? STYLE.panelRaise : STYLE.panel,
+            color: canFill ? STYLE.gold : STYLE.textMuted,
+            border: 0,
+            boxShadow: `inset 0 0 0 1px ${canFill ? STYLE.gold : STYLE.queued}`,
+            fontFamily: STYLE.fontTitle,
+            fontSize: 13,
+            letterSpacing: 1,
+            cursor: canFill ? "pointer" : "default",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {full ? "兵員已滿" : "全 軍 補 滿"}
+        </button>
+        {readout ? (
+          <span data-ui-id="stage_fill_readout" style={{ color: STYLE.textMuted, fontSize: 11, fontFamily: STYLE.fontValue }}>
+            陣容兵力 {readout.pct}%（{readout.current}／{readout.full}）· 尚缺 {readout.missing}
+          </span>
+        ) : null}
+        {fillNote && fillNote.added > 0 ? (
+          <span data-ui-id="stage_fill_added" style={{ color: STYLE.complete, fontSize: 11, fontFamily: STYLE.fontValue }}>
+            已由徵兵營撥補 {fillNote.added} 兵
+          </span>
+        ) : null}
+        {fillNote && fillNote.deficits.length > 0 ? (
+          <>
+            <span data-ui-id="stage_fill_deficits" style={{ color: STYLE.cinnabar, fontSize: 11, fontFamily: STYLE.fontValue }}>
+              徵兵營庫存不足，已盡補：{deficitsText(fillNote.deficits)}
+            </span>
+            <button
+              type="button"
+              data-ui-id="stage_fill_go_recruit"
+              onClick={() => onGoRecruit?.()}
+              style={{
+                minHeight: 24,
+                padding: "0 10px",
+                background: STYLE.panelRaise,
+                color: STYLE.gold,
+                border: 0,
+                boxShadow: `inset 0 0 0 1px ${STYLE.gold}`,
+                fontFamily: STYLE.fontTitle,
+                fontSize: 11,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              前往徵兵
+            </button>
+          </>
+        ) : null}
+      </div>
       {ready ? null : (
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10 }}>
           <button
