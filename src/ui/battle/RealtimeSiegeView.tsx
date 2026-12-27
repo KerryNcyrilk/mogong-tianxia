@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { playBgm, playSfx } from "../../audio/audioManager.ts"
 import { STYLE } from "../city/tokens.ts"
 import { MOSHOU_FORGE_HINT } from "../../config/moshouForge.ts"
-import { NORTH_GATE_TROOP_UNITS, NORTH_GATE_UNIT_LABELS } from "../../config/northGateDefense.ts"
+import { NORTH_GATE_TROOP_UNITS, NORTH_GATE_UNIT_LABELS, type NorthGateTroopUnit } from "../../config/northGateDefense.ts"
 import { SEASON_META, type Season } from "../../config/seasons.ts"
+import { isClassicSkinSearch } from "../../config/uiSkinFlags.ts"
+import type { Siege25dSettlementView, Siege25dState, Siege25dTrapId } from "../../config/siege25dTypes.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import type { InternalConfig, InternalState } from "../../internal/types.ts"
 import {
@@ -20,6 +22,25 @@ import {
   type RealtimeSiegeState,
   type SiegeMechanismId,
 } from "../../combat/realtimeSiege.ts"
+import {
+  computeSiege25dCasualties,
+  createSiege25dState,
+  deploySiege25dReinforcement,
+  orderSiege25dFocus,
+  orderSiege25dMacro,
+  orderSiege25dMove,
+  pauseSiege25d,
+  retreatSiege25d,
+  selectSiege25dSquad,
+  settleSiege25d,
+  startSiege25d,
+  stepSiege25d,
+  toggleSiege25dSpeed,
+  triggerSiege25dTrap,
+} from "../../combat/siege25dEngine.ts"
+import { NorthGateSiege25dModal } from "../city/NorthGateSiege25dModal.tsx"
+import { loadSiege25dImages, type LoadedSiege25dImages } from "../city/skins/siege25d/siege25dAssets.ts"
+import { computeSiege25dViewport, hitTestSiege25dUnit, renderSiege25dFrame, screenToIsoGrid } from "./siege25dRenderer.ts"
 
 export interface RealtimeSiegeViewProps {
   waveNumber: number
@@ -38,10 +59,237 @@ export interface RealtimeSiegeViewProps {
   onLog?: (text: string) => void
 }
 
+function shouldUseLegacySiege(): boolean {
+  if (typeof window === "undefined") return false
+  const search = window.location.search
+  if (isClassicSkinSearch(search)) return true
+  return new URLSearchParams(search).get("siege") === "legacy"
+}
+
 /**
- * WP-49B「北門告急」60–90 秒獨立即時馳援守城戰戰場。
+ * WP-49B／2.5D「北門告急」即時守城戰入口。
+ * 預設啟用 2.5D 等距輕量 RTS 小隊微操；`?siege=legacy` 或 `?skin=classic` 安全回退舊版三路守城。
  */
-export function RealtimeSiegeView({
+export function RealtimeSiegeView(props: RealtimeSiegeViewProps) {
+  if (shouldUseLegacySiege()) return <LegacyRealtimeSiegeView {...props} />
+  return <Siege25dHost {...props} />
+}
+
+function Siege25dHost({
+  waveNumber,
+  gateLevel,
+  season,
+  eventDefenseBonus,
+  roster,
+  internal,
+  generalConfig,
+  internalConfig,
+  onApply,
+  getLatestRoster,
+  getLatestInternal,
+  onClose,
+  onGoMoshouForge,
+  onLog,
+}: RealtimeSiegeViewProps) {
+  const [sim, setSim] = useState<Siege25dState>(() =>
+    createSiege25dState({ waveNumber, gateLevel, season, eventDefenseBonus, roster, generalConfig }),
+  )
+  const [settled, setSettled] = useState<Siege25dSettlementView | null>(null)
+  const entrySnapshotRef = useRef({ roster, internal })
+  const simRef = useRef(sim)
+  const settledDoneRef = useRef(false)
+  const imagesRef = useRef<LoadedSiege25dImages | null>(null)
+
+  useEffect(() => {
+    imagesRef.current = loadSiege25dImages()
+    playBgm("boss_siege")
+    return () => {
+      playBgm("city")
+    }
+  }, [])
+
+  useEffect(() => {
+    const isEnded = sim.status === "victory" || sim.status === "defeat" || sim.status === "retreat"
+    if (isEnded) {
+      if (!settledDoneRef.current) {
+        settledDoneRef.current = true
+        const result = settleSiege25d(
+          simRef.current,
+          getLatestRoster ? getLatestRoster() : entrySnapshotRef.current.roster,
+          getLatestInternal ? getLatestInternal() : entrySnapshotRef.current.internal,
+          internalConfig,
+          Date.now(),
+        )
+        onApply({ roster: result.roster, internal: result.internal })
+        onLog?.(result.summaryText)
+        playSfx(result.victory ? "quest_complete" : "ui_denied")
+        setSettled(result)
+      }
+      return
+    }
+    if (sim.status === "paused") return
+
+    const FIXED_DT = 1 / 60
+    const MAX_SUBSTEPS = 5
+    const COMMIT_MS = 50
+    let rafId = 0
+    let lastTs = performance.now()
+    let acc = 0
+    let lastCommitTs = lastTs
+    const loop = (nowTs: number) => {
+      const dt = Math.min(0.05, Math.max(0, (nowTs - lastTs) / 1000))
+      lastTs = nowTs
+      acc += dt
+      let state = simRef.current
+      let stepped = false
+      let substeps = 0
+      while (acc >= FIXED_DT && substeps < MAX_SUBSTEPS && (state.status === "fighting" || state.status === "prep")) {
+        state = stepSiege25d(state, FIXED_DT)
+        acc -= FIXED_DT
+        substeps += 1
+        stepped = true
+      }
+      if (acc > FIXED_DT * MAX_SUBSTEPS) acc = 0
+      if (stepped) {
+        simRef.current = state
+        const done = state.status === "victory" || state.status === "defeat" || state.status === "retreat"
+        if (done || nowTs - lastCommitTs >= COMMIT_MS) {
+          lastCommitTs = nowTs
+          setSim(state)
+        }
+      }
+      if (state.status === "fighting" || state.status === "prep") {
+        rafId = window.requestAnimationFrame(loop)
+      }
+    }
+    rafId = window.requestAnimationFrame(loop)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [sim.status, getLatestRoster, getLatestInternal, internalConfig, onApply, onLog])
+
+  const commit = useCallback((next: Siege25dState) => {
+    simRef.current = next
+    setSim(next)
+  }, [])
+
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      const k = ev.key.toLowerCase()
+      const cur = simRef.current
+      if (k === " ") {
+        ev.preventDefault()
+        commit(cur.status === "fighting" ? pauseSiege25d(cur) : startSiege25d(cur))
+      } else if (k === "q") {
+        const res = triggerSiege25dTrap(cur, "oil")
+        if (res.ok) { playSfx("forge_hit"); commit(res.state) }
+      } else if (k === "w") {
+        const res = triggerSiege25dTrap(cur, "log")
+        if (res.ok) { playSfx("forge_hit"); commit(res.state) }
+      } else if (k === "e") {
+        const res = triggerSiege25dTrap(cur, "rally")
+        if (res.ok) { playSfx("forge_hit"); commit(res.state) }
+      } else if (k === "a") {
+        commit(orderSiege25dMacro(cur, "attackAll"))
+      } else if (k === "r") {
+        commit(orderSiege25dMacro(cur, "recallAll"))
+      } else if (k >= "1" && k <= "6") {
+        const ally = cur.units.filter((u) => u.side === "ally" && u.hp > 0)[Number(k) - 1]
+        if (ally) commit(selectSiege25dSquad(cur, ally.id))
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [commit])
+
+  const onRenderCanvas = useCallback(
+    (canvas: HTMLCanvasElement, nowMs: number, hoverGx: number, hoverGy: number, hoverEnemyId: number | null) => {
+      const rect = canvas.getBoundingClientRect()
+      const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1
+      const bg = imagesRef.current?.bg ?? null
+      const vp = computeSiege25dViewport(rect.width || 960, rect.height || 440, dpr, bg)
+      const targetW = Math.round(vp.w * vp.dpr)
+      const targetH = Math.round(vp.h * vp.dpr)
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW
+        canvas.height = targetH
+      }
+      const ctx = canvas.getContext("2d")
+      if (!ctx || !imagesRef.current) return
+      renderSiege25dFrame(ctx, vp, simRef.current, nowMs, hoverGx, hoverGy, hoverEnemyId, imagesRef.current)
+    },
+    [],
+  )
+
+  const onPointerCanvas = useCallback(
+    (canvas: HTMLCanvasElement, sx: number, sy: number, isClick: boolean) => {
+      const rect = canvas.getBoundingClientRect()
+      const bg = imagesRef.current?.bg ?? null
+      const vp = computeSiege25dViewport(rect.width || 960, rect.height || 440, 1, bg)
+      const cur = simRef.current
+      const enemyHit = hitTestSiege25dUnit(vp, cur, sx, sy, "enemy")
+      const g = screenToIsoGrid(vp, sx, sy)
+      if (isClick) {
+        const allyHit = hitTestSiege25dUnit(vp, cur, sx, sy, "ally")
+        if (allyHit) {
+          commit(selectSiege25dSquad(cur, allyHit.id))
+        } else if (enemyHit) {
+          commit(orderSiege25dFocus(cur, enemyHit.id))
+        } else if (g.gx >= 0.5 && g.gx <= 9.6 && g.gy >= 0.1 && g.gy <= 5.7) {
+          commit(orderSiege25dMove(cur, g.gx, g.gy))
+        }
+      }
+      return { gx: g.gx, gy: g.gy, enemyId: enemyHit?.id ?? null }
+    },
+    [commit],
+  )
+
+  const handleClose = () => {
+    playBgm("city")
+    onClose()
+  }
+
+  const handleGoForge = () => {
+    playBgm("city")
+    if (onGoMoshouForge) onGoMoshouForge()
+    else onClose()
+  }
+
+  const handleTrap = (id: Siege25dTrapId) => {
+    const res = triggerSiege25dTrap(simRef.current, id)
+    if (!res.ok) { playSfx("ui_denied"); return }
+    playSfx("forge_hit")
+    commit(res.state)
+  }
+
+  const handleReinforce = (unit: NorthGateTroopUnit) => {
+    const res = deploySiege25dReinforcement(simRef.current, unit)
+    if (!res.ok) { playSfx("ui_denied"); commit(res.state); return }
+    playSfx("city_recruit")
+    commit(res.state)
+  }
+
+  return (
+    <NorthGateSiege25dModal
+      sim={sim}
+      casualties={computeSiege25dCasualties(sim)}
+      season={season}
+      settled={settled}
+      onRenderCanvas={onRenderCanvas}
+      onPointerCanvas={onPointerCanvas}
+      onStart={() => commit(startSiege25d(simRef.current))}
+      onPause={() => commit(pauseSiege25d(simRef.current))}
+      onToggleSpeed={() => commit(toggleSiege25dSpeed(simRef.current))}
+      onRetreat={() => commit(retreatSiege25d(simRef.current))}
+      onSelectSquad={(id) => commit(selectSiege25dSquad(simRef.current, id))}
+      onMacro={(mode) => commit(orderSiege25dMacro(simRef.current, mode))}
+      onTrap={handleTrap}
+      onReinforce={handleReinforce}
+      onGoMoshouForge={handleGoForge}
+      onClose={handleClose}
+    />
+  )
+}
+
+function LegacyRealtimeSiegeView({
   waveNumber,
   gateLevel,
   season,
