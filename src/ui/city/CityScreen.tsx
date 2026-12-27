@@ -3710,14 +3710,15 @@ export function CityScreen() {
                   style={{
                     position: "absolute",
                     left: Math.round((compact ? 82 : 10) * scale),
-                    top: Math.round(8 * scale),
+                    top: Math.round((compact ? 40 : 8) * scale),
                     zIndex: 42,
                     display: "flex",
-                    flexDirection: "row",
-                    flexWrap: "wrap",
+                    // 窄屏空間不足，節氣牌與佇列牌改直向堆疊，避免橫向撐出視口。
+                    flexDirection: compact ? "column" : "row",
+                    flexWrap: compact ? "nowrap" : "wrap",
                     alignItems: "flex-start",
-                    gap: Math.round(6 * scale),
-                    maxWidth: Math.round(620 * Math.min(1, scale)),
+                    gap: Math.round((compact ? 4 : 6) * scale),
+                    maxWidth: compact ? Math.round(Math.min(330, vw - 24)) : 780,
                   }}
                 >
                   <SeasonBadge
