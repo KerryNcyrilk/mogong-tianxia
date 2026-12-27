@@ -1,0 +1,213 @@
+/* ============================================================================
+ * 21 招武將技能視覺特效 & 暗金大招半暗真實立繪 Cut-in 樣式
+ * 零外部請求，完全由 `battleCinemaVfx` / `compactUltCutin` / `prefers-reduced-motion` 控制。
+ * ============================================================================ */
+
+.sg-skill-vfx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.sg-ult-cutin {
+  position: absolute;
+  inset: 0;
+  z-index: 145;
+  pointer-events: none;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 5, 4, 0.56);
+  font-family: "Songti TC", "Noto Serif TC", "DFKai-SB", Georgia, serif;
+}
+
+.sg-ult-cutin-banner {
+  position: relative;
+  width: 112%;
+  margin-left: -6%;
+  height: clamp(148px, 26vh, 212px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 3vw, 44px);
+  padding: 0 clamp(24px, 8vw, 120px);
+  transform: rotate(-2deg);
+  background: linear-gradient(
+    90deg,
+    rgba(12, 9, 7, 0.94) 0%,
+    rgba(48, 22, 16, 0.92) 34%,
+    rgba(24, 15, 11, 0.9) 68%,
+    rgba(12, 9, 7, 0.96) 100%
+  );
+  border-top: 2px solid var(--ult-accent, #e0be62);
+  border-bottom: 2px solid var(--ult-accent, #e0be62);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), inset 0 0 36px rgba(0, 0, 0, 0.5);
+  animation: sg-ult-band-in var(--ult-dur, 700ms) cubic-bezier(0.18, 0.84, 0.28, 1) both;
+}
+
+.sg-ult-cutin-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.34;
+  background: repeating-linear-gradient(
+    -8deg,
+    transparent 0 16px,
+    rgba(255, 226, 155, 0.16) 16px 18px,
+    transparent 18px 36px
+  );
+}
+
+.sg-ult-portrait-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  width: clamp(112px, 14vw, 156px);
+  height: clamp(112px, 14vw, 156px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.sg-ult-portrait-img {
+  width: 78%;
+  height: 78%;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 6px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.7);
+}
+
+.sg-ult-portrait-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.sg-ult-copy {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sg-ult-seal-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sg-ult-seal {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 2px;
+  background: #8f241c;
+  border: 1px solid #f2c86b;
+  color: #fff2d4;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.sg-ult-general {
+  color: #e8d5ad;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.sg-ult-title {
+  margin: 0;
+  font-size: clamp(32px, 5.2vw, 60px);
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: 0.1em;
+  color: var(--ult-glow, #fff0c2);
+  text-shadow:
+    0 2px 0 #1a0c07,
+    0 0 22px var(--ult-accent, #d99f3c),
+    0 6px 24px rgba(0, 0, 0, 0.75);
+  white-space: nowrap;
+}
+
+.sg-ult-line {
+  margin: 0;
+  color: #ead8b0;
+  font-size: clamp(13px, 1.5vw, 17px);
+  letter-spacing: 0.16em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+/* 精簡大招演出：不壓暗、不擋棋盤，僅於頂部閃現古銅招式名銘牌 */
+.sg-ult-compact-flash {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 142;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 18px;
+  background: linear-gradient(90deg, rgba(22, 13, 8, 0.88), rgba(62, 26, 16, 0.94), rgba(22, 13, 8, 0.88));
+  border: 1px solid var(--ult-accent, #e0be62);
+  border-radius: 3px;
+  color: var(--ult-glow, #fff0c2);
+  font-family: "Songti TC", "Noto Serif TC", Georgia, serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  animation: sg-ult-flash-in 480ms ease-out both;
+}
+
+@keyframes sg-ult-band-in {
+  0% { opacity: 0; transform: rotate(-2deg) scaleY(0.18); }
+  16% { opacity: 1; transform: rotate(-2deg) scaleY(1.04); }
+  26% { opacity: 1; transform: rotate(-2deg) scaleY(1); }
+  80% { opacity: 1; transform: rotate(-2deg) scaleY(1); }
+  100% { opacity: 0; transform: rotate(-2deg) scaleY(0.88); }
+}
+
+@keyframes sg-ult-flash-in {
+  0% { opacity: 0; transform: translate(-50%, -8px) scale(0.95); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  78% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -4px) scale(0.98); }
+}
+
+@media (max-width: 640px) {
+  .sg-ult-cutin-banner {
+    height: 132px;
+    padding: 0 18px;
+    gap: 12px;
+  }
+  .sg-ult-portrait-wrap {
+    width: 84px;
+    height: 84px;
+  }
+  .sg-ult-title {
+    font-size: 28px;
+  }
+  .sg-ult-line {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-ult-cutin-banner,
+  .sg-ult-compact-flash {
+    animation: none;
+  }
+}

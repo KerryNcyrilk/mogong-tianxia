@@ -44,11 +44,11 @@ export const TROOP_CAP_RULES: Readonly<Record<string, TroopCapRule>> = {
   beast: { base: BEAST_CAP, per: 0 },
 }
 
-/** 徵兵營每升一級縮短 5% 徵兵工期，最高加速 65%（Lv.14 起封頂）。 */
+/** 徵兵營每升一級縮短 5% 徵兵耗時，最高加速 65%（Lv.14 起封頂）。 */
 export const BARRACK_SPEED_PER_LEVEL = 0.05
 export const BARRACK_SPEED_FLOOR = 0.35
 
-/** WP-59D：單批徵兵工期上限（秒）——後期大軍一鍵徵兵不再卡等。 */
+/** WP-59D：單批徵兵耗時上限（秒）——後期大軍一鍵徵兵不再卡等。 */
 export const RECRUIT_BATCH_CAP_SECONDS = 20 * 60
 
 export function barrackSpeedMul(barrackLevel: number): number {

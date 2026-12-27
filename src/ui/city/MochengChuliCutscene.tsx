@@ -20,20 +20,6 @@ import { buildPrologueScenes, lordLineFor, markPrologueSeen, type PrologueScene 
  * transform／clip-path 的 CSS 動畫，見 `mochengPrologue.css`。
  */
 
-
-function barStyle(side: "top" | "bottom", revealed: boolean, animate: boolean) {
-  return {
-    position: "absolute" as const,
-    left: 0,
-    right: 0,
-    [side]: 0,
-    height: revealed ? 0 : "13vh",
-    background: SKIN.deepShadow,
-    animation: animate ? "mc-letterbox-open 720ms ease-in forwards" : undefined,
-    zIndex: 3,
-  }
-}
-
 const TYPE_INTERVAL_MS = 26
 const TYPE_CHARS_PER_TICK = 2
 
@@ -137,11 +123,14 @@ export function MochengChuliCutscene({
 
   return (
     <div
+      className="mc-prologue-root"
       data-ui-id="mocheng_prologue"
       data-step={index}
       style={{
         position: "fixed",
         inset: 0,
+        width: "100vw",
+        height: "100dvh",
         zIndex: 9001,
         background: SKIN.deepShadow,
         overflow: "hidden",
@@ -149,28 +138,22 @@ export function MochengChuliCutscene({
         fontFamily: STYLE.fontValue,
       }}
     >
-      {/* 主城底圖：第 2 幕起露，慢推鏡（Ken Burns）。 */}
+      {/* 主城底圖：全視口鋪滿（無上下黑邊），首幕壓暗奠定氛圍，第 2 幕起慢推鏡。 */}
       <div
         data-ui-id="mocheng_prologue_backdrop"
         style={{
           position: "absolute",
           inset: 0,
-          backgroundImage: scene.backdrop ? `url(${backdrop})` : "none",
+          width: "100%",
+          height: "100%",
+          backgroundImage: `url(${backdrop})`,
           backgroundSize: "cover",
           backgroundPosition: "center",
-          filter: revealed ? "brightness(0.72)" : "brightness(0.5)",
+          backgroundRepeat: "no-repeat",
+          filter: revealed ? "brightness(0.76)" : scene.backdrop ? "brightness(0.62)" : "brightness(0.36)",
           animation: scene.backdrop ? "mc-kenburns 9s ease-out forwards" : undefined,
           transformOrigin: "58% 62%",
         }}
-      />
-      {/* 黑邊：第 6 幕拉開，象徵「幕落、入城」。 */}
-      <div
-        data-ui-id="mocheng_prologue_bar_top"
-        style={barStyle("top", revealed, Boolean(scene.reveal))}
-      />
-      <div
-        data-ui-id="mocheng_prologue_bar_bottom"
-        style={barStyle("bottom", revealed, Boolean(scene.reveal))}
       />
 
       {scene.token ? (
@@ -193,6 +176,7 @@ export function MochengChuliCutscene({
 
       {scene.heroine ? (
         <img
+          className="mc-prologue-heroine"
           data-ui-id="mocheng_prologue_heroine"
           src={TUTORIAL_HEROINE}
           alt="青禾"
@@ -201,6 +185,9 @@ export function MochengChuliCutscene({
             left: scene.enter ? "6%" : "3%",
             bottom: 0,
             height: "78%",
+            maxWidth: "min(92vw, 680px)",
+            objectFit: "contain",
+            objectPosition: "bottom left",
             animation: "mc-slide-in 520ms ease-out both",
             zIndex: 2,
             pointerEvents: "none",
@@ -210,6 +197,7 @@ export function MochengChuliCutscene({
 
       {scene.reveal ? (
         <img
+          className="mc-prologue-lord"
           data-ui-id="mocheng_prologue_lord"
           data-lord-id={lord.avatarId}
           src={lordArt}
@@ -220,7 +208,7 @@ export function MochengChuliCutscene({
             bottom: 0,
             height: "82%",
             width: "auto",
-            maxWidth: "46vw",
+            maxWidth: "min(84vw, 680px)",
             objectFit: "contain",
             objectPosition: "bottom center",
             animation: "mc-slide-in 620ms ease-out both",
@@ -248,8 +236,8 @@ export function MochengChuliCutscene({
         }}
         style={{
           position: "absolute",
-          right: 18,
-          top: 16,
+          right: "max(18px, env(safe-area-inset-right))",
+          top: "max(16px, env(safe-area-inset-top))",
           padding: "6px 14px",
           background: SKIN.plaque,
           color: SKIN.skinGold,
@@ -266,14 +254,12 @@ export function MochengChuliCutscene({
 
       {/* 字幕：底部羊皮紙條，逐字打出；點一下先補齊再進下一幕。 */}
       <div
+        className="mc-prologue-caption"
         data-ui-id="mocheng_prologue_caption"
         style={{
           position: "absolute",
           left: "50%",
-          bottom: "13vh",
           transform: "translateX(-50%)",
-          width: "min(76vw, 860px)",
-          padding: "16px 22px 18px",
           background: SKIN.paper,
           border: `1px solid ${SKIN.cardEdge}`,
           boxShadow: `0 6px 0 ${SKIN.deepShadow}`,

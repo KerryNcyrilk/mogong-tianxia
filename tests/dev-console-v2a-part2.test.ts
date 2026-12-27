@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { calcDamage } from "../src/combat/damage.ts"
+import { previewStrike } from "../src/combat/board.ts"
 import { DamageRingLog, explainDamage } from "../src/dev/damageLog.ts"
 import {
   CHEATS_OFF,
@@ -69,7 +70,10 @@ describe("DEV-CONSOLE-V2A 第二階段：傷害環形日誌", () => {
   it("沙盒攻擊會寫入日誌，且 damage ≤ 拆解值（受目標剩血夾住）", () => {
     const ring = new DamageRingLog()
     const before = testDuelBoard()
+    const charged = before.units.find((unit) => unit.id === "mo-bow-1")
+    if (charged) charged.charged = true
     const targetBefore = before.units.find((unit) => unit.side === "defender")
+    const preview = previewStrike(before, "mo-bow-1", "qin-blade-2")
     const result = sandboxCommand(
       before,
       { type: "attack", unitId: "mo-bow-1", targetId: "qin-blade-2" },
@@ -80,7 +84,13 @@ describe("DEV-CONSOLE-V2A 第二階段：傷害環形日誌", () => {
     expect(result.entry).not.toBeNull()
     expect(ring.size).toBe(1)
     expect(result.entry?.engine).toBe("grid")
-    expect(result.entry?.damage).toBe(Math.min(targetBefore?.hp ?? 0, result.entry?.breakdown.final ?? 0))
+    // 普攻帶 ±15% 確定性浮動：實際傷害要同 previewStrike 同源，並受目標剩血封頂。
+    expect(preview).not.toBeNull()
+    expect(result.entry?.damage).toBe(preview!.loss)
+    expect(result.entry?.damage).toBeLessThanOrEqual(targetBefore?.hp ?? 0)
+    const final = result.entry?.breakdown.final ?? 0
+    expect(result.entry?.damage).toBeGreaterThanOrEqual(Math.max(1, Math.floor(final * 0.85) - 1))
+    expect(result.entry?.damage).toBeLessThanOrEqual(Math.ceil(final * 1.15) + 1)
   })
 })
 
@@ -110,6 +120,8 @@ describe("DEV-CONSOLE-V2A 第二階段：12×8 沙盒", () => {
 
   it("三項作弊：一擊必殺、無敵、無限行動力、敵軍凍結", () => {
     const base = testDuelBoard()
+    const baseBow = base.units.find((unit) => unit.id === "mo-bow-1")
+    if (baseBow) baseBow.charged = true
     const oneShot = sandboxCommand(base, { type: "attack", unitId: "mo-bow-1", targetId: "qin-blade-2" }, {
       ...CHEATS_OFF,
       oneShot: true,

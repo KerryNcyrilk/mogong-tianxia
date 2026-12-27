@@ -1,0 +1,85 @@
+
+> mogong-tianxia@0.1.0 layout-audit
+> node scripts/layout-audit.mjs
+
+PASS  1440x810 建築 gov — upgrade_modal
+PASS  1440x810 建築 drill — drill_modal
+PASS  1440x810 建築 gate_n — expedition_modal,gate_modal
+PASS  1440x810 建築 market — market_modal
+PASS  1440x810 建築 barrack — barrack_modal
+PASS  1440x810 建築 workshop — forge_modal
+PASS  1440x810 建築 stable — stable_modal
+PASS  1440x810 建築 tavern — tavern_modal
+PASS  1440x810 建築 house — upgrade_modal
+PASS  1440x810 建築 farm — upgrade_modal
+PASS  1440x810 建築 pond — scenic_modal
+PASS  1440x810 建築 pavilion — scenic_modal
+PASS  1440x810 建築 shrine — scenic_modal
+PASS  1440x810 建築 forest — upgrade_modal
+PASS  1440x810 建築 mine — upgrade_modal
+PASS  1440x810 建築 quarry — upgrade_modal
+PASS  1440x810 建築 academy — tech_modal
+PASS  1440x810 建築 altar — altar_modal
+PASS  1440x810 彈窗 內政左欄 — city_left_panel
+PASS  1512x982 建築 gov — upgrade_modal
+PASS  1512x982 建築 drill — drill_modal
+PASS  1512x982 建築 gate_n — expedition_modal,gate_modal
+PASS  1512x982 建築 market — market_modal
+PASS  1512x982 建築 barrack — barrack_modal
+PASS  1512x982 建築 workshop — forge_modal
+PASS  1512x982 建築 stable — stable_modal
+PASS  1512x982 建築 tavern — tavern_modal
+PASS  1512x982 建築 house — upgrade_modal
+PASS  1512x982 建築 farm — upgrade_modal
+PASS  1512x982 建築 pond — scenic_modal
+PASS  1512x982 建築 pavilion — scenic_modal
+PASS  1512x982 建築 shrine — scenic_modal
+PASS  1512x982 建築 forest — upgrade_modal
+PASS  1512x982 建築 mine — upgrade_modal
+PASS  1512x982 建築 quarry — upgrade_modal
+PASS  1512x982 建築 academy — tech_modal
+PASS  1512x982 建築 altar — altar_modal
+PASS  1512x982 彈窗 內政左欄 — city_left_panel
+PASS  2560x1080 建築 gov — upgrade_modal
+PASS  2560x1080 建築 drill — drill_modal
+PASS  2560x1080 建築 gate_n — expedition_modal,gate_modal
+PASS  2560x1080 建築 market — market_modal
+PASS  2560x1080 建築 barrack — barrack_modal
+PASS  2560x1080 建築 workshop — forge_modal
+PASS  2560x1080 建築 stable — stable_modal
+PASS  2560x1080 建築 tavern — tavern_modal
+PASS  2560x1080 建築 house — upgrade_modal
+PASS  2560x1080 建築 farm — upgrade_modal
+PASS  2560x1080 建築 pond — scenic_modal
+PASS  2560x1080 建築 pavilion — scenic_modal
+PASS  2560x1080 建築 shrine — scenic_modal
+PASS  2560x1080 建築 forest — upgrade_modal
+PASS  2560x1080 建築 mine — upgrade_modal
+PASS  2560x1080 建築 quarry — upgrade_modal
+PASS  2560x1080 建築 academy — tech_modal
+PASS  2560x1080 建築 altar — altar_modal
+PASS  2560x1080 彈窗 內政左欄 — city_left_panel
+PASS  390x844 建築 gov — upgrade_modal
+PASS  390x844 建築 drill — upgrade_modal
+PASS  390x844 建築 gate_n — expedition_modal,gate_modal
+PASS  390x844 建築 market — market_modal
+PASS  390x844 建築 barrack — upgrade_modal
+WARN  390x844 建築 workshop — forge_modal 水平溢出 367>346；forge_modal 子節點橫向溢出 367>346
+PASS  390x844 建築 workshop — forge_modal
+PASS  390x844 建築 stable — stable_modal
+PASS  390x844 建築 tavern — tavern_modal
+PASS  390x844 建築 house — upgrade_modal
+PASS  390x844 建築 farm — upgrade_modal
+PASS  390x844 建築 pond — scenic_modal
+PASS  390x844 建築 pavilion — scenic_modal
+PASS  390x844 建築 shrine — scenic_modal
+PASS  390x844 建築 forest — upgrade_modal
+PASS  390x844 建築 mine — upgrade_modal
+PASS  390x844 建築 quarry — upgrade_modal
+PASS  390x844 建築 academy — tech_modal
+PASS  390x844 建築 altar — altar_modal
+PASS  390x844 彈窗 內政左欄 — 手機視口無聊天入口，改由建築熱區覆蓋
+PASS  零 pageerror
+PASS  零 console.error
+
+layout-audit：78/78 PASS

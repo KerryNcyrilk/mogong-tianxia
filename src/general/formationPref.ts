@@ -1,26 +1,127 @@
 /**
- * WP-32 方案 A：三套一鍵陣勢偏好。
+ * WP-32 方案 A ＋ 方向一「戰果／資源流派陣」：三套出戰陣勢偏好與數值真源。
  *
- * 只決定「開局在 12×8 戰場左側出發區的站位」，不改兵種、不改統帥上限。
- * 陣勢以左側 3 列（x = 0..2）為出發區，縱向按武將數平均分佈：
- * - balance（平衡陣）：三列均分，中列略前（x=2），上下兩列退後（x=1／x=0 交替）。
- * - spear（鋒矢陣）：主將置最前（x=2，中線），副將成錐形後撤。
- * - guard（守禦陣）：全員貼後兩列（x=0／1），主將居中列守門。
+ * 1. 出發區站位（左側 3 列 x = 0..2）。
+ * 2. 戰果／資源流派加成（單一真源 `formationEffectsOf(pref)`）：
+ *    - balance（平衡陣／豐收養將）：勝場刀幣／糧草／資源／裝備掉率／出戰武將經驗 +20%。
+ *    - spear（鋒矢陣／閃擊速通）：WP-38 山河卷行軍時間 -20%、主戰首回合我軍移動 +1；主動撤退額外折損 +5%。
+ *    - guard（守禦陣／零痛保兵）：主戰戰後 40% 折損兵力轉為傷兵歸入兵營池。
  */
 import type { RosterState } from "./types.ts"
 
 export type FormationPref = "balance" | "spear" | "guard"
 
-export const FORMATION_PREFS: { id: FormationPref; name: string; hint: string }[] = [
-  { id: "balance", name: "平衡陣", hint: "三列出發，攻守均衡" },
-  { id: "spear", name: "鋒矢陣", hint: "主將最前，集中突破" },
-  { id: "guard", name: "守禦陣", hint: "全員後撤，穩守待機" },
+export interface FormationEffects {
+  id: FormationPref
+  name: string
+  /** WP-38 山河卷單程行軍時間倍率（鋒矢陣 0.8 = -20%，其餘 1）。 */
+  worldMarchMul: number
+  /** 主戰首回合（turn === 1）我軍部隊移動力加成（鋒矢陣 +1，其餘 0）。 */
+  turn1AllyMoveBonus: number
+  /** 主戰主動撤退額外折損比例（鋒矢陣 0.05 = +5%，其餘 0）。 */
+  retreatExtraLossPct: number
+  /** 主戰戰後將折損兵力轉為傷兵返歸兵營的比例（守禦陣 0.4 = 40%，其餘 0）。 */
+  woundedReturnPct: number
+  /** 主戰勝利戰利品（刀幣／糧草資源／裝備掉率）倍率（平衡陣 1.2 = +20%，其餘 1）。 */
+  victoryLootMul: number
+  /** 主戰勝利出戰武將經驗倍率（平衡陣 1.2 = +20%，其餘 1）。 */
+  victoryExpMul: number
+}
+
+const FORMATION_EFFECTS_MAP: Readonly<Record<FormationPref, FormationEffects>> = {
+  balance: {
+    id: "balance",
+    name: "平衡陣",
+    worldMarchMul: 1,
+    turn1AllyMoveBonus: 0,
+    retreatExtraLossPct: 0,
+    woundedReturnPct: 0,
+    victoryLootMul: 1.2,
+    victoryExpMul: 1.2,
+  },
+  spear: {
+    id: "spear",
+    name: "鋒矢陣",
+    worldMarchMul: 0.8,
+    turn1AllyMoveBonus: 1,
+    retreatExtraLossPct: 0.05,
+    woundedReturnPct: 0,
+    victoryLootMul: 1,
+    victoryExpMul: 1,
+  },
+  guard: {
+    id: "guard",
+    name: "守禦陣",
+    worldMarchMul: 1,
+    turn1AllyMoveBonus: 0,
+    retreatExtraLossPct: 0,
+    woundedReturnPct: 0.4,
+    victoryLootMul: 1,
+    victoryExpMul: 1,
+  },
+}
+
+export interface FormationPrefMeta {
+  id: FormationPref
+  name: string
+  hint: string
+  archetype: string
+  positioning: string
+  details: readonly string[]
+  tradeoff?: string
+  bestFor: string
+}
+
+export const FORMATION_PREFS: FormationPrefMeta[] = [
+  {
+    id: "balance",
+    name: "平衡陣",
+    hint: "勝場戰利・掉率・經驗 +20%",
+    archetype: "豐收養將",
+    positioning: "三列均衡交錯布陣，攻守兼備",
+    details: [
+      "主線勝場刀幣／糧草／資源戰利品 +20%",
+      "裝備掉落率 ×1.20",
+      "出戰武將戰鬥經驗 +20%",
+    ],
+    bestFor: "日常刷關、養將與積累資源",
+  },
+  {
+    id: "spear",
+    name: "鋒矢陣",
+    hint: "行軍 -20%・首回移動 +1；撤退折損 +5%",
+    archetype: "閃擊速通",
+    positioning: "主將居最前中線突擊，副將成錐形翼護",
+    details: [
+      "《山河卷》遠征單程行軍時間 -20%",
+      "主線戰鬥第 1 回合我軍全員移動力 +1",
+    ],
+    tradeoff: "主動撤退時額外折損 +5% 兵力",
+    bestFor: "搶點遠征、先手奪高地與速推關卡",
+  },
+  {
+    id: "guard",
+    name: "守禦陣",
+    hint: "戰後 40% 折損轉傷兵返營",
+    archetype: "零痛保兵",
+    positioning: "全員貼後兩列穩守，主將坐鎮中列迎敵",
+    details: [
+      "主線戰後 40% 折損兵力轉為傷兵返歸徵兵營（勝敗皆生效）",
+      "大幅壓低攻堅戰損與補兵壓力",
+    ],
+    bestFor: "越級開荒、硬仗攻堅或兵力吃緊時",
+  },
 ]
 
 export const DEFAULT_FORMATION_PREF: FormationPref = "balance"
 
 export function isFormationPref(value: unknown): value is FormationPref {
   return value === "balance" || value === "spear" || value === "guard"
+}
+
+/** 讀取陣勢流派加成（單一真源；缺省或非法值回落平衡陣）。 */
+export function formationEffectsOf(pref?: FormationPref | null): FormationEffects {
+  return FORMATION_EFFECTS_MAP[isFormationPref(pref) ? pref : DEFAULT_FORMATION_PREF]
 }
 
 /** 把 n 個武將平均分到 rows 行，回傳每人的行號（置中，餘數平攤上下）。 */

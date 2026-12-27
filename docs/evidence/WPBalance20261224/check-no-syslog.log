@@ -1,0 +1,5 @@
+
+> mogong-tianxia@0.1.0 check-no-syslog
+> node scripts/check-no-syslog.mjs dist
+
+check-no-syslog: PASS (25 js files, 0 hits of sysLog. / SYSLOG_EXPORT / exportText / snapshot()

@@ -2,27 +2,20 @@ import { useState, type CSSProperties } from "react"
 import { buildingArt } from "../../../../art/buildings.ts"
 import { HUD } from "../../hudAssets.ts"
 import { Portrait } from "../../Portrait.tsx"
-import { NO_TROOPS_HINT, TRAIN_MIN_MS, hasAnyTroops, trainCountdown, trainLine } from "../../../../general/drillHints.ts"
+import { NO_TROOPS_HINT, hasAnyTroops } from "../../../../general/drillHints.ts"
 import { orderedTroops } from "../../../../config/troopOrder.ts"
 import type { GeneralConfig, RosterState } from "../../../../general/types.ts"
-import { expPct } from "../../../../general/engine.ts"
 import { commandCapByUnit, stats2009 } from "../../../../config/generals2009.ts"
 import { aggregateTech } from "../../../../config/techTree.ts"
 import {
   DRILL_LEVEL_REQUIRED,
-  TRAIN_COST_PER_HOUR,
-  TRAIN_EXP_PER_HOUR,
   spiritOf,
-  trainCost,
   troopsOf,
   troopsTotalOf,
 } from "../../../../general/camp.ts"
 import { FORMATION_PREFS, type FormationPref } from "../../../../general/formationPref.ts"
 import { unitUnlockInfo, type ProgressionInput } from "../../../../config/progression.ts"
-import brushStrokeUrl from "./assets/sanguo-brush-stroke.webp"
 import scrollLightUrl from "./assets/sanguo-ink-scroll-light.webp"
-
-const TRAIN_OPTIONS = [1, 4, 8] as const
 
 type DotRole = "off" | "on" | "lead"
 
@@ -34,15 +27,14 @@ const FORMATION_DOTS: Readonly<Record<FormationPref, readonly DotRole[]>> = {
 }
 
 /**
- * 點兵校場「三國寫實水墨宣紙卷」（940px 寬級距＋卡內右上「關閉」專鈕）：
- * 雙欄水墨卷（左欄主將名冊與三套陣勢 3×3 策圖 ⇄ 右欄七兵種配兵＋底部掛機修煉坊），
- * 全數直連原版 DrillPanel 數值與操作契約。
+ * 點兵校場「三國寫實水墨宣紙卷」（1160px 寬級距＋卡內右上「關閉」專鈕）：
+ * 雙欄水墨卷（左欄主將名冊與三套陣勢 3×3 策圖 ⇄ 右欄七兵種配兵），
+ * 專注調兵點將與出戰陣勢策（武將修煉已遷入亭院）。
  */
 export function SanguoDrillPanel({
   roster,
   config,
   drillLevel,
-  pavilionLevel,
   onClose,
   onActive,
   onAssign,
@@ -50,12 +42,8 @@ export function SanguoDrillPanel({
   onRecallAll,
   onFill,
   onFillUnit,
-  onTrainStart,
-  onTrainCollect,
   onPref,
   note,
-  wallet,
-  now = Date.now(),
   onGoRecruit,
   onUpgrade,
   progression,
@@ -65,7 +53,6 @@ export function SanguoDrillPanel({
   roster: RosterState
   config: GeneralConfig
   drillLevel: number
-  pavilionLevel: number
   onClose: () => void
   onActive: (id: string) => void
   onAssign: (slotIndex: number, id: string, unit: string, count: number) => void
@@ -73,12 +60,8 @@ export function SanguoDrillPanel({
   onRecallAll: (id: string) => void
   onFill: (id: string) => void
   onFillUnit: (id: string, unit: string) => void
-  onTrainStart: (id: string, hours: number) => void
-  onTrainCollect: (id: string) => void
   onPref: (pref: FormationPref) => void
   note?: string
-  wallet: { food: number; coin: number }
-  now?: number
   onGoRecruit?: () => void
   onUpgrade?: () => void
   progression?: ProgressionInput
@@ -89,7 +72,6 @@ export function SanguoDrillPanel({
   const s = Math.min(scale, 1)
   const [pickId, setPickId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, number>>({})
-  const [trainHours, setTrainHours] = useState<Record<string, number>>({})
 
   const active =
     roster.generals.find((item) => item.id === pickId) ??
@@ -104,12 +86,7 @@ export function SanguoDrillPanel({
   const totalPool = Object.values(roster.troops).reduce((sum, value) => sum + Math.floor(value), 0)
   const minCount = config.formation.minCount
   const pref: FormationPref = roster.formationPref ?? "balance"
-  const pavilionPct = Math.round(
-    ((1 + Math.min(0.6, Math.max(0, drillLevel - 1) * 0.03)) *
-      (1 + Math.min(0.4, Math.max(0, pavilionLevel - 1) * 0.04)) -
-      1) *
-      100,
-  )
+  const [expandedPref, setExpandedPref] = useState<FormationPref | null>(pref)
   const drillArt = buildingArt("drill")
   const hasTroops = hasAnyTroops(roster)
 
@@ -119,7 +96,7 @@ export function SanguoDrillPanel({
       data-skin="sanguo-ink"
       className="sgm-panel"
       style={{
-        width: Math.round(940 * s),
+        width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),
         maxWidth: "100%",
         boxSizing: "border-box",
       }}
@@ -148,15 +125,15 @@ export function SanguoDrillPanel({
               <span>陣</span>
             </div>
             <h3 className="sgm-banner-h1">點兵校場</h3>
-            <span className="sgm-banner-sub-tag">調兵點將 · 陣勢切換 · 掛機修煉</span>
+            <span className="sgm-banner-sub-tag">調兵點將 · 出戰陣勢策</span>
           </div>
           <div className="sgm-banner-right-tools">
             <span className="sgm-banner-level-pill">
               <strong>Lv.{drillLevel}</strong>
               <span>
                 {drillLevel < DRILL_LEVEL_REQUIRED
-                  ? ` · 校場＋仙亭 +${pavilionPct}%（Lv.${DRILL_LEVEL_REQUIRED} 全階）`
-                  : ` · 校場＋仙亭 修煉 +${pavilionPct}%`}
+                  ? ` · 統率加成（Lv.${DRILL_LEVEL_REQUIRED} 全階）`
+                  : " · 全階統率上限已啟"}
               </span>
             </span>
             <button
@@ -166,7 +143,7 @@ export function SanguoDrillPanel({
               disabled={!onUpgrade}
               onClick={() => onUpgrade?.()}
             >
-              升級校場
+              ⬆ 升級校場
             </button>
             <button
               type="button"
@@ -260,43 +237,73 @@ export function SanguoDrillPanel({
             <div className="sgm-form-list">
               {FORMATION_PREFS.map((row) => {
                 const isActive = row.id === pref
+                const isExpanded = expandedPref === row.id
                 const dots = FORMATION_DOTS[row.id] ?? FORMATION_DOTS.balance
                 return (
-                  <button
-                    key={row.id}
-                    type="button"
-                    data-ui-id={`drill_pref_${row.id}`}
-                    className={isActive ? "sgm-form-card is-active" : "sgm-form-card"}
-                    onClick={() => onPref(row.id)}
-                  >
-                    <div className="sgm-form-dots" aria-hidden="true">
-                      {dots.map((role, idx) => (
-                        <span
-                          key={idx}
-                          className={
-                            role === "lead"
-                              ? "sgm-dot-cell is-lead"
-                              : role === "on"
-                                ? "sgm-dot-cell is-on"
-                                : "sgm-dot-cell"
-                          }
-                        />
-                      ))}
-                    </div>
-                    <div className="sgm-form-copy">
-                      <div className="sgm-gen-pick-name">
-                        {row.name}
-                        {isActive ? "（現用）" : ""}
+                  <div key={row.id} className={isExpanded ? "sgm-form-item is-open" : "sgm-form-item"}>
+                    <button
+                      type="button"
+                      data-ui-id={`drill_pref_${row.id}`}
+                      aria-expanded={isExpanded}
+                      className={isActive ? "sgm-form-card is-active" : "sgm-form-card"}
+                      onClick={() => {
+                        if (row.id === pref) {
+                          setExpandedPref((prev) => (prev === row.id ? null : row.id))
+                        } else {
+                          onPref(row.id)
+                          setExpandedPref(row.id)
+                        }
+                      }}
+                    >
+                      <div className="sgm-form-dots" aria-hidden="true">
+                        {dots.map((role, idx) => (
+                          <span
+                            key={idx}
+                            className={
+                              role === "lead"
+                                ? "sgm-dot-cell is-lead"
+                                : role === "on"
+                                  ? "sgm-dot-cell is-on"
+                                  : "sgm-dot-cell"
+                            }
+                          />
+                        ))}
                       </div>
-                      <div className="sgm-gen-pick-meta">{row.hint}</div>
-                    </div>
-                  </button>
+                      <div className="sgm-form-copy">
+                        <div className="sgm-gen-pick-name">
+                          {row.name}
+                          {isActive ? "（現用）" : ""}
+                        </div>
+                        <div className="sgm-gen-pick-meta">{row.hint}</div>
+                      </div>
+                      <span className="sgm-form-chevron" aria-hidden="true">
+                        {isExpanded ? "▴" : "▾"}
+                      </span>
+                    </button>
+                    {isExpanded ? (
+                      <div data-ui-id={`drill_pref_detail_${row.id}`} className="sgm-form-drawer">
+                        <div className="sgm-form-drawer-head">
+                          <strong>{row.archetype}</strong>
+                          <span>{row.positioning}</span>
+                        </div>
+                        <ul className="sgm-form-drawer-list">
+                          {row.details.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                        {row.tradeoff ? (
+                          <div className="sgm-form-drawer-tradeoff">代價：{row.tradeoff}</div>
+                        ) : null}
+                        <div className="sgm-form-drawer-best">適用：{row.bestFor}</div>
+                      </div>
+                    ) : null}
+                  </div>
                 )
               })}
             </div>
           </aside>
 
-          {/* 右欄：主將統帥條＋七兵種撥兵行＋掛機修煉坊 */}
+          {/* 右欄：主將統帥條＋七兵種撥兵行 */}
           <div className="sgm-drill-right">
             {active ? (
               <>
@@ -313,179 +320,214 @@ export function SanguoDrillPanel({
                 </div>
 
                 <div data-ui-id="drill_unit_grid" className="sgm-drill-list">
-                  {orderedTroops(config.troops).map((row) => {
-                    const cap = caps?.[row.id] ?? 0
-                    const own = Math.floor(mine[row.id] ?? 0)
-                    const pool = Math.floor(roster.troops[row.id] ?? 0)
-                    const room = Math.max(0, Math.min(cap - own, pool))
-                    const lock = progression ? unitUnlockInfo(row.id, progression) : null
-                    const locked = Boolean(lock && !lock.unlocked)
-                    const raw = draft[row.id]
-                    const value = locked ? 0 : Math.max(0, Math.min(room, raw ?? 0))
-                    const slotIndex = roster.formation.findIndex(
-                      (cell) => cell.generalId === active.id && cell.unit === row.id,
-                    )
-                    const target = slotIndex
-                    const blocked = locked
-                      ? `🔒 ${lock?.reason || "兵種尚未解鎖"}`
-                      : room <= 0
-                        ? cap <= own
-                          ? `已達統率上限 ${cap}`
-                          : "兵營無此兵種"
-                        : value < minCount
-                          ? `兵數需 ≥ ${minCount}`
-                          : ""
-                    // WP-77：引導第 8 步，未拉滿（value < 可撥 room）不准按「補兵」。
-                    const mustFill = mustFillAll && row.id === "blade" && room > 0
-                    const notMaxed = mustFill && value < room
-                    const controlsOff = locked || Boolean(blocked) || value <= 0 || notMaxed
-                    const fillPct = cap > 0 ? Math.min(100, Math.round((own / cap) * 100)) : 0
-
+                  {(() => {
+                    const allTroops = orderedTroops(config.troops)
+                    const unlockedRows = allTroops.filter((row) => {
+                      const lock = progression ? unitUnlockInfo(row.id, progression) : null
+                      return !(lock && !lock.unlocked)
+                    })
+                    const lockedRows = allTroops.filter((row) => {
+                      const lock = progression ? unitUnlockInfo(row.id, progression) : null
+                      return Boolean(lock && !lock.unlocked)
+                    })
                     return (
-                      <div
-                        key={row.id}
-                        data-ui-id={`drill_row_${row.id}`}
-                        data-locked={locked ? "true" : "false"}
-                        className={locked ? "sgm-drill-assign-row is-locked" : "sgm-drill-assign-row"}
-                      >
-                        <div className="sgm-drill-unit-meta">
-                          {HUD.unit[row.id] ? (
-                            <img
-                              className={locked ? "sgm-unit-emblem is-dim" : "sgm-unit-emblem"}
-                              src={HUD.unit[row.id]}
-                              alt={row.name}
-                            />
-                          ) : null}
-                          <div className="sgm-drill-unit-txt">
-                            <div className="sgm-drill-unit-title">
-                              <strong>{row.name}</strong>
-                              <strong
-                                data-ui-id={`drill_own_${row.id}`}
-                                className={fillPct >= 100 ? "sgm-own-num is-full" : "sgm-own-num"}
-                              >
-                                {own.toLocaleString()}
-                              </strong>
-                              <span className="sgm-cap-txt">／上限 {cap.toLocaleString()}</span>
-                              {fillPct >= 100 ? (
-                                <span data-ui-id={`drill_full_${row.id}`} className="sgm-jade-chip">
-                                  滿編
-                                </span>
+                      <>
+                        {unlockedRows.map((row) => {
+                          const cap = caps?.[row.id] ?? 0
+                          const own = Math.floor(mine[row.id] ?? 0)
+                          const pool = Math.floor(roster.troops[row.id] ?? 0)
+                          const room = Math.max(0, Math.min(cap - own, pool))
+                          const raw = draft[row.id]
+                          const value = Math.max(0, Math.min(room, raw ?? 0))
+                          const slotIndex = roster.formation.findIndex(
+                            (cell) => cell.generalId === active.id && cell.unit === row.id,
+                          )
+                          const target = slotIndex
+                          const blocked =
+                            room <= 0
+                              ? cap <= own
+                                ? `已達統率上限 ${cap}`
+                                : "兵營無此兵種"
+                              : value < minCount
+                                ? `兵數需 ≥ ${minCount}`
+                                : ""
+                          // WP-77：引導第 8 步，未拉滿（value < 可撥 room）不准按「補兵」。
+                          const mustFill = mustFillAll && row.id === "blade" && room > 0
+                          const notMaxed = mustFill && value < room
+                          const controlsOff = Boolean(blocked) || value <= 0 || notMaxed
+                          const fillPct = cap > 0 ? Math.min(100, Math.round((own / cap) * 100)) : 0
+
+                          return (
+                            <div
+                              key={row.id}
+                              data-ui-id={`drill_row_${row.id}`}
+                              data-locked="false"
+                              className="sgm-drill-assign-row"
+                            >
+                              <div className="sgm-drill-unit-meta">
+                                {HUD.unit[row.id] ? (
+                                  <img
+                                    className="sgm-unit-emblem"
+                                    src={HUD.unit[row.id]}
+                                    alt={row.name}
+                                  />
+                                ) : null}
+                                <div className="sgm-drill-unit-txt">
+                                  <div className="sgm-drill-unit-title">
+                                    <strong>{row.name}</strong>
+                                    <strong
+                                      data-ui-id={`drill_own_${row.id}`}
+                                      className={fillPct >= 100 ? "sgm-own-num is-full" : "sgm-own-num"}
+                                    >
+                                      {own.toLocaleString()}
+                                    </strong>
+                                    <span className="sgm-cap-txt">／上限 {cap.toLocaleString()}</span>
+                                    {fillPct >= 100 ? (
+                                      <span data-ui-id={`drill_full_${row.id}`} className="sgm-jade-chip">
+                                        滿編
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <div className="sgm-drill-unit-sub">
+                                    <span data-ui-id={`drill_pool_${row.id}`}>
+                                      兵營待編 {pool.toLocaleString()}
+                                    </span>
+                                    <span
+                                      data-ui-id={`drill_bar_${row.id}`}
+                                      data-fill={fillPct}
+                                      className="sgm-mini-fill-bar"
+                                      aria-hidden="true"
+                                    >
+                                      <span
+                                        className={fillPct >= 100 ? "sgm-mini-fill-inner is-full" : "sgm-mini-fill-inner"}
+                                        style={{ width: `${fillPct}%` }}
+                                      />
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="sgm-drill-row-ctrl">
+                                <input
+                                  type="range"
+                                  data-ui-id={`drill_slider_${row.id}`}
+                                  className="sgm-range-input"
+                                  min={0}
+                                  max={Math.max(0, room)}
+                                  value={value}
+                                  title={`今次撥 ${value} / 可撥 ${room}`}
+                                  onChange={(event) => {
+                                    setDraft((prev) => ({ ...prev, [row.id]: Number(event.target.value) }))
+                                  }}
+                                />
+                                <input
+                                  type="number"
+                                  data-ui-id={`drill_input_${row.id}`}
+                                  className="sgm-num-input"
+                                  min={0}
+                                  max={room}
+                                  value={value}
+                                  onChange={(event) => {
+                                    const next = Number(event.target.value)
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      [row.id]: Number.isFinite(next)
+                                        ? Math.max(0, Math.min(room, Math.floor(next)))
+                                        : 0,
+                                    }))
+                                  }}
+                                />
+                              </div>
+
+                              <div className="sgm-drill-row-btns">
+                                <button
+                                  type="button"
+                                  data-ui-id={`drill_max_${row.id}`}
+                                  className="sgm-ink-mini-btn"
+                                  disabled={room <= 0}
+                                  title="由兵營庫存一次補滿此兵種"
+                                  onClick={() => {
+                                    if (room <= 0) return
+                                    onFillUnit(active.id, row.id)
+                                    setDraft((prev) => ({ ...prev, [row.id]: 0 }))
+                                  }}
+                                >
+                                  補滿
+                                </button>
+                                <button
+                                  type="button"
+                                  data-ui-id={`drill_assign_${row.id}`}
+                                  className={controlsOff ? "sgm-ink-mini-btn sgm-drill-assign-btn" : "sgm-ink-mini-btn sgm-drill-assign-btn is-active"}
+                                  disabled={controlsOff}
+                                  title={notMaxed ? `請先移至滿額（可撥 ${room.toLocaleString()} 名）` : undefined}
+                                  onClick={() => {
+                                    if (!active || blocked || value <= 0 || notMaxed) return
+                                    onAssign(target, active.id, row.id, own + value)
+                                    setDraft((prev) => ({ ...prev, [row.id]: 0 }))
+                                  }}
+                                >
+                                  {notMaxed ? "待移滿額" : "補兵"}
+                                </button>
+                                <button
+                                  type="button"
+                                  data-ui-id={`drill_return_${row.id}`}
+                                  className={own > 0 ? "sgm-ink-mini-btn is-crimson" : "sgm-ink-mini-btn"}
+                                  disabled={own <= 0}
+                                  onClick={() => {
+                                    if (!active || own <= 0) return
+                                    onRecallUnit(active.id, row.id)
+                                    setDraft((prev) => ({ ...prev, [row.id]: 0 }))
+                                  }}
+                                >
+                                  遣返
+                                </button>
+                              </div>
+
+                              {notMaxed ? (
+                                <div data-ui-id={`drill_pull_max_${row.id}`} className="sgm-drill-pull-hint">
+                                  請將金鈕移至盡處，滿額編入（可撥 {room.toLocaleString()} 名）
+                                </div>
+                              ) : null}
+                              {value > 0 && blocked ? (
+                                <div className="sgm-drill-row-warn">{blocked}</div>
                               ) : null}
                             </div>
-                            <div className="sgm-drill-unit-sub">
-                              <span data-ui-id={`drill_pool_${row.id}`}>
-                                兵營待編 {pool.toLocaleString()}
-                              </span>
-                              <span
-                                data-ui-id={`drill_bar_${row.id}`}
-                                data-fill={fillPct}
-                                className="sgm-mini-fill-bar"
-                                aria-hidden="true"
-                              >
+                          )
+                        })}
+
+                        {lockedRows.length > 0 ? (
+                          <div className="sgm-locked-strip" aria-label="未解鎖兵種">
+                            <span className="sgm-locked-strip-lbl">未解鎖（{lockedRows.length}）：</span>
+                            {lockedRows.map((row) => {
+                              const lock = progression ? unitUnlockInfo(row.id, progression) : null
+                              const reason = lock?.reason || "兵種尚未解鎖"
+                              return (
                                 <span
-                                  className={fillPct >= 100 ? "sgm-mini-fill-inner is-full" : "sgm-mini-fill-inner"}
-                                  style={{ width: `${fillPct}%` }}
-                                />
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="sgm-drill-row-ctrl">
-                          <input
-                            type="range"
-                            data-ui-id={`drill_slider_${row.id}`}
-                            className="sgm-range-input"
-                            min={0}
-                            max={Math.max(0, room)}
-                            value={value}
-                            disabled={locked}
-                            title={`今次撥 ${value} / 可撥 ${room}`}
-                            onChange={(event) => {
-                              if (locked) return
-                              setDraft((prev) => ({ ...prev, [row.id]: Number(event.target.value) }))
-                            }}
-                          />
-                          <input
-                            type="number"
-                            data-ui-id={`drill_input_${row.id}`}
-                            className="sgm-num-input"
-                            min={0}
-                            max={room}
-                            value={value}
-                            disabled={locked}
-                            onChange={(event) => {
-                              if (locked) return
-                              const next = Number(event.target.value)
-                              setDraft((prev) => ({
-                                ...prev,
-                                [row.id]: Number.isFinite(next)
-                                  ? Math.max(0, Math.min(room, Math.floor(next)))
-                                  : 0,
-                              }))
-                            }}
-                          />
-                        </div>
-
-                        <div className="sgm-drill-row-btns">
-                          <button
-                            type="button"
-                            data-ui-id={`drill_max_${row.id}`}
-                            className="sgm-ink-mini-btn"
-                            disabled={locked || room <= 0}
-                            title="由兵營庫存一次補滿此兵種"
-                            onClick={() => {
-                              if (locked || room <= 0) return
-                              onFillUnit(active.id, row.id)
-                              setDraft((prev) => ({ ...prev, [row.id]: 0 }))
-                            }}
-                          >
-                            補滿
-                          </button>
-                          <button
-                            type="button"
-                            data-ui-id={`drill_assign_${row.id}`}
-                            className={controlsOff ? "sgm-ink-mini-btn sgm-drill-assign-btn" : "sgm-ink-mini-btn sgm-drill-assign-btn is-active"}
-                            disabled={controlsOff}
-                            title={notMaxed ? `引導：先把滑桿拉到最右（${room.toLocaleString()}）` : undefined}
-                            onClick={() => {
-                              if (!active || locked || blocked || value <= 0 || notMaxed) return
-                              onAssign(target, active.id, row.id, own + value)
-                              setDraft((prev) => ({ ...prev, [row.id]: 0 }))
-                            }}
-                          >
-                            {notMaxed ? "拉滿" : "補兵"}
-                          </button>
-                          <button
-                            type="button"
-                            data-ui-id={`drill_return_${row.id}`}
-                            className={own > 0 ? "sgm-ink-mini-btn is-crimson" : "sgm-ink-mini-btn"}
-                            disabled={own <= 0}
-                            onClick={() => {
-                              if (!active || own <= 0) return
-                              onRecallUnit(active.id, row.id)
-                              setDraft((prev) => ({ ...prev, [row.id]: 0 }))
-                            }}
-                          >
-                            遣返
-                          </button>
-                        </div>
-
-                        {notMaxed ? (
-                          <div data-ui-id={`drill_pull_max_${row.id}`} className="sgm-drill-pull-hint">
-                            引導：請自己把滑桿拉到最右（可撥 {room.toLocaleString()}）
+                                  key={row.id}
+                                  data-ui-id={`drill_row_${row.id}`}
+                                  data-locked="true"
+                                  className="sgm-locked-chip"
+                                  title={reason}
+                                >
+                                  {HUD.unit[row.id] ? (
+                                    <img
+                                      className="sgm-locked-chip-ico"
+                                      src={HUD.unit[row.id]}
+                                      alt={row.name}
+                                    />
+                                  ) : null}
+                                  <strong className="sgm-locked-chip-name">{row.name}</strong>
+                                  <span data-ui-id={`drill_lock_${row.id}`} className="sgm-locked-chip-req">
+                                    {reason.replace(/^.*?[：:]\s*/, "")}
+                                  </span>
+                                </span>
+                              )
+                            })}
                           </div>
                         ) : null}
-                        {locked ? (
-                          <div data-ui-id={`drill_lock_${row.id}`} className="sgm-drill-row-warn">
-                            {blocked}
-                          </div>
-                        ) : value > 0 && blocked ? (
-                          <div className="sgm-drill-row-warn">{blocked}</div>
-                        ) : null}
-                      </div>
+                      </>
                     )
-                  })}
+                  })()}
                 </div>
 
                 <div className="sgm-drill-cmd-bar">
@@ -530,99 +572,6 @@ export function SanguoDrillPanel({
             ) : (
               <div className="sgm-empty-note">暫無武將：完成徵兵入伍後，守城親衛長將請纓入陣</div>
             )}
-
-            {/* 掛機修煉坊 */}
-            <div className="sgm-train-box">
-              <div className="sgm-sec-subhead">
-                掛機修煉坊（每小時 +{TRAIN_EXP_PER_HOUR} 經驗 · 耗 {TRAIN_COST_PER_HOUR.food} 糧／
-                {TRAIN_COST_PER_HOUR.coin} 幣 · 校場＋仙亭 +{pavilionPct}%）
-              </div>
-              {roster.generals.map((item) => {
-                const since = roster.training?.[item.id]
-                const hours = trainHours[item.id] ?? 4
-                const estimate = Math.floor(hours * TRAIN_EXP_PER_HOUR * (1 + pavilionPct / 100))
-                const cost = trainCost(hours)
-                const short = wallet.food < cost.food || wallet.coin < cost.coin
-                const countdown = since ? trainCountdown(since, now) : null
-                const progressPct = countdown
-                  ? Math.min(100, Math.max(4, Math.round((countdown.elapsedMs / TRAIN_MIN_MS) * 100)))
-                  : 0
-
-                return (
-                  <div key={item.id} className="sgm-train-row">
-                    <div className="sgm-train-gen-info">
-                      <span>
-                        {item.name} Lv.{item.level}（{expPct(item, config)}%）
-                      </span>
-                      <small>
-                        {since ? trainLine(since, now) : `預期 +${estimate} 經驗`}
-                      </small>
-                    </div>
-                    {since ? (
-                      <div className="sgm-train-actions">
-                        <div className="sgm-train-mini-progress">
-                          <div
-                            className="sgm-brush-progress-fill"
-                            style={
-                              {
-                                width: `${progressPct}%`,
-                                "--sgm-brush-bg": `url(${brushStrokeUrl})`,
-                              } as CSSProperties
-                            }
-                          />
-                          <span className="sgm-brush-progress-txt is-compact">
-                            {countdown?.collectable ? "已達可領" : `${progressPct}%`}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          data-ui-id={`drill_collect_${item.id}`}
-                          className="sgm-btn-dragon-sm"
-                          style={
-                            HUD.btnPrimary
-                              ? ({ "--sgm-btn-bg": `url(${HUD.btnPrimary})` } as CSSProperties)
-                              : undefined
-                          }
-                          onClick={() => onTrainCollect(item.id)}
-                        >
-                          即時領取
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="sgm-train-actions">
-                        {TRAIN_OPTIONS.map((hoursOption) => (
-                          <button
-                            key={hoursOption}
-                            type="button"
-                            data-ui-id={`drill_hours_${item.id}_${hoursOption}`}
-                            className={
-                              hours === hoursOption ? "sgm-quick-chip is-active" : "sgm-quick-chip"
-                            }
-                            onClick={() => setTrainHours((prev) => ({ ...prev, [item.id]: hoursOption }))}
-                          >
-                            {hoursOption}h
-                          </button>
-                        ))}
-                        <span
-                          data-ui-id={`drill_cost_${item.id}`}
-                          className={short ? "sgm-train-cost is-short" : "sgm-train-cost"}
-                        >
-                          {cost.food} 糧・{cost.coin} 幣
-                        </span>
-                        <button
-                          type="button"
-                          data-ui-id={`drill_train_${item.id}`}
-                          className={short ? "sgm-ink-mini-btn is-crimson" : "sgm-ink-mini-btn is-active"}
-                          onClick={() => onTrainStart(item.id, hours)}
-                        >
-                          派遣修煉
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
           </div>
         </div>
       </div>

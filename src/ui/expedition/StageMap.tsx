@@ -6,7 +6,7 @@ import { bossSprites, type FieldId } from "../../art/manifest.ts"
 import { winExpPerEnemyOf } from "../../dev/devOverrides.ts"
 import type { Stage, StageFile } from "../../demo/types.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
-import { recommendedTroops, stageCompare } from "../../config/battleCompare.ts"
+import { isArmyUnderstrength, recommendedTroops, stageCompare } from "../../config/battleCompare.ts"
 import { firstClearPrestigeOf, isStageCleared } from "../../city/prestigeTrack.ts"
 import { STAGE_TIER_CAP, poolFor } from "../../engine/lootTable.ts"
 import { SLOT_LABEL, TIER_LABEL, type GearDef, type GearTier } from "../../config/equipment30.ts"
@@ -77,13 +77,28 @@ export function StageMap({
     return { total, idle }
   })()
 
-  /** WP-60B：出戰防呆改「我方總帶兵 < 該關敵軍總兵量」即提示（不再用帶兵上限三成）。 */
+  /** 僅在無兵、有 0 兵空將、或低於推薦兵力且戰力低於敵軍時提醒補兵。 */
   const unlockedSet = unlockedUnits ? new Set(unlockedUnits) : undefined
   const pickOrAsk = (id: string) => {
     const stage = file.stages.find((row) => row.id === id)
-    const enemyTotal = stage ? stage.enemy.reduce((sum, draft) => sum + draft.count, 0) : 0
+    if (!stage) {
+      onPick(id)
+      return
+    }
+    const enemyTotal = stage.enemy.reduce((sum, draft) => sum + draft.count, 0)
     const ours = army?.total ?? 0
-    if (ours <= 0 || ours < enemyTotal) {
+    const cmp = stageCompare(stage, roster ?? null, config ?? null, unlockedSet)
+    const rec = recommendedTroops(stage, roster ?? null, config ?? null)
+    if (
+      isArmyUnderstrength({
+        ours,
+        idleCount: army?.idle.length ?? 0,
+        recTroops: rec,
+        enemyTotal,
+        ourPower: cmp.ours,
+        enemyPower: cmp.theirs,
+      })
+    ) {
       setAskStage(id)
       return
     }

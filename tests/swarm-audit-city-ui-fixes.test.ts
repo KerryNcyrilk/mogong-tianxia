@@ -277,12 +277,12 @@ describe("Swarm audit city-ui fixes regression suite", () => {
 
     // P1 #4: explicit steps 7/8/9/10 and dynamic monarch name
     expect(citySrc).toContain('if (step === 7) return `進度：徵兵營 ${goal("barrack")}`')
-    expect(citySrc).toContain("if (step === 8) return `進度：已徵刀兵 ${bladeInArmy}／100（於徵兵營拉滿徵召）`")
+    expect(citySrc).toContain("if (step === 8) return `進度：已徵刀兵 ${bladeInArmy}／100（於徵兵營移至滿額徵召）`")
     expect(citySrc).toContain('if (step === 9) return `進度：點兵校場 ${goal("drill")}`')
     expect(citySrc).toContain("${leaderName}麾下")
 
     // P1 #5: 100 / 徵兵 ×100 與引導對話直取 TUTORIAL_STEPS 定稿
-    expect(citySrc).toContain('hints: ["自己拉到最右", "徵兵 ×100"]')
+    expect(citySrc).toContain('hints: ["移至滿額", "確認徵召"]')
     expect(citySrc).toContain('tutorialDef?.dialogue ?? ""')
 
     // P1 #7/#8/#9/#10
@@ -301,8 +301,10 @@ describe("Swarm audit city-ui fixes regression suite", () => {
     expect(citySrc).toContain("十步引導已畢，八處基業皆立")
     expect(citySrc).not.toContain("八件事都做完了")
     expect(citySrc).toContain('notify("先按「確認營造」，別處先別動")')
-    expect(citySrc).toContain("function dismissUnitGuide()")
-    expect(citySrc).toContain("onClose={dismissUnitGuide}")
+    expect(citySrc).toContain("function dismissActiveGuide()")
+    expect(citySrc).toContain("onClose={dismissActiveGuide}")
+    expect(citySrc).toContain("unlockedUnits: Array.from(new Set(")
+    expect(citySrc).toContain("guidedBuildings: Array.from(new Set(")
 
     // Bundle split (#28): ExpeditionView lazy-loads BattleView
     expect(expeditionSrc).toContain('import("../BattleView.tsx")')

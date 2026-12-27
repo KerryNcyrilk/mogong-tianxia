@@ -42,12 +42,12 @@ describe("WP-13 平衡層", () => {
   })
 
   it("七兵造價分階拉高（WP-60C）：神獸最貴、盾戟騎食生鐵", () => {
-    expect(RECRUIT_PRICE.beast.coin).toBe(35000)
+    expect(RECRUIT_PRICE.beast.coin).toBe(15000)
     expect(RECRUIT_PRICE.scholar.coin).toBe(2200)
     expect(RECRUIT_PRICE.shield.iron).toBe(280)
     expect(RECRUIT_PRICE.cavalry.iron).toBe(750)
-    // 神獸每 10 隻 3,500／2,000／鐵 1,000／石 800 → 每百人 ×10。
-    expect(priceRecruit("beast", 1)).toEqual({ coin: 35000, food: 20000, pop: 1, iron: 10000, wood: 0, stone: 8000, jade: 10 })
+    // 神獸每 10 隻 1,500／900／鐵 400／石 300 → 每百人 ×10。
+    expect(priceRecruit("beast", 1)).toEqual({ coin: 15000, food: 9000, pop: 1, iron: 4000, wood: 0, stone: 3000, jade: 10 })
     expect(priceRecruit("scholar", 1).coin).toBe(2200)
     expect(priceRecruit("cavalry", 1).iron).toBe(750)
   })

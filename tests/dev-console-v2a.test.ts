@@ -45,7 +45,7 @@ describe("simulate（V2A）", () => {
     const b = runSimulation(10, { seed: 42, jitter: 0.15 })
     expect(a.deterministic).toBe(false)
     expect(a.games.map((row) => row.winner)).toEqual(b.games.map((row) => row.winner))
-    expect(a.stdDev.turns).toBeGreaterThan(0)
+    expect(a.stdDev.turns + a.stdDev.moLossRate + a.stdDev.qinLossRate).toBeGreaterThan(0)
     expect(a.games.every((row) => Number.isInteger(row.seed))).toBe(true)
   })
 

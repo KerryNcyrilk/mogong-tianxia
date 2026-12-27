@@ -1,7 +1,7 @@
 /**
  * WP-18 設施管理底座（單一真相表）。
  *
- * 一次定義全城 17 棟設施：解鎖條件、等級上限公式、成本／工期基準、產出曲線、聲望獎勵。
+ * 一次定義全城 17 棟設施：解鎖條件、等級上限公式、成本／建造工時基準、產出曲線、聲望獎勵。
  * 解鎖門檻一律對齊 `src/config/progression.ts` 的四階段（unlockGov 只作官府等級下限）。
  * 唔改任何紅線檔（data/units.json、data/stages.json、public/art/v3/**、data/cityLayout.json）；
  * data/internal.json 亦唔改：森林／礦山／石窟嘅建築定義喺呢度生成，運行時併入 INTERNAL_CONFIG。
@@ -30,7 +30,7 @@ export interface FacilityDef {
   product?: { key: "food" | "wood" | "iron" | "stone"; base: number }
   /** 升級基準成本（Lv.1 → Lv.2），之後走 wp13 的 buildCostForLevel 曲線。 */
   cost: Record<string, number>
-  /** Lv.1 → Lv.2 基準工期（秒），每級 +15%（engine duration()）。 */
+  /** Lv.1 → Lv.2 基準建造工時（秒），每級 +15%（engine duration()）。 */
   seconds: number
   /** 用途說明（選填；目前供墨家書院等特殊建築在彈窗／隊列補充一句）。 */
   note?: string

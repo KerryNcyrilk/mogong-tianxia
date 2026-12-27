@@ -117,8 +117,9 @@ describe("Swarm audit combat/vfx/audio fixes", () => {
     const pDebuff = previewStrike(debuffed, "a", "d")!
     expect(pBuff.loss).toBeLessThan(pBase.loss)
     expect(pDebuff.loss).toBeGreaterThan(pBase.loss)
-    // 100 × 120 × 20 / (20 + 60 × 1.2) = 240000 / 92 ≈ 2609
-    expect(pBase.loss).toBe(2609)
+    // 100 × 120 × 20 / (20 + 60 × 1.2) = 240000 / 92 ≈ 2609；普攻再乘 ±15% 浮動。
+    expect(pBase.loss).toBeGreaterThanOrEqual(Math.round(2609 * 0.85))
+    expect(pBase.loss).toBeLessThanOrEqual(Math.round(2609 * 1.15))
 
     expect(applyCommand(buffed, { type: "attack", unitId: "a", targetId: "d" }).state.log.at(-1)?.damage).toBe(pBuff.loss)
     expect(applyCommand(debuffed, { type: "attack", unitId: "a", targetId: "d" }).state.log.at(-1)?.damage).toBe(pDebuff.loss)
@@ -256,6 +257,8 @@ describe("Swarm audit combat/vfx/audio fixes", () => {
       "s_yecun",
     )
     expect(effectiveRange(highGround, highGround.units[0]!)).toBe(5)
+    expect(autoCommands(highGround)[0]?.type).toBe("charge")
+    highGround.units[0]!.charged = true
     expect(autoCommands(highGround)[0]?.type).toBe("attack")
 
     // 堅守第 6 回合：雙方全員混亂，settleSides 推進至第 7 回合後應立即判勝
@@ -303,7 +306,7 @@ describe("Swarm audit combat/vfx/audio fixes", () => {
     expect(viewSrc).toContain("runRef.current({ type: \"undoMove\"")
     expect(viewSrc).toContain("frontlinePendingId(released.state)")
     expect(viewSrc).toContain("window.clearTimeout(actingTimer.current)")
-    expect(viewSrc).toMatch(/useEffect\(\(\) => \{\s*if \(!active \|\| step < 3\) return/)
+    expect(viewSrc).toMatch(/useEffect\(\(\) => \{\s*if \(!active \|\| actionStep < 3\) return/)
   })
 
   it("10) audioManager 預設直走合成無 404，暫時 play() 拒絕不寫入 failedFiles；sfx 靜音清計時器", async () => {

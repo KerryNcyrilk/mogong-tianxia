@@ -320,7 +320,7 @@ describe("WP-62A 前期節奏壓緊・S1→S2 永久不變量守衛", () => {
       gain(reward)
     }
     expect(built.size).toBe(8)
-    // 3) 第 8 步徵召 100 刀兵（引導期工期 3 秒，唔涉掛機時長；成本照付）。
+    // 3) 第 8 步徵召 100 刀兵（引導期建造工時 3 秒，唔涉掛機時長；成本照付）。
     spend(priceForMen("blade", 100))
     // 4) 打完 S1（勝場戰利品刀幣＋首通資源禮包，禮包可突破倉容）。
     const s1Deployed = stageEnemyTotal("s_yecun")

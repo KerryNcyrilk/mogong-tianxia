@@ -12,7 +12,7 @@
  * 設計原則：
  * - 起手資源極精簡（刀幣 800／木 600／糧 900），每一步都先「剛好夠造」再「賞回更多」，
  *   保證 3 分鐘內順暢跑完、絕不卡資源。
- * - 新手特惠造價與快速工期只在 `tutorial.completed === false` 且目標建築由空地建至 Lv.1 時生效；
+ * - 新手特惠造價與快速建造工時只在 `tutorial.completed === false` 且目標建築由空地建至 Lv.1 時生效；
  *   引導結束／跳過或升 Lv.2+ 一律回復標準曲線，不影響 `internal.test` 與 `wp13-balance`。
  */
 import type { RosterState } from "../general/types.ts"
@@ -134,7 +134,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
   },
 ] as const
 
-/** 新手起步特惠造價與快速工期（只在引導進行中、目標由空地建至 Lv.1 時生效）。 */
+/** 新手起步特惠造價與快速建造工時（只在引導進行中、目標由空地建至 Lv.1 時生效）。 */
 export interface TutorialBuildSpec {
   cost: Record<string, number>
   seconds: number
@@ -171,7 +171,7 @@ export function tutorialStepDef(step: number): TutorialStepDef | null {
   return TUTORIAL_STEPS.find((def) => def.step === Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(step)))) ?? null
 }
 
-/** 目標建築由空地建至 Lv.1 且引導進行中 → 回傳特惠造價與工期；否則 null（走標準曲線）。 */
+/** 目標建築由空地建至 Lv.1 且引導進行中 → 回傳特惠造價與建造工時；否則 null（走標準曲線）。 */
 export function tutorialBuildSpec(
   id: string,
   nextLevel: number,
@@ -184,7 +184,7 @@ export function tutorialBuildSpec(
   return spec ? { cost: { ...spec.cost }, seconds: spec.seconds } : null
 }
 
-/** 引導徵兵步（第 8 步起）徵召刀兵工期上限 3 秒；其餘情況回 null。 */
+/** 引導徵兵步（第 8 步起）徵召刀兵建造工時上限 3 秒；其餘情況回 null。 */
 export function tutorialRecruitCapSeconds(snapshot: TutorialSnapshot | null | undefined): number | null {
   if (!active(snapshot)) return null
   const step = Math.min(TUTORIAL_LAST_STEP, Math.max(1, Math.round(snapshot?.step ?? 1)))

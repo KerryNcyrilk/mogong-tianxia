@@ -116,7 +116,7 @@
   border: 1px solid #df8b7c;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
   color: #fdf4e3;
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 700;
   line-height: 1.1;
   border-radius: 2px;
@@ -125,7 +125,7 @@
 .sg-banner-h1 {
   margin: 0;
   font-family: "DFKai-SB", "BiauKai", "KaiTi", "Noto Serif TC", "PMingLiU", serif;
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 700;
   letter-spacing: 0.18em;
   color: #f6ead0;
@@ -153,7 +153,7 @@
   border: 1px solid #b69254;
   border-radius: 2px;
   color: #f4e7ca;
-  font-size: 12.5px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -165,7 +165,8 @@
 
 /* 卡內右上角「關閉」專鈕：雕木黑檀底＋雙重鎏金邊 */
 .sg-banner-close-btn {
-  padding: 6px 15px;
+  min-height: 40px;
+  padding: 6px 18px;
   background: linear-gradient(180deg, #3c2a1b 0%, #22170e 100%);
   border: 1.5px solid #d4af68;
   box-shadow:
@@ -173,7 +174,7 @@
     0 2px 6px rgba(0, 0, 0, 0.55);
   color: #f6ead0;
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.16em;
   border-radius: 3px;
@@ -224,7 +225,7 @@
   writing-mode: vertical-rl;
   text-orientation: upright;
   font-family: "DFKai-SB", "BiauKai", "KaiTi", "PMingLiU", serif;
-  font-size: 13px;
+  font-size: 15.5px;
   letter-spacing: 0.24em;
   color: rgba(37, 30, 22, 0.85);
 }
@@ -233,7 +234,7 @@
   padding: 2px 3px;
   border: 1px solid #a42b22;
   color: #a42b22;
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1;
 }
@@ -244,7 +245,7 @@
   border: 1px solid var(--sg-box-border);
   background: var(--sg-chip-bg);
   color: var(--sg-ink-main);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
   white-space: nowrap;
@@ -255,7 +256,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 206px;
+  height: 176px;
   margin: 6px 0 8px;
 }
 
@@ -264,7 +265,7 @@
   z-index: 2;
   width: 244px;
   max-width: 84%;
-  max-height: 198px;
+  max-height: 170px;
   object-fit: contain;
   filter: drop-shadow(0 8px 14px rgba(28, 21, 14, 0.42));
 }
@@ -325,7 +326,7 @@
 }
 
 .sg-brush-lbl {
-  font-size: 11px;
+  font-size: 13.5px;
   color: var(--sg-ink-muted);
   white-space: nowrap;
 }
@@ -347,7 +348,7 @@
 .sg-brush-req {
   margin-top: 6px;
   text-align: center;
-  font-size: 11px;
+  font-size: 13.5px;
   line-height: 1.4;
   color: var(--sg-ink-sub);
 }
@@ -397,7 +398,7 @@
 }
 
 .sg-peerage-title {
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.03em;
   color: var(--sg-peerage-ink);
@@ -407,7 +408,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
@@ -439,7 +440,7 @@
   background-repeat: no-repeat;
   color: #fff3d6;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-shadow:
@@ -454,7 +455,7 @@
 .sg-ink-right {
   display: flex;
   flex-direction: column;
-  padding: 18px 22px 16px;
+  padding: 12px 20px 11px;
   min-width: 0;
 }
 
@@ -465,7 +466,7 @@
   gap: 8px;
   padding-bottom: 6px;
   border-bottom: 1px solid var(--sg-ink-rule);
-  font-size: 14px;
+  font-size: 16.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
   color: var(--sg-ink-sub);
@@ -474,7 +475,7 @@
 .sg-ledger-kicker small {
   font-weight: 400;
   letter-spacing: 0.03em;
-  font-size: 11px;
+  font-size: 13.5px;
   color: var(--sg-ink-muted);
 }
 
@@ -488,7 +489,7 @@
   background: var(--sg-red-bg);
   border: 1px solid var(--sg-red-border);
   color: var(--sg-red);
-  font-size: 11.5px;
+  font-size: 14px;
 }
 
 .sg-lock-bar strong {
@@ -498,16 +499,16 @@
 
 .sg-lock-bar span {
   display: block;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--sg-ink-sub);
 }
 
 /* 人口核心增益 ＋ 升階實效 */
 .sg-gain-ledger {
-  margin-top: 9px;
+  margin-top: 7px;
   display: grid;
   grid-template-columns: 42% 58%;
-  padding: 9px 12px;
+  padding: 7px 12px;
   background: var(--sg-box-bg);
   border: 1px solid var(--sg-box-border);
 }
@@ -522,7 +523,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 14.5px;
   color: var(--sg-ink-sub);
 }
 
@@ -534,21 +535,21 @@
 
 .sg-pop-figure {
   margin-top: 3px;
-  font-size: 34px;
+  font-size: 38px;
   font-weight: 700;
   line-height: 1.04;
   color: var(--sg-green);
 }
 
 .sg-pop-figure small {
-  font-size: 14px;
+  font-size: 16.5px;
   font-weight: 600;
   margin-left: 2px;
 }
 
 .sg-pop-sub {
   margin-top: 5px;
-  font-size: 12.5px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--sg-ink-main);
 }
@@ -567,7 +568,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: 15.5px;
 }
 
 .sg-perk-line span {
@@ -582,8 +583,8 @@
 
 /* 統轄諸築上限 2×2 卷宗表 */
 .sg-sec-row {
-  margin-top: 10px;
-  margin-bottom: 5px;
+  margin-top: 7px;
+  margin-bottom: 4px;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -591,14 +592,14 @@
 }
 
 .sg-sec-title {
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--sg-ink-sub);
 }
 
 .sg-sec-note {
-  font-size: 11px;
+  font-size: 13.5px;
   color: var(--sg-ink-muted);
 }
 
@@ -620,7 +621,7 @@
 }
 
 .sg-cap-lbl {
-  font-size: 12px;
+  font-size: 14.5px;
   color: var(--sg-ink-main);
   white-space: nowrap;
 }
@@ -633,7 +634,7 @@
 }
 
 .sg-cap-nums {
-  font-size: 12.5px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--sg-ink-main);
 }
@@ -642,15 +643,15 @@
   padding: 1px 5px;
   background: var(--sg-delta-bg);
   color: var(--sg-green);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 700;
 }
 
 .sg-unlock-row {
-  margin: 7px 0 0;
-  font-size: 11.5px;
+  margin: 5px 0 0;
+  font-size: 14px;
   color: var(--sg-ink-sub);
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 .sg-unlock-row span {
@@ -692,7 +693,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--sg-ink-main);
   white-space: nowrap;
@@ -708,7 +709,7 @@
   padding: 1px 4px;
   border: 1px solid var(--sg-green);
   color: var(--sg-green);
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1.15;
   white-space: nowrap;
@@ -720,13 +721,13 @@
 }
 
 .sg-mat-need {
-  font-size: 11px;
+  font-size: 13.5px;
   color: var(--sg-ink-sub);
   white-space: nowrap;
 }
 
 .sg-mat-have {
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--sg-ink-main);
   white-space: nowrap;
@@ -739,7 +740,7 @@
 /* 底部真實雕紋大按鈕區 */
 .sg-bottom-action {
   margin-top: auto;
-  padding-top: 11px;
+  padding-top: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -748,7 +749,7 @@
 
 .sg-action-hint {
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 14px;
   color: var(--sg-ink-sub);
   line-height: 1.42;
 }
@@ -766,7 +767,7 @@
   flex-wrap: wrap;
   gap: 0 4px;
   margin-top: 2px;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--sg-ink-muted);
 }
 
@@ -792,7 +793,7 @@
 
 .sg-btn-sculpt.is-disabled {
   color: #d6ccba;
-  font-size: 12.5px;
+  font-size: 15px;
   letter-spacing: 0.14em;
   text-shadow: 0 1px 2px #100e0c;
   cursor: not-allowed;
@@ -800,7 +801,7 @@
 
 .sg-btn-sculpt.is-ready {
   color: #f6e7c2;
-  font-size: 12.5px;
+  font-size: 15px;
   letter-spacing: 0.08em;
   text-shadow:
     0 1px 3px rgba(10, 6, 3, 0.96),

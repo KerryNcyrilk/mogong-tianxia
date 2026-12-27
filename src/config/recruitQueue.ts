@@ -1,5 +1,5 @@
 /**
- * WP-19 徵兵隊列：每個兵種批次有真工期（economy.recruitSeconds），完成先入兵額。
+ * WP-19 徵兵隊列：每個兵種批次有真徵兵耗時（economy.recruitSeconds），完成先入兵額。
  * 資源喺下單時即扣；取消只退 50%（同 buildCostForLevel 退費口徑一致）。
  */
 
@@ -115,7 +115,7 @@ export function recruitJobSeconds(
   const base = recruitSeconds(unit, men, drillLevel, barrackLevel, season, eventRecruitTimeMult)
   // WP-62A：Lv.1–2 兵營前期徵兵快曲線（Lv.4+ 原節奏不變），Lv.3 過渡。
   const paced = earlyRecruitSeconds(base, barrackLevel)
-  // 預覽同實際入隊同源：含主公加成（墨翟徵兵速度 +5%），面板工期即實扣工期。
+  // 預覽同實際入隊同源：含主公加成（墨翟徵兵速度 +5%），面板徵兵耗時即實扣徵兵耗時。
   return applyRecruitSeconds(paced, popReduction)
 }
 
@@ -140,7 +140,7 @@ export function pushRecruitQueue(
   now = Date.now(),
   popReduction = 0,
   cost?: RecruitCost,
-  /** 新手引導第 5 步：工期上限（秒），例如 3 秒；未傳維持原工期。 */
+  /** 新手引導第 5 步：徵兵耗時上限（秒），例如 3 秒；未傳維持原徵兵耗時。 */
   maxSeconds?: number,
   season: Season | null = activeQueueSeason,
   eventRecruitTimeMult = activeQueueEventRecruitTimeMult,

@@ -141,3 +141,27 @@ export function recommendedTroops(stage: Stage, roster: RosterState | null, conf
   const perTroop = ours > 0 && troops > 0 ? ours / troops : cellPower("blade", 1)
   return Math.max(1, Math.ceil(theirs / Math.max(1, perTroop)))
 }
+
+/**
+ * 出戰「兵馬未足」防呆判定：
+ * 僅在 ① 無兵 ② 有已編隊武將帶 0 兵 ③ 兵數低於推薦兵力且戰力低於敵軍 時才提醒。
+ */
+export function isArmyUnderstrength({
+  ours,
+  idleCount,
+  recTroops,
+  enemyTotal,
+  ourPower: ourPwr,
+  enemyPower: enemyPwr,
+}: {
+  ours: number
+  idleCount: number
+  recTroops: number
+  enemyTotal: number
+  ourPower: number
+  enemyPower: number
+}): boolean {
+  if (ours <= 0 || idleCount > 0) return true
+  const target = recTroops > 0 ? recTroops : enemyTotal
+  return ours < target && ourPwr < enemyPwr
+}

@@ -52,8 +52,8 @@ export const SEASON_META: Readonly<Record<Season, SeasonMeta>> = {
     glyph: "夏",
     subtitle: "烈日行軍",
     title: "夏季 · 烈日行軍",
-    summary: "徵兵工期 -15%、出征武將精神力消耗 -15%",
-    effects: ["徵兵工期 -15%", "出征武將精神力消耗 -15%"],
+    summary: "徵兵耗時 -15%、出征武將精神力消耗 -15%",
+    effects: ["徵兵耗時 -15%", "出征武將精神力消耗 -15%"],
   },
   autumn: {
     id: "autumn",

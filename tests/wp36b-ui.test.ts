@@ -20,11 +20,13 @@ describe("WP-36B 點兵校場無兵提示", () => {
     expect(NO_TROOPS_HINT).toContain("徵兵營")
   })
 
-  it("面板源碼有 drill_no_troops 與前往徵兵營按鈕", () => {
+  it("面板源碼有 drill_no_troops 與前往徵兵營按鈕，修煉倒數遷入亭院", () => {
     const src = readFileSync("src/ui/city/DrillPanel.tsx", "utf8")
+    const scenic = readFileSync("src/ui/city/ScenicPanel.tsx", "utf8")
     expect(src).toContain("drill_no_troops")
     expect(src).toContain("drill_goto_recruit")
-    expect(src).toContain("trainLine")
+    expect(src).not.toContain("trainLine")
+    expect(scenic).toContain("trainLine")
   })
 })
 

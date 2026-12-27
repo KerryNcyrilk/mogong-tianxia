@@ -16,6 +16,8 @@ import { chromium } from "playwright"
 const BASE = process.env.QA_BASE ?? "http://127.0.0.1:4173/"
 const OUT = process.env.QA_OUT ?? "visual-qa-out"
 const VIEWPORT = { width: 1440, height: 810 }
+/** 三國升級面板寬度契約：min(1160px, 94vw)，與面板樣式同源。 */
+const PANEL_WIDTH = { maxPx: 1160, maxVw: 0.94 }
 
 const results = []
 const pageErrors = []
@@ -357,7 +359,8 @@ async function main() {
       }
       const assertBox = (name, box) => {
         if (!box.dialog) throw new Error(`${name} 升級彈窗未渲染內層`)
-        if (box.dialog.width > 980) throw new Error(`${name} 彈窗過寬：${Math.round(box.dialog.width)}px`)
+        const maxWidth = Math.min(PANEL_WIDTH.maxPx, box.viewW * PANEL_WIDTH.maxVw) + 1
+        if (box.dialog.width > maxWidth) throw new Error(`${name} 彈窗過寬：${Math.round(box.dialog.width)}px（上限 ${Math.round(maxWidth)}px）`)
         const area = { left: box.left, right: box.viewW, bottom: box.viewH - box.bar }
         if (
           box.modal.x < area.left - 0.5 ||

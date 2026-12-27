@@ -12,6 +12,14 @@ import { buildCostForLevel } from "../balance/wp13.ts"
 import { applyBuildSeconds, applyWoodCost, loadMonarchBonus } from "../config/monarch.ts"
 import { FACILITIES, capForKind, facilityLevel, isUnlocked, popCapacity, productionPerHour } from "../config/facilities.ts"
 import { ALTAR, ALTAR_MAX_LEVEL, altarLevelOf, altarLockNotice, altarUnlocked, altarUpgradeSpec, syncAltarSeasonCache } from "../config/altar.ts"
+import {
+  INFIRMARY,
+  infirmaryLevelOf,
+  infirmaryLockNotice,
+  infirmaryUnlocked,
+  infirmaryUpgradeSpec,
+  normalizeInfirmaryFields,
+} from "../config/infirmary.ts"
 import { facilityUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 import { tutorialBuildSpec } from "../config/tutorial.ts"
 import { coinCapFor, RESOURCE_FACILITY as STORAGE_FACILITY, resourceStorageCap } from "../config/economy.ts"
@@ -175,6 +183,10 @@ export function createState(config: InternalConfig, now = Date.now(), seed = 202
     altarLevel: 0,
     altarSeasonShift: 0,
     altarIncense: 0,
+    // item:56：墨城醫館預設值（舊存檔反序列化會安全補齊）。
+    infirmaryLevel: 0,
+    infirmaryWounded: {},
+    infirmaryHealJobs: [],
   }
 }
 
@@ -306,6 +318,7 @@ export function tick(
       if (active >= buildCap) break
       if (slot.status === "queued" && slot.kind) {
         slot.status = "building"
+        slot.endsAt = Date.now() + slot.remaining * 1000
         active += 1
       }
     }
@@ -337,17 +350,22 @@ export function enqueue(
   const next = clone(state)
   // WP-55B：起神壇唔入設施登記表（17 棟同 17 熱區一對一），用獨立配置。
   const isAltar = kind === ALTAR.id
-  // WP-57B：神壇可由 Lv.1 逐級升至 Lv.5，造價與工期按等級查表。
+  // item:56：醫館同樣唔入設施登記表（零紅線疊層），獨立解鎖（徵兵營 Lv.3）與升級曲線。
+  const isInfirmary = kind === INFIRMARY.id
+  // WP-57B：神壇可由 Lv.1 逐級升至 Lv.5，造價與建造工時按等級查表。
   const altarSpec = isAltar ? altarUpgradeSpec(altarLevelOf(next) + 1) : null
+  const infSpec = isInfirmary ? infirmaryUpgradeSpec(infirmaryLevelOf(next) + 1) : null
   const building = isAltar
     ? ({ kind: ALTAR.id, label: ALTAR.label, cost: altarSpec?.cost ?? ALTAR.cost, seconds: altarSpec?.seconds ?? ALTAR.seconds } as BuildingDef)
-    : config.buildings.find((item) => item.kind === kind)
+    : isInfirmary
+      ? ({ kind: INFIRMARY.id, label: INFIRMARY.label, cost: infSpec?.cost ?? {}, seconds: infSpec?.seconds ?? 90 } as BuildingDef)
+      : config.buildings.find((item) => item.kind === kind)
   if (!building) return { state, ok: false, reason: "unknown-building" }
-  const free = next.slots.find((slot) => slot.kind === "" || slot.status === "queued")
+  const free = next.slots.find((slot) => slot.kind === "")
   if (!free) return { state, ok: false, reason: "queue-full" }
   // WP-55B：起神壇未建時由 0 級起建（唔可以當已建 Lv.1）。
   // WP-76：未列等級＝未建（Lv.0），由零建起；舊存檔已列者照舊。
-  const level = kind === "altar" ? altarLevelOf(next) : (next.levels[kind] ?? 0)
+  const level = isAltar ? altarLevelOf(next) : isInfirmary ? infirmaryLevelOf(next) : (next.levels[kind] ?? 0)
   // WP-18／四階段：官府未解鎖（或未達里程碑）一律唔准入隊，零扣資源、零入隊。
   const gov = next.levels.gov ?? 0
   if (isAltar) {
@@ -355,22 +373,30 @@ export function enqueue(
       return { state, ok: false, reason: "locked", lockText: altarLockNotice(progression, gov) }
     }
     if (altarLevelOf(next) >= ALTAR_MAX_LEVEL) return { state, ok: false, reason: "max-level" }
+  } else if (isInfirmary) {
+    const barrackLv = facilityLevel(next.levels, "barrack")
+    if (!infirmaryUnlocked(progression, barrackLv)) {
+      return { state, ok: false, reason: "locked", lockText: infirmaryLockNotice(barrackLv) }
+    }
+    if (infirmaryLevelOf(next) >= INFIRMARY.maxLevel) return { state, ok: false, reason: "max-level" }
   } else if (!isUnlocked(kind, gov, progression)) {
     const lockText = progression
       ? `🔒 ${facilityUnlockInfo(kind, progression).reason}`
       : `🔒 需官府 Lv.${FACILITIES.find((item) => item.id === kind)?.unlockGov ?? 1}`
     return { state, ok: false, reason: "locked", lockText }
   }
-  if (!isAltar && level >= capForKind(kind, gov)) return { state, ok: false, reason: "max-level" }
+  if (!isAltar && !isInfirmary && level >= capForKind(kind, gov)) return { state, ok: false, reason: "max-level" }
   // WP-13：第 2 次起加價並加生鐵出口（官方表 × 倍率，見 balance/wp13.ts）。
-  // 新手引導：目標建築升 Lv.2 時改用特惠造價與快速工期（引導結束／升 Lv.3+ 回復標準曲線）。
+  // 新手引導：目標建築升 Lv.2 時改用特惠造價與快速建造工時（引導結束／升 Lv.3+ 回復標準曲線）。
   const tutorialSpec = progression
     ? tutorialBuildSpec(kind, level + 1, { step: progression.tutorialStep, completed: progression.tutorialCompleted })
     : null
   const monarchBonus = loadMonarchBonus()
   const rawCost = (isAltar
     ? (altarSpec?.cost ?? ALTAR.cost)
-    : (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, level + 1, building.kind, gov))) as Partial<Record<ResourceKey, number>>
+    : isInfirmary
+      ? (infSpec?.cost ?? {})
+      : (tutorialSpec?.cost ?? buildCostForLevel(building.cost as Record<string, number>, level + 1, building.kind, gov))) as Partial<Record<ResourceKey, number>>
   // 主公加成（公輸般）：木材消耗 -3%。
   const cost: Partial<Record<ResourceKey, number>> = { ...rawCost }
   if (cost.wood) cost.wood = applyWoodCost(cost.wood, monarchBonus)
@@ -380,7 +406,14 @@ export function enqueue(
     next.resources[key as ResourceKey] -= amount ?? 0
   }
   // 主公加成（公輸般）：建造速度 +5%。
-  const seconds = applyBuildSeconds(isAltar ? (altarSpec?.seconds ?? ALTAR.seconds) : (tutorialSpec?.seconds ?? duration(building, level + 1)), monarchBonus)
+  const seconds = applyBuildSeconds(
+    isAltar
+      ? (altarSpec?.seconds ?? ALTAR.seconds)
+      : isInfirmary
+        ? (infSpec?.seconds ?? 90)
+        : (tutorialSpec?.seconds ?? duration(building, level + 1)),
+    monarchBonus,
+  )
   // WP-39C：已有工程數未達佇列上限即時動工，否則排隊。
   const buildCap = Math.max(1, Math.floor(next.buildQueueCap ?? 1))
   const builders = next.slots.filter((slot) => slot.status === "building").length
@@ -392,8 +425,8 @@ export function enqueue(
   free.elapsed = 0
   free.status = builders < buildCap ? "building" : "queued"
   free.paid = clone(cost)
-  // WP-55A：記下牆鐘完工時間，重載後以 endsAt 精準接續倒數（刷新不清空）。
-  free.endsAt = Date.now() + seconds * 1000
+  // WP-55A：僅動工中的工程記下牆鐘完工時間，排隊中工程待輪替開工時再啟動倒數。
+  free.endsAt = free.status === "building" ? Date.now() + seconds * 1000 : undefined
   return { state: next, ok: true }
 }
 
@@ -405,6 +438,9 @@ export function claim(state: InternalState, slotId: string): { state: InternalSt
     // WP-57B：神壇落成／升級只動神壇等級，不污染 17 棟設施登記表。
     next.altarLevel = Math.min(ALTAR_MAX_LEVEL, slot.levelAtStart + 1)
     next.altarBuilt = true
+  } else if (slot.kind === INFIRMARY.id) {
+    // item:56：醫館落成／升級只動獨立欄位，不污染 17 棟設施登記表。
+    next.infirmaryLevel = Math.min(INFIRMARY.maxLevel, slot.levelAtStart + 1)
   } else {
     next.levels[slot.kind] = slot.levelAtStart + 1
   }
@@ -563,7 +599,7 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
       const safeRemaining = typeof slot.remaining === "number" && Number.isFinite(slot.remaining) ? Math.max(0, slot.remaining) : 0
       const safeElapsed = typeof slot.elapsed === "number" && Number.isFinite(slot.elapsed) ? Math.max(0, slot.elapsed) : 0
       const cleanSlot = { ...slot, seconds: safeSeconds, remaining: safeRemaining, elapsed: safeElapsed }
-      if (cleanSlot.status !== "building" && cleanSlot.status !== "queued") return cleanSlot
+      if (cleanSlot.status !== "building") return cleanSlot
       if (!Number.isFinite(cleanSlot.endsAt)) {
         // 舊存檔無 endsAt：以下次讀檔時間為起點接續剩餘秒，避免突然完成或歸零。
         return { ...cleanSlot, endsAt: nowMs + cleanSlot.remaining * 1000 }
@@ -599,6 +635,7 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
     const safeAltarIncense = typeof state.altarIncense === "number" && Number.isFinite(state.altarIncense)
       ? Math.max(0, Math.floor(state.altarIncense))
       : 0
+    const normalizedInfirmary = normalizeInfirmaryFields({ ...state, levels }, nowMs)
     return {
       ...state,
       clock: safeClock,
@@ -608,6 +645,9 @@ export function deserialize(raw: string | null, config: InternalConfig): Interna
       altarLevel: safeAltarLevel,
       altarSeasonShift: safeAltarShift,
       altarIncense: safeAltarIncense,
+      infirmaryLevel: normalizedInfirmary.infirmaryLevel,
+      infirmaryWounded: normalizedInfirmary.infirmaryWounded,
+      infirmaryHealJobs: normalizedInfirmary.infirmaryHealJobs,
       levels,
       resources,
       slots,

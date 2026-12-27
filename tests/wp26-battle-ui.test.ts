@@ -130,7 +130,7 @@ describe("WP-72：兵法指南移除、青禾戰鬥卡放大", () => {
     expect(card).toContain('fontSize: "clamp(14px, 1.5vw, 17px)"')
     expect(card).toContain('maxWidth: "clamp(360px, 34vw, 470px)"')
     // 卡要浮在底部操作列之上，不得蓋住技能／攻擊／待機
-    expect(card).toContain('bottom: "clamp(64px, 9vh, 104px)"')
+    expect(card).toContain('bottom: "clamp(96px, 12vh, 128px)"')
   })
 })
 

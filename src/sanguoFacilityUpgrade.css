@@ -117,7 +117,7 @@
   border: 1px solid #df8b7c;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
   color: #fdf4e3;
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 700;
   line-height: 1.1;
   border-radius: 2px;
@@ -126,7 +126,7 @@
 .sgf-banner-h1 {
   margin: 0;
   font-family: "DFKai-SB", "BiauKai", "KaiTi", "Noto Serif TC", "PMingLiU", serif;
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 700;
   letter-spacing: 0.18em;
   color: #f6ead0;
@@ -154,7 +154,7 @@
   border: 1px solid #b69254;
   border-radius: 2px;
   color: #f4e7ca;
-  font-size: 12.5px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -166,7 +166,8 @@
 
 /* 卡內右上角「關閉」專鈕 */
 .sgf-banner-close-btn {
-  padding: 6px 15px;
+  min-height: 40px;
+  padding: 6px 18px;
   background: linear-gradient(180deg, #3c2a1b 0%, #22170e 100%);
   border: 1.5px solid #d4af68;
   box-shadow:
@@ -174,7 +175,7 @@
     0 2px 6px rgba(0, 0, 0, 0.55);
   color: #f6ead0;
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.16em;
   border-radius: 3px;
@@ -232,7 +233,7 @@
   writing-mode: vertical-rl;
   text-orientation: upright;
   font-family: "DFKai-SB", "BiauKai", "KaiTi", "PMingLiU", serif;
-  font-size: 11.5px;
+  font-size: 14px;
   letter-spacing: 0.14em;
   line-height: 1.15;
   color: rgba(37, 30, 22, 0.84);
@@ -242,7 +243,7 @@
   padding: 2px 3px;
   border: 1px solid #a42b22;
   color: #a42b22;
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1;
 }
@@ -259,7 +260,7 @@
   border: 1px solid var(--sgf-box-border);
   background: var(--sgf-chip-bg);
   color: var(--sgf-ink-main);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
   letter-spacing: 0.05em;
   white-space: nowrap;
@@ -348,13 +349,13 @@
   align-items: center;
   text-align: center;
   line-height: 1.25;
-  font-size: 11px;
+  font-size: 13.5px;
   color: var(--sgf-ink-muted);
   white-space: nowrap;
 }
 
 .sgf-brush-lbl small {
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 600;
   opacity: 0.92;
   white-space: nowrap;
@@ -377,7 +378,7 @@
 .sgf-brush-req {
   margin-top: 8px;
   text-align: center;
-  font-size: 12px;
+  font-size: 14.5px;
   line-height: 1.4;
   color: var(--sgf-ink-sub);
 }
@@ -428,7 +429,7 @@
 }
 
 .sgf-sb-title {
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 700;
   color: #241a10;
   line-height: 1.3;
@@ -438,7 +439,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
   color: #463520;
   line-height: 1.3;
@@ -478,7 +479,7 @@
   background-size: 100% 100%;
   background-repeat: no-repeat;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
   white-space: nowrap;
@@ -515,7 +516,7 @@
   border: 1px solid #7d6239;
   background: rgba(255, 250, 238, 0.9);
   color: #2c4c38;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   flex: 0 0 auto;
@@ -536,14 +537,14 @@
   gap: 8px;
   padding-bottom: 6px;
   border-bottom: 1px solid var(--sgf-ink-rule);
-  font-size: 14px;
+  font-size: 16.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
   color: var(--sgf-ink-sub);
 }
 
 .sgf-ledger-kicker small {
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 400;
   letter-spacing: 0.02em;
   color: var(--sgf-ink-muted);
@@ -559,7 +560,7 @@
   background: var(--sgf-red-bg);
   border: 1px solid var(--sgf-red-border);
   color: var(--sgf-red);
-  font-size: 11.5px;
+  font-size: 14px;
 }
 
 .sgf-lock-bar strong {
@@ -569,7 +570,7 @@
 
 .sgf-lock-bar span {
   display: block;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--sgf-ink-sub);
 }
 
@@ -593,7 +594,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 14.5px;
   color: var(--sgf-ink-sub);
 }
 
@@ -606,28 +607,28 @@
 
 .sgf-gain-figure {
   margin-top: 4px;
-  font-size: 34px;
+  font-size: 38px;
   font-weight: 700;
   line-height: 1.05;
   color: var(--sgf-green);
 }
 
 .sgf-gain-figure small {
-  font-size: 14px;
+  font-size: 16.5px;
   font-weight: 600;
   margin-left: 2px;
 }
 
 .sgf-gain-sub {
   margin-top: 5px;
-  font-size: 12.5px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--sgf-ink-main);
 }
 
 .sgf-gain-boost {
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--sgf-green);
 }
@@ -646,7 +647,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: 15.5px;
 }
 
 .sgf-perk-line span {
@@ -674,7 +675,7 @@
   background: var(--sgf-chip-bg);
   border: 1px solid var(--sgf-box-border);
   color: var(--sgf-ink-main);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
@@ -683,7 +684,7 @@
   background: var(--sgf-green-bg);
   border: 1px solid rgba(36, 79, 59, 0.34);
   color: var(--sgf-green);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 700;
 }
 
@@ -702,7 +703,7 @@
   padding: 4px 8px;
   background: var(--sgf-box-bg);
   border: 1px solid var(--sgf-box-border);
-  font-size: 11px;
+  font-size: 13.5px;
   color: var(--sgf-ink-main);
 }
 
@@ -717,7 +718,7 @@
   padding: 1px 5px;
   background: var(--sgf-green-bg);
   color: var(--sgf-green);
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -738,14 +739,14 @@
 }
 
 .sgf-sec-title {
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--sgf-ink-sub);
 }
 
 .sgf-sec-note {
-  font-size: 11px;
+  font-size: 13.5px;
   color: var(--sgf-ink-muted);
 }
 
@@ -792,7 +793,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--sgf-ink-main);
   white-space: nowrap;
@@ -808,7 +809,7 @@
   padding: 1px 4px;
   border: 1px solid var(--sgf-green);
   color: var(--sgf-green);
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1.15;
   white-space: nowrap;
@@ -820,13 +821,13 @@
 }
 
 .sgf-mat-need {
-  font-size: 11px;
+  font-size: 13.5px;
   color: var(--sgf-ink-sub);
   white-space: nowrap;
 }
 
 .sgf-mat-have {
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--sgf-ink-main);
   white-space: nowrap;
@@ -848,7 +849,7 @@
 
 .sgf-action-hint {
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 14px;
   color: var(--sgf-ink-sub);
   line-height: 1.42;
 }
@@ -864,7 +865,7 @@
 .sgf-confirm-sum {
   display: block;
   margin-top: 2px;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--sgf-ink-muted);
 }
 
@@ -886,7 +887,7 @@
 
 .sgf-btn-sculpt.is-ready {
   color: #f6e7c2;
-  font-size: 12.5px;
+  font-size: 15px;
   letter-spacing: 0.08em;
   text-shadow:
     0 1px 3px rgba(10, 6, 3, 0.96),
@@ -896,7 +897,7 @@
 
 .sgf-btn-sculpt.is-disabled {
   color: #d6ccba;
-  font-size: 12.5px;
+  font-size: 15px;
   letter-spacing: 0.14em;
   text-shadow: 0 1px 2px #100e0c;
   cursor: not-allowed;

@@ -591,7 +591,7 @@ const ACTION_FACILITY: Readonly<Record<string, string>> = {
   MOCK_寶塔: "shrine",
 }
 
-/** 把 `MOCK_*`／`MOCK_升級:xx`／`MOCK_資源:xx` 入口映射至對應建築 id；非建築入口回 null。 */
+/** 把 `MOCK_*`／`MOCK_升級:xx`／`MOCK_資源:xx`／`MOCK_徵兵:xx` 入口映射至對應建築 id；非建築入口回 null。 */
 export function facilityIdForAction(message: string): string | null {
   const fixed = ACTION_FACILITY[message]
   if (fixed) return fixed
@@ -603,7 +603,78 @@ export function facilityIdForAction(message: string): string | null {
     const id = message.slice("MOCK_資源:".length)
     return id || null
   }
+  if (message.startsWith("MOCK_徵兵:")) {
+    return "barrack"
+  }
   return null
+}
+
+/** 具專屬內部玩法／選擇介面之 10 棟設施（未建 Lv.0 時一律先開營建卷宗 openUpgrade）。 */
+export const FEATURE_FACILITY_IDS = [
+  "pavilion",
+  "pond",
+  "shrine",
+  "market",
+  "academy",
+  "stable",
+  "workshop",
+  "tavern",
+  "barrack",
+  "drill",
+] as const
+
+const LEVEL_ALIAS: Readonly<Record<string, string>> = { storage: "house", gate: "gate_n" }
+
+/**
+ * Item 59：讀取設施實際建成等級（與地圖名牌／主城奇遇守衛同一真相）。
+ * - `pavilion`（亭院）：缺鍵、0 級或異常值一律為 0（未建）；
+ * - 其餘設施：顯式 0 級為 0（未建），舊存檔缺鍵維持回退 Lv.1。
+ */
+export function effectiveFacilityBuiltLevel(
+  levels: Readonly<Record<string, number>> | null | undefined,
+  id: string,
+): number {
+  if (!levels) return 0
+  if (id === "pavilion") {
+    const raw = levels.pavilion
+    return typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0
+  }
+  const alias = LEVEL_ALIAS[id] ?? id
+  const raw = levels[id] ?? levels[alias] ?? 1
+  return typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, Math.round(raw)) : 0
+}
+
+/** Item 59：設施是否仍處於未營建狀態（Lv.0）。 */
+export function isFacilityUnbuilt(
+  levels: Readonly<Record<string, number>> | null | undefined,
+  id: string,
+): boolean {
+  return effectiveFacilityBuiltLevel(levels, id) <= 0
+}
+
+export type FacilityEntryRoute =
+  | { kind: "locked"; facilityId: string; notice: string }
+  | { kind: "upgrade"; facilityId: string }
+  | { kind: "feature"; facilityId: string }
+
+/**
+ * Item 59：設施點擊／任務前往統一路由裁決。
+ * 1) 未解鎖 → 只出鎖定提示，禁開任何面板；
+ * 2) 已解鎖但仍為 Lv.0（未建）或純升級建築 → 一律開 openUpgrade(id)（Lv.0 → Lv.1）；
+ * 3) 已解鎖且已建成（Lv.>=1）之功能建築 → 開啟其專屬玩法面板。
+ */
+export function resolveFacilityEntryRoute(
+  facilityId: string,
+  levels: Readonly<Record<string, number>> | null | undefined,
+  input: ProgressionInput,
+): FacilityEntryRoute {
+  const gate = canOpenFacilityPanel(facilityId, input)
+  if (!gate.allowed) return { kind: "locked", facilityId, notice: gate.notice }
+  const hasFeatureUi = (FEATURE_FACILITY_IDS as readonly string[]).includes(facilityId)
+  if (!hasFeatureUi || isFacilityUnbuilt(levels, facilityId)) {
+    return { kind: "upgrade", facilityId }
+  }
+  return { kind: "feature", facilityId }
 }
 
 /** 由內政／名冊存檔組出判定輸入（缺欄一律安全補預設）。 */
@@ -614,6 +685,12 @@ export function buildProgressionInput(
   testUnlockAll?: boolean,
 ): ProgressionInput {
   const tutorial = roster.tutorial
+  // FORMAL_START／舊存檔省略 tavern 鍵時，facilityLevel("tavern") 視作 Lv.1；
+  // 若顯式寫入 0（未建空地）則必須保持 0，故僅在 undefined 時正規化為 1。
+  const levels =
+    internal.levels.tavern === undefined
+      ? { ...internal.levels, tavern: 1 }
+      : internal.levels
   return {
     govLevel: internal.levels.gov ?? 1,
     clearedStages: roster.clearedStages ?? [],
@@ -624,7 +701,7 @@ export function buildProgressionInput(
     // 舊存檔缺 tutorial 欄 → 視為已完成引導（向下相容）。
     tutorialStep: tutorial?.step ?? TUTORIAL_LAST_STEP,
     tutorialCompleted: tutorial ? tutorial.completed || tutorial.skipped : true,
-    levels: internal.levels,
+    levels,
     altarLevel: internal.altarLevel ?? 0,
   }
 }

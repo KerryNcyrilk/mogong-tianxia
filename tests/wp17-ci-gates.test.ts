@@ -3,9 +3,10 @@ import workflow from "../.github/workflows/ci-gates.yml?raw"
 
 /** WP-17：PR 自動六閘門 + 紅線保護工作流（純設定檔存在性／內容檢查）。 */
 describe("WP-17 CI-AUTO-GATE", () => {
-  it("PR 目標 main 與手動觸發都會跑", () => {
+  it("PR、push main 與手動觸發都會跑", () => {
     expect(workflow).toMatch(/^name: ci-gates$/m)
     expect(workflow).toMatch(/pull_request:/)
+    expect(workflow).toMatch(/push:/)
     expect(workflow).toMatch(/branches: \[main\]/)
     expect(workflow).toMatch(/workflow_dispatch:/)
   })

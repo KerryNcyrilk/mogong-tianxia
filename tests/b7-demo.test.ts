@@ -6,6 +6,7 @@ import { stats2009 } from "../src/config/generals2009.ts"
 import { createState, save as saveInternal, load as loadInternal } from "../src/internal/engine.ts"
 import { createBoard, autoTurn, retreat, alive } from "../src/combat/board.ts"
 import { STAGE_FILE, assertStageFile, stageById } from "../src/demo/stages.ts"
+import { SANDBOX_UNITS } from "../src/sandbox/scenario.ts"
 import { buildSquads } from "../src/demo/squads.ts"
 import { settleBattle, outcomeOf, survivorsOf } from "../src/demo/settle.ts"
 import { recruitTroops } from "../src/demo/recruit.ts"
@@ -64,7 +65,7 @@ describe("GB7-1 關卡真源", () => {
     expect(built.ok).toBe(true)
     expect(built.squads.length).toBe(3 + stage!.enemy.length)
     expect(built.deployed.length).toBe(3)
-    expect(built.deployed[0]?.hpPer).toBe(10)
+    expect(built.deployed[0]?.hpPer).toBe(SANDBOX_UNITS.blade.hpPer)
     expect(built.squads.filter((squad) => squad.side === "attacker").map((squad) => `${squad.x},${squad.y}`)).toEqual(["1,2", "2,4", "1,6"])
     expect(() => createBoard(built.squads)).not.toThrow()
   })
@@ -88,11 +89,11 @@ describe("GB7-2 出征屬性", () => {
     const roster = fillThree(rosterWithThree(), [480, 100, 250])
     const built = buildSquads(roster, GENERAL_CONFIG, STAGE_FILE.stages[0], STAGE_FILE)
     const blade = built.squads.find((squad) => squad.type === "blade" && squad.side === "attacker")
-    expect(blade?.hp).toBe(4800)
-    expect(blade?.maxHp).toBe(4800)
+    expect(blade?.hp).toBe(480 * SANDBOX_UNITS.blade.hpPer)
+    expect(blade?.maxHp).toBe(480 * SANDBOX_UNITS.blade.hpPer)
     const unit = createBoard(built.squads).units.find((item) => item.id === "mo-0-blade")
     expect(unit).toBeDefined()
-    expect(survivorsOf({ ...unit!, hp: 2600 }, built.deployed, 10)).toBe(260)
+    expect(survivorsOf({ ...unit!, hp: 2600 }, built.deployed, SANDBOX_UNITS.blade.hpPer)).toBe(Math.ceil(2600 / SANDBOX_UNITS.blade.hpPer))
   })
 })
 
@@ -106,7 +107,8 @@ describe("GB7-3 戰後結算", () => {
     for (let guard = 0; guard < 60 && !board.over; guard += 1) board = autoTurn(board).state
 
     expect(board.over).toBe("attacker")
-    const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed })
+    // 基準（非平衡陣 +20%）驗算原公式；平衡陣加成另見 formation-gameplay.test.ts。
+    const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed, formationPref: "spear" })
     const report = settled.report
     expect(report.outcome).toBe("win")
     // P0：S1 敵軍覆寫 80，戰利品每敵刀 6。
@@ -173,7 +175,8 @@ describe("GB7-3 戰後結算", () => {
     let board = createBoard(built.squads)
     for (let guard = 0; guard < 80 && !board.over; guard += 1) board = autoTurn(board).state
     expect(alive(board.units, "attacker").length).toBeGreaterThan(0)
-    const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed })
+    // 基準（非平衡陣 +20%）驗算經驗均分尾差。
+    const settled = settleBattle({ board, roster, internal, config: GENERAL_CONFIG, internalConfig: INTERNAL_CONFIG, stage, file: STAGE_FILE, deployed: built.deployed, formationPref: "spear" })
     const share = settled.report.expPerGeneral
     expect(settled.report.levels.length).toBe(3)
     expect(share * 3).toBeLessThanOrEqual(settled.report.enemyDeployed * 4)

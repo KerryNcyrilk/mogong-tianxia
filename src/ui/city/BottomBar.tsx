@@ -102,10 +102,19 @@ export function BottomBar({
   }
 
   if (isSanguo) {
-    const sortedJobs = [...jobs].sort((a, b) => a.seconds - b.seconds)
+    const activeJobs = jobs.filter((job) => job.status !== "queued").sort((a, b) => a.seconds - b.seconds)
+    const queuedJobs = jobs.filter((job) => job.status === "queued")
+    const orderedJobs = [...activeJobs, ...queuedJobs]
+    const queuedOrderById = new Map<string, number>()
+    queuedJobs.forEach((job, idx) => queuedOrderById.set(job.id, idx + 1))
     const sortedRecruits = [...recruits].sort((a, b) => a.seconds - b.seconds)
-    const buildFull = sortedJobs.length >= queueCap && sortedJobs.length > 0
-    const buildBadge = buildFull ? `${sortedJobs.length}/${queueCap} 滿` : `${sortedJobs.length}/${queueCap}`
+    const buildFull = activeJobs.length >= queueCap && activeJobs.length > 0
+    const buildBadge =
+      queuedJobs.length > 0
+        ? `${activeJobs.length}/${queueCap} · 排隊 ${queuedJobs.length}`
+        : buildFull
+          ? `${activeJobs.length}/${queueCap} 滿`
+          : `${activeJobs.length}/${queueCap}`
     const recruitBadge =
       sortedRecruits.length === 0 ? "空閒" : sortedRecruits.length === 1 ? "1 批" : `${sortedRecruits.length} 批並行`
 
@@ -136,6 +145,28 @@ export function BottomBar({
     )
 
     const renderBuildCompactRow = (job: MockQueueSlot) => {
+      if (job.status === "queued") {
+        const qNum = queuedOrderById.get(job.id) ?? 1
+        return (
+          <div
+            key={job.id}
+            data-ui-id={`works_queued_${job.kind ?? job.id}`}
+            className="sg-wt-row-compact is-queued"
+            title="前項完工後自動開工"
+          >
+            <div className="sg-wt-row-top">
+              <span className="sg-wt-queued-chip">排隊中 #{qNum}</span>
+              <span className="sg-wt-row-title">
+                {job.name} {job.from ?? job.level - 1} → {job.level}
+              </span>
+              <span className="sg-wt-row-time">工期 {formatHMS(job.seconds)}</span>
+            </div>
+            <div className="sg-w-bar-track">
+              <div className="sg-w-bar-fill" style={{ width: "0%" }} />
+            </div>
+          </div>
+        )
+      }
       const pct = Math.round((job.fraction ?? 0) * 100)
       const cost = jadeRushCost(job.seconds)
       return (
@@ -301,7 +332,7 @@ export function BottomBar({
               </div>
             </div>
 
-            {sortedJobs.length === 0 ? (
+            {orderedJobs.length === 0 ? (
               <>
                 <div data-ui-id="works_build_empty" className="sg-wt-empty">
                   <span className="sg-wt-empty-main">營造隊列空閒待命</span>
@@ -309,9 +340,19 @@ export function BottomBar({
                 </div>
                 {renderBuildFooter()}
               </>
-            ) : sortedJobs.length === 1 ? (
+            ) : orderedJobs.length === 1 ? (
               (() => {
-                const job = sortedJobs[0]!
+                const job = orderedJobs[0]!
+                if (job.status === "queued") {
+                  return (
+                    <>
+                      <div data-ui-id="works_build_list" className="sg-wt-compact-list">
+                        {renderBuildCompactRow(job)}
+                      </div>
+                      {renderBuildFooter()}
+                    </>
+                  )
+                }
                 const pct = Math.round((job.fraction ?? 0) * 100)
                 const cost = jadeRushCost(job.seconds)
                 return (
@@ -349,25 +390,47 @@ export function BottomBar({
                   </>
                 )
               })()
-            ) : sortedJobs.length === 2 ? (
+            ) : orderedJobs.length === 2 ? (
               <>
                 <div data-ui-id="works_build_list" className="sg-wt-compact-list">
-                  {sortedJobs.map(renderBuildCompactRow)}
+                  {orderedJobs.map(renderBuildCompactRow)}
                 </div>
-                <div data-ui-id="works_build_status" className="sg-wt-peek-bar">
-                  <span className="sg-wt-peek-left">雙佇列同步營造中</span>
-                  <span className="sg-wt-peek-cue">
-                    {sortedJobs.length}/{queueCap} 列
-                  </span>
-                </div>
+                {activeJobs.length === 1 && queuedJobs.length >= 1 ? (
+                  <div data-ui-id="works_build_status" className="sg-wt-peek-bar">
+                    <span className="sg-wt-peek-left">1 項施工中 · {queuedJobs.length} 項排隊中</span>
+                    {onUnlockQueue && queueCap < 2 ? (
+                      <button
+                        type="button"
+                        data-ui-id="works_queue_unlock"
+                        className="sg-wt-idle-cta is-compact"
+                        onClick={onUnlockQueue}
+                        title="以 100 玉永久增開第 2 條營造佇列，可同時升級兩座建築"
+                      >
+                        + 100玉 擴列
+                      </button>
+                    ) : (
+                      <span className="sg-wt-peek-cue">
+                        {activeJobs.length}/{queueCap} 列
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div data-ui-id="works_build_status" className="sg-wt-peek-bar">
+                    <span className="sg-wt-peek-left">雙佇列同步營造中</span>
+                    <span className="sg-wt-peek-cue">
+                      {activeJobs.length}/{queueCap} 列
+                    </span>
+                  </div>
+                )}
               </>
             ) : (
               (() => {
-                const third = sortedJobs[2]!
+                const third = orderedJobs[2]!
+                const thirdQNum = third.status === "queued" ? (queuedOrderById.get(third.id) ?? 1) : 0
                 return (
                   <>
                     <div ref={buildListRef} data-ui-id="works_build_list" className="sg-wt-compact-list is-scrollable">
-                      {sortedJobs.map(renderBuildCompactRow)}
+                      {orderedJobs.map(renderBuildCompactRow)}
                     </div>
                     <button
                       type="button"
@@ -379,10 +442,12 @@ export function BottomBar({
                       <span className="sg-wt-peek-left">
                         <img src={HUD.buildingBadge} alt="" className="sg-w-ico is-sm" />
                         <span>
-                          {third.name} {third.from ?? third.level - 1} → {third.level} · 餘 {formatPeekTime(third.seconds)}
+                          {third.status === "queued"
+                            ? `排隊 #${thirdQNum} · ${third.name} ${third.from ?? third.level - 1} → ${third.level} · 工期 ${formatPeekTime(third.seconds)}`
+                            : `${third.name} ${third.from ?? third.level - 1} → ${third.level} · 餘 ${formatPeekTime(third.seconds)}`}
                         </span>
                       </span>
-                      <span className="sg-wt-peek-cue">↕ 共 {sortedJobs.length} 列可捲動</span>
+                      <span className="sg-wt-peek-cue">↕ 共 {orderedJobs.length} 列可捲動</span>
                     </button>
                   </>
                 )
@@ -762,10 +827,13 @@ export function BottomBar({
               營造與徵兵隊列空閒　·　設施升級／徵兵一經下單即在此倒數
             </span>
           ) : null}
-          {jobs.map((job) => (
+          {jobs.map((job) => {
+            const isQueued = job.status === "queued"
+            return (
             <div
               key={job.id}
-              data-ui-id={`works_${job.kind ?? job.id}`}
+              data-ui-id={isQueued ? `works_queued_${job.kind ?? job.id}` : `works_${job.kind ?? job.id}`}
+              title={isQueued ? "前項完工後自動開工" : undefined}
               style={{
                 flex: "1 1 0",
                 minWidth: 0,
@@ -777,7 +845,7 @@ export function BottomBar({
                 padding: `0 ${Math.max(5, Math.round(8 * scale))}px`,
                 boxSizing: "border-box",
                 background: STYLE.panel,
-                borderLeft: `3px solid ${STYLE.building}`,
+                borderLeft: `3px solid ${isQueued ? STYLE.gold : STYLE.building}`,
                 boxShadow: `inset 0 0 0 1px ${SKIN.woodHighlight}`,
                 overflow: "hidden",
               }}
@@ -797,7 +865,7 @@ export function BottomBar({
                     whiteSpace: "nowrap",
                     fontFamily: STYLE.fontTitle,
                     fontSize: Math.max(10, Math.round(11 * scale)),
-                    color: STYLE.text,
+                    color: isQueued ? STYLE.textMuted : STYLE.text,
                   }}
                 >
                   {job.name} {job.from ?? job.level - 1} → {job.level}
@@ -807,11 +875,11 @@ export function BottomBar({
                     flex: "0 0 auto",
                     fontFamily: STYLE.fontValue,
                     fontSize: Math.max(9, Math.round(10 * scale)),
-                    color: STYLE.complete,
+                    color: isQueued ? STYLE.gold : STYLE.complete,
                     fontVariantNumeric: "tabular-nums",
                   }}
                 >
-                  {Math.round((job.fraction ?? 0) * 100)}%
+                  {isQueued ? "排隊中" : `${Math.round((job.fraction ?? 0) * 100)}%`}
                 </span>
               </span>
               <span
@@ -826,10 +894,10 @@ export function BottomBar({
                 <span
                   style={{
                     display: "block",
-                    width: `${Math.round((job.fraction ?? 0) * 100)}%`,
+                    width: `${isQueued ? 0 : Math.round((job.fraction ?? 0) * 100)}%`,
                     height: "100%",
-                    background: STYLE.building,
-                    borderRight: `1px solid ${STYLE.complete}`,
+                    background: isQueued ? STYLE.queued : STYLE.building,
+                    borderRight: isQueued ? undefined : `1px solid ${STYLE.complete}`,
                   }}
                 />
               </span>
@@ -844,9 +912,9 @@ export function BottomBar({
                   fontVariantNumeric: "tabular-nums",
                 }}
               >
-                <span>{formatHMS(job.seconds)}</span>
+                <span>{isQueued ? `工期 ${formatHMS(job.seconds)}` : formatHMS(job.seconds)}</span>
                 <span style={{ flex: 1 }} />
-                {onJadeRush && job.seconds > 0 ? (
+                {!isQueued && onJadeRush && job.seconds > 0 ? (
                   <button
                     type="button"
                     data-ui-id={`works_jade_${job.id}`}
@@ -860,7 +928,8 @@ export function BottomBar({
                 ) : null}
               </span>
             </div>
-          ))}
+            )
+          })}
           {recruits.map((card) => (
             <div
               key={card.id}

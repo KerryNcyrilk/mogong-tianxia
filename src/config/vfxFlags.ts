@@ -192,4 +192,78 @@ export function resetVfxFlagsForTest(): void {
   current = { ...DEFAULT_VFX_FLAGS }
   hydrated = false
   listeners.clear()
+  compactUltCurrent = false
+  compactUltHydrated = false
+  compactUltListeners.clear()
+}
+
+// ————————————————— 精簡大招演出開關（獨立持久化，不改動 7 項預設全開 VFX_FLAGS） —————————————————
+
+export const COMPACT_ULT_KEY = "mogong.vfx.compactUlt.v1"
+
+let compactUltCurrent = false
+let compactUltHydrated = false
+const compactUltListeners = new Set<() => void>()
+
+function emitCompactUlt(): void {
+  for (const listener of compactUltListeners) {
+    try {
+      listener()
+    } catch {
+      /* 單一訂閱者出錯不影響其他 */
+    }
+  }
+}
+
+export function loadCompactUltCutin(storage?: StorageLike | null): boolean {
+  const box = storageOf(storage)
+  if (!box) return false
+  try {
+    return box.getItem(COMPACT_ULT_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
+export function saveCompactUltCutin(on: boolean, storage?: StorageLike | null): boolean {
+  const box = storageOf(storage)
+  if (box) {
+    try {
+      box.setItem(COMPACT_ULT_KEY, on ? "1" : "0")
+    } catch {
+      /* 私隱模式寫入失敗靜默 */
+    }
+  }
+  return on
+}
+
+export function isCompactUltCutin(storage?: StorageLike | null): boolean {
+  if (!compactUltHydrated) {
+    compactUltCurrent = loadCompactUltCutin(storage)
+    compactUltHydrated = true
+  }
+  return compactUltCurrent
+}
+
+export function setCompactUltCutin(on: boolean, storage?: StorageLike | null): boolean {
+  compactUltCurrent = saveCompactUltCutin(on, storage)
+  compactUltHydrated = true
+  emitCompactUlt()
+  return compactUltCurrent
+}
+
+export function subscribeCompactUltCutin(listener: () => void): () => void {
+  compactUltListeners.add(listener)
+  return () => {
+    compactUltListeners.delete(listener)
+  }
+}
+
+export function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  } catch {
+    return false
+  }
 }

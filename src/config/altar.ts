@@ -51,7 +51,7 @@ export const ALTAR_HOTSPOT = { x: 1965, y: 478, w: 165, h: 94 } as const
 /** 神壇最高等級。 */
 export const ALTAR_MAX_LEVEL = 5
 
-/** Lv.2–Lv.5 逐級造價與工期（Lv.1 沿用 `ALTAR.cost`／`ALTAR.seconds`）。 */
+/** Lv.2–Lv.5 逐級造價與建造工時（Lv.1 沿用 `ALTAR.cost`／`ALTAR.seconds`）。 */
 export const ALTAR_UPGRADES: Readonly<Record<number, { cost: Partial<Record<ResourceKey, number>>; seconds: number }>> = {
   2: { cost: { coin: 9000, wood: 1200, stone: 900, iron: 300 }, seconds: 600 },
   3: { cost: { coin: 14000, wood: 1800, stone: 1400, iron: 500 }, seconds: 900 },
@@ -59,7 +59,7 @@ export const ALTAR_UPGRADES: Readonly<Record<number, { cost: Partial<Record<Reso
   5: { cost: { coin: 28000, wood: 3600, stone: 2800, iron: 1200 }, seconds: 1800 },
 } as const
 
-/** 升到 `nextLevel`（1–5）所需之造價與工期。 */
+/** 升到 `nextLevel`（1–5）所需之造價與建造工時。 */
 export function altarUpgradeSpec(nextLevel: number): { cost: Partial<Record<ResourceKey, number>>; seconds: number } {
   if (nextLevel <= 1) return { cost: { ...ALTAR.cost }, seconds: ALTAR.seconds }
   const spec = ALTAR_UPGRADES[nextLevel]
@@ -166,7 +166,7 @@ export interface AltarRedeemOption {
 
 /** 香火滿格可兌換之寶庫道具／玉石（全部接既有寶庫與資源系統）。 */
 export const ALTAR_REDEEM_OPTIONS: readonly AltarRedeemOption[] = [
-  { id: "rush", label: "急築令 ×2", desc: "頒於營造或徵兵隊列，每枚扣減十五分鐘工期。", itemId: "item_rush_order", itemCount: 2 },
+  { id: "rush", label: "急築令 ×2", desc: "頒於營造或徵兵隊列，每枚扣減十五分鐘建造工時。", itemId: "item_rush_order", itemCount: 2 },
   { id: "shard", label: "百煉精鐵碎片 ×15", desc: "工坊定向鍛造之材，集齊即可指定品階打造兵甲。", itemId: "item_iron_shard", itemCount: 15 },
   { id: "jade", label: "玉石 ×300", desc: "入庫玉石三百，可用於寶庫兌換與增開營造隊列。", jade: 300 },
 ] as const

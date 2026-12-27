@@ -52,9 +52,11 @@ export function TavernPanel({
   wallet,
   rank,
   prestige,
+  lineupCap,
   tavernLevel,
   now,
   onClose,
+  onUpgrade,
   onRefresh,
   onRefreshPaid,
   onRefreshJade,
@@ -71,10 +73,12 @@ export function TavernPanel({
   rank: number
   /** WP-39D：聲望只限制同時出戰位（1–4），不再限制招募人數。 */
   prestige: number
+  lineupCap?: number
   tavernLevel: number
   /** WP-35A：當前時間戳（免費尋訪倒數用）。 */
   now: number
   onClose: () => void
+  onUpgrade?: () => void
   onRefresh: () => void
   onRefreshPaid: () => void
   /** WP-39C ②：玉石重金尋訪（30 玉，必出紅將以上）。 */
@@ -93,6 +97,7 @@ export function TavernPanel({
   const odds = oddsFor(tavernLevel)
   // WP-39D：room 只用來顯示聲望上限，不再攔截招募。
   const room = hireRoom(roster, rank, prestige)
+  const maxLineup = lineupCap ?? lineupLimit(prestige)
   const freeRemain = freeRemainMs(roster, now)
   // 既有 Bug 修復：酒館已由四階段 progression 解鎖後即可尋訪／刷新，不再被舊版 Lv.15 門檻誤鎖。
   const locked = lockedProp
@@ -111,6 +116,11 @@ export function TavernPanel({
         note={locked ? `🔒 ${lockReason ?? `需 Lv.${TAVERN_LEVEL_REQUIRED} 才可尋訪`}` : undefined}
         actions={
           <span style={{ display: "flex", gap: 6 }}>
+            {onUpgrade ? (
+              <button type="button" data-ui-id="tavern_upgrade_btn" onClick={onUpgrade} style={panelBtn}>
+                升級酒館
+              </button>
+            ) : null}
             {onOpenRoster ? (
               <button type="button" data-ui-id="tavern_to_roster" onClick={onOpenRoster} style={panelBtn}>
                 麾下武將
@@ -125,8 +135,8 @@ export function TavernPanel({
 
       {lockedProp ? <LockBar reason={lockReason ?? `需酒館 Lv.${TAVERN_LEVEL_REQUIRED}`} hint="酒館未開，候選名單仍可預覽，未解鎖前不可尋訪或招募。" /> : null}
 
-      <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
-        名冊 {roster.generals.length} 人（不設上限）· 出戰 {lineupLimit(prestige)}/4（聲望 {prestige}，聲望上限 byPrestige {room.byPrestige}）　刀幣 {wallet.coin}　玉 {wallet.jade}
+      <p style={{ margin: "0 0 6px", color: STYLE.textMuted }} title={`聲望上限 ${room.byPrestige}`}>
+        麾下 {roster.generals.length} 人（名冊不設上限）· 當前可出戰 {maxLineup}/4 位 · 聲望 {Math.floor(prestige).toLocaleString()}　刀幣 {Math.floor(wallet.coin).toLocaleString()}　玉 {Math.floor(wallet.jade).toLocaleString()}
       </p>
 
       <p data-ui-id="tavern_odds" style={{ margin: "0 0 6px", color: STYLE.textMuted }}>

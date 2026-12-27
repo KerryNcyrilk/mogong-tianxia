@@ -3,7 +3,7 @@ import { buildingArt } from "../../../../art/buildings.ts"
 import { HUD } from "../../hudAssets.ts"
 import { GENERAL_CONFIG } from "../../../../general/config.ts"
 import { INTERNAL_CONFIG } from "../../../../internal/config.ts"
-import { heldOf, recruitLimits, recruitPreview, RECRUIT_BATCH } from "../../../../demo/recruit.ts"
+import { applyOrderedPick, heldBeforeOrder, recruitLimits, recruitPreview, RECRUIT_BATCH } from "../../../../demo/recruit.ts"
 import { barrackSpeedMul, popCapBonus, popSpeedReduction, troopCapsOf } from "../../../../config/troopCaps.ts"
 import { recruitJobSeconds } from "../../../../config/recruitQueue.ts"
 import { loadMonarch, loadMonarchBonus } from "../../../../config/monarch.ts"
@@ -81,6 +81,7 @@ export function SanguoRecruitPanel({
   const s = Math.min(scale, 1)
   // WP-77：引導第 7 步不再替玩家預填——由玩家自己把滑桿拉到最右，才准徵兵。
   const [picks, setPicks] = useState<Record<string, number>>({} as Record<string, number>)
+  const [pickOrder, setPickOrder] = useState<string[]>([])
   const monarch = loadMonarch()
   const monarchBonus = loadMonarchBonus(undefined, levels.gov ?? 1)
   const building = jobs.filter((job) => job.seconds > 0)
@@ -128,7 +129,7 @@ export function SanguoRecruitPanel({
       data-skin="sanguo-ink"
       className="sgm-panel"
       style={{
-        width: Math.round(940 * s),
+        width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),
         maxWidth: "100%",
         boxSizing: "border-box",
       }}
@@ -164,7 +165,7 @@ export function SanguoRecruitPanel({
           <div className="sgm-banner-right-tools">
             <span className="sgm-banner-level-pill">
               <strong>Lv.{barrackLevel}</strong>
-              <span> · 工期×{speedMul.toFixed(2)}</span>
+              <span> · 徵兵耗時×{speedMul.toFixed(2)}</span>
             </span>
             <button
               type="button"
@@ -173,7 +174,7 @@ export function SanguoRecruitPanel({
               disabled={!onUpgradeBarrack}
               onClick={() => onUpgradeBarrack?.()}
             >
-              升級徵兵營
+              ⬆ 升級徵兵營
             </button>
             <button
               type="button"
@@ -259,7 +260,7 @@ export function SanguoRecruitPanel({
                 data-ui-id="recruit_season_note"
                 className={season === "summer" ? "sgm-buff-pill is-good" : "sgm-buff-pill is-warn"}
               >
-                {season === "summer" ? "夏季天時 · 烈日行軍：徵兵工期 -15%" : "冬季天時 · 寒冬固守：徵兵耗糧 +15%"}
+                {season === "summer" ? "夏季天時 · 烈日行軍：徵兵耗時 -15%" : "冬季天時 · 寒冬固守：徵兵耗糧 +15%"}
               </span>
             ) : null}
           </div>
@@ -268,7 +269,8 @@ export function SanguoRecruitPanel({
         {/* 七兵種軍籍表 */}
         <div className="sgm-recruit-list">
           {orderedTroops(GENERAL_CONFIG.troops).map((troupe) => {
-            const held = season ? heldOf(picks, troupe.id, season) : heldOf(picks, troupe.id)
+            const held = heldBeforeOrder(picks, pickOrder, troupe.id, season)
+            const orderIdx = (picks[troupe.id] ?? 0) > 0 ? pickOrder.indexOf(troupe.id) : -1
             const limits = recruitLimits(
               roster,
               internal,
@@ -320,8 +322,28 @@ export function SanguoRecruitPanel({
 
             const setPick = (value: number) => {
               if (rowLocked || !unlock.unlocked) return
-              const clamped = Math.max(0, Math.min(limits.max, Math.floor(value)))
-              setPicks((prev) => ({ ...prev, [troupe.id]: clamped }))
+              const next = applyOrderedPick(
+                picks,
+                pickOrder,
+                troupe.id,
+                value,
+                (unit, unitHeld) =>
+                  recruitLimits(
+                    roster,
+                    internal,
+                    GENERAL_CONFIG,
+                    INTERNAL_CONFIG,
+                    barrackLevel,
+                    unit,
+                    unitHeld,
+                    internal.resources.pop,
+                    progression,
+                    season,
+                  ).max,
+                season,
+              )
+              setPicks(next.picks)
+              setPickOrder(next.pickOrder)
             }
 
             const rowClass = [
@@ -356,9 +378,14 @@ export function SanguoRecruitPanel({
                   <span data-ui-id={`recruit-have-${troupe.id}`} className="sgm-unit-cap">
                     現有 {current.toLocaleString()}／{Number.isFinite(unitCap) ? unitCap.toLocaleString() : "∞"}
                   </span>
+                  {orderIdx >= 0 ? (
+                    <span data-ui-id={`recruit-lock-order-${troupe.id}`} className="sgm-lock-order-chip">
+                      🔒 已鎖資材 · 序 {orderIdx + 1}
+                    </span>
+                  ) : null}
                   {notMaxed ? (
                     <span data-ui-id={`recruit-pull-max-${troupe.id}`} className="sgm-pull-max-hint">
-                      引導：請自己把滑桿拉到最右
+                      請將金鈕移至盡處（滿額徵召）
                     </span>
                   ) : null}
                   <span
@@ -453,7 +480,7 @@ export function SanguoRecruitPanel({
                       disabled={disabled}
                       title={
                         notMaxed
-                          ? `引導：先把滑桿拉到最右（${limits.max.toLocaleString()} 名）`
+                          ? `請先移至滿額（${limits.max.toLocaleString()} 名）`
                           : disabled
                             ? limits.max <= 0
                               ? "無可徵額度"
@@ -472,10 +499,11 @@ export function SanguoRecruitPanel({
                           : () => {
                               onRecruit(troupe.id, picked)
                               setPicks((prev) => ({ ...prev, [troupe.id]: 0 }))
+                              setPickOrder((prev) => prev.filter((id) => id !== troupe.id))
                             }
                       }
                     >
-                      {notMaxed ? "拉滿" : limits.max <= 0 ? "無額度" : shortAny ? "資源不足" : picked > 0 ? `徵兵 ×${picked.toLocaleString()}` : "徵兵"}
+                      {notMaxed ? "待移滿額" : limits.max <= 0 ? "無額度" : shortAny ? "資源不足" : picked > 0 ? `徵兵 ×${picked.toLocaleString()}` : "徵兵"}
                     </button>
                   </div>
                 )}
@@ -508,7 +536,7 @@ export function SanguoRecruitPanel({
                       玉石 {preview.cost.jade.toLocaleString()}
                     </span>
                   ) : null}
-                  <span>工期 {formatSeconds(seconds)}</span>
+                  <span>徵兵耗時 {formatSeconds(seconds)}</span>
                   {limits.max <= 0 && unlock.unlocked ? (
                     <span className="is-short">
                       {limits.unitRoom <= 0
@@ -534,7 +562,7 @@ export function SanguoRecruitPanel({
           })}
         </div>
 
-        {/* 底部預選合計與工期提示 */}
+        {/* 底部預選合計與徵兵耗時提示 */}
         <footer className="sgm-footer-bar">
           <strong data-ui-id="recruit_basket">
             本次合計 {totals.men.toLocaleString()} 兵：刀幣 {totals.coin.toLocaleString()} · 糧食{" "}
@@ -545,7 +573,7 @@ export function SanguoRecruitPanel({
             {totals.jade > 0 ? ` · 玉石 ${totals.jade.toLocaleString()}` : ""}
           </strong>
           <span className={notice ? "is-notice" : ""}>
-            {notice || `確認後即扣資源並入徵兵隊列（點兵場 Lv.${drillLevel}、徵兵營 Lv.${barrackLevel} 共同決定工期）。`}
+            {notice || `確認後即扣資源並入徵兵隊列（點兵場 Lv.${drillLevel}、徵兵營 Lv.${barrackLevel} 共同決定徵兵耗時）。`}
           </span>
         </footer>
       </div>

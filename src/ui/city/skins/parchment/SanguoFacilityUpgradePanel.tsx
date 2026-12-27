@@ -20,6 +20,7 @@ import { tutorialBuildSpec } from "../../../../config/tutorial.ts"
 import { canPay, duration } from "../../../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../../../internal/types.ts"
 import { HUD } from "../../hudAssets.ts"
+import { BronzeHammerIcon } from "../../BronzeHammerIcon.tsx"
 import brushStrokeUrl from "./assets/sanguo-brush-stroke.webp"
 import scrollLightUrl from "./assets/sanguo-ink-scroll-light.webp"
 
@@ -375,7 +376,7 @@ export function SanguoFacilityUpgradePanel({
       data-skin="sanguo-ink"
       className="sgf-dialog"
       style={{
-        width: Math.round(940 * s),
+        width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),
         maxWidth: "100%",
         boxSizing: "border-box",
       }}
@@ -408,7 +409,7 @@ export function SanguoFacilityUpgradePanel({
           <div className="sgf-banner-meta">
             <span className="sgf-banner-level-pill">
               <strong>{atCap ? `Lv.${level} 滿限` : founding ? `未建 ➔ Lv.${nextCapped}` : `Lv.${level} ➔ Lv.${nextCapped}`}</strong>
-              {atCap ? ` · 上限 Lv.${cap}` : ` · 工期 ${fmt(seconds)}`}
+              {atCap ? ` · 上限 Lv.${cap}` : ` · 建造工時 ${fmt(seconds)}`}
             </span>
             {onClose ? (
               <button
@@ -532,8 +533,10 @@ export function SanguoFacilityUpgradePanel({
 
           {blockReason ? (
             <div data-ui-id="upgrade_lock_bar" className="sgf-lock-bar" title={blockReason}>
-              {isBuilding && HUD.status.hammer ? (
-                <img src={HUD.status.hammer} alt="施工中" width={24} height={24} />
+              {isBuilding ? (
+                <span style={{ display: "inline-flex", width: 30, height: 30, flex: "0 0 30px" }}>
+                  <BronzeHammerIcon className="mg-hammer-svg" />
+                </span>
               ) : HUD.status.lock ? (
                 <img src={HUD.status.lock} alt="受限" width={24} height={24} />
               ) : null}
@@ -650,7 +653,7 @@ export function SanguoFacilityUpgradePanel({
               {tutorialSpec ? (
                 <span className="sgf-buff-chip is-season">
                   <span className="sgf-buff-tag">引導</span>
-                  <span>新手營造特惠工期 {fmt(seconds)}</span>
+                  <span>新手營造特惠：建造工時 {fmt(seconds)}</span>
                 </span>
               ) : null}
             </div>
@@ -660,7 +663,7 @@ export function SanguoFacilityUpgradePanel({
           <div className="sgf-sec-row">
             <span className="sgf-sec-title">營造資材核算</span>
             <span className="sgf-sec-note">
-              工期 {fmt(seconds)} · 需量／庫存
+              建造工時 {fmt(seconds)} · 需量／庫存
             </span>
           </div>
           <div className={matGridClass}>

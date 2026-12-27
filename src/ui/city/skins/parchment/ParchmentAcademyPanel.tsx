@@ -250,7 +250,7 @@ export function ParchmentAcademyPanel({
       rows={[
         <>{groupsSummary}</>,
         <>每項墨經 Lv.1–5，研習即時扣刀幣、木材、石頭、生鐵，加成即時生效。</>,
-        <>書院等級越高，可研墨經越多；升級沿用原有工期與資源結算。</>,
+        <>書院等級越高，可研墨經越多；升級沿用原有建造工時與資源結算。</>,
       ]}
       costs={costs}
       reason={reason}

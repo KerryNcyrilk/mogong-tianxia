@@ -90,6 +90,7 @@ describe("WP-61C 前排優先與出手後封行動", () => {
       sq("a2", "attacker", 1, 4, "scholar"),
       sq("d1", "defender", 4, 2, "blade"),
     ])
+    board.units.find((unit) => unit.id === "a1")!.charged = true
     board = applyCommand(board, { type: "wait", unitId: "b1" }).state
     board = applyCommand(board, { type: "move", unitId: "a1", to: { x: 3, y: 2 } }).state
     const hit = applyCommand(board, { type: "attack", unitId: "a1", targetId: "d1" })

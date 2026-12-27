@@ -131,9 +131,21 @@ describe("WP-68 序章《墨城初立》", () => {
       "03_qinghe_feigong.ogg",
       "04_qinghe_token.ogg",
       "05_qinghe_scouts.ogg",
+      "06_qinghe_pledge.ogg",
       "07_qinghe_enter_city.ogg",
     ]) {
       expect(prologueData).toContain(file)
+    }
+    // 確保八幕序章與三位主公全數具備實際存在且非空的語音檔
+    for (const avatar of ["g75_01", "g75_02", "g75_03"] as const) {
+      const full = buildPrologueScenes(avatar, avatar === "g75_03" ? "strategist" : "commander")
+      for (const s of full) {
+        expect(s.audio).toBeTruthy()
+        const rel = s.audio!.replace(/^\/+/, "")
+        const diskPath = path.join(root, "public", rel)
+        expect(fs.existsSync(diskPath)).toBe(true)
+        expect(fs.statSync(diskPath).size).toBeGreaterThan(1000)
+      }
     }
     const src = read("src/ui/city/MochengChuliCutscene.tsx")
     expect(src).toContain("mohist_token.png")

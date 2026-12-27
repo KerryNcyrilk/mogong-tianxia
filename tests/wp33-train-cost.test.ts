@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { TRAIN_COST_PER_HOUR, TRAIN_EXP_PER_HOUR, trainCollect, trainCost, trainStart } from "../src/general/camp.ts"
 import { createRoster, deserialize, serialize } from "../src/general/engine.ts"
-import drillSource from "../src/ui/city/DrillPanel.tsx?raw"
+import scenicSource from "../src/ui/city/ScenicPanel.tsx?raw"
 
 const T0 = 1_700_000_000_000
 
@@ -78,9 +78,9 @@ describe("WP-33 修煉按工時收費", () => {
     expect(done.exp).toBe(TRAIN_EXP_PER_HOUR * 3)
   })
 
-  it("面板顯示費用與預付工時文案，且按鈕帶費用標記", () => {
-    expect(drillSource).toContain("drill_cost_")
-    expect(drillSource).toContain("TRAIN_COST_PER_HOUR")
-    expect(drillSource).toContain("按預付工時封頂")
+  it("亭院面板顯示費用與預付工時文案，且按鈕帶費用標記", () => {
+    expect(scenicSource).toContain("pavilion_cost_")
+    expect(scenicSource).toContain("TRAIN_COST_PER_HOUR")
+    expect(scenicSource).toContain("按預付工時封頂")
   })
 })

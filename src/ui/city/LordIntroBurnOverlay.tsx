@@ -110,16 +110,16 @@ export function LordIntroBurnOverlay({
 
     const vs = `
       attribute vec2 aPos;
-      uniform vec2 uCover;
       varying vec2 vUv;
       void main() {
         vUv = aPos * 0.5 + 0.5;
-        gl_Position = vec4(aPos * uCover, 0.0, 1.0);
+        gl_Position = vec4(aPos, 0.0, 1.0);
       }`
     const fs = `
       precision mediump float;
       varying vec2 vUv;
       uniform sampler2D uTex;
+      uniform vec2 uCover;
       uniform float uShadowCrush;
       uniform float uBurn;
       uniform float uSeed;
@@ -139,7 +139,7 @@ export function LordIntroBurnOverlay({
       }
 
       void main() {
-        vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+        vec2 texUv = (vec2(vUv.x, 1.0 - vUv.y) - 0.5) * uCover + 0.5;
         vec3 col;
         if (uNoTex > 0.5) {
           // WP-75：影片未就緒時的替身——宣紙褐底加炭煙紋，燒穿一樣透出底層選角。
@@ -148,7 +148,7 @@ export function LordIntroBurnOverlay({
           col = vec3(0.13, 0.09, 0.06) + vec3(0.46, 0.29, 0.13) * b1 * 0.9
               + vec3(0.30, 0.17, 0.07) * b2 * 0.32;
         } else {
-          col = texture2D(uTex, uv).rgb;
+          col = texture2D(uTex, texUv).rgb;
         }
         float luma = dot(col, vec3(0.299, 0.587, 0.114));
         float shadowMask = smoothstep(0.18, 0.42, luma);
@@ -222,12 +222,17 @@ export function LordIntroBurnOverlay({
 
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1)
-      canvas.width = Math.round(canvas.clientWidth * dpr)
-      canvas.height = Math.round(canvas.clientHeight * dpr)
+      const w = Math.max(1, Math.round((canvas.clientWidth || window.innerWidth) * dpr))
+      const h = Math.max(1, Math.round((canvas.clientHeight || window.innerHeight) * dpr))
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w
+        canvas.height = h
+      }
       gl!.viewport(0, 0, canvas.width, canvas.height)
     }
     resize()
     window.addEventListener("resize", resize)
+    window.addEventListener("orientationchange", resize)
 
     let raf = 0
     let burnStartMs: number | null = null
@@ -236,6 +241,7 @@ export function LordIntroBurnOverlay({
     const draw = () => {
       if (doneRef.current) return
       if (fallbackCheck()) return
+      resize()
       const now = performance.now()
       // WP-75：影片未就緒時改走替身時間軸（0.5 秒墨紙 → 1.15 秒燒穿）。
       const time = degraded ? (now - degradedStart) / 1000 : video.currentTime
@@ -335,6 +341,7 @@ export function LordIntroBurnOverlay({
     return () => {
       window.clearInterval(watchdog)
       window.removeEventListener("resize", resize)
+      window.removeEventListener("orientationchange", resize)
       window.cancelAnimationFrame(raf)
       video.removeEventListener("ended", onEnded)
       video.pause()
@@ -354,9 +361,12 @@ export function LordIntroBurnOverlay({
     <div
       data-ui-id="lord_intro_burn"
       style={{
-        position: "absolute",
+        position: "fixed",
         inset: 0,
-        zIndex: 12,
+        width: "100vw",
+        height: "100dvh",
+        overflow: "hidden",
+        zIndex: 9010,
         display: "block",
       }}
     >
@@ -387,8 +397,8 @@ export function LordIntroBurnOverlay({
         }}
         style={{
           position: "absolute",
-          right: 18,
-          top: 16,
+          right: "max(18px, env(safe-area-inset-right))",
+          top: "max(16px, env(safe-area-inset-top))",
           padding: "6px 14px",
           background: SKIN.plaque,
           color: SKIN.skinGold,

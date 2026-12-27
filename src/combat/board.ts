@@ -8,6 +8,7 @@ import { modifierOf, terrainAt, terrainBlocks, terrainBoostsRanged, type StageMo
 import { isUnitSkillUnlocked } from "../config/skillUnlock.ts"
 import { ARROW_TOWER_MAX_X, WALL_BREACH_MAX_X, siegeGateBreachDamage } from "../config/northGateSiege.ts"
 import type { General, Side, SkillRef, Squad, UnitType } from "./types.ts"
+import { formationEffectsOf, type FormationPref } from "../general/formationPref.ts"
 import { loadMonarchBonus } from "../config/monarch.ts"
 
 /** B2 手動棋盤戰棋（12×8）。規則真源：data/boardMove.json。 */
@@ -53,6 +54,8 @@ export interface BoardUnit {
   skillBoost?: number
   /** WP-21 寶塔光環：暴擊率（0–1）。 */
   crit?: number
+  /** 弓兵拉弓／學者詠唱：完成準備後才可普攻；準備狀態完成一次後永久保持。 */
+  charged?: boolean
   /**
    * Phase 2：手動怒氣（0–RAGE_MAX）。只在造成或承受傷害時 +1，滿了才可手動施放既有技能。
    * 託管不讀、不花這個值。
@@ -71,10 +74,13 @@ export type BoardReason =
   | "skill-locked"
   /** WP-61C：前線（刀兵／盾兵）尚未全部行動，後排被鎖。 */
   | "frontline-first"
+  /** 弓兵／學者尚未拉弓或詠唱。 */
+  | "not-charged"
 
 export type Command =
   | { type: "move"; unitId: string; to: { x: number; y: number } }
   | { type: "attack"; unitId: string; targetId: string }
+  | { type: "charge"; unitId: string }
   | { type: "wait"; unitId: string }
   | { type: "undoMove"; unitId: string }
   | { type: "skill"; unitId: string; skillId: string; targetId: string; asUltimate?: boolean; aim?: { x: number; y: number } }
@@ -84,7 +90,7 @@ export interface BoardLog {
   turn: number
   side: Side
   unitId: string
-  kind: "move" | "undo-move" | "attack" | "wait" | "auto" | "skill" | "retreat"
+  kind: "move" | "undo-move" | "attack" | "charge" | "wait" | "auto" | "skill" | "retreat"
   to?: { x: number; y: number }
   targetId?: string
   skillId?: string
@@ -102,6 +108,8 @@ export interface BoardLog {
   crit?: boolean
   /** WP-26B：本次治療量（回血技能預留；無此值即非治療）。 */
   heal?: number
+  /** 拉弓／詠唱戰報用。 */
+  chargeType?: "bow" | "scholar"
 }
 
 /** 北門烽火：箭塔本回合的齊射結果（只保留最後一次，供 UI 播報）。 */
@@ -174,6 +182,8 @@ export interface BoardState {
   ambushSpawned?: boolean
   /** 北門烽火：守城戰役狀態（標準戰役為 undefined）。 */
   siege?: SiegeBoardState
+  /** 方向一：主戰陣勢偏好（開局寫入；鋒矢陣首回合我軍全體移動 +1）。 */
+  formationPref?: FormationPref
   /**
    * WP-53F 兩步制：本回合已移動、尚未出手的部隊與其原格。
    * 有值時同一支部隊仍可 attack／skill／wait，也可 undoMove 退回原位。
@@ -249,13 +259,16 @@ export function effectiveRange(state: BoardState, unit: BoardUnit): number {
   return range
 }
 
-/** WP-40：移動力——開闊平原騎兵 +1、泥濘水澤騎兵 -1（步弓不受限）。 */
+/** WP-40：移動力——開闊平原騎兵 +1、泥濘水澤騎兵 -1（步弓不受限）；鋒矢陣首回合我軍全體 +1。 */
 export function effectiveMove(state: BoardState, unit: BoardUnit): number {
   const rule = stageRule(state)
   let move = unit.move
   if (unit.type === "cavalry" && rule) {
     if (rule.affix.effect === "openPlain") move += rule.affix.value ?? 1
     if (rule.affix.effect === "mud") move -= rule.affix.value ?? 1
+  }
+  if (state.turn === 1 && unit.side === "attacker" && state.formationPref) {
+    move += formationEffectsOf(state.formationPref).turn1AllyMoveBonus
   }
   return Math.max(1, move)
 }
@@ -400,7 +413,12 @@ function applyPassives(units: BoardUnit[]): BoardUnit[] {
 }
 
 /** WP-40：帶 `stageId` 即套用該關地形／詞綴／勝利條件；缺省與舊版完全一致。 */
-export function createBoard(squads: readonly Squad[], stageId?: string, siegeInit?: SiegeBoardInit): BoardState {
+export function createBoard(
+  squads: readonly Squad[],
+  stageId?: string,
+  siegeInit?: SiegeBoardInit,
+  formationPref?: FormationPref,
+): BoardState {
   const units = applyPassives(squads.map(unitFromSquad))
   const seen = new Set<string>()
   for (const unit of units) {
@@ -418,6 +436,7 @@ export function createBoard(squads: readonly Squad[], stageId?: string, siegeIni
     log: [],
     over: null,
     stageId,
+    ...(formationPref ? { formationPref } : {}),
   }
   const rule = stageRule(base)
   const resolved: BoardState = { ...base, ...resolveLeaders(base, rule) }
@@ -570,6 +589,17 @@ export function frontlinePendingId(state: BoardState): string | null {
     (unit) => isFrontlineUnit(unit) && !state.acted.includes(unit.id) && (unit.confused ?? 0) <= 0,
   )
   return pending ? pending.id : null
+}
+
+/** 弓兵需拉弓、學者需詠唱，完成準備後才可普攻。 */
+export function needsCharge(type: UnitType): boolean {
+  return type === "bow" || type === "scholar"
+}
+
+export function chargeVerb(type: UnitType): "拉弓" | "詠唱" | null {
+  if (type === "bow") return "拉弓"
+  if (type === "scholar") return "詠唱"
+  return null
 }
 
 export function activeUnitId(state: BoardState): string | null {
@@ -855,6 +885,15 @@ function snapshotOf(state: BoardState, unit: BoardUnit) {
   return { id: unit.type, atk: unit.atk, def: defenseNow(unit), spd: unit.spd, range: effectiveRange(state, unit), hp: unit.hp, side: unit.side }
 }
 
+function stateHashRoll(key: string): number {
+  let hash = 2166136261
+  for (let index = 0; index < key.length; index += 1) {
+    hash ^= key.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return (hash >>> 0) % 10000 / 10000
+}
+
 /**
  * WP-21 寶塔光環暴擊：確定性擲骰（回合＋攻守 id＋雙方現血），
  * 同一局面重跑結果一致，方便測試與回放；命中則該次傷害 ×1.5。
@@ -863,13 +902,15 @@ export function critRoll(state: BoardState, attacker: BoardUnit, defender: Board
   const rate = attacker.crit ?? 0
   if (rate <= 0) return false
   const key = `${state.turn}:${attacker.id}:${attacker.hp}:${defender.id}:${defender.hp}`
-  let hash = 2166136261
-  for (let index = 0; index < key.length; index += 1) {
-    hash ^= key.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  const roll = (hash >>> 0) % 10000 / 10000
-  return roll < rate
+  return stateHashRoll(key) < rate
+}
+
+/** WP-Balance：普攻傷害 ±15% 確定性浮動（同一局面重播一致），避免固定傷害形成 0／100 門檻。 */
+export const DAMAGE_VARIANCE = 0.15
+
+function damageVarianceRoll(state: BoardState, attacker: BoardUnit, defender: BoardUnit): number {
+  const key = `${state.turn}:${attacker.id}:${attacker.hp}:${defender.id}:${defender.hp}:v`
+  return 1 - DAMAGE_VARIANCE + 2 * DAMAGE_VARIANCE * stateHashRoll(key)
 }
 
 /**
@@ -946,8 +987,11 @@ export function previewStrike(state: BoardState, attackerId: string, targetId: s
 function computeStrike(state: BoardState, attacker: BoardUnit, target: BoardUnit): StrikePreview {
   const dist = manhattan(attacker, target)
   const pierce = piercesDefense(attacker.type)
+  // 騎兵衝鋒：本回合由 pendingMove 原格走到現格嘅曼哈頓距離（未移動＝0）。
+  const movedCells =
+    state.pendingMove && state.pendingMove.unitId === attacker.id ? manhattan(state.pendingMove, attacker) : 0
   const traitMul =
-    atkTraitMultiplier(attacker.type, target.type, dist) *
+    atkTraitMultiplier(attacker.type, target.type, dist, movedCells) *
     takenTraitMultiplier(target.type, dist, effectiveRange(state, attacker))
   let damage = boardDamage(
     { id: attacker.type, atk: attacker.atk, def: attacker.def, spd: attacker.spd, range: effectiveRange(state, attacker), hp: attacker.hp, side: attacker.side },
@@ -963,6 +1007,7 @@ function computeStrike(state: BoardState, attacker: BoardUnit, target: BoardUnit
   if (traitMul !== 1) damage = Math.round(damage * traitMul)
   const groundMul = attackerMul(state, attacker) * takenMul(state, target) * shieldMul(state, target)
   if (groundMul !== 1) damage = Math.max(1, Math.round(damage * groundMul))
+  damage = Math.max(1, Math.round(damage * damageVarianceRoll(state, attacker, target)))
   const crit = critRoll(state, attacker, target)
   if (crit) damage = Math.round(damage * 1.5)
   const wipe = damage >= target.hp && target.hp > 0
@@ -1006,6 +1051,22 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     moving.y = pending.y
     next.pendingMove = null
     next.log.push({ turn: next.turn, side: next.side, unitId: unit.id, kind: "undo-move", to: { x: pending.x, y: pending.y } })
+    return { state: checkOver(settleSides(next)), ok: true, reason: null }
+  }
+
+  if (command.type === "charge") {
+    if (!needsCharge(unit.type)) return { state, ok: false, reason: "blocked" }
+    if (moving.charged) return { state, ok: false, reason: "blocked" }
+    moving.charged = true
+    clearPending(next, unit.id)
+    next.acted.push(unit.id)
+    next.log.push({
+      turn: next.turn,
+      side: next.side,
+      unitId: unit.id,
+      kind: "charge",
+      chargeType: unit.type as "bow" | "scholar",
+    })
     return { state: checkOver(settleSides(next)), ok: true, reason: null }
   }
 
@@ -1180,6 +1241,7 @@ export function applyCommand(state: BoardState, command: Command): ApplyResult {
     const target = next.units.find((item) => item.id === command.targetId)
     if (!target || target.hp <= 0 || target.side === unit.side) return { state, ok: false, reason: "blocked" }
     if (manhattan(unit, target) > effectiveRange(next, unit)) return { state, ok: false, reason: "out-of-range" }
+    if (needsCharge(unit.type) && !moving.charged) return { state, ok: false, reason: "not-charged" }
     const striking = next.units.find((item) => item.id === target.id) ?? target
     // 與 previewStrike 同源：特性、地形、護盾、暴擊都在 computeStrike。
     const strike = computeStrike(next, moving, striking)
@@ -1277,6 +1339,12 @@ export function autoCommands(state: BoardState): Command[] {
     }
     const range = effectiveRange(working, unit)
     const inRange = enemies.filter((enemy) => manhattan(unit, enemy) <= range)
+    if (needsCharge(unit.type) && !unit.charged && inRange.length > 0) {
+      const c: Command = { type: "charge", unitId: unit.id }
+      commands.push(c)
+      working = applyCommand(working, c).state
+      continue
+    }
     if (inRange.length > 0) {
       inRange.sort((a, b) => (a.hp !== b.hp ? a.hp - b.hp : a.id < b.id ? -1 : 1))
       const target = inRange[0]
@@ -1303,7 +1371,11 @@ export function autoCommands(state: BoardState): Command[] {
     }
     const moved = working.pendingMove?.unitId === unit.id
     const c: Command =
-      bestCell && !moved ? { type: "move", unitId: unit.id, to: bestCell } : { type: "wait", unitId: unit.id }
+      bestCell && !moved
+        ? { type: "move", unitId: unit.id, to: bestCell }
+        : needsCharge(unit.type) && !unit.charged
+          ? { type: "charge", unitId: unit.id }
+          : { type: "wait", unitId: unit.id }
     commands.push(c)
     working = applyCommand(working, c).state
   }

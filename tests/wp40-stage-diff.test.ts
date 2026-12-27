@@ -113,6 +113,7 @@ describe("WP-40 地形與詞綴實戰", () => {
   it("高地弓兵射程 +1：距 5 可攻，離開高地即 out-of-range", () => {
     const onHill = createBoard([squad("a1", "attacker", "bow", 5, 2), squad("d1", "defender", "blade", 10, 2)], "s_yecun")
     expect(effectiveRange(onHill, onHill.units[0]!)).toBe(5)
+    onHill.units[0]!.charged = true
     expect(applyCommand(onHill, { type: "attack", unitId: "a1", targetId: "d1" }).ok).toBe(true)
 
     const flat = createBoard([squad("a1", "attacker", "bow", 5, 3), squad("d1", "defender", "blade", 10, 3)], "s_yecun")
@@ -123,6 +124,7 @@ describe("WP-40 地形與詞綴實戰", () => {
     const hurt = (x: number, y: number) => {
       // 目標兵力拉高，避免傷害撞到血量上限而比較唔出。
       const board = createBoard([squad("a1", "attacker", "bow", x, y), squad("d1", "defender", "shield", x + 3, y, 400)], "s_yecun")
+      board.units[0]!.charged = true
       const before = board.units.find((unit) => unit.id === "d1")!.hp
       const next = applyCommand(board, { type: "attack", unitId: "a1", targetId: "d1" }).state
       return before - next.units.find((unit) => unit.id === "d1")!.hp

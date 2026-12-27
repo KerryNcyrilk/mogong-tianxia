@@ -76,7 +76,7 @@ export function buildCostFraction(nextLevel: number): number {
 
 /**
  * 前期建造快曲線（絕對秒數，未計主公建造加速）：
- * - Lv.1 → Lv.2：官府 15 秒；其餘建築 8–12 秒（按基準工期比例 9–12 秒）。
+ * - Lv.1 → Lv.2：官府 15 秒；其餘建築 8–12 秒（按基準建造工時比例 9–12 秒）。
  * - Lv.2 → Lv.3：官府 35 秒；其餘建築 20–30 秒。
  * - Lv.3 → Lv.4：官府 90 秒；其餘建築 45–75 秒。
  * - Lv.5 起（目標等級 ≥5）及 Lv.1 首次營建：接回引擎既有 `base × (1 + 0.15 × (lv−1)) / speed`。
@@ -92,7 +92,7 @@ function clampNumber(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
 }
 
-/** 其餘建築 Lv.1→4 快曲線（按基準工期線性映射，全部落於規格區間）。 */
+/** 其餘建築 Lv.1→4 快曲線（按基準建造工時線性映射，全部落於規格區間）。 */
 export function earlyOtherBuildSeconds(baseSeconds: number, nextLevel: 2 | 3 | 4): number {
   const base = Math.max(1, baseSeconds)
   const [lo, hi] = EARLY_BUILD_OTHER_BOUNDS[nextLevel]
@@ -102,7 +102,7 @@ export function earlyOtherBuildSeconds(baseSeconds: number, nextLevel: 2 | 3 | 4
 }
 
 /**
- * 建築目標等級 → 工期（秒）。
+ * 建築目標等級 → 建造工時（秒）。
  * WP-62A：目標 Lv.2–4 走前期快曲線；其餘（Lv.1 及 Lv.5+）沿用既有公式。
  */
 export function buildSecondsAt(kind: string, nextLevel: number, baseSeconds: number, speed = 1): number {

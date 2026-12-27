@@ -1,14 +1,13 @@
 import { useState, type CSSProperties } from "react"
 import { STYLE } from "./tokens.ts"
-import { NO_TROOPS_HINT, hasAnyTroops, trainLine } from "../../general/drillHints.ts"
+import { NO_TROOPS_HINT, hasAnyTroops } from "../../general/drillHints.ts"
 import { orderedTroops } from "../../config/troopOrder.ts"
 import { PanelHeader, panelBtn } from "./PanelHeader.tsx"
 import { HUD } from "./hudAssets.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
-import { expPct } from "../../general/engine.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
 import { aggregateTech } from "../../config/techTree.ts"
-import { DRILL_LEVEL_REQUIRED, TRAIN_COST_PER_HOUR, TRAIN_EXP_PER_HOUR, spiritOf, trainCost, troopsOf, troopsTotalOf } from "../../general/camp.ts"
+import { DRILL_LEVEL_REQUIRED, spiritOf, troopsOf, troopsTotalOf } from "../../general/camp.ts"
 import { FORMATION_PREFS, type FormationPref } from "../../general/formationPref.ts"
 import { unitUnlockInfo, type ProgressionInput } from "../../config/progression.ts"
 
@@ -29,20 +28,16 @@ const btn: CSSProperties = {
   cursor: "pointer",
 }
 
-const TRAIN_OPTIONS = [1, 4, 8] as const
-
 /**
- * WP-32 點兵校場（Lv.20）三功能：
+ * WP-32＋Item 57 點兵校場（Lv.20）雙核心功能：
  * ① 武將配兵（一將多兵種、滑桿撥兵／遣返、一鍵補滿／全部遣返）
- * ② 閒置武將掛機修煉（1／4／8 小時，經驗隨點兵校場等級＋仙亭加成）
- * ③ 三套出戰陣勢（平衡／鋒矢／守禦），出征自動排左側出發區
- * 12×8 手動格仔已按派單取消。
+ * ② 三套出戰陣勢（平衡／鋒矢／守禦），出征自動排左側出發區
+ * （武將修煉已遷入亭院）
  */
 export function DrillPanel({
   roster,
   config,
   drillLevel,
-  pavilionLevel,
   onClose,
   onActive,
   onAssign,
@@ -50,12 +45,8 @@ export function DrillPanel({
   onRecallAll,
   onFill,
   onFillUnit,
-  onTrainStart,
-  onTrainCollect,
   onPref,
   note,
-  wallet,
-  now = Date.now(),
   onGoRecruit,
   onUpgrade,
   progression,
@@ -64,7 +55,6 @@ export function DrillPanel({
   roster: RosterState
   config: GeneralConfig
   drillLevel: number
-  pavilionLevel: number
   onClose: () => void
   onActive: (id: string) => void
   onAssign: (slotIndex: number, id: string, unit: string, count: number) => void
@@ -73,14 +63,8 @@ export function DrillPanel({
   onFill: (id: string) => void
   /** WP-59C：單一兵種一鍵補滿（0 兵／空槽亦通）。 */
   onFillUnit: (id: string, unit: string) => void
-  onTrainStart: (id: string, hours: number) => void
-  onTrainCollect: (id: string) => void
   onPref: (pref: FormationPref) => void
   note?: string
-  /** WP-33：修煉扣費參考之現有糧秣與刀幣。 */
-  wallet: { food: number; coin: number }
-  /** WP-36B：每秒時鐘（主城 now，供修煉 HH:MM:SS 倒數）。 */
-  now?: number
   /** WP-36B：無兵時一鍵前往徵兵營。 */
   onGoRecruit?: () => void
   /** WP-56A：點兵校場升級入口（沿用 confirmUpgrade，不再只有徵兵營可升）。 */
@@ -92,7 +76,6 @@ export function DrillPanel({
 }) {
   const [pickId, setPickId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, number>>({})
-  const [trainHours, setTrainHours] = useState<Record<string, number>>({})
   // 入場自動選中主將（舊存檔 activeId 失效亦不會出現「無人可選」）。
   const active =
     roster.generals.find((item) => item.id === pickId) ??
@@ -106,8 +89,8 @@ export function DrillPanel({
   const mineTotal = active ? troopsTotalOf(roster, active.id) : 0
   const minCount = config.formation.minCount
   const pref = roster.formationPref ?? "balance"
+  const [expandedPref, setExpandedPref] = useState<FormationPref | null>(pref)
   const prefMeta = FORMATION_PREFS.find((row) => row.id === pref) ?? FORMATION_PREFS[0]
-  const pavilionPct = Math.round(((1 + Math.min(0.6, Math.max(0, drillLevel - 1) * 0.03)) * (1 + Math.min(0.4, Math.max(0, pavilionLevel - 1) * 0.04)) - 1) * 100)
 
   return (
     <div
@@ -392,10 +375,10 @@ export function DrillPanel({
                         onAssign(target, active.id, row.id, own + value)
                         setDraft((prev) => ({ ...prev, [row.id]: 0 }))
                       }}
-                      title={notMaxed ? `引導：先把滑桿拉到最右（${room.toLocaleString()}）` : undefined}
+                      title={notMaxed ? `請先移至滿額（可撥 ${room.toLocaleString()} 名）` : undefined}
                       style={{ ...btn, minWidth: 60, background: controlsOff ? STYLE.queued : STYLE.gold, color: controlsOff ? STYLE.textMuted : STYLE.border, fontFamily: STYLE.fontTitle, cursor: controlsOff ? "not-allowed" : "pointer" }}
                     >
-                      {notMaxed ? "拉滿" : "補兵"}
+                      {notMaxed ? "待移滿額" : "補兵"}
                     </button>
                     <button
                       type="button"
@@ -413,7 +396,7 @@ export function DrillPanel({
                   </div>
                   {notMaxed ? (
                     <p data-ui-id={`drill_pull_max_${row.id}`} style={{ margin: "3px 0 0", color: STYLE.gold, fontSize: 10 }}>
-                      引導：請自己把滑桿拉到最右（可撥 {room.toLocaleString()}）
+                      請將金鈕移至盡處，滿額編入（可撥 {room.toLocaleString()} 名）
                     </p>
                   ) : null}
                   {locked ? (
@@ -465,69 +448,57 @@ export function DrillPanel({
           出戰陣勢（現用：{prefMeta.name}——{prefMeta.hint}；出征自動排左側出發區）
         </p>
         <div style={{ display: "flex", gap: 6 }}>
-          {FORMATION_PREFS.map((row) => (
-            <button
-              key={row.id}
-              type="button"
-              data-ui-id={`drill_pref_${row.id}`}
-              onClick={() => onPref(row.id)}
-              style={{ ...btn, flex: 1, background: row.id === pref ? STYLE.gold : STYLE.panelRaise, color: row.id === pref ? STYLE.border : STYLE.text }}
-            >
-              {row.name}
-              <span style={{ display: "block", fontSize: 10, color: row.id === pref ? STYLE.border : STYLE.textMuted }}>{row.hint}</span>
-            </button>
-          ))}
+          {FORMATION_PREFS.map((row) => {
+            const isExpanded = expandedPref === row.id
+            return (
+              <button
+                key={row.id}
+                type="button"
+                data-ui-id={`drill_pref_${row.id}`}
+                aria-expanded={isExpanded}
+                onClick={() => {
+                  if (row.id === pref) {
+                    setExpandedPref((prev) => (prev === row.id ? null : row.id))
+                  } else {
+                    onPref(row.id)
+                    setExpandedPref(row.id)
+                  }
+                }}
+                style={{ ...btn, flex: 1, background: row.id === pref ? STYLE.gold : STYLE.panelRaise, color: row.id === pref ? STYLE.border : STYLE.text }}
+              >
+                {row.name} {isExpanded ? "▴" : "▾"}
+                <span style={{ display: "block", fontSize: 10, color: row.id === pref ? STYLE.border : STYLE.textMuted }}>{row.hint}</span>
+              </button>
+            )
+          })}
         </div>
-      </div>
-
-      {/* ② 掛機修煉 */}
-      <div style={box}>
-        <p style={{ margin: "0 0 6px", color: STYLE.textMuted }}>
-          掛機修煉（每小時 +{TRAIN_EXP_PER_HOUR} 經驗；每小時耗 {TRAIN_COST_PER_HOUR.food} 糧、{TRAIN_COST_PER_HOUR.coin} 刀幣；點兵校場＋仙亭合計 +{pavilionPct}%，經驗按預付工時封頂）
-        </p>
-        {roster.generals.map((item) => {
-          const since = roster.training?.[item.id]
-          const hours = trainHours[item.id] ?? 4
-          const estimate = Math.floor(hours * TRAIN_EXP_PER_HOUR * (1 + pavilionPct / 100))
-          const cost = trainCost(hours)
-          const short = wallet.food < cost.food || wallet.coin < cost.coin
-          return (
-            <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
-              <span>
-                {item.name}　Lv.{item.level}（{expPct(item, config)}%）
-                {since ? `　${trainLine(since, now)}` : `　約 +${estimate} 經驗`}
-              </span>
-              {since ? (
-                <button type="button" data-ui-id={`drill_collect_${item.id}`} onClick={() => onTrainCollect(item.id)} style={btn}>即時領取</button>
-              ) : (
-                <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                  {TRAIN_OPTIONS.map((hoursOption) => (
-                    <button
-                      key={hoursOption}
-                      type="button"
-                      data-ui-id={`drill_hours_${item.id}_${hoursOption}`}
-                      onClick={() => setTrainHours((prev) => ({ ...prev, [item.id]: hoursOption }))}
-                      style={{ ...btn, background: hours === hoursOption ? STYLE.gold : STYLE.panelRaise, color: hours === hoursOption ? STYLE.border : STYLE.text, padding: "4px 6px" }}
-                    >
-                      {hoursOption}h
-                    </button>
-                  ))}
-                  <span data-ui-id={`drill_cost_${item.id}`} style={{ fontSize: 10, color: short ? STYLE.cinnabar : STYLE.textMuted, minWidth: 88, textAlign: "right" }}>
-                    {cost.food} 糧・{cost.coin} 幣
-                  </span>
-                  <button
-                    type="button"
-                    data-ui-id={`drill_train_${item.id}`}
-                    onClick={() => onTrainStart(item.id, hours)}
-                    style={{ ...btn, color: short ? STYLE.cinnabar : STYLE.text }}
-                  >
-                    派遣修煉
-                  </button>
-                </span>
-              )}
+        {expandedPref === pref ? (
+          <div
+            data-ui-id={`drill_pref_detail_${pref}`}
+            style={{
+              marginTop: 6,
+              padding: "6px 8px",
+              background: STYLE.panelRaise,
+              border: `1px solid ${STYLE.border}`,
+              fontSize: 11,
+              lineHeight: 1.55,
+              color: STYLE.text,
+            }}
+          >
+            <div>
+              <strong style={{ color: STYLE.gold }}>{prefMeta.archetype}</strong> · {prefMeta.positioning}
             </div>
-          )
-        })}
+            <ul style={{ margin: "3px 0", paddingLeft: 18 }}>
+              {prefMeta.details.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            {prefMeta.tradeoff ? (
+              <div style={{ color: STYLE.cinnabar }}>代價：{prefMeta.tradeoff}</div>
+            ) : null}
+            <div style={{ color: STYLE.textMuted }}>適用：{prefMeta.bestFor}</div>
+          </div>
+        ) : null}
       </div>
     </div>
   )
