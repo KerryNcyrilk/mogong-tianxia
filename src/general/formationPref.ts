@@ -182,7 +182,13 @@ export function applyFormationPref(
   state: RosterState,
   pref: FormationPref,
   grid: { cols: number; rows: number },
-): { state: RosterState; placed: number } {
+  gate?: { infirmaryLevel?: number },
+): { state: RosterState; placed: number; blocked: "" | "guard-locked" } {
+  // WP-63B：守禦陣綁定醫館 Lv.1（已建成）；未建成一律不套用、不動現有站位。
+  // 未傳 gate 者（舊呼叫端／單元測試）沿用原行為，不施加醫館鎖。
+  if (gate && !formationPrefUnlocked(pref, gate.infirmaryLevel ?? 0)) {
+    return { state, placed: 0, blocked: "guard-locked" }
+  }
   const ids: string[] = []
   for (const slot of state.formation ?? []) {
     if (slot?.generalId && slot.unit && slot.count > 0 && !ids.includes(slot.generalId)) ids.push(slot.generalId)
@@ -192,11 +198,28 @@ export function applyFormationPref(
     ? [state.activeId, ...ids.filter((id) => id !== state.activeId)]
     : ids
   const next: RosterState = { ...state, formationPref: pref }
-  if (ordered.length === 0) return { state: next, placed: 0 }
+  if (ordered.length === 0) return { state: next, placed: 0, blocked: "" }
   const cells: (string | null)[] = Array.from({ length: grid.cols * grid.rows }, () => null)
   for (const row of layoutFor(ordered, pref, grid)) {
     const index = row.y * grid.cols + row.x
     if (index >= 0 && index < cells.length && cells[index] === null) cells[index] = row.id
   }
-  return { state: { ...next, grid: cells }, placed: ordered.length }
+  return { state: { ...next, grid: cells }, placed: ordered.length, blocked: "" }
+}
+
+/**
+ * WP-63B：守禦陣前置條件——醫館 Lv.1（已建成）。
+ * 醫館未建成時回傳繁體書面語提示，並禁止套用。
+ */
+export const GUARD_PREF_LOCK_TEXT = "需先興建醫館（Lv.1）解鎖"
+export const GUARD_PREF_MIN_INFIRMARY = 1
+
+export function formationPrefLockText(pref: FormationPref, infirmaryLevel: number): string {
+  if (pref !== "guard") return ""
+  const level = Math.max(0, Math.floor(Number.isFinite(infirmaryLevel) ? infirmaryLevel : 0))
+  return level >= GUARD_PREF_MIN_INFIRMARY ? "" : GUARD_PREF_LOCK_TEXT
+}
+
+export function formationPrefUnlocked(pref: FormationPref, infirmaryLevel: number): boolean {
+  return formationPrefLockText(pref, infirmaryLevel) === ""
 }

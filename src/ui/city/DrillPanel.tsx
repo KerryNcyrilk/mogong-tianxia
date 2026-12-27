@@ -8,7 +8,7 @@ import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import { commandCapByUnit, stats2009 } from "../../config/generals2009.ts"
 import { aggregateTech } from "../../config/techTree.ts"
 import { DRILL_LEVEL_REQUIRED, spiritOf, troopsOf, troopsTotalOf } from "../../general/camp.ts"
-import { FORMATION_PREFS, type FormationPref } from "../../general/formationPref.ts"
+import { FORMATION_PREFS, formationPrefLockText, type FormationPref } from "../../general/formationPref.ts"
 import { unitUnlockInfo, type ProgressionInput } from "../../config/progression.ts"
 
 const box: CSSProperties = {
@@ -51,6 +51,7 @@ export function DrillPanel({
   onUpgrade,
   progression,
   mustFillAll = false,
+  infirmaryLevel = 0,
 }: {
   roster: RosterState
   config: GeneralConfig
@@ -73,6 +74,8 @@ export function DrillPanel({
   progression?: ProgressionInput
   /** WP-77：引導第 8 步硬規定——刀兵滑桿要由玩家自己拉到最右，未拉滿不准補兵。 */
   mustFillAll?: boolean
+  /** WP-63B：醫館等級（守禦陣需醫館 Lv.1 才可套用）。 */
+  infirmaryLevel?: number
 }) {
   const [pickId, setPickId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, number>>({})
@@ -450,13 +453,21 @@ export function DrillPanel({
         <div style={{ display: "flex", gap: 6 }}>
           {FORMATION_PREFS.map((row) => {
             const isExpanded = expandedPref === row.id
+            const isSelected = row.id === pref
+            const lockText = formationPrefLockText(row.id, infirmaryLevel)
+            const locked = lockText !== ""
             return (
               <button
                 key={row.id}
                 type="button"
                 data-ui-id={`drill_pref_${row.id}`}
+                data-selected={isSelected ? "true" : "false"}
+                data-locked={locked ? "true" : "false"}
                 aria-expanded={isExpanded}
+                aria-pressed={isSelected}
+                disabled={locked}
                 onClick={() => {
+                  if (locked) return
                   if (row.id === pref) {
                     setExpandedPref((prev) => (prev === row.id ? null : row.id))
                   } else {
@@ -464,10 +475,49 @@ export function DrillPanel({
                     setExpandedPref(row.id)
                   }
                 }}
-                style={{ ...btn, flex: 1, background: row.id === pref ? STYLE.gold : STYLE.panelRaise, color: row.id === pref ? STYLE.border : STYLE.text }}
+                style={{
+                  ...btn,
+                  position: "relative",
+                  flex: 1,
+                  background: locked ? STYLE.queued : isSelected ? STYLE.panelRaise : STYLE.panelRaise,
+                  color: locked ? STYLE.textMuted : STYLE.text,
+                  border: `1px solid ${locked ? STYLE.border : isSelected ? STYLE.complete : STYLE.gold}`,
+                  boxShadow: isSelected
+                    ? `inset 0 0 0 1px ${STYLE.complete}, inset 0 0 0 3px ${STYLE.panelRaise}, 0 0 0 1px ${STYLE.gold}`
+                    : undefined,
+                  cursor: locked ? "not-allowed" : "pointer",
+                }}
               >
                 {row.name} {isExpanded ? "▴" : "▾"}
-                <span style={{ display: "block", fontSize: 10, color: row.id === pref ? STYLE.border : STYLE.textMuted }}>{row.hint}</span>
+                {isSelected ? (
+                  <span
+                    data-ui-id="drill_pref_sealed"
+                    style={{
+                      position: "absolute",
+                      top: -7,
+                      right: 4,
+                      background: STYLE.cinnabar,
+                      color: STYLE.text,
+                      border: `1px solid ${STYLE.border}`,
+                      fontFamily: STYLE.fontTitle,
+                      fontSize: 9,
+                      lineHeight: 1.2,
+                      padding: "1px 4px",
+                      letterSpacing: 1,
+                    }}
+                  >
+                    已啟用
+                  </span>
+                ) : null}
+                <span
+                  style={{
+                    display: "block",
+                    fontSize: 10,
+                    color: locked ? STYLE.cinnabar : isSelected ? STYLE.gold : STYLE.textMuted,
+                  }}
+                >
+                  {locked ? lockText : row.hint}
+                </span>
               </button>
             )
           })}

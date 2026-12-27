@@ -74,7 +74,7 @@ describe("WP-76 零建築開局", () => {
     expect(facilityUnlockInfo("quarry", { govLevel: 1, tutorialCompleted: true }).unlocked).toBe(true)
   })
 
-  it("UI 文案：官府卷宗寫「營建官府／確認營造」，熱區牌寫「待建」", () => {
+  it("UI 文案：官府卷宗寫「營建官府／確認營造」，熱區牌寫「待興建」", () => {
     const panel = src("src/ui/city/skins/parchment/SanguoGovUpgradePanel.tsx")
     expect(panel).toContain('? "營建官府"')
     expect(panel).toContain("確認營造 · Lv.")
@@ -84,7 +84,7 @@ describe("WP-76 零建築開局", () => {
     expect(dialog).toContain("確認營造（扣")
     expect(dialog).toContain("未建 → Lv.")
     const world = src("src/ui/city/V3WorldLayer.tsx")
-    expect(world).toContain("· 待建")
+    expect(world).toContain("· 待興建")
     const screen = src("src/ui/city/CityScreen.tsx")
     expect(screen).toContain('lv(id) <= 0 ? "未建 → Lv.1"')
   })

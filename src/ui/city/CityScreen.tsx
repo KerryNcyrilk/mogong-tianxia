@@ -32,7 +32,7 @@ import {
 } from "../../worldMap/engine.ts"
 import { SectPanel } from "./SectPanel.tsx"
 import { assignTroops, dismiss, feast, fillGeneral, fillUnitForGeneral, formationBlocker, recallGeneral, recallUnit, trainCollect, trainCost, trainStart, troopLinesWithCap } from "../../general/camp.ts"
-import { applyFormationPref } from "../../general/formationPref.ts"
+import { GUARD_PREF_LOCK_TEXT, applyFormationPref } from "../../general/formationPref.ts"
 import {
   STARTER_GENERAL_NOTICE,
   applyStartProfile,
@@ -130,6 +130,7 @@ import {
 } from "../../config/infirmary.ts"
 import { freshBuildingGuides, freshUnitGuides, nextBuildingGuide, nextUnitGuide, type BuildingGuide } from "../../config/tutorialGuides.ts"
 import { TutorialCompleteSeal, TutorialGuideCard, TutorialSpotlight, TutorialUnlockBurst } from "../../vfx/TutorialFocus.tsx"
+import { TUTORIAL_FOCUS_BLOCK_NOTICE, tutorialFocusLockActive } from "./tutorialFocus.ts"
 import { STYLE } from "./tokens.ts"
 import { ACADEMY_NAME, isAcademyZone } from "./zoneName.ts"
 import { HUD } from "./hudAssets.ts"
@@ -165,7 +166,6 @@ import {
   facilityLockNotice,
   facilityUnlockInfo,
   featureUnlockInfo,
-  generalSlotUnlockInfo,
   isFacilityUnbuilt,
   isTestUnlockAll,
   subscribeTestUnlockAll,
@@ -187,7 +187,7 @@ import { RosterPanel } from "./RosterPanel.tsx"
 import { SkillPanel } from "./SkillPanel.tsx"
 import { EquipPanel } from "./EquipPanel.tsx"
 import { assignToSlot, benchFromSlot, lineupLimit } from "../../general/lineup.ts"
-import { GENERAL_SLOT_PRESTIGE } from "../../config/generalSlots.ts"
+import { generalSlotRequirementText } from "../../config/generalSlots.ts"
 import { BUILD_QUEUE_JADE_COST, BUILD_QUEUE_MAX, JADE_SCOUT_COST, jadeRushCost, treasureGoodOf } from "../../config/jadeSink.ts"
 import {
   bumpMarketNonce,
@@ -1649,6 +1649,33 @@ export function CityScreen() {
     ? TUTORIAL_STEPS.slice(0, tutorialStep).flatMap((def) => def.targets)
     : null
 
+  // WP-63B：引導「開營徵兵」步——除聚光燈 Focus 框內唯一操作目標外，全站控制項一律禁用並攔截點擊。
+  // 只在徵兵營面板已開、Focus 目標確實在畫面上時才鎖；面板未開時仍可正常點熱區入內。
+  // 玩家已下刀兵徵兵單（或兵已入營）即視為本步完成，鎖掣即時解除，不會阻斷收兵與關閉。
+  const recruitBladeOrdered = (roster.troops.blade ?? 0) > 0 || recruitJobs.some((job) => job.unit === "blade")
+  const recruitFocusLock =
+    (barrackOpen || recruitUnit !== null) &&
+    tutorialFocusLockActive(tutorial, { testUnlockAll, bladeRecruited: recruitBladeOrdered })
+  useEffect(() => {
+    if (!recruitFocusLock) return
+    const block = (event: Event) => {
+      const target = event.target as HTMLElement | null
+      if (!target || typeof target.closest !== "function") return
+      if (target.closest('[data-tutorial-lock-exempt="true"]')) return
+      if (target.closest('[data-tutorial-focus="true"]')) return
+      event.preventDefault()
+      event.stopPropagation()
+      notify(TUTORIAL_FOCUS_BLOCK_NOTICE)
+      playSfx("ui_denied")
+    }
+    document.addEventListener("click", block, true)
+    document.addEventListener("pointerdown", block, true)
+    return () => {
+      document.removeEventListener("click", block, true)
+      document.removeEventListener("pointerdown", block, true)
+    }
+  }, [recruitFocusLock])
+
   // WP-62D：墨門卷宗延後到新手引導結束才彈出——引導期由女俠對話框與金框獨佔視線，
   // 卷宗若同時展開會與對話框搶位（桌面左上角亦被壓住）。引導一完成即自動展開；
   // 本機曾手動關閉過卷宗者維持關閉，尊重玩家選擇。
@@ -2135,28 +2162,27 @@ export function CityScreen() {
   const activeSix = activeGeneral ? stats2009(activeGeneral, GENERAL_CONFIG) : null
   const commandCaps = activeSix ? commandCapByUnit(activeSix.cmd, aggregateTech(roster.tech).command, facilityLevel(internal.levels, "drill")) : null
   // WP-29：左下角 4 格頭像槽資料（前 4 位非北門駐防武將）。
-  // WP-39D：出戰位 1–4 由聲望解鎖；四階段制下改由 progression 決定（1–4 格）。
-  const lineupCap = lineupLimit(prestige, progression)
+  // WP-39D：出戰位 1–4 由建築解鎖；WP-63B 起改由酒館等級決定（第 1 將開局即有、酒館 Lv.1 開第 2 將）。
+  const tavernLv = facilityLevel(internal.levels, "tavern")
+  const lineupCap = lineupLimit(prestige, progression, tavernLv)
   const garrisonGeneralId = roster.northGateDefense?.garrisonGeneralId ?? null
   const expeditionGenerals = roster.generals.filter((item) => item.id !== garrisonGeneralId)
   const leftGenerals = Array.from({ length: 4 }, (_, index) => {
     const locked = index >= lineupCap
-    const needPrestige = GENERAL_SLOT_PRESTIGE[index] ?? 0
     const row = expeditionGenerals[index]
     // WP-60B：鎖定與否只看 progression（官府門檻），不因名冊剛好有第 2 位武將就當已解鎖。
     // 此前 `!row && locked` 令開局（官府 Lv.1、名冊已有 2 將）時 2 號位直接顯示「在陣」。
     if (locked) {
-      const slotInfo = generalSlotUnlockInfo(index + 1, progression)
       return {
         id: row?.id ?? `locked_${index}`,
         name: "未開啟",
         level: 0,
         pct: 0,
-        status: slotInfo.reason || `需聲望 ${needPrestige}`,
+        status: generalSlotRequirementText(index + 1),
         archetype: "commander",
         tier: null,
         locked: true,
-        needPrestige,
+        needPrestige: 0,
       }
     }
     if (!row) {
@@ -2384,16 +2410,16 @@ export function CityScreen() {
       return
     }
     if (message.startsWith("MOCK_槽位鎖:")) {
-      const [, slotNo = "", need = "0"] = message.split(":")
+      const [, slotNo = ""] = message.split(":")
       const slot = Number(slotNo)
-      const slotInfo = generalSlotUnlockInfo(Number.isFinite(slot) && slot > 0 ? slot : 2, progression)
-      notify(slotInfo.reason ? `🔒 第 ${slotNo} 武將欄未開啟：${slotInfo.reason}` : `第 ${slotNo} 武將欄未開啟：需聲望 ${need} 解鎖`)
+      const text = generalSlotRequirementText(Number.isFinite(slot) && slot > 0 ? slot : 2)
+      notify(`🔒 第 ${slotNo} 武將欄未開啟：${text}`)
       return
     }
     if (message.startsWith("MOCK_鎖定武將位:")) {
       const slot = Number(message.slice("MOCK_鎖定武將位:".length))
-      const slotInfo = generalSlotUnlockInfo(Number.isFinite(slot) ? slot : 2, progression)
-      notify(`🔒 第 ${Number.isFinite(slot) ? slot : 2} 武將位未解鎖：${slotInfo.reason}`)
+      const text = generalSlotRequirementText(Number.isFinite(slot) ? slot : 2)
+      notify(`🔒 第 ${Number.isFinite(slot) ? slot : 2} 武將位未解鎖：${text}`)
       return
     }
     if (message.startsWith("MOCK_選將:")) {
@@ -3466,7 +3492,8 @@ export function CityScreen() {
                 setAltarOpen(true)
               }}
               infirmary={{
-                visible: true,
+                // WP-63B：未達解鎖門檻前，主城底圖完全不顯示醫館名牌與熱區（與其他未解鎖建築一致）。
+                visible: infirmaryUnlocked(progression, facilityLevel(internal.levels, "barrack")),
                 unlocked: infirmaryUnlocked(progression, facilityLevel(internal.levels, "barrack")),
                 level: infirmaryLv,
                 wounded: infirmaryWoundedTotal(internal),
@@ -4245,6 +4272,7 @@ export function CityScreen() {
               eventRecruitTimeMult: activeEventBuffs.recruitTimeMult,
               notice: recruitNotice,
               tutorialStep7: tutorialActive && tutorialStep === 8,
+              focusLock: recruitFocusLock,
               jobs: recruitJobView,
               pending: recruitJobView.length,
               pendingReady: recruitJobView.filter((job) => job.seconds === 0).length,
@@ -4820,14 +4848,14 @@ export function CityScreen() {
                 roster={roster}
                 prestige={prestige}
                 progression={progression}
+                tavernLevel={tavernLv}
                 onClose={() => setRosterOpen(false)}
                 onAssign={(id, slotIndex) => {
-                  const result = assignToSlot(rosterRef.current, id, slotIndex, prestige, progression)
+                  const result = assignToSlot(rosterRef.current, id, slotIndex, prestige, progression, facilityLevel(internalRef.current.levels, "tavern"))
                   if (!result.ok) {
-                    const slotInfo = generalSlotUnlockInfo(slotIndex + 1, progression)
                     notify(
                       result.reason === "locked-slot"
-                        ? `🔒 出戰位 ${slotIndex + 1} 未解鎖：${slotInfo.reason}`
+                        ? `🔒 出戰位 ${slotIndex + 1} 未解鎖：${generalSlotRequirementText(slotIndex + 1)}`
                         : result.reason === "garrisoned"
                           ? "該將正駐防北門，請先撤回駐防再調入出戰格"
                           : result.reason === "same-slot"
@@ -5032,7 +5060,7 @@ export function CityScreen() {
               wallet,
               rank: peerageOf(prestige).rank,
               prestige,
-              lineupCap: lineupLimit(prestige, progression),
+              lineupCap: lineupLimit(prestige, progression, tavernLv),
               tavernLevel: facilityLevel(internal.levels, "tavern"),
               now,
               locked: !facilityUnlockInfo("tavern", progression).unlocked,
@@ -5168,6 +5196,7 @@ export function CityScreen() {
               roster,
               config: GENERAL_CONFIG,
               drillLevel: facilityLevel(internal.levels, "drill"),
+              infirmaryLevel: infirmaryLv,
               note: drillAutoNote,
               onUpgrade: () => openUpgrade("drill"),
               progression,
@@ -5270,7 +5299,15 @@ export function CityScreen() {
                 notify(`補滿一隊：+${result.added ?? 0}`)
               },
               onPref: (pref: "balance" | "spear" | "guard") => {
-                const result = applyFormationPref(roster, pref, { cols: GRID_COLS, rows: GRID_ROWS })
+                const result = applyFormationPref(roster, pref, { cols: GRID_COLS, rows: GRID_ROWS }, {
+                  infirmaryLevel: infirmaryLevelOf(internalRef.current),
+                })
+                if (result.blocked === "guard-locked") {
+                  setDrillAutoNote(GUARD_PREF_LOCK_TEXT)
+                  notify(GUARD_PREF_LOCK_TEXT)
+                  playSfx("ui_denied")
+                  return
+                }
                 setRoster(result.state)
                 saveRoster(result.state)
                 markSaved()
@@ -5315,6 +5352,7 @@ export function CityScreen() {
               season: effectSeason,
               eventRecruitTimeMult: activeEventBuffs.recruitTimeMult,
               notice: recruitNotice,
+              focusLock: recruitFocusLock,
               jobs: recruitJobView,
               pending: recruitJobView.length,
               pendingReady: recruitJobView.filter((job) => job.seconds === 0).length,

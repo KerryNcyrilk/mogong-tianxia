@@ -7,7 +7,7 @@ import type { FormationSlot, GeneralConfig, GeneralRecord, RosterState } from ".
 import { commandCapByUnit, hireCapByRank, spiritMax2009, stats2009, skillsFor, tavernOdds, type GeneralTier } from "../config/generals2009.ts"
 import { EMPTY_SLOT, expToNext } from "./engine.ts"
 import { pavilionExpBonus } from "../config/scenic.ts"
-import { GENERAL_SLOT_CAP, generalSlotCap } from "../config/generalSlots.ts"
+import { GENERAL_SLOT_CAP, generalSlotCap, generalSlotCapByTavern } from "../config/generalSlots.ts"
 import { unitUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 import { orderedTroops } from "../config/troopOrder.ts"
 
@@ -94,15 +94,25 @@ export function dismiss(state: RosterState, id: string, config: GeneralConfig): 
   return { state: next, ok: true }
 }
 
-/** 僱用上限：現有武將數 vs 爵位上限 ∩ 聲望門檻（WP-37B：200／800／2000）。 */
+/**
+ * 僱用上限：現有武將數 vs 爵位上限 ∩ 開將上限。
+ *
+ * WP-63B：傳入 `tavernLevel` 即純酒館等級（第 1 將開局即有、酒館 Lv.1 開第 2 將、Lv.5 第 3、Lv.9 第 4），
+ * 完全唔再卡聲望；未傳時退回舊聲望階梯（舊呼叫端與舊測試行為不變）。
+ */
 export function hireRoom(
   state: RosterState,
   rank: number,
   prestige = Number.POSITIVE_INFINITY,
+  tavernLevel?: number,
 ): { used: number; cap: number; room: number; byRank: number; byPrestige: number } {
   const used = state.generals.length
   const byRank = hireCapByRank(rank)
-  const byPrestige = Number.isFinite(prestige) ? generalSlotCap(prestige) : GENERAL_SLOT_CAP
+  const byPrestige = typeof tavernLevel === "number" && Number.isFinite(tavernLevel)
+    ? generalSlotCapByTavern(tavernLevel)
+    : Number.isFinite(prestige)
+      ? generalSlotCap(prestige)
+      : GENERAL_SLOT_CAP
   const cap = Math.min(byRank, byPrestige)
   return { used, cap, room: Math.max(0, cap - used), byRank, byPrestige }
 }

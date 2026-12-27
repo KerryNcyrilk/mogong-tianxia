@@ -292,7 +292,7 @@ export function V3WorldLayer({
                 ? "醫館（需徵兵營 Lv.3 解鎖）"
                 : infirmary.level > 0
                   ? `醫館 Lv.${infirmary.level}${infirmary.wounded ? ` · 傷兵 ${infirmary.wounded}` : ""}`
-                  : "醫館（待建）"
+                  : "醫館 · 待興建"
             }
             onClick={() => onInfirmaryClick?.()}
             onKeyDown={(event) => {
@@ -333,7 +333,7 @@ export function V3WorldLayer({
                 ? "醫館（未解鎖）"
                 : infirmary.level > 0
                   ? `醫館 Lv.${infirmary.level}${infirmary.wounded ? ` · 傷${infirmary.wounded}` : ""}`
-                  : "醫館（待建）"}
+                  : "醫館 · 待興建"}
             </span>
           </div>
         ) : null}
@@ -484,8 +484,8 @@ export function V3WorldLayer({
                 ? <><img src={HUD.status.lock} alt="" style={{ width: 14, height: 14, flex: "0 0 auto" }} /><span>{zoneDisplayName(zone.label)} · 階段{STAGE_CN[locked.stage] ?? locked.stage}</span></>
                 : level !== undefined
                   ? level <= 0
-                    // WP-76：Lv.0 ＝ 空地待建。
-                    ? `${zoneDisplayName(zone.label)} · 待建`
+                    // WP-76／WP-63B：Lv.0 ＝ 空地待興建（點擊只開興建卷宗，不可直接用）。
+                    ? `${zoneDisplayName(zone.label)} · 待興建`
                     : `${zoneDisplayName(zone.label)} Lv.${level}`
                   : zoneDisplayName(zone.label)}
             </div>

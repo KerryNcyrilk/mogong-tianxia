@@ -7,6 +7,7 @@
  */
 import {
   PROGRESSION_STAGES,
+  UNIT_BUILDING_UNLOCK,
   isTestUnlockAll,
   stageRequirementStatus,
   unitUnlockInfo,
@@ -83,6 +84,60 @@ export function unitUnlockState(
 
 function requirementText(stage: ProgressionStage, gov: number): string {
   return stageRequirementStatus(stage, { govLevel: gov, testUnlockAll: false }).reason
+}
+
+/** 兵種中文名（徵兵面板與預告文案共用）。 */
+export const UNIT_DISPLAY_NAME: Readonly<Record<string, string>> = {
+  blade: "刀兵",
+  bow: "弓兵",
+  shield: "盾兵",
+  halberd: "戟兵",
+  cavalry: "騎兵",
+  scholar: "學者",
+  beast: "神獸",
+}
+
+/**
+ * WP-63B：徵兵營兵種預告的固定階梯順序（同營先後，再跨營）。
+ * 徵兵營：刀兵 Lv.1 → 盾兵 Lv.2 → 弓兵 Lv.3 → 戟兵 Lv.4；
+ * 其後依次為馬廄騎兵、書院學者、起神壇神獸。
+ */
+export const UNIT_UNLOCK_LADDER: readonly string[] = [
+  "blade",
+  "shield",
+  "bow",
+  "halberd",
+  "cavalry",
+  "scholar",
+  "beast",
+]
+
+/** 只保留目前已解鎖的兵種（保持傳入順序）。 */
+export function unlockedUnitIds(
+  units: readonly string[],
+  levels: Readonly<Record<string, number>>,
+  progression?: ProgressionInput,
+): string[] {
+  return units.filter((unit) => unitUnlockState(unit, levels, progression).unlocked)
+}
+
+/**
+ * WP-63B：下一個解鎖兵種的一行預告（全解鎖回 null）。
+ * 文案例：`下一解鎖：徵兵營升至 Lv.2 開放「盾兵」`。
+ */
+export function nextUnitUnlockHint(
+  levels: Readonly<Record<string, number>>,
+  progression?: ProgressionInput,
+  _altarLevel = 0,
+): string | null {
+  for (const unit of UNIT_UNLOCK_LADDER) {
+    if (unitUnlockState(unit, levels, progression).unlocked) continue
+    const spec = UNIT_BUILDING_UNLOCK[unit]
+    if (!spec) continue
+    const name = UNIT_DISPLAY_NAME[unit] ?? "兵種"
+    return `下一解鎖：${spec.label}升至 Lv.${spec.level} 開放「${name}」`
+  }
+  return null
 }
 
 /** 目前階段（只按官府等級，供文案用）。 */
