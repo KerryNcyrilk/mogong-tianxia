@@ -276,26 +276,6 @@ export function SanguoDrillPanel({
                         }
                       }}
                     >
-                      {isActive ? (
-                        <span
-                          data-ui-id="drill_pref_sealed"
-                          style={{
-                            position: "absolute",
-                            top: 4,
-                            right: 4,
-                            background: SKIN.warn,
-                            color: SKIN.paper,
-                            border: `1px solid ${SKIN.insetDark}`,
-                            fontFamily: STYLE.fontTitle,
-                            fontSize: 10,
-                            lineHeight: 1.2,
-                            padding: "1px 5px",
-                            letterSpacing: 1,
-                          }}
-                        >
-                          已啟用
-                        </span>
-                      ) : null}
                       <div className="sgm-form-dots" aria-hidden="true">
                         {dots.map((role, idx) => (
                           <span
@@ -311,9 +291,25 @@ export function SanguoDrillPanel({
                         ))}
                       </div>
                       <div className="sgm-form-copy">
-                        <div className="sgm-gen-pick-name">
-                          {row.name}
-                          {isActive ? "（現用）" : ""}
+                        <div className="sgm-gen-pick-name" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <span>{row.name}</span>
+                          {isActive ? (
+                            <span
+                              data-ui-id="drill_pref_sealed"
+                              style={{
+                                background: SKIN.warn,
+                                color: SKIN.paper,
+                                border: `1px solid ${SKIN.insetDark}`,
+                                fontFamily: STYLE.fontTitle,
+                                fontSize: 10,
+                                lineHeight: 1.2,
+                                padding: "1px 5px",
+                                letterSpacing: 1,
+                              }}
+                            >
+                              已啟用
+                            </span>
+                          ) : null}
                         </div>
                         <div className="sgm-gen-pick-meta" style={locked ? { color: SKIN.warn } : undefined}>
                           {locked ? lockText : row.hint}

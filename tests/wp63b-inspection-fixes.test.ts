@@ -207,7 +207,7 @@ describe("WP-63B ④ 引導徵兵步：Focus 框外一律鎖定", () => {
 
   it("主城以捕獲階段攔截點擊，兩套徵兵面板同步鎖掣", () => {
     const screen = src("src/ui/city/CityScreen.tsx")
-    expect(screen).toContain("tutorialFocusLockActive(tutorial, { testUnlockAll })")
+    expect(screen).toContain("tutorialFocusLockActive(tutorial, { testUnlockAll, bladeRecruited: recruitBladeOrdered })")
     expect(screen).toContain('document.addEventListener("click", block, true)')
     expect(screen).toContain("data-tutorial-lock-exempt")
     const recruit = src("src/ui/expedition/RecruitPanel.tsx")

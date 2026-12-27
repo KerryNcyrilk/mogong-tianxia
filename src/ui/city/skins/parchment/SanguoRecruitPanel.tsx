@@ -186,6 +186,8 @@ export function SanguoRecruitPanel({
               aria-label="關閉徵兵營"
               className="sgm-banner-close-btn"
               onClick={onClose}
+              disabled={focusLock}
+              style={focusLock ? { cursor: "not-allowed" } : undefined}
             >
               關閉
             </button>
@@ -379,6 +381,25 @@ export function SanguoRecruitPanel({
                     />
                   ) : null}
                   <span className="sgm-unit-name">{troupe.name}</span>
+                  {focusLock && troupe.id === "blade" ? (
+                    <span
+                      data-ui-id="recruit_focus_seal"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        padding: "1px 6px",
+                        borderRadius: 3,
+                        background: STYLE.cinnabar,
+                        color: STYLE.text,
+                        fontFamily: STYLE.fontTitle,
+                        fontSize: 10,
+                        letterSpacing: 1,
+                        boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+                      }}
+                    >
+                      ★ 當前指引
+                    </span>
+                  ) : null}
                   <span className={tierMeta.elite ? "sgm-unit-tag is-elite" : "sgm-unit-tag"}>
                     {tierMeta.label}
                   </span>
@@ -569,18 +590,6 @@ export function SanguoRecruitPanel({
           })}
         </div>
 
-        {(() => {
-          const hint = nextUnitUnlockHint(levels, progression, progression?.altarLevel ?? 0)
-          return hint ? (
-            <p
-              data-ui-id="recruit_next_unlock"
-              style={{ margin: "6px 0 0", color: STYLE.gold, fontFamily: STYLE.fontValue, fontSize: 11, letterSpacing: 0.5 }}
-            >
-              {hint}
-            </p>
-          ) : null
-        })()}
-
         {/* 底部預選合計與徵兵耗時提示 */}
         <footer className="sgm-footer-bar">
           <strong data-ui-id="recruit_basket">
@@ -595,6 +604,34 @@ export function SanguoRecruitPanel({
             {notice || `確認後即扣資源並入徵兵隊列（點兵場 Lv.${drillLevel}、徵兵營 Lv.${barrackLevel} 共同決定徵兵耗時）。`}
           </span>
         </footer>
+
+        {/* 兵種解鎖預告：釘在兵種列表下緣，只留一行古風提示，隨解鎖進度自動換句。 */}
+        {(() => {
+          const hint = nextUnitUnlockHint(levels, progression, progression?.altarLevel ?? 0)
+          return hint ? (
+            <p
+              data-ui-id="recruit_next_unlock"
+              style={{
+                position: "sticky",
+                bottom: 0,
+                zIndex: 3,
+                boxSizing: "border-box",
+                width: "100%",
+                margin: "10px 0 0",
+                padding: "6px 8px",
+                background: STYLE.panelRaise,
+                border: `1px solid ${STYLE.border}`,
+                color: STYLE.gold,
+                fontFamily: STYLE.fontValue,
+                fontSize: 11,
+                letterSpacing: 0.5,
+                textAlign: "center",
+              }}
+            >
+              {hint}
+            </p>
+          ) : null
+        })()}
       </div>
     </section>
   )
