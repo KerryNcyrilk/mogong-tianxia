@@ -44,7 +44,11 @@ export const FORMAL_START: StartSpec = {
   resources: { pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 },
   troops: {},
   // WP-76：正式局白手起家——八棟基礎設施一律 Lv.0（空地），引導逐棟由無到有建至 Lv.1。
-  buildings: { gov: 0, house: 0, farm: 0, forest: 0, mine: 0, quarry: 0, barrack: 0, drill: 0 },
+  // WP-86 wave2：後期七棟（書院／市集／亭院／馬廐／酒館／工坊／寶塔）開局同樣 Lv.0 挂空地貼片。
+  buildings: {
+    gov: 0, house: 0, farm: 0, forest: 0, mine: 0, quarry: 0, barrack: 0, drill: 0,
+    academy: 0, market: 0, pavilion: 0, stable: 0, tavern: 0, workshop: 0, shrine: 0,
+  },
 }
 
 export const DEV_START: StartSpec = {

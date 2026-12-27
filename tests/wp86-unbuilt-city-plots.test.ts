@@ -3,7 +3,7 @@ import { resolve } from "node:path"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { CITY_PLOTS, cityPlotFor } from "../src/demo/cityPlots.ts"
+import { CITY_PLOTS, WAVE2_PLOT_IDS, cityPlotFor } from "../src/demo/cityPlots.ts"
 import { V3_LAYOUT } from "../src/demo/cityV3.ts"
 import { BASIC_FACILITY_IDS } from "../src/config/facilities.ts"
 import { FORMAL_START, applyStartInternal } from "../src/general/startProfile.ts"
@@ -16,6 +16,8 @@ const ROOT = resolve(__dirname, "..")
 const T0 = 1_800_000_000_000
 const ART_W = 2496
 const ART_H = 1440
+/** 所有已登記空地貼片：基礎八棟 ＋ WP-86 wave2 後期七棟。 */
+const PLOT_IDS = [...BASIC_FACILITY_IDS, ...WAVE2_PLOT_IDS] as const
 
 /** 正式局（八棟 Lv.0）內政狀態。 */
 function formalStart(): InternalState {
@@ -34,8 +36,8 @@ function renderLayer(internal: InternalState, extra: Partial<Parameters<typeof V
 }
 
 describe("WP-86 開局零建築：底圖同未建熱區一致（空地貼片）", () => {
-  it("八棟基礎設施各有一張空地貼片，檔已落盤、座標在核心 2496×1440 內", () => {
-    for (const id of BASIC_FACILITY_IDS) {
+  it("已登記的貼片各有一張落盤、座標在核心 2496×1440 內（workshop 左緣容許 -40px 跨出）", () => {
+    for (const id of PLOT_IDS) {
       const plot = cityPlotFor(id)
       expect(plot, id).toBeTruthy()
       const file = resolve(ROOT, "public", plot!.src.replace(/^\//, ""))
@@ -43,12 +45,12 @@ describe("WP-86 開局零建築：底圖同未建熱區一致（空地貼片）"
       expect(statSync(file).size, file).toBeGreaterThan(3000)
       expect(plot!.w).toBeGreaterThan(100)
       expect(plot!.h).toBeGreaterThan(100)
-      expect(plot!.x).toBeGreaterThanOrEqual(0)
+      expect(plot!.x).toBeGreaterThanOrEqual(-40)
       expect(plot!.y).toBeGreaterThanOrEqual(0)
       expect(plot!.x + plot!.w).toBeLessThanOrEqual(ART_W)
       expect(plot!.y + plot!.h).toBeLessThanOrEqual(ART_H)
     }
-    expect(Object.keys(CITY_PLOTS).sort()).toEqual([...BASIC_FACILITY_IDS].sort())
+    expect(Object.keys(CITY_PLOTS).sort()).toEqual([...PLOT_IDS].sort())
   })
 
   it("每張貼片都蓋住對應熱區多邊形（貼片框同熱區 bbox 有交集）", () => {
@@ -64,9 +66,9 @@ describe("WP-86 開局零建築：底圖同未建熱區一致（空地貼片）"
     }
   })
 
-  it("正式局開局：八棟全部掛空地貼片（data-plot-id），唔再畫原本建成 sprite", () => {
+  it("正式局開局：全部已登記設施掛空地貼片（data-plot-id），唔再畫原本建成 sprite", () => {
     const html = renderLayer(formalStart())
-    for (const id of BASIC_FACILITY_IDS) {
+    for (const id of PLOT_IDS) {
       expect(html, id).toContain(`data-plot-id="${id}"`)
     }
     // 有 BUILDING_SPRITES 嘅三棟（官府／校場／兵營）已建成圖必須讓位畀貼片。
@@ -75,9 +77,9 @@ describe("WP-86 開局零建築：底圖同未建熱區一致（空地貼片）"
     }
   })
 
-  it("後期設施（開局已存在）唔會掛空地貼片", () => {
+  it("無貼片的區域（北門塔、池塘）唔會掛空地貼片", () => {
     const html = renderLayer(formalStart())
-    for (const id of ["market", "workshop", "stable", "tavern", "pavilion", "shrine", "academy"]) {
+    for (const id of ["gate_n", "pond"]) {
       expect(html, id).not.toContain(`data-plot-id="${id}"`)
     }
   })
@@ -92,9 +94,9 @@ describe("WP-86 開局零建築：底圖同未建熱區一致（空地貼片）"
     expect(html).toContain('data-plot-id="drill"')
   })
 
-  it("八棟全建成後零貼片（城市回到原圖全貌）", () => {
+  it("全部貼片設施建成後零貼片（城市回到原圖全貌）", () => {
     const state = formalStart()
-    for (const id of BASIC_FACILITY_IDS) state.levels[id] = 1
+    for (const id of PLOT_IDS) state.levels[id] = 1
     const html = renderLayer(state)
     expect(html).not.toContain("data-plot-id=")
   })

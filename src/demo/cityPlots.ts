@@ -27,7 +27,26 @@ export const CITY_PLOTS: Readonly<Record<string, CityPlot>> = {
   forest: { src: "/art/city_plots/plot_forest.webp", x: 195, y: 185, w: 310, h: 260 },
   mine: { src: "/art/city_plots/plot_mine.webp", x: 1090, y: 0, w: 320, h: 195 },
   quarry: { src: "/art/city_plots/plot_quarry.webp", x: 500, y: 140, w: 300, h: 260 },
+  // WP-86 wave2：後期七棟同樣開局 Lv.0 挂空地貼片（workshop 向左跨出核心界 40px，貼片左緣被容器裁切）。
+  academy: { src: "/art/city_plots/plot_academy.webp", x: 0, y: 1005, w: 635, h: 435 },
+  market: { src: "/art/city_plots/plot_market.webp", x: 1120, y: 365, w: 340, h: 305 },
+  pavilion: { src: "/art/city_plots/plot_pavilion.webp", x: 85, y: 700, w: 310, h: 345 },
+  stable: { src: "/art/city_plots/plot_stable.webp", x: 175, y: 435, w: 385, h: 300 },
+  tavern: { src: "/art/city_plots/plot_tavern.webp", x: 2080, y: 845, w: 416, h: 330 },
+  workshop: { src: "/art/city_plots/plot_workshop.webp", x: -40, y: 480, w: 315, h: 295 },
+  shrine: { src: "/art/city_plots/plot_shrine.webp", x: 0, y: 685, w: 160, h: 310 },
 }
+
+/** WP-86 wave2 新增的七棟（basic 八棟之外）。 */
+export const WAVE2_PLOT_IDS = [
+  "academy",
+  "market",
+  "pavilion",
+  "stable",
+  "tavern",
+  "workshop",
+  "shrine",
+] as const
 
 /** 取該設施嘅「未建空地」貼片；冇對應貼片（如後期九棟）回 null。 */
 export function cityPlotFor(id: string): CityPlot | null {

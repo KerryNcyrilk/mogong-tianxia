@@ -53,6 +53,7 @@ import {
 } from "../src/general/engine.ts"
 import { assignToSlot, lineupLimit } from "../src/general/lineup.ts"
 import { DEV_START, FORMAL_START, applyStartProfile } from "../src/general/startProfile.ts"
+import { WAVE2_PLOT_IDS } from "../src/demo/cityPlots.ts"
 import { recruitLimits, recruitTroops } from "../src/demo/recruit.ts"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -290,8 +291,10 @@ describe("3. 白手興家開局資源與人口上限成長", () => {
   it("新存檔（formal）刀幣 2,400／糧 1,200／木 1,100／石 800／鐵 600／人口 20、七兵種全 0，絕不爆倉", () => {
     expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 })
     expect(FORMAL_START.troops).toEqual({})
-    // WP-76：八棟由空地（Lv.0）建起。
-    expect(FORMAL_START.buildings).toEqual({ gov: 0, house: 0, farm: 0, forest: 0, mine: 0, quarry: 0, barrack: 0, drill: 0 })
+    // WP-76：基礎八棟由空地（Lv.0）建起；WP-86 wave2 後期七棟開局同樣 Lv.0。
+    const expectedBuildings: Record<string, number> = { gov: 0, house: 0, farm: 0, forest: 0, mine: 0, quarry: 0, barrack: 0, drill: 0 }
+    for (const id of WAVE2_PLOT_IDS) expectedBuildings[id] = 0
+    expect(FORMAL_START.buildings).toEqual(expectedBuildings)
     expect(DEV_START.buildings?.gov).toBe(7)
   })
 

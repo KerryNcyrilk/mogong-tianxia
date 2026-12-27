@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest"
 import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { createRoster, deserialize as deserializeRoster, serialize as serializeRoster, setFormation } from "../src/general/engine.ts"
 import { FORMAL_START, DEV_START, STARTER_GENERAL_ID, applyStartProfile, grantStarterGeneral, seedStartProfile, skipTutorial, tutorialForProfile } from "../src/general/startProfile.ts"
+import { WAVE2_PLOT_IDS } from "../src/demo/cityPlots.ts"
 import { INTERNAL_CONFIG } from "../src/internal/config.ts"
 import { claim, createState, enqueue, popCapForState, tick } from "../src/internal/engine.ts"
 import {
@@ -83,8 +84,10 @@ describe("1. 白手興家開局：極精簡資源與動態人口上限", () => {
   it("全新正式存檔：刀 800／糧 900／木 600／石 300／鐵 200／玉石 0／人口 20，七兵種全 0、八棟基礎建築 Lv.0（空地）", () => {
     expect(FORMAL_START.resources).toEqual({ pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 })
     expect(FORMAL_START.troops).toEqual({})
-    // WP-76：正式局白手起家，八棟一律由空地（Lv.0）建起。
-    expect(FORMAL_START.buildings).toEqual({ gov: 0, house: 0, farm: 0, forest: 0, mine: 0, quarry: 0, barrack: 0, drill: 0 })
+    // WP-76：正式局白手起家，基礎八棟一律由空地（Lv.0）建起；WP-86 wave2 後期七棟同樣 Lv.0。
+    const expectedBuildings: Record<string, number> = { gov: 0, house: 0, farm: 0, forest: 0, mine: 0, quarry: 0, barrack: 0, drill: 0 }
+    for (const id of WAVE2_PLOT_IDS) expectedBuildings[id] = 0
+    expect(FORMAL_START.buildings).toEqual(expectedBuildings)
 
     const boot = freshBoot()
     expect(boot.internal.resources).toMatchObject({ pop: 20, jade: 0, coin: 800, food: 900, wood: 600, iron: 200, stone: 300 })

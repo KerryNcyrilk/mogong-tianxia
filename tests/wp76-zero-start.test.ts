@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs"
 import { FACILITIES, capFor, facilityLevel, popCapacity, productionPerHour } from "../src/config/facilities.ts"
 import { facilityUnlockInfo } from "../src/config/progression.ts"
 import { FORMAL_START, DEV_START } from "../src/general/startProfile.ts"
+import { WAVE2_PLOT_IDS } from "../src/demo/cityPlots.ts"
 import {
   TUTORIAL_STEPS,
   TUTORIAL_LAST_STEP,
@@ -20,7 +21,9 @@ const src = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url
 
 describe("WP-76 零建築開局", () => {
   it("正式局八棟基礎設施一律 Lv.0；測試高庫存檔照舊高階", () => {
-    expect(FORMAL_START.buildings).toEqual({ gov: 0, house: 0, farm: 0, forest: 0, mine: 0, quarry: 0, barrack: 0, drill: 0 })
+    const expectedBuildings: Record<string, number> = { gov: 0, house: 0, farm: 0, forest: 0, mine: 0, quarry: 0, barrack: 0, drill: 0 }
+    for (const id of WAVE2_PLOT_IDS) expectedBuildings[id] = 0
+    expect(FORMAL_START.buildings).toEqual(expectedBuildings)
     expect(DEV_START.buildings?.gov).toBe(7)
     // 舊存檔缺鍵者仍視為 Lv.1，唔會被誤判成「拆屋」。
     expect(facilityLevel({}, "gov")).toBe(1)

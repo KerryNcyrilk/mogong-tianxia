@@ -117,7 +117,7 @@ describe("Item 40：主城隨機事件須待「亭院」建成（Lv.>=1）後方
   it("3) FORMAL_START 必為 pavilion=0 且冷卻滿亦不可觸發；DEV_START 預建亭院供開發測試暢通", () => {
     const t0 = 1_700_000_000_000
     const formal = applyStartProfile(createRoster(GENERAL_CONFIG, t0), createState(INTERNAL_CONFIG, t0), "formal")
-    expect(FORMAL_START.buildings?.pavilion).toBeUndefined()
+    expect(FORMAL_START.buildings?.pavilion).toBe(0)
     expect(pavilionBuiltLevel(formal.internal.levels)).toBe(0)
     expect(
       canTriggerCityEvent({
