@@ -23,4 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 
+# 閘門輸出（截圖與 summary，僅留 docs/evidence 內的必要證據）
+layout-audit-out/
+e2e-out/
 visual-qa-out/
+qa-out/
