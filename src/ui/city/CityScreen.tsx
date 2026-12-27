@@ -4305,7 +4305,7 @@ export function CityScreen() {
                   setStarterIntroOpen(false)
                   closeModals()
                   setDrillOpen(true)
-                  notify("點兵校場 · 主將／調兵／站位／修煉")
+                  notify("點兵校場 · 主將／調兵／陣勢")
                 }}
                 onClose={() => {
                   markStarterGeneralIntroSeen()
@@ -5095,12 +5095,9 @@ export function CityScreen() {
               roster,
               config: GENERAL_CONFIG,
               drillLevel: facilityLevel(internal.levels, "drill"),
-              pavilionLevel: facilityLevel(internal.levels, "pavilion"),
               note: drillAutoNote,
               onUpgrade: () => openUpgrade("drill"),
               progression,
-              wallet: { food: internal.resources.food, coin: internal.resources.coin },
-              now,
               onGoRecruit: () => {
                 if (facilityDenied("barrack")) return
                 setDrillOpen(false)
@@ -5194,46 +5191,6 @@ export function CityScreen() {
                 saveRoster(result.state)
                 setDrillAutoNote(`已補滿 ${unit}: +${result.added ?? 0}（上限 ${result.cap ?? 0}）`)
                 notify(`補滿一隊：+${result.added ?? 0}`)
-              },
-              onTrainStart: (id: string, hours: number) => {
-                const cost = trainCost(hours)
-                const current = internalRef.current
-                if (current.resources.food < cost.food || current.resources.coin < cost.coin) {
-                  notify(`資源不足：${hours} 小時修煉需 ${cost.food} 糧、${cost.coin} 刀幣`)
-                  return
-                }
-                const result = trainStart(rosterRef.current, id, hours)
-                if (!result.ok) {
-                  const label = result.reason === "garrisoned" ? "北門駐防武將不可派遣修煉" : result.reason === "is-active" ? "主將不可修煉" : result.reason === "in-formation" ? "麾下有兵的武將不可修煉（先全部遣返）" : result.reason === "already-training" ? "已在修煉" : "派遣失敗"
-                  notify(label)
-                  return
-                }
-                let next = withResource(current, INTERNAL_CONFIG, "food", current.resources.food - cost.food)
-                next = withResource(next, INTERNAL_CONFIG, "coin", next.resources.coin - cost.coin)
-                setInternal(next)
-                save(next)
-                setRoster(result.state)
-                saveRoster(result.state)
-                markSaved()
-                notify(`已派遣修煉 ${hours} 小時，耗 ${cost.food} 糧、${cost.coin} 刀幣`)
-              },
-              onTrainCollect: (id: string) => {
-                const record = roster.generals.find((item) => item.id === id)
-                const result = trainCollect(
-                  roster,
-                  id,
-                  GENERAL_CONFIG,
-                  facilityLevel(internal.levels, "drill"),
-                  Date.now(),
-                  facilityLevel(internal.levels, "pavilion"),
-                )
-                if (!result.ok) {
-                  notify(result.reason === "too-short" ? "修煉未滿 1 小時" : `結算失敗：${result.reason}`)
-                  return
-                }
-                setRoster(result.state)
-                saveRoster(result.state)
-                notify(`${record?.name ?? "武將"} 修煉 ${result.hours} 小時，+${result.exp} 經驗`)
               },
               onPref: (pref: "balance" | "spear" | "guard") => {
                 const result = applyFormationPref(roster, pref, { cols: GRID_COLS, rows: GRID_ROWS })
@@ -5586,6 +5543,52 @@ export function CityScreen() {
                 resetPondForTest()
                 notify("今日垂釣已重置（測試）")
                 setLastFish("")
+              }}
+              roster={roster}
+              config={GENERAL_CONFIG}
+              drillLevel={facilityLevel(internal.levels, "drill")}
+              wallet={{ food: internal.resources.food, coin: internal.resources.coin }}
+              sanguoSkin={uiSkin.parchmentUpgradeUi}
+              scale={scale}
+              onTrainStart={(id: string, hours: number) => {
+                const cost = trainCost(hours)
+                const current = internalRef.current
+                if (current.resources.food < cost.food || current.resources.coin < cost.coin) {
+                  notify(`資源不足：${hours} 小時修煉需 ${cost.food} 糧、${cost.coin} 刀幣`)
+                  return
+                }
+                const result = trainStart(rosterRef.current, id, hours)
+                if (!result.ok) {
+                  const label = result.reason === "garrisoned" ? "北門駐防武將不可派遣修煉" : result.reason === "is-active" ? "主將不可修煉" : result.reason === "in-formation" ? "麾下有兵的武將不可修煉（先全部遣返）" : result.reason === "already-training" ? "已在修煉" : "派遣失敗"
+                  notify(label)
+                  return
+                }
+                let next = withResource(current, INTERNAL_CONFIG, "food", current.resources.food - cost.food)
+                next = withResource(next, INTERNAL_CONFIG, "coin", next.resources.coin - cost.coin)
+                setInternal(next)
+                save(next)
+                setRoster(result.state)
+                saveRoster(result.state)
+                markSaved()
+                notify(`已派遣修煉 ${hours} 小時，耗 ${cost.food} 糧、${cost.coin} 刀幣`)
+              }}
+              onTrainCollect={(id: string) => {
+                const record = roster.generals.find((item) => item.id === id)
+                const result = trainCollect(
+                  roster,
+                  id,
+                  GENERAL_CONFIG,
+                  facilityLevel(internal.levels, "drill"),
+                  Date.now(),
+                  pavilionBuiltLevel(internal.levels),
+                )
+                if (!result.ok) {
+                  notify(result.reason === "too-short" ? "修煉未滿 1 小時" : `結算失敗：${result.reason}`)
+                  return
+                }
+                setRoster(result.state)
+                saveRoster(result.state)
+                notify(`${record?.name ?? "武將"} 修煉 ${result.hours} 小時，+${result.exp} 經驗`)
               }}
               onClose={() => setScenicKind(null)}
             />

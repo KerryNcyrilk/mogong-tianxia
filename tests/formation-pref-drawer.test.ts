@@ -26,8 +26,6 @@ describe("陣勢點擊展開下拉講解（#113）", () => {
     roster: { ...createRoster(GENERAL_CONFIG), formationPref },
     config: GENERAL_CONFIG,
     drillLevel: 1,
-    pavilionLevel: 1,
-    wallet: { food: 1000, coin: 1000 },
     onClose: () => {},
     onActive: () => {},
     onAssign: () => {},
@@ -35,12 +33,10 @@ describe("陣勢點擊展開下拉講解（#113）", () => {
     onRecallAll: () => {},
     onFill: () => {},
     onFillUnit: () => {},
-    onTrainStart: () => {},
-    onTrainCollect: () => {},
     onPref: () => {},
   })
 
-  it("SanguoDrillPanel：預設展開現用陣勢下拉講解（鋒矢陣含硃紅代價）", () => {
+  it("SanguoDrillPanel：預設展開現用陣勢下拉講解（鋒矢陣含硃紅代價），且無掛機修煉區塊", () => {
     const html = renderToStaticMarkup(createElement(SanguoDrillPanel, makeProps("spear")))
     expect(html).toContain('data-ui-id="drill_pref_detail_spear"')
     expect(html).toContain('aria-expanded="true"')
@@ -48,13 +44,15 @@ describe("陣勢點擊展開下拉講解（#113）", () => {
     expect(html).toContain("sgm-form-drawer-tradeoff")
     expect(html).toContain("主動撤退時額外折損 +5% 兵力")
     expect(html).not.toContain('data-ui-id="drill_pref_detail_guard"')
+    expect(html).not.toContain("掛機修煉")
   })
 
-  it("DrillPanel（classic 回退）：同步展開選中陣勢下拉講解", () => {
+  it("DrillPanel（classic 回退）：同步展開選中陣勢下拉講解，且無掛機修煉區塊", () => {
     const html = renderToStaticMarkup(createElement(DrillPanel, makeProps("guard")))
     expect(html).toContain('data-ui-id="drill_pref_detail_guard"')
     expect(html).toContain('aria-expanded="true"')
     expect(html).toContain("零痛保兵")
     expect(html).toContain("40% 折損兵力轉為傷兵")
+    expect(html).not.toContain("掛機修煉")
   })
 })

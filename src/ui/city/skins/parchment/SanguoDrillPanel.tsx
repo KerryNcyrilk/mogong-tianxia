@@ -2,27 +2,20 @@ import { useState, type CSSProperties } from "react"
 import { buildingArt } from "../../../../art/buildings.ts"
 import { HUD } from "../../hudAssets.ts"
 import { Portrait } from "../../Portrait.tsx"
-import { NO_TROOPS_HINT, TRAIN_MIN_MS, hasAnyTroops, trainCountdown, trainLine } from "../../../../general/drillHints.ts"
+import { NO_TROOPS_HINT, hasAnyTroops } from "../../../../general/drillHints.ts"
 import { orderedTroops } from "../../../../config/troopOrder.ts"
 import type { GeneralConfig, RosterState } from "../../../../general/types.ts"
-import { expPct } from "../../../../general/engine.ts"
 import { commandCapByUnit, stats2009 } from "../../../../config/generals2009.ts"
 import { aggregateTech } from "../../../../config/techTree.ts"
 import {
   DRILL_LEVEL_REQUIRED,
-  TRAIN_COST_PER_HOUR,
-  TRAIN_EXP_PER_HOUR,
   spiritOf,
-  trainCost,
   troopsOf,
   troopsTotalOf,
 } from "../../../../general/camp.ts"
 import { FORMATION_PREFS, type FormationPref } from "../../../../general/formationPref.ts"
 import { unitUnlockInfo, type ProgressionInput } from "../../../../config/progression.ts"
-import brushStrokeUrl from "./assets/sanguo-brush-stroke.webp"
 import scrollLightUrl from "./assets/sanguo-ink-scroll-light.webp"
-
-const TRAIN_OPTIONS = [1, 4, 8] as const
 
 type DotRole = "off" | "on" | "lead"
 
@@ -34,15 +27,14 @@ const FORMATION_DOTS: Readonly<Record<FormationPref, readonly DotRole[]>> = {
 }
 
 /**
- * 點兵校場「三國寫實水墨宣紙卷」（940px 寬級距＋卡內右上「關閉」專鈕）：
- * 雙欄水墨卷（左欄主將名冊與三套陣勢 3×3 策圖 ⇄ 右欄七兵種配兵＋底部掛機修煉坊），
- * 全數直連原版 DrillPanel 數值與操作契約。
+ * 點兵校場「三國寫實水墨宣紙卷」（1160px 寬級距＋卡內右上「關閉」專鈕）：
+ * 雙欄水墨卷（左欄主將名冊與三套陣勢 3×3 策圖 ⇄ 右欄七兵種配兵），
+ * 專注調兵點將與出戰陣勢策（武將修煉已遷入亭院）。
  */
 export function SanguoDrillPanel({
   roster,
   config,
   drillLevel,
-  pavilionLevel,
   onClose,
   onActive,
   onAssign,
@@ -50,12 +42,8 @@ export function SanguoDrillPanel({
   onRecallAll,
   onFill,
   onFillUnit,
-  onTrainStart,
-  onTrainCollect,
   onPref,
   note,
-  wallet,
-  now = Date.now(),
   onGoRecruit,
   onUpgrade,
   progression,
@@ -65,7 +53,6 @@ export function SanguoDrillPanel({
   roster: RosterState
   config: GeneralConfig
   drillLevel: number
-  pavilionLevel: number
   onClose: () => void
   onActive: (id: string) => void
   onAssign: (slotIndex: number, id: string, unit: string, count: number) => void
@@ -73,12 +60,8 @@ export function SanguoDrillPanel({
   onRecallAll: (id: string) => void
   onFill: (id: string) => void
   onFillUnit: (id: string, unit: string) => void
-  onTrainStart: (id: string, hours: number) => void
-  onTrainCollect: (id: string) => void
   onPref: (pref: FormationPref) => void
   note?: string
-  wallet: { food: number; coin: number }
-  now?: number
   onGoRecruit?: () => void
   onUpgrade?: () => void
   progression?: ProgressionInput
@@ -89,7 +72,6 @@ export function SanguoDrillPanel({
   const s = Math.min(scale, 1)
   const [pickId, setPickId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, number>>({})
-  const [trainHours, setTrainHours] = useState<Record<string, number>>({})
 
   const active =
     roster.generals.find((item) => item.id === pickId) ??
@@ -105,12 +87,6 @@ export function SanguoDrillPanel({
   const minCount = config.formation.minCount
   const pref: FormationPref = roster.formationPref ?? "balance"
   const [expandedPref, setExpandedPref] = useState<FormationPref | null>(pref)
-  const pavilionPct = Math.round(
-    ((1 + Math.min(0.6, Math.max(0, drillLevel - 1) * 0.03)) *
-      (1 + Math.min(0.4, Math.max(0, pavilionLevel - 1) * 0.04)) -
-      1) *
-      100,
-  )
   const drillArt = buildingArt("drill")
   const hasTroops = hasAnyTroops(roster)
 
@@ -149,15 +125,15 @@ export function SanguoDrillPanel({
               <span>陣</span>
             </div>
             <h3 className="sgm-banner-h1">點兵校場</h3>
-            <span className="sgm-banner-sub-tag">調兵點將 · 陣勢切換 · 掛機修煉</span>
+            <span className="sgm-banner-sub-tag">調兵點將 · 出戰陣勢策</span>
           </div>
           <div className="sgm-banner-right-tools">
             <span className="sgm-banner-level-pill">
               <strong>Lv.{drillLevel}</strong>
               <span>
                 {drillLevel < DRILL_LEVEL_REQUIRED
-                  ? ` · 校場＋仙亭 +${pavilionPct}%（Lv.${DRILL_LEVEL_REQUIRED} 全階）`
-                  : ` · 校場＋仙亭 修煉 +${pavilionPct}%`}
+                  ? ` · 統率加成（Lv.${DRILL_LEVEL_REQUIRED} 全階）`
+                  : " · 全階統率上限已啟"}
               </span>
             </span>
             <button
@@ -327,7 +303,7 @@ export function SanguoDrillPanel({
             </div>
           </aside>
 
-          {/* 右欄：主將統帥條＋七兵種撥兵行＋掛機修煉坊 */}
+          {/* 右欄：主將統帥條＋七兵種撥兵行 */}
           <div className="sgm-drill-right">
             {active ? (
               <>
@@ -596,99 +572,6 @@ export function SanguoDrillPanel({
             ) : (
               <div className="sgm-empty-note">暫無武將：完成徵兵入伍後，守城親衛長將請纓入陣</div>
             )}
-
-            {/* 掛機修煉坊 */}
-            <div className="sgm-train-box">
-              <div className="sgm-sec-subhead">
-                掛機修煉坊（每小時 +{TRAIN_EXP_PER_HOUR} 經驗 · 耗 {TRAIN_COST_PER_HOUR.food} 糧／
-                {TRAIN_COST_PER_HOUR.coin} 幣 · 校場＋仙亭 +{pavilionPct}%）
-              </div>
-              {roster.generals.map((item) => {
-                const since = roster.training?.[item.id]
-                const hours = trainHours[item.id] ?? 4
-                const estimate = Math.floor(hours * TRAIN_EXP_PER_HOUR * (1 + pavilionPct / 100))
-                const cost = trainCost(hours)
-                const short = wallet.food < cost.food || wallet.coin < cost.coin
-                const countdown = since ? trainCountdown(since, now) : null
-                const progressPct = countdown
-                  ? Math.min(100, Math.max(4, Math.round((countdown.elapsedMs / TRAIN_MIN_MS) * 100)))
-                  : 0
-
-                return (
-                  <div key={item.id} className="sgm-train-row">
-                    <div className="sgm-train-gen-info">
-                      <span>
-                        {item.name} Lv.{item.level}（{expPct(item, config)}%）
-                      </span>
-                      <small>
-                        {since ? trainLine(since, now) : `預期 +${estimate} 經驗`}
-                      </small>
-                    </div>
-                    {since ? (
-                      <div className="sgm-train-actions">
-                        <div className="sgm-train-mini-progress">
-                          <div
-                            className="sgm-brush-progress-fill"
-                            style={
-                              {
-                                width: `${progressPct}%`,
-                                "--sgm-brush-bg": `url(${brushStrokeUrl})`,
-                              } as CSSProperties
-                            }
-                          />
-                          <span className="sgm-brush-progress-txt is-compact">
-                            {countdown?.collectable ? "已達可領" : `${progressPct}%`}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          data-ui-id={`drill_collect_${item.id}`}
-                          className="sgm-btn-dragon-sm"
-                          style={
-                            HUD.btnPrimary
-                              ? ({ "--sgm-btn-bg": `url(${HUD.btnPrimary})` } as CSSProperties)
-                              : undefined
-                          }
-                          onClick={() => onTrainCollect(item.id)}
-                        >
-                          即時領取
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="sgm-train-actions">
-                        {TRAIN_OPTIONS.map((hoursOption) => (
-                          <button
-                            key={hoursOption}
-                            type="button"
-                            data-ui-id={`drill_hours_${item.id}_${hoursOption}`}
-                            className={
-                              hours === hoursOption ? "sgm-quick-chip is-active" : "sgm-quick-chip"
-                            }
-                            onClick={() => setTrainHours((prev) => ({ ...prev, [item.id]: hoursOption }))}
-                          >
-                            {hoursOption}h
-                          </button>
-                        ))}
-                        <span
-                          data-ui-id={`drill_cost_${item.id}`}
-                          className={short ? "sgm-train-cost is-short" : "sgm-train-cost"}
-                        >
-                          {cost.food} 糧・{cost.coin} 幣
-                        </span>
-                        <button
-                          type="button"
-                          data-ui-id={`drill_train_${item.id}`}
-                          className={short ? "sgm-ink-mini-btn is-crimson" : "sgm-ink-mini-btn is-active"}
-                          onClick={() => onTrainStart(item.id, hours)}
-                        >
-                          派遣修煉
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
           </div>
         </div>
       </div>

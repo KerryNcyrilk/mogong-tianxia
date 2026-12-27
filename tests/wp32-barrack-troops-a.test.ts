@@ -4,6 +4,7 @@ import { assignTroops, fillGeneral, formationBlocker, recallGeneral, recallUnit,
 import { createRoster, deserialize, GRID_CELLS, GRID_COLS, GRID_ROWS, serialize, setFormation } from "../src/general/engine.ts"
 import type { RosterState } from "../src/general/types.ts"
 import drillSource from "../src/ui/city/DrillPanel.tsx?raw"
+import scenicSource from "../src/ui/city/ScenicPanel.tsx?raw"
 import { applyFormationPref, FORMATION_PREFS, layoutFor } from "../src/general/formationPref.ts"
 import { settleBattle } from "../src/demo/settle.ts"
 import { buildSquads } from "../src/demo/squads.ts"
@@ -231,10 +232,13 @@ describe("WP-32 校場版面定稿（取消預先編排隊伍）", () => {
     for (const name of ["平衡陣", "鋒矢陣", "守禦陣"]) expect(FORMATION_PREFS.some((row) => row.name === name)).toBe(true)
   })
 
-  it("底部掛機修煉橫條支 1／4／8 小時與領取", () => {
-    expect(drillSource).toContain("掛機修煉")
-    expect(drillSource).toContain("TRAIN_OPTIONS")
-    expect(drillSource).toContain("drill_train_")
-    expect(drillSource).toContain("drill_collect_")
+  it("掛機修煉已遷入亭院（支 1／4／8 小時與領取），校場不再顯示修煉橫條", () => {
+    expect(drillSource).not.toContain("掛機修煉")
+    expect(drillSource).not.toContain("drill_train_")
+    expect(drillSource).not.toContain("drill_collect_")
+    expect(scenicSource).toContain("掛機修煉")
+    expect(scenicSource).toContain("TRAIN_OPTIONS")
+    expect(scenicSource).toContain("pavilion_train_")
+    expect(scenicSource).toContain("pavilion_collect_")
   })
 })
