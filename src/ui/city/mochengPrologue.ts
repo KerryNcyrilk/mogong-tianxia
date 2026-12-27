@@ -76,6 +76,7 @@ export const PROLOGUE_BASE_SCENES: readonly PrologueScene[] = [
   {
     speaker: "青禾",
     text: "自今日始，青禾願隨主公，守此一城。",
+    audio: "/assets/audio/intro/06_qinghe_pledge.ogg",
     backdrop: true,
     heroine: true,
     token: true,
