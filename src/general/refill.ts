@@ -84,10 +84,11 @@ function capOfGeneral(
   config: GeneralConfig,
   generalId: string,
   unit: string,
+  drillLevel?: number,
 ): number {
   const record = state.generals.find((item) => item.id === generalId)
   if (!record) return 0
-  const caps = commandCapByUnit(stats2009(record, config).cmd)
+  const caps = commandCapByUnit(stats2009(record, config).cmd, 1, drillLevel)
   return Math.max(0, Math.floor(caps[unit] ?? 0))
 }
 
@@ -108,12 +109,13 @@ export function forceReadoutOf(
   state: RosterState,
   config: GeneralConfig,
   orders: readonly LineupOrder[],
+  drillLevel?: number,
 ): ForceReadout {
   const merged = new Map<string, ForceUnitReadout>()
   let current = 0
   let full = 0
   for (const order of orders) {
-    const cap = capOfGeneral(state, config, order.generalId, order.unit)
+    const cap = capOfGeneral(state, config, order.generalId, order.unit, drillLevel)
     const have = Math.min(cap, countOf(state, order))
     current += have
     full += cap
@@ -164,8 +166,9 @@ export function refillLineup(
   config: GeneralConfig,
   orders: readonly LineupOrder[],
   progression?: ProgressionInput,
+  drillLevel?: number,
 ): RefillResult {
-  const before = forceReadoutOf(state, config, orders)
+  const before = forceReadoutOf(state, config, orders, drillLevel)
   const next = clone(state)
   const byUnit: Record<string, number> = {}
   let added = 0
@@ -173,10 +176,12 @@ export function refillLineup(
   for (const order of orders) {
     const record = next.generals.find((item) => item.id === order.generalId)
     if (!record) continue
-    // 北門駐防中的武將不屬出征陣容，唔可以抽兵。
+    // 北門駐防、山河卷遠征或亭院修煉中的武將不屬出征陣容，唔可以抽兵。
     if (next.northGateDefense?.garrisonGeneralId === order.generalId) continue
+    if (next.busyReasons?.[order.generalId] === "world_march") continue
+    if (next.training?.[order.generalId]) continue
     if (progression && !unitUnlockInfo(order.unit, progression).unlocked) continue
-    const cap = capOfGeneral(next, config, order.generalId, order.unit)
+    const cap = capOfGeneral(next, config, order.generalId, order.unit, drillLevel)
     if (cap <= 0) continue
     const have = countOf(next, order)
     const missing = cap - have
@@ -204,7 +209,7 @@ export function refillLineup(
     byUnit[order.unit] = (byUnit[order.unit] ?? 0) + take
   }
 
-  const after = forceReadoutOf(next, config, orders)
+  const after = forceReadoutOf(next, config, orders, drillLevel)
   const deficits = deficitsOf(after)
   return {
     state: next,

@@ -589,7 +589,15 @@ export function ExpeditionView({
             stage={stage}
             deployed={built.deployed.reduce((sum, slot) => sum + Math.max(0, Math.round(slot.count)), 0)}
             orders={built.deployed.map((slot) => ({ generalId: slot.generalId, unit: slot.unit }))}
-            hasNextStage={!siegePlan && !autoResolve}
+            drillLevel={Math.max(1, Math.round(entry.internal.levels.drill ?? 1))}
+            hasNextStage={
+              !siegePlan &&
+              !autoResolve &&
+              (() => {
+                const idx = file.stages.findIndex((item) => item.id === stage.id)
+                return idx >= 0 && idx < file.stages.length - 1
+              })()
+            }
             onClose={leaveToCity}
             onRetry={onRetry}
             onNextStage={onNextStage}
@@ -737,6 +745,7 @@ function SettlementPanel({
   stage,
   deployed,
   orders,
+  drillLevel,
   hasNextStage = false,
   onClose,
   onRetry,
@@ -749,6 +758,8 @@ function SettlementPanel({
   deployed: number
   /** WP-63A：出征陣容（將 × 兵種），補滿以此為基準，唔靠已被清空的編隊格。 */
   orders: readonly LineupOrder[]
+  /** 點兵校場實際等級（對齊點兵校場統率上限曲線）。 */
+  drillLevel?: number
   /** WP-63A：勝利且尚有下一關時顯示「補滿挑戰下一關」。 */
   hasNextStage?: boolean
   onClose: () => void
@@ -765,11 +776,11 @@ function SettlementPanel({
   const canRetry = remaining > 0 && Boolean(onRetry)
   // WP-63A：結算頁即時補兵——以兵營現有庫存按出征陣容缺口撥滿，補完即接戰。
   const [refill, setRefill] = useState<RefillResult | null>(null)
-  const readout = refill?.after ?? forceReadoutOf(settled.roster, GENERAL_CONFIG, orders)
+  const readout = refill?.after ?? forceReadoutOf(settled.roster, GENERAL_CONFIG, orders, drillLevel)
   const hasGap = readout.missing > 0
   const nextLabel = win && hasNextStage ? "補 滿 挑 戰 下 一 關" : "補 滿 再 戰"
   const refillThenFight = () => {
-    const result = refillLineup(settled.roster, GENERAL_CONFIG, orders)
+    const result = refillLineup(settled.roster, GENERAL_CONFIG, orders, undefined, drillLevel)
     setRefill(result)
     // 守衛：補完仍無兵（0 兵 0 庫存）絕不開戰，維持 WP-51 不變量。
     if (!canLaunchAfterRefill(result)) return

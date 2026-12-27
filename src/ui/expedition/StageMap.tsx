@@ -43,6 +43,7 @@ export function StageMap({
   focusStage,
   onFillAll,
   onGoRecruit,
+  drillLevel,
 }: {
   file: StageFile
   formation: readonly string[]
@@ -65,6 +66,8 @@ export function StageMap({
   onFillAll?: () => { added: number; deficits: RefillDeficit[] }
   /** WP-63A：缺口時的「前往徵兵」入口。 */
   onGoRecruit?: () => void
+  /** 點兵校場實際等級（對齊點兵校場統率上限曲線）。 */
+  drillLevel?: number
 }) {
   /** WP-59B 第 5 項：低兵力防呆——確認框留住待出征關卡 id。 */
   const [askStage, setAskStage] = useState<string | null>(null)
@@ -114,7 +117,7 @@ export function StageMap({
   // WP-63A：補滿結果就地回饋（實補幾兵、尚欠幾兵），不用全局提示蓋住戰力對比。
   const [fillNote, setFillNote] = useState<{ added: number; deficits: RefillDeficit[] } | null>(null)
   const orders = roster && config ? lineupOrdersOf(roster) : []
-  const readout = roster && config ? forceReadoutOf(roster, config, orders) : null
+  const readout = roster && config ? forceReadoutOf(roster, config, orders, drillLevel) : null
   const full = readout ? readout.missing === 0 : true
   const canFill = Boolean(onFillAll) && ready && !full
 
