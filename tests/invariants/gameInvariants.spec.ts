@@ -326,7 +326,8 @@ describe("WP-62A 前期節奏壓緊・S1→S2 永久不變量守衛", () => {
     const s1Deployed = stageEnemyTotal("s_yecun")
     gain({ coin: s1Deployed * WIN_COIN_PER_ENEMY })
     const firstClear = stageFirstClearPack("s_yecun")
-    expect(firstClear).toEqual({ coin: 2800, food: 1800, wood: 1800, iron: 1000, stone: 1200 })
+    // WP-62C：木／石／鐵收窄 40%（刀幣／糧草原額保留）。
+    expect(firstClear).toEqual({ coin: 2800, food: 1800, wood: 1050, iron: 600, stone: 700 })
     gain(firstClear!)
     // 5) 零掛機：即時付官府 Lv.2＋徵兵營 Lv.2 造價。
     const gov = BUILDINGS.find((item) => item.id === "gov")!
@@ -361,8 +362,9 @@ describe("WP-62A 前期節奏壓緊・S1→S2 永久不變量守衛", () => {
   })
 
   it("守衛③：S1–S3 首通禮包數值精準；重打／掃蕩掉落總值 ≥ 預期戰損補兵成本 × 1.8", () => {
-    expect(STAGE_PACING.s_shankou.firstClear).toEqual({ coin: 5500, food: 3500, wood: 3500, iron: 2000, stone: 2500 })
-    expect(STAGE_PACING.s_qinying.firstClear).toEqual({ coin: 9000, food: 5500, wood: 5500, iron: 3500, stone: 4200 })
+    // WP-62C：木／石／鐵各收窄 40%，刀幣與糧草全額保留。
+    expect(STAGE_PACING.s_shankou.firstClear).toEqual({ coin: 5500, food: 3500, wood: 2100, iron: 1200, stone: 1500 })
+    expect(STAGE_PACING.s_qinying.firstClear).toEqual({ coin: 9000, food: 5500, wood: 3300, iron: 2100, stone: 2500 })
     for (const id of ["s_yecun", "s_shankou", "s_qinying"] as const) {
       const cost = stageExpectedReplenishCost(id)
       const drop = stageRepeatDropValue(id)

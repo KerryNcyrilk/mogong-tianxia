@@ -11,6 +11,12 @@ import { INTERNAL_CONFIG } from "./config.ts"
 import { buildCostForLevel } from "../balance/wp13.ts"
 import { applyBuildSeconds, applyWoodCost, loadMonarchBonus } from "../config/monarch.ts"
 import { FACILITIES, capForKind, facilityLevel, isUnlocked, popCapacity, productionPerHour } from "../config/facilities.ts"
+import {
+  fieldProductKey,
+  govFieldPrereqMet,
+  govFieldPrereqNotice,
+  instantHarvestFor,
+} from "../config/facilities.ts"
 import { ALTAR, ALTAR_MAX_LEVEL, altarLevelOf, altarLockNotice, altarUnlocked, altarUpgradeSpec, syncAltarSeasonCache } from "../config/altar.ts"
 import {
   INFIRMARY,
@@ -386,6 +392,10 @@ export function enqueue(
     return { state, ok: false, reason: "locked", lockText }
   }
   if (!isAltar && !isInfirmary && level >= capForKind(kind, gov)) return { state, ok: false, reason: "max-level" }
+  // WP-62C：官府軟前置——Lv.1→2 無前置（保 S1→S2 零空窗），Lv.2→3 需四田皆 Lv.2，Lv.3→4 需四田皆 Lv.3。
+  if (!isAltar && !isInfirmary && kind === "gov" && !govFieldPrereqMet(next.levels, level + 1)) {
+    return { state, ok: false, reason: "gov-prereq", lockText: govFieldPrereqNotice(next.levels, level + 1) }
+  }
   // WP-13：第 2 次起加價並加生鐵出口（官方表 × 倍率，見 balance/wp13.ts）。
   // 新手引導：目標建築升 Lv.2 時改用特惠造價與快速建造工時（引導結束／升 Lv.3+ 回復標準曲線）。
   const tutorialSpec = progression
@@ -430,10 +440,50 @@ export function enqueue(
   return { state: next, ok: true }
 }
 
-export function claim(state: InternalState, slotId: string): { state: InternalState; ok: boolean } {
+export interface ClaimReward {
+  kind: string
+  label: string
+  level: number
+  key: "food" | "wood" | "iron" | "stone"
+  amount: number
+}
+
+export interface ClaimResult {
+  state: InternalState
+  ok: boolean
+  /** WP-62C：四田完工即時收成（已直接入賬；不受倉容上限截斷）。 */
+  reward?: ClaimReward
+}
+
+/**
+ * WP-62C：四田完工「15 分鐘即時收成」入賬。
+ * 只計真正的升級（Lv.n→Lv.n+1，n ≥ 1）：首次營建（Lv.0→1）屬開局起步，唔派收成，
+ * 以免同「收窄 S1–S3 首通建材」互相抵銷。
+ * overflow-safe：直接疊加、不夾倉容上限，避免倉庫接近上限時獎勵被吃掉；
+ * 非四田或無產出回 undefined（不會無中生有送資源）。
+ */
+function grantInstantHarvest(
+  state: InternalState,
+  kind: string,
+  label: string,
+  levelAtStart: number,
+  level: number,
+): ClaimReward | undefined {
+  if (levelAtStart < 1) return undefined
+  const amount = instantHarvestFor(kind, level)
+  const key = fieldProductKey(kind)
+  if (amount <= 0 || !key) return undefined
+  const before = state.resources[key]
+  state.resources[key] = Math.max(0, (Number.isFinite(before) ? before : 0) + amount)
+  return { kind, label, level, key, amount }
+}
+
+export function claim(state: InternalState, slotId: string): ClaimResult {
   const next = clone(state)
   const slot = next.slots.find((item) => item.id === slotId)
   if (!slot || slot.status !== "done") return { state, ok: false }
+  const nextLevel = slot.levelAtStart + 1
+  let reward: ClaimReward | undefined
   if (slot.kind === "altar") {
     // WP-57B：神壇落成／升級只動神壇等級，不污染 17 棟設施登記表。
     next.altarLevel = Math.min(ALTAR_MAX_LEVEL, slot.levelAtStart + 1)
@@ -442,7 +492,9 @@ export function claim(state: InternalState, slotId: string): { state: InternalSt
     // item:56：醫館落成／升級只動獨立欄位，不污染 17 棟設施登記表。
     next.infirmaryLevel = Math.min(INFIRMARY.maxLevel, slot.levelAtStart + 1)
   } else {
-    next.levels[slot.kind] = slot.levelAtStart + 1
+    next.levels[slot.kind] = nextLevel
+    // WP-62C：四田（農田／森林／石窟／礦山）升級完工即時收成，在線與離線完工同一路徑。
+    reward = grantInstantHarvest(next, slot.kind, slot.label, slot.levelAtStart, nextLevel)
   }
   slot.kind = ""
   slot.label = "待建"
@@ -452,7 +504,7 @@ export function claim(state: InternalState, slotId: string): { state: InternalSt
   slot.remaining = 0
   slot.elapsed = 0
   slot.endsAt = undefined
-  return { state: next, ok: true }
+  return reward ? { state: next, ok: true, reward } : { state: next, ok: true }
 }
 
 export function cancel(state: InternalState, config: InternalConfig, slotId: string): { state: InternalState; ok: boolean; refunded: Partial<Record<ResourceKey, number>> } {

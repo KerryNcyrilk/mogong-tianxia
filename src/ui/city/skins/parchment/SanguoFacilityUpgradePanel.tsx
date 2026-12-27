@@ -7,6 +7,7 @@ import {
   FACILITIES,
   capFor,
   facilityLevel,
+  instantHarvestFor,
   popCapacity,
   productionDelta,
   productionPerHour,
@@ -320,6 +321,9 @@ export function SanguoFacilityUpgradePanel({
 
   const prestigeGain = atCap ? 0 : upgradePrestige(nextCapped)
 
+  // WP-62C：四田升級完工即時收成預覽（新等級 15 分鐘產量；首次營建 Lv.0→1 不派）。
+  const harvestGain = !isHouse && productKey && !atCap && !founding ? instantHarvestFor(kind, nextCapped) : 0
+
   // 科技與天時文案（與 UpgradeDialog 1:1 對齊）
   const techText = !tech
     ? null
@@ -617,6 +621,16 @@ export function SanguoFacilityUpgradePanel({
               {prestigeGain > 0 ? `+${prestigeGain} 聲望` : `滿限 Lv.${cap}`}
             </span>
           </div>
+
+          {/* WP-62C：四田完工即時收成預覽 */}
+          {harvestGain > 0 && productKey ? (
+            <div data-ui-id="upgrade_instant_harvest" className="sgf-harvest-note">
+              <span className="sgf-harvest-tag">即時收成</span>
+              <span>
+                完工即得：+{harvestGain.toLocaleString()} {LABEL[productKey]}（新等級 15 分鐘產量）
+              </span>
+            </div>
+          ) : null}
 
           {/* 科技、天時與主公加持列 */}
           {techText || seasonEffectText || monarchBonus.text || tutorialSpec ? (

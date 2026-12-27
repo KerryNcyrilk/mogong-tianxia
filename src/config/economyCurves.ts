@@ -162,13 +162,33 @@ const REPLENISH_PER_100: Readonly<Record<"blade" | "bow" | "shield", number>> = 
   shield: 2400,
 }
 
-/** WP-62A：S1–S3 首通禮包／重打掃蕩掉落表。 */
+/**
+ * WP-62C：S1–S3 首通木／石／鐵收窄 40%（刀幣與糧草全額保留）。
+ * 早期首通不再一次送滿建材，四田（農田／森林／石窟／礦山）升級因此有實際動機；
+ * 禮包仍直接入賬、允許突破倉容上限（overflow-safe），S1→S2 零空窗守衛照舊成立。
+ */
+export const FIRST_CLEAR_RESOURCE_TRIM = 0.4
+
+/**
+ * WP-62C：四田升級完工「即時收成」＝新等級 15 分鐘產量（每小時產速 ÷ 4）。
+ * 在線完工、離線完工同走同一入帳路徑，且不受倉容封頂吞掉。
+ */
+export const INSTANT_HARVEST_HOURS = 0.25
+
+/** 以每小時產速換算即時收成（四捨五入至整數）。 */
+export function instantHarvestGain(hourlyRate: number): number {
+  const rate = Number.isFinite(hourlyRate) && hourlyRate > 0 ? hourlyRate : 0
+  return Math.round(rate * INSTANT_HARVEST_HOURS)
+}
+
+/** WP-62A／WP-62C：S1–S3 首通禮包／重打掃蕩掉落表。 */
 export const STAGE_PACING: Readonly<Record<StagePacingId, StagePacingDef>> = {
   s_yecun: {
     id: "s_yecun",
     expectedArmy: [{ unit: "blade", men: 100 }],
     lossPct: 0.4,
-    firstClear: { coin: 2800, food: 1800, wood: 1800, iron: 1000, stone: 1200 },
+    // WP-62C：木 1,800→1,050、石 1,200→700、鐵 1,000→600（刀幣／糧草不變）。
+    firstClear: { coin: 2800, food: 1800, wood: 1050, iron: 600, stone: 700 },
     repeatDrop: { coin: 400, food: 400, wood: 300, iron: 150, stone: 200 },
   },
   s_shankou: {
@@ -176,7 +196,8 @@ export const STAGE_PACING: Readonly<Record<StagePacingId, StagePacingDef>> = {
     // 執行期敵軍 170（stageScale P0 覆寫 30+60+80），預期出戰 100 刀＋70 弓。
     expectedArmy: [{ unit: "blade", men: 100 }, { unit: "bow", men: 70 }],
     lossPct: 0.4,
-    firstClear: { coin: 5500, food: 3500, wood: 3500, iron: 2000, stone: 2500 },
+    // WP-62C：木 3,500→2,100、石 2,500→1,500、鐵 2,000→1,200（刀幣／糧草不變）。
+    firstClear: { coin: 5500, food: 3500, wood: 2100, iron: 1200, stone: 1500 },
     repeatDrop: { coin: 1000, food: 800, wood: 600, iron: 350, stone: 450 },
   },
   s_qinying: {
@@ -187,7 +208,8 @@ export const STAGE_PACING: Readonly<Record<StagePacingId, StagePacingDef>> = {
       { unit: "shield", men: 80 },
     ],
     lossPct: 0.4,
-    firstClear: { coin: 9000, food: 5500, wood: 5500, iron: 3500, stone: 4200 },
+    // WP-62C：木 5,500→3,300、石 4,200→2,500、鐵 3,500→2,100（刀幣／糧草不變）。
+    firstClear: { coin: 9000, food: 5500, wood: 3300, iron: 2100, stone: 2500 },
     repeatDrop: { coin: 2000, food: 1600, wood: 1200, iron: 800, stone: 950 },
   },
 }
