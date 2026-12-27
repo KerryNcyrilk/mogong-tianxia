@@ -141,6 +141,8 @@ async function main() {
         const internalWrap = read(internalKey)
         if (!internalWrap) return { ok: false, reason: "no-internal" }
         const internal = internalWrap.state ?? internalWrap
+        // 北門入口要 gate_n ≥ 2 才現身；官府亦拉高，令出征頁籤可用。
+        internal.levels = { ...(internal.levels ?? {}), gate_n: 3, gov: 3 }
         internal.slots = [
           {
             id: "wp63a_e2e_slot",

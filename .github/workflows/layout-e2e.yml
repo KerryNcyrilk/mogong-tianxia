@@ -47,7 +47,7 @@ jobs:
         env:
           QA_BASE: http://127.0.0.1:4173/
           QA_OUT: layout-audit-out
-        run: node scripts/layout-audit.mjs
+        run: node scripts/layout-audit-queue.mjs
 
       - name: Upload layout screenshots
         if: always()

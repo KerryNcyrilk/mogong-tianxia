@@ -99,7 +99,7 @@ async function foldOverlays(page) {
       const style = document.createElement("style")
       style.id = id
       style.textContent =
-        '[data-ui-id="dev_console"],[data-ui-id="dev_console_tab"],[data-ui-id="sect_panel"],[data-ui-id="sect_current"]{display:none !important}'
+        '[data-ui-id="dev_console"],[data-ui-id="dev_console_tab"],[data-ui-id="sect_panel"],[data-ui-id="sect_current"],[data-ui-id="modi_outbound_bar"],[data-ui-id="modi_epilogue_bar"],[data-ui-id="modi_tutorial_bar"]{display:none !important}'
       document.head.appendChild(style)
     })
     .catch(() => {})
@@ -146,6 +146,22 @@ async function enqueueBuild(page) {
 /** 直接播一單建造入存檔，令營造令佇列牌有內容可驗（不靠點擊鏈路，避免教學面板干擾）。 */
 async function seedBuildQueue(page) {
   const ok = await page.evaluate(() => {
+    // 教學已完成、野村已通關：主城不再掛「出城」引導條，量測的是長期玩家的版面。
+    const rosterKey = "mogong.general.v1"
+    const rosterRaw = window.localStorage.getItem(rosterKey)
+    if (rosterRaw) {
+      try {
+        const wrap = JSON.parse(rosterRaw)
+        const host = wrap && wrap.state && typeof wrap.state === "object" ? wrap.state : wrap
+        if (host) {
+          host.tutorial = { ...(host.tutorial ?? {}), completed: true, step: 10 }
+          host.clearedStages = Array.from(new Set([...(host.clearedStages ?? []), "s_yecun"]))
+          window.localStorage.setItem(rosterKey, JSON.stringify(wrap))
+        }
+      } catch {
+        /* 忽略 */
+      }
+    }
     const key = "mogong.internal.v1"
     const raw = window.localStorage.getItem(key)
     if (!raw) return false

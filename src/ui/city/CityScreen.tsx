@@ -4258,6 +4258,8 @@ export function CityScreen() {
                         onSweep={handleStageSweep}
                         onGoDrill={handleStageGoDrill}
                         onClose={() => setMapOpen(false)}
+                        onFillAll={handleFillAll}
+                        onGoRecruit={handleGoRecruit}
                         scale={scale}
                       />
                     ) : (
