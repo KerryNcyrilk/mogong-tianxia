@@ -284,13 +284,15 @@ describe("主城 HUD 三國寫實水墨美術升級（Item 31）", () => {
       expect(src.includes("opacity"), rel).toBe(false)
     }
 
-    // 紅線檢查：既有 public/art/** 與 data/*.json 不得被修改（WP-61B 起允許新增圖集目錄）
+    // 紅線檢查：既有 public/art/** 與 data/*.json 不得被修改（WP-61B 起允許新增圖集目錄；
+    // public/art/city_plots/ 係 WP-86 空地貼片管線產出資產，同樣允許重建）
     const diff = execSync("git status --porcelain -- public/art data", { cwd: ROOT, encoding: "utf8" })
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean)
       .filter((line) => !line.startsWith("??"))
       .filter((line) => !/public\/art\/units\/spritesheets\//.test(line))
+      .filter((line) => !/public\/art\/city_plots\//.test(line))
     expect(diff).toEqual([])
   })
 })

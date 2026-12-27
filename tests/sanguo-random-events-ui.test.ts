@@ -251,9 +251,11 @@ describe("Item 32：隨機事件介面「三國寫實水墨宣紙長卷」UI 美
       .map((line) => line.trim())
       .filter(Boolean)
     // 未追蹤的新增檔（如 WP-61B 圖集）不算異動；被追蹤檔的修改才算違線
+    // city_plots/ 係 WP-86 空地貼片管線產出資產，允許重建。
     const forbiddenDirty = statusLines
       .filter((line) => !line.startsWith("??"))
       .filter((line) => !/public\/art\/units\/spritesheets\//.test(line))
+      .filter((line) => !/public\/art\/city_plots\//.test(line))
       .filter((line) => /\s(public\/art\/|data\/.*\.json)/.test(` ${line}`))
     expect(forbiddenDirty).toEqual([])
   })
