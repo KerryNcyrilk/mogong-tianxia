@@ -4027,10 +4027,6 @@ export function CityScreen() {
             const handleStageGoDrill = () => {
               if (facilityDenied("drill")) return
               setMapOpen(false)
-              if (isFacilityUnbuilt(internalRef.current.levels, "drill")) {
-                openUpgrade("drill")
-                return
-              }
               setDrillOpen(true)
               notify("前往點兵校場：揀武將 → 揀兵種 → 按「一鍵自動編隊」")
             }
