@@ -41,7 +41,7 @@ describe("Item 59：全城未建（Lv.0）設施點擊或引導跳轉一律開 o
   it("1) effectiveFacilityBuiltLevel／isFacilityUnbuilt 對亭院（缺鍵／0 級）與其餘 15 棟設施判定嚴格一致", () => {
     const t0 = 1_700_000_000_000
     const formal = applyStartProfile(createRoster(GENERAL_CONFIG, t0), createState(INTERNAL_CONFIG, t0), "formal")
-    expect(FORMAL_START.buildings?.pavilion).toBeUndefined()
+    expect(FORMAL_START.buildings?.pavilion).toBe(0)
     expect(pavilionBuiltLevel(formal.internal.levels)).toBe(0)
     expect(effectiveFacilityBuiltLevel(formal.internal.levels, "pavilion")).toBe(0)
     expect(isFacilityUnbuilt(formal.internal.levels, "pavilion")).toBe(true)
