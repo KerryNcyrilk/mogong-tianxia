@@ -176,7 +176,7 @@ import {
 import { TUTORIAL_LAST_STEP, TUTORIAL_NEXT_GOAL, TUTORIAL_STEPS, tutorialGoalMet, tutorialRecruitCapSeconds, tutorialRewardText } from "../../config/tutorial.ts"
 import { MoDiTutorialBar } from "./MoDiTutorialBar.tsx"
 import { claimSalary, collectTax, coinCapFor, peerageOf, taxClaimable, readTaxStamp, wallDurability, wallReduction } from "../../config/economy.ts"
-import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, subscribeRecruitQueue, withRecruitSeason } from "../../config/recruitQueue.ts"
+import { cancelRecruitJob, listRecruitQueue, planRecruitCancel, pushRecruitQueue, remainingOf, resetRecruitQueue, subscribeRecruitQueue, withRecruitSeason } from "../../config/recruitQueue.ts"
 import { marketTick, pairRate, rotateQuotes, tradePrestige, tradeReceive, type MarketKey } from "../../config/market.ts"
 import { pickPavilionEvent, pondFarmBonus } from "../../config/scenic.ts"
 import { applyWoodCost, loadMonarch, resolveMonarch, saveMonarch, type Monarch } from "../../config/monarch.ts"
@@ -249,6 +249,16 @@ import {
   type CityEventDef,
 } from "../../config/cityEvents20.ts"
 import { SeasonBadge } from "./SeasonBadge.tsx"
+import { HudQueueCard } from "./HudQueueCard.tsx"
+import {
+  noteQueueDone,
+  queueCardRows,
+  queueCardVersion,
+  resetQueueCard,
+  subscribeQueueCard,
+  type QueueCardRow,
+} from "./queueCard.ts"
+import { deficitsText, lineupOrdersOf, refillLineup } from "../../general/refill.ts"
 import { centerOf, centerOfNode, emitJuice } from "../../vfx/JuiceLayer.tsx"
 import { recruitTroops, troopCapOf } from "../../demo/recruit.ts"
 import {
@@ -1266,6 +1276,7 @@ export function CityScreen() {
             next = result.state
             const gained = upgradePrestige(slot.levelAtStart + 1)
             prestigeGained += gained
+            noteQueueDone({ kind: "build", target: slot.kind, title: slot.label })
             const nextLevel = slot.levelAtStart + 1
             // WP-62C：四田完工即時收成浮動提示（在線／離線完工共用同一入賬）。
             claimedNotes.push(
@@ -1428,6 +1439,9 @@ export function CityScreen() {
         setSiegeRun(null)
         setStageId(null)
         closeModals()
+        // WP-63A：新局清空佇列牌完工牌與徵兵佇列，避免上一局殘留。
+        resetQueueCard()
+        resetRecruitQueue()
         // WP-39C：重開新檔同樣走一次「開局立號」。
         // WP-69／WP-84：重開局要重播開場燃燒轉場（dev 版不再被「不自動播」擋掉）。
         setIntroReplay((n) => n + 1)
@@ -1587,6 +1601,11 @@ export function CityScreen() {
       }
       nextRoster = { ...nextRoster, troops: { ...nextRoster.troops, [taken.unit]: have + add + bonus } }
       rosterChanged = true
+      noteQueueDone({
+        kind: "recruit",
+        target: taken.unit,
+        title: GENERAL_CONFIG.troops.find((row) => row.id === taken.unit)?.name ?? taken.unit,
+      })
       collected += add + bonus
       if (overflow > 0 && taken.men > 0) {
         const ratio = overflow / taken.men
@@ -3059,6 +3078,32 @@ export function CityScreen() {
         ? "資源不足"
         : null
 
+  // WP-63A：主城「營造令」佇列牌——建造與徵募合流兩三行，完工由事件推送即時亮暗金。
+  const queueDoneVersion = useSyncExternalStore(subscribeQueueCard, queueCardVersion, () => 0)
+  const queueRows = useMemo(
+    () =>
+      queueCardRows({
+        internal,
+        jobs: recruitJobs,
+        config: GENERAL_CONFIG,
+        now,
+        limit: compact ? 2 : 3,
+      }),
+    // queueDoneVersion 只作重算觸發器：完工牌本身住在 queueCard 的事件表內。
+    [internal, recruitJobs, now, compact, queueDoneVersion],
+  )
+
+  /** 點佇列牌：建造直開升級卷宗，徵募直開徵兵營，免玩家自己再翻。 */
+  function openQueueRow(row: QueueCardRow): void {
+    if (row.kind === "build") {
+      openUpgrade(row.target)
+      return
+    }
+    closeModals()
+    setBarrackOpen(true)
+    notify("徵兵營 · 徵募佇列")
+  }
+
   const inBattle = stageId !== null || siegeRun !== null
 
   // 引導聚焦時鎖定互動：聚光燈外一律攔下點擊，免得玩家亂點打斷引導或誤開其他面板。
@@ -3660,14 +3705,32 @@ export function CityScreen() {
           {!inBattle ? (
             <>
               {!anyModalOpen || altarOpen ? (
-                <SeasonBadge
-                  season={activeSeason}
-                  nowMs={now + (Number(internal.altarSeasonShift) || 0) * SEASON_DURATION_MS}
-                  scale={scale}
-                  compact={compact}
-                  overridden={Boolean(overrideSeason) || (Number(internal.altarSeasonShift) || 0) > 0}
-                  altarBuilt={weatherEffectsActive(internal)}
-                />
+                <div
+                  data-ui-id="city_hud_deck"
+                  style={{
+                    position: "absolute",
+                    left: Math.round((compact ? 82 : 10) * scale),
+                    top: Math.round(8 * scale),
+                    zIndex: 42,
+                    display: "flex",
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    alignItems: "flex-start",
+                    gap: Math.round(6 * scale),
+                    maxWidth: Math.round(620 * Math.min(1, scale)),
+                  }}
+                >
+                  <SeasonBadge
+                    season={activeSeason}
+                    nowMs={now + (Number(internal.altarSeasonShift) || 0) * SEASON_DURATION_MS}
+                    scale={scale}
+                    compact={compact}
+                    overridden={Boolean(overrideSeason) || (Number(internal.altarSeasonShift) || 0) > 0}
+                    altarBuilt={weatherEffectsActive(internal)}
+                    anchored={false}
+                  />
+                  <HudQueueCard rows={queueRows} scale={scale} onOpen={openQueueRow} compact={compact} />
+                </div>
               ) : null}
               {/* 北門城防：主城右上獨立入口（取消玩家隨時演練入口，改為城防駐守狀態／真實警戒）。 */}
               {(() => {
@@ -3903,6 +3966,38 @@ export function CityScreen() {
               setMapOpen(false)
               setDrillOpen(true)
               notify("前往點兵校場：揀武將 → 揀兵種 → 按「一鍵自動編隊」")
+            }
+            // WP-63A：全軍補滿——只由徵兵營現有庫存按出征陣容缺口撥兵，嚴格兵力守恆。
+            const handleFillAll = () => {
+              const result = refillLineup(
+                rosterRef.current,
+                GENERAL_CONFIG,
+                lineupOrdersOf(rosterRef.current),
+                liveProgression(),
+              )
+              if (result.added > 0) {
+                rosterRef.current = result.state
+                setRoster(result.state)
+                saveRoster(result.state)
+                markSaved()
+                playSfx("city_recruit")
+                notify(
+                  result.deficits.length > 0
+                    ? `已盡補 ${result.added} 兵：${deficitsText(result.deficits)}`
+                    : `全軍補滿：由徵兵營撥補 ${result.added} 兵`,
+                )
+              } else if (result.deficits.length > 0) {
+                playSfx("ui_denied")
+                notify(`徵兵營庫存不足：${deficitsText(result.deficits)}`)
+              }
+              return { added: result.added, deficits: result.deficits }
+            }
+            // WP-63A：缺口時的「前往徵兵」入口。
+            const handleGoRecruit = () => {
+              if (facilityDenied("barrack")) return
+              closeModals()
+              setBarrackOpen(true)
+              notify("徵兵營 · 補兵徵募")
             }
             const expeditionReady = slotsToDeploy(roster.formation, STAGE_FILE.attacker.positions.length).length > 0
             const expeditionFormation = formationSummary(roster, GENERAL_CONFIG)
@@ -4226,6 +4321,8 @@ export function CityScreen() {
                         onSweep={handleStageSweep}
                         onGoDrill={handleStageGoDrill}
                         onClose={() => setMapOpen(false)}
+                        onFillAll={handleFillAll}
+                        onGoRecruit={handleGoRecruit}
                       />
                     ) : subPanel}
                   </div>
@@ -4787,6 +4884,34 @@ export function CityScreen() {
                 stageRetryTimerRef.current = null
                 setStageId(id)
               }, 0)
+            }}
+            onNextStage={(freshRoster) => {
+              // WP-63A：補滿後直接切到下一已解鎖關卡（按關卡表次序；無下一關則留在本關再戰）。
+              setRoster(freshRoster)
+              saveRoster(freshRoster)
+              markSaved()
+              const index = STAGE_FILE.stages.findIndex((item) => item.id === stageId)
+              const next = index >= 0 ? STAGE_FILE.stages[index + 1] : undefined
+              if (!next) {
+                notify("已是最後一關，改以補滿再戰")
+                setStageId(null)
+                setStageSweep(false)
+                setStageNonce((value) => value + 1)
+                window.setTimeout(() => setStageId(stageId), 0)
+                return
+              }
+              setStageId(null)
+              setStageSweep(false)
+              setStageNonce((value) => value + 1)
+              window.setTimeout(() => setStageId(next.id), 0)
+              notify(`補滿完成：進軍 ${next.name}`)
+            }}
+            onGoRecruit={() => {
+              setStageId(null)
+              if (facilityDenied("barrack")) return
+              closeModals()
+              setBarrackOpen(true)
+              notify("徵兵營 · 補兵徵募")
             }}
             onGoDrill={() => {
               if (facilityDenied("drill")) return

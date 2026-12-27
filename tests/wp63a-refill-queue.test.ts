@@ -6,7 +6,6 @@ import {
   canLaunchAfterRefill,
   deficitsOf,
   deficitsText,
-  forceReadoutOf,
   lineupOrdersOf,
   refillLineup,
 } from "../src/general/refill.ts"
@@ -53,7 +52,6 @@ describe("WP-63A 出征補兵：兵力守恆與盡補", () => {
     const orders = lineupOrdersOf(state)
     expect(orders).toEqual([{ generalId, unit: "blade" }])
     const stockBefore = state.troops.blade
-    const before = forceReadoutOf(state, GENERAL_CONFIG, orders)
 
     const result = refillLineup(state, GENERAL_CONFIG, orders)
 
