@@ -166,6 +166,7 @@ import {
   facilityUnlockInfo,
   featureUnlockInfo,
   generalSlotUnlockInfo,
+  isFacilityUnbuilt,
   isTestUnlockAll,
   subscribeTestUnlockAll,
   toggleTestUnlockAll,
@@ -816,37 +817,54 @@ export function CityScreen() {
   }
 
   const goZone = (zone: string) => {
-    // 硬性守衛：未解鎖建築禁止打開任何介面（出征選關另計引導條件）。
-    if (zone === "gate_n") {
-      if (expeditionDenied()) return
-    } else if (FACILITIES.some((item) => item.id === zone) && facilityDenied(zone)) {
+    const targetId = isAcademyZone(zone) ? "academy" : zone
+    if (targetId === INFIRMARY.id) {
+      const barrackLv = facilityLevel(internalRef.current.levels, "barrack")
+      if (!infirmaryUnlocked(liveProgression(), barrackLv)) {
+        notify(infirmaryLockNotice(barrackLv))
+        playSfx("ui_denied")
+        return
+      }
+      if (infirmaryLevelOf(internalRef.current) <= 0) {
+        openUpgrade(INFIRMARY.id)
+        notify(`營建：${INFIRMARY.label}`)
+        return
+      }
+      closeModals()
+      setInfirmaryOpen(true)
+      notify(`前往：${INFIRMARY.label}`)
       return
     }
-    // WP-76：徵兵營／點兵校場由空地建起；未建時點熱區先開「營建」卷宗，落成後才開本體面板。
-    if ((zone === "barrack" || zone === "drill") && facilityLevel(internal.levels, zone) <= 0) {
-      openUpgrade(zone)
-      notify(`營建：${FACILITIES.find((item) => item.id === zone)?.label ?? zone}`)
+    // 硬性守衛：未解鎖建築禁止打開任何介面（出征選關另計引導條件）。
+    if (targetId === "gate_n") {
+      if (expeditionDenied()) return
+    } else if (FACILITIES.some((item) => item.id === targetId) && facilityDenied(targetId)) {
+      return
+    }
+    // Item 59：所有已解鎖但尚未營建（Lv.0，含亭院缺鍵／0 級）設施一律先開「營建」卷宗（Lv.0 → Lv.1）。
+    if (
+      targetId !== "gate_n" &&
+      FACILITIES.some((item) => item.id === targetId) &&
+      isFacilityUnbuilt(internalRef.current.levels, targetId)
+    ) {
+      openUpgrade(targetId)
+      notify(`營建：${FACILITIES.find((item) => item.id === targetId)?.label ?? targetId}`)
       return
     }
     closeModals()
-    if (zone === "tavern") {
-      if (facilityLevel(internal.levels, "tavern") <= 0) {
-        openUpgrade("tavern")
-        notify("營建：酒館")
-        return
-      }
-      setTavernOpen(true)
-    }
-    else if (zone === "drill") {
+    if (targetId === "tavern") setTavernOpen(true)
+    else if (targetId === "drill") {
       ensureStarterForDrill()
       setDrillOpen(true)
-    } else if (zone === "barrack") setBarrackOpen(true)
-    else if (zone === "gate_n") setMapOpen(true)
-    else if (zone === "workshop") setForgeOpen(true)
+    } else if (targetId === "barrack") setBarrackOpen(true)
+    else if (targetId === "gate_n") setMapOpen(true)
+    else if (targetId === "workshop") setForgeOpen(true)
+    else if (targetId === "market") setMarketOpen(true)
+    else if (targetId === "stable") setStableOpen(true)
+    else if (targetId === "pond" || targetId === "pavilion" || targetId === "shrine") setScenicKind(targetId)
     // WP-36B：獨立第 17 區 `academy`（墨家書院）熱區，點擊直接開科技樹。
     else if (isAcademyZone(zone)) setTechOpen(true)
-    else if (zone === "shrine") setScenicKind("shrine")
-    else openUpgrade(zone)
+    else openUpgrade(targetId)
     notify(`前往：${isAcademyZone(zone) ? ACADEMY_NAME : zone}`)
   }
 
@@ -926,9 +944,14 @@ export function CityScreen() {
     notify(`親臨北門：第 ${plan.wave.wave} 波 ${plan.wave.name} 壓境，據城牆死守！`)
   }
 
-  /** WP-49A：墨守鍛造捷徑（嚴守工坊解鎖檢查）。 */
+  /** WP-49A：墨守鍛造捷徑（嚴守工坊解鎖與未建檢查）。 */
   const openMoshouForge = () => {
     if (facilityDenied("workshop")) return
+    if (isFacilityUnbuilt(internalRef.current.levels, "workshop")) {
+      openUpgrade("workshop")
+      notify("營建：工坊")
+      return
+    }
     closeModals()
     setForgeTab("moshou")
     setForgeOpen(true)
@@ -2272,6 +2295,17 @@ export function CityScreen() {
     if (actionFacility === "gate_n") {
       if (expeditionDenied()) return
     } else if (actionFacility && facilityDenied(actionFacility)) {
+      return
+    }
+    // Item 59：所有已解鎖但仍未營建（Lv.0，含亭院缺鍵／0 級）之設施一律開 openUpgrade(id)。
+    if (
+      actionFacility &&
+      actionFacility !== "gate_n" &&
+      FACILITIES.some((item) => item.id === actionFacility) &&
+      isFacilityUnbuilt(internalRef.current.levels, actionFacility)
+    ) {
+      openUpgrade(actionFacility)
+      notify(`營建：${FACILITIES.find((item) => item.id === actionFacility)?.label ?? actionFacility}`)
       return
     }
     // WP-21：市集 zone 嘅 action 仍係 MOCK_升級:market（紅線檔唔改），UI 層改開交易彈窗。
@@ -3715,7 +3749,13 @@ export function CityScreen() {
               if (expeditionDenied()) return
               const blocker = formationBlocker(roster, GENERAL_CONFIG)
               if (blocker) {
+                if (facilityDenied("drill")) return
                 setMapOpen(false)
+                if (isFacilityUnbuilt(internalRef.current.levels, "drill")) {
+                  openUpgrade("drill")
+                  notify(`探險要先營建點兵校場：${blocker}`)
+                  return
+                }
                 setDrillOpen(true)
                 notify(`探險要先編隊：${blocker}`)
                 return
@@ -3807,6 +3847,11 @@ export function CityScreen() {
                     }, 0)}
                     onDeploy={() => {
                       closeSiegeModal()
+                      if (facilityDenied("drill")) return
+                      if (isFacilityUnbuilt(internalRef.current.levels, "drill")) {
+                        openUpgrade("drill")
+                        return
+                      }
                       setDrillOpen(true)
                     }}
                     onFight={doDefendInPerson}
@@ -3916,7 +3961,7 @@ export function CityScreen() {
                   }}
                   onOpenTavern={() => {
                     if (facilityDenied("tavern")) return
-                    if (facilityLevel(internal.levels, "tavern") <= 0) {
+                    if (isFacilityUnbuilt(internalRef.current.levels, "tavern")) {
                       openUpgrade("tavern")
                       return
                     }
@@ -4685,6 +4730,10 @@ export function CityScreen() {
             onGoDrill={() => {
               if (facilityDenied("drill")) return
               setSiegeRun(null)
+              if (isFacilityUnbuilt(internalRef.current.levels, "drill")) {
+                openUpgrade("drill")
+                return
+              }
               setDrillOpen(true)
               notify("回城：點兵校場已開，按「一鍵自動編隊」即刻入陣")
             }}
@@ -4730,6 +4779,10 @@ export function CityScreen() {
                 stageRetryTimerRef.current = null
               }
               setStageId(null)
+              if (isFacilityUnbuilt(internalRef.current.levels, "drill")) {
+                openUpgrade("drill")
+                return
+              }
               setDrillOpen(true)
               notify("回城：點兵校場已開，按「一鍵自動編隊」即刻入陣")
             }}
@@ -4859,6 +4912,10 @@ export function CityScreen() {
                 onGoForge={() => {
                   if (facilityDenied("workshop")) return
                   setEquipOpen(false)
+                  if (isFacilityUnbuilt(internalRef.current.levels, "workshop")) {
+                    openUpgrade("workshop")
+                    return
+                  }
                   setForgeTab("forge")
                   setForgeOpen(true)
                   notify("工坊 · 強化與定向鍛造")
@@ -5101,6 +5158,10 @@ export function CityScreen() {
               onGoRecruit: () => {
                 if (facilityDenied("barrack")) return
                 setDrillOpen(false)
+                if (isFacilityUnbuilt(internalRef.current.levels, "barrack")) {
+                  openUpgrade("barrack")
+                  return
+                }
                 setBarrackOpen(true)
               },
               onClose: () => setDrillOpen(false),
@@ -5283,10 +5344,7 @@ export function CityScreen() {
           <CityModal
             label="upgrade"
             frame={{ left: leftW, bottom: barH }}
-            hideModalClose={
-              uiSkin.parchmentUpgradeUi &&
-              (upgradeBuilding.kind === "gov" || upgradeBuilding.kind === "gate_n" || isSanguoFacilityKind(upgradeBuilding.kind))
-            }
+            hideModalClose
             onClose={() => {
               // WP-66：引導第 1–6 步的升級中，點背景不關面板（面板右上「關閉」仍可自願收）。
               // 否則玩家在世界層亂點一下，面板就消失，等於整步白教。
@@ -5434,6 +5492,10 @@ export function CityScreen() {
               onClose={() => setTreasuryOpen(false)}
               onGo={(where) => {
                 if (where === "forge" && facilityDenied("workshop")) return
+                if (where === "forge" && isFacilityUnbuilt(internalRef.current.levels, "workshop")) {
+                  openUpgrade("workshop")
+                  return
+                }
                 closeModals()
                 if (where === "forge") {
                   setForgeTab("forge")

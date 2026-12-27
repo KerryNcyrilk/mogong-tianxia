@@ -175,7 +175,7 @@ export function UpgradeDialog({
                 ? `（主公${monarchName}：${monarchBonus.text}）`
                 : ""}
           </span>
-          <button type="button" className="mg-upgrade-close" onClick={onClose}>關閉</button>
+          <button type="button" data-ui-id="upgrade_close" aria-label="關閉" className="mg-upgrade-close" onClick={onClose}>關閉</button>
         </div>
       </header>
 
