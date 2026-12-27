@@ -283,6 +283,7 @@ export function recruit(
 export function setActive(state: RosterState, id: string): { state: RosterState; ok: boolean; reason?: string } {
   if (!state.generals.some((item) => item.id === id)) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
+  if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "world-march" }
   if (state.training?.[id]) return { state, ok: false, reason: "in-training" }
   const next = clone(state)
   next.activeId = id
@@ -305,6 +306,7 @@ export function setFormation(
   if (!target) return { state, ok: false, reason: "no-slot" }
   if (id !== null) {
     if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
+    if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "world-march" }
     if (state.training?.[id]) return { state, ok: false, reason: "in-training" }
   }
   if (slot.generalId) next.troops[slot.unit ?? ""] = (next.troops[slot.unit ?? ""] ?? 0) + slot.count
@@ -484,15 +486,20 @@ function normalizeTutorial(raw: unknown): RosterState["tutorial"] {
       .map((item) => Math.round(asNumber(item, 0)))
       .filter((item) => item >= 1 && item <= TUTORIAL_LAST_STEP)
     : []
+  const unlockedUnits = Array.isArray(row.unlockedUnits)
+    ? (row.unlockedUnits as unknown[]).filter((item): item is string => typeof item === "string" && item.length > 0)
+    : []
   const base = {
     step,
     completed: row.completed === true,
     skipped: row.skipped === true,
     claimedSteps: Array.from(new Set(claimed)).sort((a, b) => a - b),
     guidedBuildings: Array.from(new Set(guided)),
+    ...(acked.length > 0 ? { ackSteps: Array.from(new Set(acked)).sort((a, b) => a - b) } : {}),
+    ...(unlockedUnits.length > 0 ? { unlockedUnits: Array.from(new Set(unlockedUnits)) } : {}),
   }
-  // 只在真的有 ack 記錄時才寫回此欄：舊存檔與新局存檔形狀維持原樣（唔會無端多一個空陣列）。
-  return acked.length > 0 ? { ...base, ackSteps: Array.from(new Set(acked)).sort((a, b) => a - b) } : base
+  // 只在真的有 ack／unlockedUnits 記錄時才寫回，舊存檔與新局存檔形狀維持原樣。
+  return base
 }
 
 /**
@@ -657,12 +664,26 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
     cityEventState: normalizeCityEventState(body.cityEventState),
     // WP-49A：舊存檔缺 `northGateDefense` 欄 → 自動補齊空駐防與 0 勳章，零白屏。
     ...(() => {
+      const validIds = new Set(finalGenerals.map((row) => row.id))
       const normalized = normalizeNorthGateDefense(
         body.northGateDefense,
-        new Set(finalGenerals.map((row) => row.id)),
+        validIds,
         body.defenseMedal,
       )
-      return { northGateDefense: normalized, defenseMedal: normalized.defenseMedals }
+      const rawBusy = asRecord(body.busyReasons)
+      const busyReasons: Record<string, "world_march"> = {}
+      if (rawBusy) {
+        for (const [gid, reason] of Object.entries(rawBusy)) {
+          if (reason === "world_march" && validIds.has(gid)) {
+            busyReasons[gid] = "world_march"
+          }
+        }
+      }
+      return {
+        northGateDefense: normalized,
+        defenseMedal: normalized.defenseMedals,
+        ...(Object.keys(busyReasons).length > 0 ? { busyReasons } : {}),
+      }
     })(),
   }
   // WP-21B：舊存檔（無 loot／gear 欄）自動遷移補齊，schema 版本不變。

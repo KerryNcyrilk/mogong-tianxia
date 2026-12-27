@@ -383,8 +383,28 @@ export function CityScreen() {
     const savedRoster = loadRoster(GENERAL_CONFIG)
     const fresh = !savedInternal && !savedRoster
     const firstInternal = savedInternal ?? createState(INTERNAL_CONFIG)
-    const baseRoster = savedRoster ?? createRoster(GENERAL_CONFIG)
-    if (!fresh) return { internal: firstInternal, roster: baseRoster, fresh }
+    let baseRoster = savedRoster ?? createRoster(GENERAL_CONFIG)
+    if (!fresh) {
+      const savedWorld = loadWorldMapState()
+      const validIds = new Set(baseRoster.generals.map((g) => g.id))
+      const reconciledBusy: Record<string, "world_march"> = { ...(baseRoster.busyReasons ?? {}) }
+      let changed = false
+      for (const order of savedWorld.orders) {
+        if ((order.status === "marching" || order.status === "returning") && validIds.has(order.generalId)) {
+          if (reconciledBusy[order.generalId] !== "world_march") {
+            reconciledBusy[order.generalId] = "world_march"
+            changed = true
+          }
+        }
+      }
+      if (changed) {
+        baseRoster = {
+          ...baseRoster,
+          busyReasons: Object.keys(reconciledBusy).length > 0 ? reconciledBusy : undefined,
+        }
+      }
+      return { internal: firstInternal, roster: baseRoster, fresh }
+    }
     return { ...applyStartProfile(baseRoster, firstInternal, "formal"), fresh }
   })
   // WP-39C：開局立號——君主名號／頭像，只在真·新檔且未立號時彈面板。
@@ -3119,10 +3139,25 @@ export function CityScreen() {
     [internal, recruitJobs, now, compact, queueDoneVersion],
   )
 
-  /** 點佇列牌：建造直開升級卷宗，徵募直開徵兵營，免玩家自己再翻。 */
+  /** 點佇列牌：建造直開升級卷宗（神壇開專屬祭殿面板），徵募直開徵兵營（未建 Lv.0 先導營建），免玩家自己再翻。 */
   function openQueueRow(row: QueueCardRow): void {
     if (row.kind === "build") {
+      if (row.target === ALTAR.id) {
+        if (!altarUnlocked(liveProgression(), internalRef.current.levels.gov ?? 1)) {
+          notify(altarLockNotice(liveProgression(), internalRef.current.levels.gov ?? 1))
+          playSfx("ui_denied")
+          return
+        }
+        closeModals()
+        setAltarOpen(true)
+        return
+      }
       openUpgrade(row.target)
+      return
+    }
+    if (facilityDenied("barrack")) return
+    if (isFacilityUnbuilt(internalRef.current.levels, "barrack")) {
+      openUpgrade("barrack")
       return
     }
     closeModals()
@@ -3995,13 +4030,15 @@ export function CityScreen() {
               setDrillOpen(true)
               notify("前往點兵校場：揀武將 → 揀兵種 → 按「一鍵自動編隊」")
             }
-            // WP-63A：全軍補滿——只由徵兵營現有庫存按出征陣容缺口撥兵，嚴格兵力守恆。
+            // WP-63A：全軍補滿——只由徵兵營現有庫存按出征陣容缺口撥兵，嚴格對齊點兵校場統率上限與兵力守恆。
+            const stageDrillLevel = facilityLevel(internal.levels, "drill")
             const handleFillAll = () => {
               const result = refillLineup(
                 rosterRef.current,
                 GENERAL_CONFIG,
                 lineupOrdersOf(rosterRef.current),
                 liveProgression(),
+                facilityLevel(internalRef.current.levels, "drill"),
               )
               if (result.added > 0) {
                 rosterRef.current = result.state
@@ -4020,9 +4057,13 @@ export function CityScreen() {
               }
               return { added: result.added, deficits: result.deficits }
             }
-            // WP-63A：缺口時的「前往徵兵」入口。
+            // WP-63A：缺口時的「前往徵兵」入口（嚴守未建 Lv.0 先導營建）。
             const handleGoRecruit = () => {
               if (facilityDenied("barrack")) return
+              if (isFacilityUnbuilt(internalRef.current.levels, "barrack")) {
+                openUpgrade("barrack")
+                return
+              }
               closeModals()
               setBarrackOpen(true)
               notify("徵兵營 · 補兵徵募")
@@ -4287,6 +4328,7 @@ export function CityScreen() {
                         onClose={() => setMapOpen(false)}
                         onFillAll={handleFillAll}
                         onGoRecruit={handleGoRecruit}
+                        drillLevel={stageDrillLevel}
                         scale={scale}
                       />
                     ) : (
@@ -4353,6 +4395,7 @@ export function CityScreen() {
                         onClose={() => setMapOpen(false)}
                         onFillAll={handleFillAll}
                         onGoRecruit={handleGoRecruit}
+                        drillLevel={stageDrillLevel}
                       />
                     ) : subPanel}
                   </div>
@@ -4917,29 +4960,45 @@ export function CityScreen() {
               }, 0)
             }}
             onNextStage={(freshRoster) => {
-              // WP-63A：補滿後直接切到下一已解鎖關卡（按關卡表次序；無下一關則留在本關再戰）。
+              // WP-63A：補滿後直接切到下一已解鎖關卡（按關卡表次序；無下一關或未解鎖則留在本關再戰）。
+              rosterRef.current = freshRoster
               setRoster(freshRoster)
               saveRoster(freshRoster)
               markSaved()
-              const index = STAGE_FILE.stages.findIndex((item) => item.id === stageId)
+              const currentId = stageId
+              const index = STAGE_FILE.stages.findIndex((item) => item.id === currentId)
               const next = index >= 0 ? STAGE_FILE.stages[index + 1] : undefined
+              const nextUnlocked =
+                Boolean(next) &&
+                (isTestUnlockAll() || (currentId !== null && (freshRoster.clearedStages ?? []).includes(currentId)))
+              const targetStageId = next && nextUnlocked ? next.id : currentId
               if (!next) {
                 notify("已是最後一關，改以補滿再戰")
-                setStageId(null)
-                setStageSweep(false)
-                setStageNonce((value) => value + 1)
-                window.setTimeout(() => setStageId(stageId), 0)
-                return
+              } else if (!nextUnlocked) {
+                notify(`尚未通關本關，改以補滿再戰`)
+              } else {
+                notify(`補滿完成：進軍 ${next.name}`)
               }
               setStageId(null)
               setStageSweep(false)
               setStageNonce((value) => value + 1)
-              window.setTimeout(() => setStageId(next.id), 0)
-              notify(`補滿完成：進軍 ${next.name}`)
+              if (stageRetryTimerRef.current !== null) window.clearTimeout(stageRetryTimerRef.current)
+              stageRetryTimerRef.current = window.setTimeout(() => {
+                stageRetryTimerRef.current = null
+                setStageId(targetStageId)
+              }, 0)
             }}
             onGoRecruit={() => {
+              if (stageRetryTimerRef.current !== null) {
+                window.clearTimeout(stageRetryTimerRef.current)
+                stageRetryTimerRef.current = null
+              }
               setStageId(null)
               if (facilityDenied("barrack")) return
+              if (isFacilityUnbuilt(internalRef.current.levels, "barrack")) {
+                openUpgrade("barrack")
+                return
+              }
               closeModals()
               setBarrackOpen(true)
               notify("徵兵營 · 補兵徵募")
@@ -4986,9 +5045,11 @@ export function CityScreen() {
                         ? `🔒 出戰位 ${slotIndex + 1} 未解鎖：${generalSlotRequirementText(slotIndex + 1)}`
                         : result.reason === "garrisoned"
                           ? "該將正駐防北門，請先撤回駐防再調入出戰格"
-                          : result.reason === "same-slot"
-                            ? "該將已在此出戰位"
-                            : "換將失敗",
+                          : result.reason === "world-march"
+                            ? "該將正奉命遠征山河卷，請先鳴金召回"
+                            : result.reason === "same-slot"
+                              ? "該將已在此出戰位"
+                              : "換將失敗",
                     )
                     return
                   }
@@ -5012,7 +5073,15 @@ export function CityScreen() {
                 onDismiss={(id) => {
                   const result = dismiss(rosterRef.current, id, GENERAL_CONFIG)
                   if (!result.ok) {
-                    notify(result.reason === "last-general" ? "至少保留一名武將" : `解僱失敗：${result.reason ?? "unknown"}`)
+                    const msg =
+                      result.reason === "last-general"
+                        ? "至少保留一名武將"
+                        : result.reason === "world-march"
+                          ? "該將正奉命遠征山河卷，請先鳴金召回再解僱"
+                          : result.reason === "in-training"
+                            ? "該將正於亭院修煉中，請先結算再解僱"
+                            : "解僱失敗"
+                    notify(msg)
                     return
                   }
                   setRoster(result.state)
@@ -5106,7 +5175,13 @@ export function CityScreen() {
               onRecruit={(id) => {
                 const result = recruit(roster, GENERAL_CONFIG, id, wallet)
                 if (!result.ok) {
-                  notify(`酒館招募失敗：${result.reason ?? "unknown"}`)
+                  notify(
+                    result.reason === "not-enough-resource"
+                      ? "刀幣或玉石不足，無法招募"
+                      : result.reason === "already-recruited"
+                        ? "該名將已在麾下"
+                        : "酒館招募失敗：候選已刷新",
+                  )
                   return
                 }
                 setRoster(result.state ?? roster)
@@ -5133,7 +5208,17 @@ export function CityScreen() {
               onSlot={(index, id, unit, count) => {
                 const result = setFormation(roster, GENERAL_CONFIG, index, id, unit, count)
                 if (!result.ok) {
-                  notify(`編隊不成立：${result.reason ?? "unknown"}`)
+                  notify(
+                    result.reason === "garrisoned"
+                      ? "該將正駐防北門，不可編入出征格"
+                      : result.reason === "world-march"
+                        ? "該將正奉命遠征山河卷，不可編入出征格"
+                        : result.reason === "in-training"
+                          ? "該將正於亭院修煉中，不可編入出征格"
+                          : result.reason === "general-busy"
+                            ? "該將已佔用其他編隊格"
+                            : "編隊不成立：請檢查兵力與統率上限",
+                  )
                   return
                 }
                 setRoster(result.state)
@@ -5260,7 +5345,13 @@ export function CityScreen() {
                 const liveWallet = { coin: curInternal.resources.coin, jade: curInternal.resources.jade }
                 const result = recruit(curRoster, GENERAL_CONFIG, id, liveWallet)
                 if (!result.ok) {
-                  notify(`酒館招募失敗：${result.reason ?? "unknown"}`)
+                  notify(
+                    result.reason === "not-enough-resource"
+                      ? "刀幣或玉石不足，無法招募"
+                      : result.reason === "already-recruited"
+                        ? "該名將已在麾下"
+                        : "酒館招募失敗：候選已刷新",
+                  )
                   return
                 }
                 const cost = result.cost ?? { coin: 0, jade: 0 }
@@ -5280,7 +5371,15 @@ export function CityScreen() {
                 const curRoster = rosterRef.current
                 const result = dismiss(curRoster, id, GENERAL_CONFIG)
                 if (!result.ok) {
-                  notify(result.reason === "last-general" ? "至少保留一名武將" : `解僱失敗：${result.reason}`)
+                  notify(
+                    result.reason === "last-general"
+                      ? "至少保留一名武將"
+                      : result.reason === "world-march"
+                        ? "該將正奉命遠征山河卷，請先鳴金召回再解僱"
+                        : result.reason === "in-training"
+                          ? "該將正於亭院修煉中，請先結算再解僱"
+                          : "解僱失敗",
+                  )
                   return
                 }
                 rosterRef.current = result.state
@@ -5296,7 +5395,7 @@ export function CityScreen() {
                 const record = curRoster.generals.find((item) => item.id === id)
                 const result = feast(curRoster, id, GENERAL_CONFIG, liveWallet)
                 if (!result.ok) {
-                  notify(result.reason === "spirit-full" ? `${record?.name ?? "武將"} 精神力已滿` : result.reason === "not-enough-coin" ? "刀幣不足" : `設宴失敗：${result.reason}`)
+                  notify(result.reason === "spirit-full" ? `${record?.name ?? "武將"} 精神力已滿` : result.reason === "not-enough-coin" ? "刀幣不足" : "設宴失敗")
                   return
                 }
                 const cost = result.cost ?? { coin: 0, jade: 0 }
@@ -5341,7 +5440,15 @@ export function CityScreen() {
               onActive: (id: string) => {
                 const result = setActive(roster, id)
                 if (!result.ok) {
-                  notify("指派失敗：武將不存在")
+                  notify(
+                    result.reason === "garrisoned"
+                      ? "該將正駐防北門，不可指派為主將"
+                      : result.reason === "world-march"
+                        ? "該將正奉命遠征山河卷，不可指派為主將"
+                        : result.reason === "in-training"
+                          ? "該將正於亭院修煉中，不可指派為主將"
+                          : "指派失敗：武將不存在",
+                  )
                   return
                 }
                 setRoster(result.state)
@@ -5357,15 +5464,19 @@ export function CityScreen() {
                       ? `🔒 未解鎖：${unitUnlockInfo(unit, progression).reason}`
                       : result.reason === "garrisoned"
                         ? "該將正駐防北門，請至北門塔「城防駐守」調兵"
-                      : result.reason === "over-cap"
-                      ? `統率上限不足：${record?.name ?? "武將"} 上限 ${result.cap ?? 0}`
-                      : result.reason === "not-enough-troops"
-                        ? "兵營存量不足"
-                        : result.reason === "unit-busy"
-                          ? "該將已有同兵種一隊"
-                          : result.reason === "bad-count"
-                            ? `兵數需 ≥ ${GENERAL_CONFIG.formation.minCount}`
-                            : `派兵失敗：${result.reason}`
+                        : result.reason === "world-march"
+                          ? "該將正奉命遠征山河卷，請先鳴金召回"
+                          : result.reason === "in-training"
+                            ? "該將正於亭院掛機修煉，不可調兵出陣"
+                            : result.reason === "over-cap"
+                              ? `統率上限不足：${record?.name ?? "武將"} 上限 ${result.cap ?? 0}`
+                              : result.reason === "not-enough-troops"
+                                ? "兵營存量不足"
+                                : result.reason === "unit-busy"
+                                  ? "該將已有同兵種一隊"
+                                  : result.reason === "bad-count"
+                                    ? `兵數需 ≥ ${GENERAL_CONFIG.formation.minCount}`
+                                    : "調兵失敗"
                   notify(reason)
                   return
                 }
@@ -5396,8 +5507,16 @@ export function CityScreen() {
               onFill: (id: string) => {
                 const result = fillGeneral(roster, id, GENERAL_CONFIG, progression, facilityLevel(internalRef.current.levels, "drill"))
                 if (!result.ok) {
-                  setDrillAutoNote("兵營無可撥兵力：先去軍營徵兵")
-                  notify("一鍵補滿失敗：兵營無兵")
+                  const msg =
+                    result.reason === "garrisoned"
+                      ? "該將正駐防北門，請至北門塔「城防駐守」調兵"
+                      : result.reason === "world-march"
+                        ? "該將正奉命遠征山河卷，請先鳴金召回"
+                        : result.reason === "in-training"
+                          ? "該將正於亭院掛機修煉，不可補兵出陣"
+                          : "兵營無可撥兵力：先去軍營徵兵"
+                  setDrillAutoNote(msg)
+                  notify(result.reason === "no-troops" || !result.reason ? "一鍵補滿失敗：兵營無兵" : msg)
                   return
                 }
                 setRoster(result.state)
@@ -5411,13 +5530,17 @@ export function CityScreen() {
                   setDrillAutoNote(
                     result.reason === "garrisoned"
                       ? "該將正駐防北門，請至北門塔「城防駐守」調兵"
-                      : result.reason === "locked"
-                        ? `🔒 未解鎖：${unitUnlockInfo(unit, progression).reason}`
-                        : result.reason === "full"
-                          ? "此兵種已達統率上限"
-                          : result.reason === "bad-count"
-                            ? "兵營存量不足以成隊"
-                            : "兵營無此兵種：先去軍營徵兵",
+                      : result.reason === "world-march"
+                        ? "該將正奉命遠征山河卷，請先鳴金召回"
+                        : result.reason === "in-training"
+                          ? "該將正於亭院掛機修煉，不可補兵出陣"
+                          : result.reason === "locked"
+                            ? `🔒 未解鎖：${unitUnlockInfo(unit, progression).reason}`
+                            : result.reason === "full"
+                              ? "此兵種已達統率上限"
+                              : result.reason === "bad-count"
+                                ? "兵營存量不足以成隊"
+                                : "兵營無此兵種：先去軍營徵兵",
                   )
                   return
                 }
@@ -5809,7 +5932,18 @@ export function CityScreen() {
                 }
                 const result = trainStart(rosterRef.current, id, hours)
                 if (!result.ok) {
-                  const label = result.reason === "garrisoned" ? "北門駐防武將不可派遣修煉" : result.reason === "is-active" ? "主將不可修煉" : result.reason === "in-formation" ? "麾下有兵的武將不可修煉（先全部遣返）" : result.reason === "already-training" ? "已在修煉" : "派遣失敗"
+                  const label =
+                    result.reason === "garrisoned"
+                      ? "北門駐防武將不可派遣修煉"
+                      : result.reason === "world-march"
+                        ? "該將正奉命遠征山河卷，不可派遣修煉"
+                        : result.reason === "is-active"
+                          ? "主將不可修煉"
+                          : result.reason === "in-formation"
+                            ? "麾下有兵的武將不可修煉（先全部遣返）"
+                            : result.reason === "already-training"
+                              ? "已在修煉"
+                              : "派遣失敗"
                   notify(label)
                   return
                 }
@@ -5833,7 +5967,7 @@ export function CityScreen() {
                   pavilionBuiltLevel(internal.levels),
                 )
                 if (!result.ok) {
-                  notify(result.reason === "too-short" ? "修煉未滿 1 小時" : `結算失敗：${result.reason}`)
+                  notify(result.reason === "too-short" ? "修煉未滿 1 小時" : "尚未處於修煉中")
                   return
                 }
                 setRoster(result.state)

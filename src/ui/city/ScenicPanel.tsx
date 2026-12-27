@@ -279,6 +279,7 @@ export function ScenicPanel({
                     const itemSix = stats2009(item, config)
                     const isMain = item.id === roster?.activeId
                     const isGarrison = item.id === garrisonGeneralId
+                    const isWorldMarch = roster?.busyReasons?.[item.id] === "world_march"
                     const ownTroops = roster ? troopsTotalOf(roster, item.id) : 0
                     const roleTag = since
                       ? "修煉中"
@@ -286,9 +287,11 @@ export function ScenicPanel({
                         ? "主將"
                         : isGarrison
                           ? "北門駐防"
-                          : ownTroops > 0
-                            ? `帶兵 ${ownTroops}`
-                            : "閒置可修"
+                          : isWorldMarch
+                            ? "遠征山河"
+                            : ownTroops > 0
+                              ? `帶兵 ${ownTroops}`
+                              : "閒置可修"
 
                     return (
                       <div key={item.id} className="sgm-train-row">

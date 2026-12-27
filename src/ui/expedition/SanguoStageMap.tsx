@@ -101,6 +101,7 @@ export function SanguoStageMap({
   focusStage,
   onFillAll,
   onGoRecruit,
+  drillLevel,
   scale = 1,
 }: {
   file: StageFile
@@ -119,6 +120,8 @@ export function SanguoStageMap({
   onFillAll?: () => { added: number; deficits: RefillDeficit[] }
   /** WP-63A：缺口時的「前往徵兵」入口。 */
   onGoRecruit?: () => void
+  /** 點兵校場實際等級（對齊點兵校場統率上限曲線）。 */
+  drillLevel?: number
   scale?: number
 }) {
   void onClose
@@ -132,7 +135,7 @@ export function SanguoStageMap({
   /** WP-63A：補滿結果就地回饋（實補幾兵、尚欠幾兵），不用全局提示蓋住戰力對比。 */
   const [fillNote, setFillNote] = useState<{ added: number; deficits: RefillDeficit[] } | null>(null)
   const fillOrders = roster && config ? lineupOrdersOf(roster) : []
-  const fillReadout = roster && config ? forceReadoutOf(roster, config, fillOrders) : null
+  const fillReadout = roster && config ? forceReadoutOf(roster, config, fillOrders, drillLevel) : null
   const forceFull = fillReadout ? fillReadout.missing === 0 : true
   const canFill = Boolean(onFillAll) && ready && !forceFull
 
