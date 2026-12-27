@@ -15,11 +15,17 @@ describe("WP-45：CI 實機視覺驗收", () => {
     expect(workflow).not.toContain("needs:")
   })
 
-  it("以 Playwright Chromium 開 vite preview，並上傳 7 張截圖 artifact", () => {
+  it("以 Playwright Chromium 開 vite preview，矩陣並行跑三層並各自上傳 artifact", () => {
     expect(workflow).toContain("playwright@")
     expect(workflow).toContain("playwright install --with-deps chromium")
+    expect(workflow).toContain("strategy:")
+    expect(workflow).toContain("fail-fast: false")
     expect(workflow).toContain("node scripts/visual-qa.mjs")
-    expect(workflow).toContain("name: visual-qa-screenshots")
+    expect(workflow).toContain("node scripts/layout-audit.mjs")
+    expect(workflow).toContain("node scripts/e2e-golden-path.mjs")
+    expect(workflow).toContain("visual-qa-screenshots")
+    expect(workflow).toContain("layout-audit-evidence")
+    expect(workflow).toContain("e2e-golden-path-evidence")
     expect(workflow).toContain("if: always()")
   })
 

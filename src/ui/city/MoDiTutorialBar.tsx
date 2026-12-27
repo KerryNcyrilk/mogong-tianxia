@@ -12,6 +12,7 @@ import { TUTORIAL_HEROINE } from "../../art/tutorialHeroine.ts"
  * 配色一律取自 STYLE／SKIN 色票，不使用半透明色、不使用透明度屬性。
  */
 export function MoDiTutorialBar({
+  step,
   title,
   goal,
   hint,
@@ -68,6 +69,7 @@ export function MoDiTutorialBar({
   return (
     <div
       data-ui-id={dataUiId}
+      data-tutorial-step={step}
       style={{
         position: "absolute",
         left: Math.round(12 * scale),

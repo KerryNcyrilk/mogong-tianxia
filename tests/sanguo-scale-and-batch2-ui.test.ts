@@ -46,7 +46,7 @@ describe("Part A：全局 CityModal 卡內關閉修復與 1160px 放大升級", 
     expect(stageMapSource).toContain('maxWidth: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),')
     expect(screenSource).toContain('width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * Math.min(scale, 1)),')
     expect(screenSource).toContain('data-ui-id="expedition_modal_close"')
-    expect(visualQaSource).toContain("if (box.dialog.width > 1200)")
+    expect(visualQaSource).toContain("const maxWidth = Math.min(PANEL_WIDTH.maxPx, box.viewW * PANEL_WIDTH.maxVw) + 1")
   })
 })
 

@@ -561,10 +561,22 @@ async function expectStep(page, n, timeout = 12000) {
   const title = STEP_TITLES[n - 1]
   const started = Date.now()
   while (Date.now() - started < timeout) {
+    const stepAttr = await page.evaluate(
+      () => document.querySelector('[data-ui-id="modi_tutorial_bar"]')?.getAttribute("data-tutorial-step") ?? null,
+    )
+    if (stepAttr !== null && Number(stepAttr) === n) return true
+    // 玄甲親衛長登場儀式會取代第 10 步標題（按下按鈕即直接開校場）；屬正常教學分支。
+    const starterModal =
+      n === 10 &&
+      (await page.locator('[data-ui-id="starter_general_accept"]').first().isVisible().catch(() => false))
+    if (starterModal) return true
     if ((await text(page, "modi_tutorial_bar")).includes(title)) return true
     await sleep(400)
   }
-  throw new Error(`引導未推進到第 ${n} 步（${title}）：${(await text(page, "modi_tutorial_bar")).slice(0, 24) || "（引導條已隱藏）"}`)
+  const seen = await page.evaluate(
+    () => document.querySelector('[data-ui-id="modi_tutorial_bar"]')?.getAttribute("data-tutorial-step") ?? "無",
+  )
+  throw new Error(`引導未推進到第 ${n} 步（${title}）：data-step=${seen}；${(await text(page, "modi_tutorial_bar")).slice(0, 24) || "（引導條已隱藏）"}`)
 }
 
 /** 等建造隊列空閒（引導期每棟 4–6 秒，靠輪詢而非控制台代勞）。 */

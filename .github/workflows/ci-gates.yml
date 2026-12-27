@@ -1,11 +1,13 @@
 name: ci-gates
 
-# WP-17 CI-AUTO-GATE：PR 自動六閘門驗證。
-# 任何以 main 為目標的 PR 都自動跑齊六閘；workflow_dispatch 方便手動重跑。
-# 閘綠即可合併，唔再靠人手複跑。
+# WP-17 CI-AUTO-GATE：PR 與 main 自動六閘門驗證。
+# 任何以 main 為目標的 PR、以及 push 到 main 都自動跑齊六閘；workflow_dispatch 方便手動重跑。
+# 閘綠即可合併，唔再靠人手複跑；direct push main 亦可補捉型別／lint／單測退步。
 
 on:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
 

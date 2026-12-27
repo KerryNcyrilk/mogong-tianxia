@@ -1,6 +1,8 @@
 name: visual-qa
 
-# WP-45：獨立實機視覺驗收——不拖慢 ci-gates，另起一個 job 用 Playwright Chromium 開真瀏覽器截 7 張圖。
+# WP-45：獨立實機視覺驗收——不拖慢 ci-gates。
+# 三個獨立 job（截圖／版面審計／E2E）由 matrix 並行跑，失敗時直接由 job 名稱睇到係邊層，
+# 唔再將 build、截圖、layout、E2E 全部藏喺同一個「實機截圖」job 入面。
 # PR 對 main、push 到 main、以及手動 workflow_dispatch 都跑。
 
 on:
@@ -18,10 +20,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  screenshots:
-    name: 實機截圖 7 張
+  qa-stage:
+    name: Visual QA · ${{ matrix.label }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: screens
+            label: 視覺截圖＋零報錯守衛
+            script: node scripts/visual-qa.mjs
+            artifact_name: visual-qa-screenshots
+            artifact_path: visual-qa-out/
+          - id: layout
+            label: 版面審計（四視口×18 建築）
+            script: node scripts/layout-audit.mjs
+            artifact_name: layout-audit-evidence
+            artifact_path: docs/evidence/WP58B/
+          - id: e2e
+            label: E2E 黃金鏈路
+            script: node scripts/e2e-golden-path.mjs
+            artifact_name: e2e-golden-path-evidence
+            artifact_path: docs/evidence/WP58C/
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -50,45 +71,19 @@ jobs:
           npm i --no-save playwright@1.48.2
           npx playwright install --with-deps chromium
 
-      - name: Visual QA（7 張截圖＋零報錯守衛）
+      - name: ${{ matrix.label }}
         env:
           QA_BASE: http://127.0.0.1:4173/
           QA_OUT: visual-qa-out
-        run: node scripts/visual-qa.mjs
-
-      - name: Layout audit（四視口×18 建築／功能彈窗，零橫向溢出）
-        env:
           QA_LAYOUT_OUT: docs/evidence/WP58B
-        run: node scripts/layout-audit.mjs
-
-      - name: E2E golden path（四條黃金鏈路，90 秒內）
-        env:
           QA_E2E_OUT: docs/evidence/WP58C
-        run: node scripts/e2e-golden-path.mjs
+        run: ${{ matrix.script }}
 
-      - name: Upload e2e evidence
+      - name: Upload evidence (${{ matrix.id }})
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-golden-path-evidence
-          path: docs/evidence/WP58C/
-          retention-days: 14
-          if-no-files-found: ignore
-
-      - name: Upload layout-audit evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: layout-audit-evidence
-          path: docs/evidence/WP58B/
-          retention-days: 14
-          if-no-files-found: ignore
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: visual-qa-screenshots
-          path: visual-qa-out/
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.artifact_path }}
           retention-days: 14
           if-no-files-found: warn
