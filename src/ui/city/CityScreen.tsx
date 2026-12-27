@@ -280,6 +280,14 @@ function param(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name)
 }
 
+/** WP-62C：四田即時收成提示用的資源中文名（與升級面板同一套用語）。 */
+const RESOURCE_LABEL: Record<"food" | "wood" | "iron" | "stone", string> = {
+  food: "糧食",
+  wood: "木材",
+  iron: "生鐵",
+  stone: "石頭",
+}
+
 function initialSkin(): "v3" | "box" {
   return param("skin") === "box" ? "box" : "v3"
 }
@@ -1258,7 +1266,13 @@ export function CityScreen() {
             next = result.state
             const gained = upgradePrestige(slot.levelAtStart + 1)
             prestigeGained += gained
-            claimedNotes.push(`${slot.label} 升至 Lv.${slot.levelAtStart + 1}　聲望 +${gained}`)
+            const nextLevel = slot.levelAtStart + 1
+            // WP-62C：四田完工即時收成浮動提示（在線／離線完工共用同一入賬）。
+            claimedNotes.push(
+              result.reward
+                ? `${slot.label}升至 ${nextLevel} 級，即時收成 +${result.reward.amount.toLocaleString()} ${RESOURCE_LABEL[result.reward.key]}（聲望 +${gained}）`
+                : `${slot.label} 升至 Lv.${nextLevel}　聲望 +${gained}`,
+            )
           }
         }
       }
@@ -2276,7 +2290,9 @@ export function CityScreen() {
               ? "已達當前等級上限（需先升官府）"
               : result.reason === "locked"
                 ? result.lockText ?? "官府等級未解鎖此設施"
-                : "無法升級",
+                : result.reason === "gov-prereq"
+                  ? result.lockText ?? "四田等級未達官府升級前置"
+                  : "無法升級",
       )
       return false
     }
@@ -5380,6 +5396,12 @@ export function CityScreen() {
                 forceReason={upgradeForce}
                 onConfirm={() => confirmUpgrade()}
                 onClaimSalary={claimDailySalary}
+                onFocusFacility={(id) => {
+                  // WP-62C：四田軟前置未達標 → 一鍵跳轉至該資源田升級卷宗。
+                  setUpgradePreview(null)
+                  setUpgradeForce(null)
+                  setUpgradeKind(id)
+                }}
                 peerage={peerageOf(prestige)}
                 prestige={prestige}
                 onClose={() => {

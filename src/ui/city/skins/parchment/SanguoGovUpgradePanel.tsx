@@ -3,7 +3,7 @@ import { buildingArt } from "../../../../art/buildings.ts"
 import { canPay, duration } from "../../../../internal/engine.ts"
 import type { BuildingDef, InternalState, ResourceKey } from "../../../../internal/types.ts"
 import { buildCostForLevel } from "../../../../balance/wp13.ts"
-import { FACILITIES, capFor, capTiersOf, facilityLevel, popCapacity, upgradeBlock, upgradePrestige } from "../../../../config/facilities.ts"
+import { FACILITIES, capFor, capTiersOf, facilityLevel, govFieldPrereqRows, popCapacity, upgradeBlock, upgradePrestige } from "../../../../config/facilities.ts"
 import { type PeerageRow } from "../../../../config/economy.ts"
 import { nextGeneralSlotText } from "../../../../config/generalSlots.ts"
 import { tutorialBuildSpec } from "../../../../config/tutorial.ts"
@@ -60,6 +60,7 @@ export function SanguoGovUpgradePanel({
   onClose,
   forceReason = null,
   onClaimSalary,
+  onFocusFacility,
   peerage,
   prestige = 0,
 }: {
@@ -71,6 +72,8 @@ export function SanguoGovUpgradePanel({
   onClose?: () => void
   forceReason?: string | null
   onClaimSalary?: (origin?: HTMLElement | null) => void
+  /** WP-62C：四田軟前置未達標時，一鍵跳轉／聚焦對應資源田。 */
+  onFocusFacility?: (id: string) => void
   peerage?: PeerageRow
   prestige?: number
 }) {
@@ -100,7 +103,13 @@ export function SanguoGovUpgradePanel({
   const building2 = internal.slots.some((slot) => slot.kind === building.kind && slot.status !== "queued")
   const queueFull = !internal.slots.some((slot) => slot.kind === "" || slot.status === "queued")
   const computed = building2 ? "同一建築已在施工" : queueFull ? "營造隊列已滿" : affordable ? "" : "資源不足"
-  const reason = forceReason ? forceReason : capped || computed
+  // WP-62C：官府 Lv.2→3 需四田皆 Lv.2、Lv.3→4 需四田皆 Lv.3；Lv.1→2 無前置（保 S1→S2 零空窗）。
+  const prereqRows = nextGov >= 3 ? govFieldPrereqRows(internal.levels, nextGov) : []
+  const prereqRequired = prereqRows[0]?.required ?? 0
+  const prereqUnmet = prereqRows.filter((row) => !row.met)
+  const prereqBlock =
+    prereqUnmet.length > 0 ? `四田未達 Lv.${prereqRequired}：${prereqUnmet.map((row) => row.label).join("、")}` : ""
+  const reason = forceReason ? forceReason : capped || prereqBlock || computed
 
   const nowTiers = capTiersOf(level)
   const nextTiers = capTiersOf(nextGov)
@@ -294,6 +303,46 @@ export function SanguoGovUpgradePanel({
                 <strong>🔒 官府未解鎖：{lockInfo?.reason}</strong>
                 <span>條件達成後方可興建與升級；未解鎖前不開放介面操作。</span>
               </div>
+            </div>
+          ) : null}
+
+          {/* WP-62C：官府 Lv.3／Lv.4 四田軟前置 */}
+          {prereqRows.length > 0 ? (
+            <div data-ui-id="gov_field_prereq" className="sg-field-prereq">
+              <div className="sg-field-prereq-head">
+                <span className="sg-field-prereq-title">四田前置 · 官府 Lv.{nextGov}</span>
+                <span className={prereqUnmet.length === 0 ? "sg-field-prereq-state is-met" : "sg-field-prereq-state"}>
+                  {prereqUnmet.length === 0 ? "四田皆已達標" : `尚有 ${prereqUnmet.length} 項未達標`}
+                </span>
+              </div>
+              <div className="sg-field-prereq-grid">
+                {prereqRows.map((row) => (
+                  <div
+                    key={row.id}
+                    data-ui-id={`gov_prereq_${row.id}`}
+                    className={row.met ? "sg-field-prereq-cell is-met" : "sg-field-prereq-cell"}
+                  >
+                    <span className="sg-field-prereq-name">{row.label}</span>
+                    <span className="sg-field-prereq-lv">
+                      現 Lv.{row.current} ／ 需 Lv.{row.required}
+                    </span>
+                    <span className="sg-field-prereq-flag">{row.met ? "已達標" : "未達標"}</span>
+                    {row.met ? null : (
+                      <button
+                        type="button"
+                        data-ui-id={`gov_prereq_jump_${row.id}`}
+                        className="sg-field-prereq-jump"
+                        onClick={() => onFocusFacility?.(row.id)}
+                      >
+                        前往{row.label}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="sg-field-prereq-note">
+                官府 Lv.1→2 無前置；升至 Lv.3 起須四田同步跟上。四田升級完工即時收成新等級 15 分鐘產量。
+              </p>
             </div>
           ) : null}
 

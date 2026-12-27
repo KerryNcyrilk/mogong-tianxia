@@ -503,6 +503,102 @@
   color: var(--sg-ink-sub);
 }
 
+/* WP-62C：官府 Lv.3／Lv.4 四田軟前置 */
+.sg-field-prereq {
+  margin-top: 8px;
+  padding: 7px 10px;
+  background: var(--sg-box-bg);
+  border: 1px solid var(--sg-box-border);
+}
+
+.sg-field-prereq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sg-field-prereq-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--sg-ink-main);
+}
+
+.sg-field-prereq-state {
+  padding: 2px 8px;
+  background: var(--sg-red-bg);
+  border: 1px solid var(--sg-red-border);
+  color: var(--sg-red);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sg-field-prereq-state.is-met {
+  background: var(--sg-delta-bg);
+  border-color: var(--sg-green);
+  color: var(--sg-green);
+}
+
+.sg-field-prereq-grid {
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sg-field-prereq-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 8px;
+  background: var(--sg-chip-bg);
+  border: 1px solid var(--sg-box-border);
+  font-size: 13.5px;
+  color: var(--sg-ink-sub);
+}
+
+.sg-field-prereq-cell.is-met {
+  border-color: var(--sg-green);
+}
+
+.sg-field-prereq-name {
+  font-weight: 700;
+  color: var(--sg-ink-main);
+}
+
+.sg-field-prereq-lv {
+  color: var(--sg-ink-sub);
+}
+
+.sg-field-prereq-flag {
+  color: var(--sg-red);
+  font-weight: 700;
+}
+
+.sg-field-prereq-cell.is-met .sg-field-prereq-flag {
+  color: var(--sg-green);
+}
+
+.sg-field-prereq-jump {
+  margin-left: auto;
+  padding: 2px 9px;
+  background: var(--sg-chip-bg);
+  border: 1px solid var(--sg-box-border);
+  color: var(--sg-ink-main);
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.sg-field-prereq-note {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--sg-ink-muted);
+}
+
 /* 人口核心增益 ＋ 升階實效 */
 .sg-gain-ledger {
   margin-top: 7px;

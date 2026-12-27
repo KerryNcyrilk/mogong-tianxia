@@ -11,7 +11,7 @@ import {
   facilityUnlockInfo,
   type ProgressionInput,
 } from "./progression.ts"
-import { resourceRateAt } from "./economyCurves.ts"
+import { instantHarvestGain, resourceRateAt } from "./economyCurves.ts"
 import { loadMonarchBonus, type MonarchBonus } from "./monarch.ts"
 
 export type FacilityGroup = "gov" | "resource" | "population" | "military" | "special"
@@ -56,6 +56,78 @@ export function productionPerHour(id: string, level: number): number {
 /** 升一級即刻多幾多每小時（用於升級彈窗「現階段 → 下階段（+Δ/時）」）。 */
 export function productionDelta(id: string, nextLevel: number): number {
   return productionPerHour(id, nextLevel) - productionPerHour(id, nextLevel - 1)
+}
+
+/* ───────────────────── WP-62C：四田即時收成與官府軟前置 ───────────────────── */
+
+/** 四田（資源田）：農田、森林、石窟、礦山。次序即官府條件區與提示的顯示次序。 */
+export const RESOURCE_FIELD_IDS = ["farm", "forest", "quarry", "mine"] as const
+export type ResourceFieldId = (typeof RESOURCE_FIELD_IDS)[number]
+
+/** 是否四田之一。 */
+export function isResourceField(id: string): id is ResourceFieldId {
+  return (RESOURCE_FIELD_IDS as readonly string[]).includes(id)
+}
+
+/** 四田產出的資源鍵（糧／木／石／鐵）。 */
+export function fieldProductKey(id: string): "food" | "wood" | "stone" | "iron" | null {
+  const def = FACILITIES.find((item) => item.id === id)
+  return def?.product?.key ?? null
+}
+
+/**
+ * 四田升級完工即時收成：新等級 15 分鐘產量（`Math.round(newHourlyRate × 0.25)`）。
+ * 非四田（含民居、官府等）回 0，唔會無中生有送資源。
+ */
+export function instantHarvestFor(id: string, nextLevel: number): number {
+  if (!isResourceField(id)) return 0
+  const level = Math.max(1, Math.round(nextLevel))
+  return instantHarvestGain(productionPerHour(id, level))
+}
+
+/**
+ * 官府軟前置：Lv.1→2 無前置（保 S1→S2 零空窗），Lv.2→3 需四田皆 Lv.2，Lv.3→4 需四田皆 Lv.3。
+ * 表值＝目標官府等級對應的四田最低等級；未列（1／2）＝0＝無前置。
+ */
+export const GOV_FIELD_PREREQ: Readonly<Record<number, number>> = { 2: 0, 3: 2, 4: 3 }
+
+export interface GovFieldPrereqRow {
+  id: ResourceFieldId
+  label: string
+  current: number
+  required: number
+  met: boolean
+}
+
+/** 官府升往 targetGovLevel 時，四田各自的達標狀態（無前置時 required＝0、全部視為達標）。 */
+export function govFieldPrereqRows(levels: Record<string, number>, targetGovLevel: number): GovFieldPrereqRow[] {
+  const target = Math.max(0, Math.round(targetGovLevel))
+  const required = GOV_FIELD_PREREQ[target] ?? 0
+  return RESOURCE_FIELD_IDS.map((id) => {
+    const current = facilityLevel(levels, id)
+    return {
+      id,
+      label: FACILITIES.find((item) => item.id === id)?.label ?? id,
+      current,
+      required,
+      met: current >= required,
+    }
+  })
+}
+
+/** 官府升級前置是否全部達標（無前置時恆為 true）。 */
+export function govFieldPrereqMet(levels: Record<string, number>, targetGovLevel: number): boolean {
+  return govFieldPrereqRows(levels, targetGovLevel).every((row) => row.met)
+}
+
+/** 未達標的官府軟前置文字（全達標回空字串）。 */
+export function govFieldPrereqNotice(levels: Record<string, number>, targetGovLevel: number): string {
+  const rows = govFieldPrereqRows(levels, targetGovLevel)
+  const unmet = rows.filter((row) => !row.met)
+  if (unmet.length === 0) return ""
+  return `官府升至 Lv.${Math.round(targetGovLevel)} 前，四田須先達 Lv.${rows[0]?.required ?? 0}：${unmet
+    .map((row) => `${row.label} Lv.${row.current}`)
+    .join("、")}`
 }
 
 /** 官府等級 → 該設施當前上限（硬上限 + 官府聯動）。WP-76：官府 Lv.0 時保底可建一級。 */
