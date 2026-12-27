@@ -15,6 +15,7 @@ import classicStageMapSource from "../src/ui/expedition/StageMap.tsx?raw"
 import classicRecruitSource from "../src/ui/expedition/RecruitPanel.tsx?raw"
 import classicDrillSource from "../src/ui/city/DrillPanel.tsx?raw"
 import classicTavernSource from "../src/ui/city/TavernPanel.tsx?raw"
+import scenicSource from "../src/ui/city/ScenicPanel.tsx?raw"
 
 const indexCss = readFileSync(new URL("../src/index.css", import.meta.url), "utf8")
 const militaryCss = readFileSync(new URL("../src/sanguoMilitaryPanels.css", import.meta.url), "utf8")
@@ -174,10 +175,6 @@ describe("Part B：第二批戰備建築（徵兵營／點兵校場／酒館）�
       "drill_recall_all",
       "drill_note",
       "drill_pref_${row.id}",
-      "drill_collect_${item.id}",
-      "drill_hours_${item.id}_${hoursOption}",
-      "drill_cost_${item.id}",
-      "drill_train_${item.id}",
     ]) {
       expect(sanguoDrillSource).toContain(id)
     }
@@ -190,16 +187,26 @@ describe("Part B：第二批戰備建築（徵兵營／點兵校場／酒館）�
       "spiritOf",
       "hasAnyTroops",
       "NO_TROOPS_HINT",
-      "trainLine",
-      "trainCost",
-      "TRAIN_EXP_PER_HOUR",
-      "TRAIN_COST_PER_HOUR",
       "DRILL_LEVEL_REQUIRED",
       "FORMATION_PREFS",
-      "expPct",
       'buildingArt("drill")',
     ]) {
       expect(sanguoDrillSource).toContain(sym)
+    }
+    // Item 57：掛機修煉已由點兵校場遷入亭院（ScenicPanel），校場專注調兵點將與出戰陣勢策
+    for (const removed of ["drill_train_", "drill_collect_", "drill_hours_", "drill_cost_", "掛機修煉"]) {
+      expect(sanguoDrillSource).not.toContain(removed)
+      expect(classicDrillSource).not.toContain(removed)
+    }
+    expect(scenicSource).toContain('width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * s),')
+    for (const id of [
+      "pavilion_train_box",
+      "pavilion_collect_${item.id}",
+      "pavilion_hours_${item.id}_${hoursOption}",
+      "pavilion_cost_${item.id}",
+      "pavilion_train_${item.id}",
+    ]) {
+      expect(scenicSource).toContain(id)
     }
     // WP-77 / PR #191 同步守衛
     expect(sanguoDrillSource).toContain("mustFillAll?: boolean")
