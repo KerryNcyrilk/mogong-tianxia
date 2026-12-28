@@ -1351,3 +1351,681 @@
 .sg-btn-fill-ghost:hover {
   background: rgba(140, 106, 58, 0.12);
 }
+
+/* ── 北門「城防駐守」雙欄滑桿排版（深木外框＋溫潤宣紙內卡＋古風青銅滑桿；全數接通 SKIN 變數，零裸 hex） ── */
+.sg-gar-root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 12px;
+  background: var(--sg-gar-outer-bg);
+  color: var(--sg-gar-ink-main);
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+/* 上層：城防戰備狀態橫幅（單行深木青銅條，高 40–44px） */
+.sg-gar-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 6px 12px;
+  box-sizing: border-box;
+  background: var(--sg-gar-status-bg);
+  border: 1px solid var(--sg-gar-status-border);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sg-gar-status-gold) 18%, transparent);
+}
+
+.sg-gar-status-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.sg-gar-status-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--sg-gar-seal-text);
+  border-radius: 2px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.sg-gar-status-seal.is-empty {
+  background: var(--sg-gar-seal-empty-bg);
+  border: 1px solid var(--sg-gar-seal-empty-edge);
+}
+
+.sg-gar-status-seal.is-steady {
+  background: var(--sg-gar-seal-steady-bg);
+  border: 1px solid var(--sg-gar-seal-steady-edge);
+}
+
+.sg-gar-status-seal.is-fortified {
+  background: var(--sg-gar-seal-fort-bg);
+  border: 1px solid var(--sg-gar-seal-fort-edge);
+}
+
+.sg-gar-status-probs {
+  font-size: 13px;
+  color: var(--sg-gar-status-text);
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+}
+
+.sg-gar-status-power {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--sg-gar-status-gold);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.sg-gar-status-power strong {
+  font-weight: 700;
+}
+
+/* 中層：左將 40% ／ 右兵 60% 雙欄 */
+.sg-gar-grid {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  gap: 16px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.sg-gar-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--sg-gar-paper-bg);
+  border: 1.5px solid var(--sg-gar-outer-border);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--sg-gar-status-bg) 42%, transparent);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.sg-gar-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  box-sizing: border-box;
+  background: var(--sg-gar-card-header-bg);
+  border-bottom: 1.5px solid var(--sg-gar-card-header-edge);
+}
+
+.sg-gar-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--sg-gar-card-header-text);
+  white-space: nowrap;
+}
+
+.sg-gar-card-sub {
+  font-size: 12px;
+  color: var(--sg-gar-card-header-sub);
+  white-space: nowrap;
+}
+
+.sg-gar-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.sg-gar-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* 左欄：守城主將槽位 */
+.sg-gar-commander-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--sg-gar-paper-alt);
+  border: 1.5px solid var(--sg-gar-paper-border);
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+
+.sg-gar-commander-slot.is-empty {
+  justify-content: center;
+  min-height: 60px;
+  border-style: dashed;
+  background: color-mix(in srgb, var(--sg-gar-paper-alt) 68%, var(--sg-gar-paper-bg));
+}
+
+.sg-gar-empty-text {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--sg-gar-ink-muted);
+  letter-spacing: 0.08em;
+}
+
+.sg-gar-portrait-box {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border: 1px solid var(--sg-gar-paper-border);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sg-gar-card-header-bg);
+}
+
+.sg-gar-commander-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sg-gar-commander-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--sg-gar-ink-main);
+}
+
+.sg-gar-commander-name small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sg-gar-ink-sub);
+}
+
+.sg-gar-commander-stat {
+  font-size: 12px;
+  color: var(--sg-gar-ink-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sg-gar-commander-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+/* 左欄：麾下將領捲動清單（1440×810 單屏內捲動） */
+.sg-gar-gen-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 226px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+}
+
+.sg-gar-gen-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  background: var(--sg-gar-paper-alt);
+  border: 1px solid var(--sg-gar-paper-rule);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.sg-gar-gen-card.is-stationed {
+  border-color: var(--sg-gar-badge-gar-bg);
+  box-shadow: inset 3px 0 0 var(--sg-gar-badge-gar-bg);
+}
+
+.sg-gar-gen-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sg-gar-gen-top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sg-gar-gen-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sg-gar-ink-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sg-gar-gen-lv {
+  font-size: 12px;
+  color: var(--sg-gar-ink-muted);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.sg-gar-state-badge {
+  align-self: flex-start;
+  padding: 1px 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.sg-gar-state-badge.is-garrison {
+  background: var(--sg-gar-badge-gar-bg);
+  color: var(--sg-gar-badge-gar-text);
+}
+
+.sg-gar-state-badge.is-expedition {
+  background: var(--sg-gar-badge-exp-bg);
+  color: var(--sg-gar-badge-exp-text);
+}
+
+.sg-gar-state-badge.is-idle {
+  background: var(--sg-gar-badge-idle-bg);
+  color: var(--sg-gar-badge-idle-text);
+}
+
+.sg-gar-state-badge.is-busy {
+  background: var(--sg-gar-badge-busy-bg);
+  color: var(--sg-gar-badge-busy-text);
+}
+
+.sg-gar-gen-foot {
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--sg-gar-paper-rule);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* 右欄：駐軍兵力滑桿清單（1440×810 單屏內捲動） */
+.sg-gar-unit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 312px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+}
+
+.sg-gar-unit-card {
+  display: grid;
+  grid-template-columns: 100px 1fr 175px;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 10px;
+  background: var(--sg-gar-paper-alt);
+  border: 1px solid var(--sg-gar-paper-rule);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.sg-gar-unit-card.is-empty {
+  background: color-mix(in srgb, var(--sg-gar-paper-bg) 78%, var(--sg-gar-paper-alt));
+}
+
+.sg-gar-unit-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sg-gar-unit-icon {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex: 0 0 34px;
+  background: var(--sg-gar-paper-bg);
+  border: 1px solid var(--sg-gar-paper-border);
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+.sg-gar-unit-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--sg-gar-ink-main);
+  white-space: nowrap;
+}
+
+.sg-gar-slider-wrap {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 36px;
+}
+
+/* 古風青銅 Range Slider（深炭木凹槽＋暖金至朱紅漸層條＋22×22 圓形青銅拉鈕，熱區 >= 36px） */
+.sg-gar-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sg-gar-slider:disabled {
+  cursor: not-allowed;
+}
+
+.sg-gar-slider::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--sg-gar-track-edge);
+  background: linear-gradient(
+    90deg,
+    var(--sg-gar-fill-start) 0%,
+    var(--sg-gar-fill-end) var(--sg-slider-pct, 0%),
+    var(--sg-gar-track-bg) var(--sg-slider-pct, 0%),
+    var(--sg-gar-track-bg) 100%
+  );
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--sg-gar-status-bg) 80%, transparent);
+}
+
+.sg-gar-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 38% 36%,
+    var(--sg-gar-thumb-edge) 0%,
+    var(--sg-gar-thumb-bg) 52%,
+    var(--sg-gar-thumb-inner) 100%
+  );
+  border: 2px solid var(--sg-gar-thumb-inner);
+  box-shadow:
+    inset 0 0 0 1.5px var(--sg-gar-thumb-edge),
+    0 2px 4px color-mix(in srgb, var(--sg-gar-status-bg) 65%, transparent);
+}
+
+.sg-gar-slider:disabled::-webkit-slider-thumb {
+  background: var(--sg-gar-btn-disabled-bg);
+  border-color: var(--sg-gar-btn-disabled-edge);
+  box-shadow: none;
+}
+
+.sg-gar-slider::-moz-range-track {
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--sg-gar-track-edge);
+  background: var(--sg-gar-track-bg);
+}
+
+.sg-gar-slider::-moz-range-progress {
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--sg-gar-fill-start) 0%, var(--sg-gar-fill-end) 100%);
+}
+
+.sg-gar-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 38% 36%,
+    var(--sg-gar-thumb-edge) 0%,
+    var(--sg-gar-thumb-bg) 52%,
+    var(--sg-gar-thumb-inner) 100%
+  );
+  border: 2px solid var(--sg-gar-thumb-inner);
+  box-shadow:
+    inset 0 0 0 1.5px var(--sg-gar-thumb-edge),
+    0 2px 4px color-mix(in srgb, var(--sg-gar-status-bg) 65%, transparent);
+}
+
+.sg-gar-slider:focus-visible {
+  outline: 1.5px solid var(--sg-gar-status-gold);
+  outline-offset: 2px;
+}
+
+.sg-gar-unit-tail {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sg-gar-unit-readout {
+  font-size: 12.5px;
+  color: var(--sg-gar-ink-sub);
+  white-space: nowrap;
+}
+
+.sg-gar-unit-readout strong {
+  color: var(--sg-gar-ink-main);
+  font-weight: 700;
+}
+
+.sg-gar-unlock-hint {
+  margin-top: auto;
+  padding: 5px 8px;
+  border-top: 1px dashed var(--sg-gar-paper-border);
+  font-size: 12px;
+  color: var(--sg-gar-ink-muted);
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+
+/* 通用古風青銅小掣 */
+.sg-gar-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  border-radius: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+}
+
+.sg-gar-btn-dark {
+  background: var(--sg-gar-btn-dark-bg);
+  border: 1px solid var(--sg-gar-btn-dark-edge);
+  color: var(--sg-gar-btn-dark-text);
+}
+
+.sg-gar-btn-dark:not(:disabled):hover {
+  background: var(--sg-gar-btn-dark-hover);
+}
+
+.sg-gar-btn-light {
+  background: var(--sg-gar-btn-light-bg);
+  border: 1px solid var(--sg-gar-btn-light-edge);
+  color: var(--sg-gar-btn-light-text);
+}
+
+.sg-gar-btn-light:not(:disabled):hover {
+  background: var(--sg-gar-btn-light-hover);
+}
+
+.sg-gar-btn-danger {
+  background: var(--sg-gar-btn-danger-bg);
+  border: 1px solid var(--sg-gar-btn-danger-edge);
+  color: var(--sg-gar-btn-danger-text);
+}
+
+.sg-gar-btn-danger:not(:disabled):hover {
+  background: var(--sg-gar-btn-danger-hover);
+}
+
+.sg-gar-btn:disabled {
+  background: var(--sg-gar-btn-disabled-bg);
+  border-color: var(--sg-gar-btn-disabled-edge);
+  color: var(--sg-gar-btn-disabled-text);
+  cursor: not-allowed;
+}
+
+/* 底層：墨守勳章收口條 */
+.sg-gar-medal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--sg-gar-medal-bg);
+  border: 1px solid var(--sg-gar-medal-edge);
+  box-sizing: border-box;
+}
+
+.sg-gar-medal-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sg-gar-medal-icon {
+  flex: 0 0 auto;
+  color: var(--sg-gar-status-gold);
+}
+
+.sg-gar-medal-text {
+  font-size: 13px;
+  color: var(--sg-gar-status-text);
+  line-height: 1.4;
+}
+
+.sg-gar-medal-text strong {
+  color: var(--sg-gar-status-gold);
+  font-weight: 700;
+}
+
+.sg-gar-cta-btn {
+  height: 34px;
+  padding: 0 16px;
+  background: linear-gradient(180deg, var(--sg-gar-cta-top) 0%, var(--sg-gar-cta-bottom) 100%);
+  border: 1.5px solid var(--sg-gar-cta-edge);
+  border-radius: 2px;
+  color: var(--sg-gar-cta-text);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+  flex: 0 0 auto;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--sg-gar-status-bg) 52%, transparent);
+}
+
+.sg-gar-cta-btn:hover {
+  filter: brightness(1.06);
+}
+
+/* ── 城防駐守響應式（390px 手機窄屏單欄堆疊＋滑桿卡片兩行排佈，零水平溢出） ── */
+@media (max-width: 900px) {
+  .sg-gar-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .sg-gar-gen-list,
+  .sg-gar-unit-list {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+@media (max-width: 720px) {
+  .sg-gar-root {
+    padding: 8px 10px 10px;
+    gap: 8px;
+  }
+  .sg-gar-status-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .sg-gar-status-power {
+    white-space: normal;
+  }
+  .sg-gar-commander-slot {
+    flex-wrap: wrap;
+  }
+  .sg-gar-commander-actions {
+    flex-direction: row;
+    width: 100%;
+  }
+  .sg-gar-commander-actions .sg-gar-btn {
+    flex: 1 1 0;
+  }
+  .sg-gar-unit-card {
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    row-gap: 4px;
+    column-gap: 8px;
+    padding: 8px;
+  }
+  .sg-gar-unit-lead {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .sg-gar-unit-tail {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .sg-gar-slider-wrap {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+  .sg-gar-medal-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .sg-gar-cta-btn {
+    width: 100%;
+  }
+}

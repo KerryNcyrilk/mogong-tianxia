@@ -84,6 +84,7 @@ import { QUESTS, SIEGE_WAVES, defendPower, nextWave, resolveAutoDefend, siegeCou
 import { buildNorthGateSiegeStage, normalizeSiegeState, playerSiegeTroops, siegeDifficultyTier, siegeWallReductionWithSeason, type NorthGateSiegeBattlePlan } from "../../config/northGateSiege.ts"
 import { NorthGateSiegeModal } from "./NorthGateSiegeModal.tsx"
 import { NorthGateGarrisonPanel } from "./NorthGateGarrisonPanel.tsx"
+import { SanguoNorthGateGarrisonPanel } from "./skins/parchment/SanguoNorthGateGarrisonPanel.tsx"
 import { gateNavBadges, gateNavCssVars, gateTabLockReason, nextGateTabIndex, type GateTabId } from "./gateNav.ts"
 import { NorthGateEmergencyModal, NorthGatePatrolModal } from "./NorthGateAlertModal.tsx"
 import { SanguoNorthGateEmergencyModal, SanguoNorthGatePatrolModal } from "./skins/parchment/SanguoNorthGateAlertModal.tsx"
@@ -94,12 +95,14 @@ import {
   avoidNorthGateSiege,
   calcGarrisonPower,
   canTriggerNorthGateAlert,
+  fillAllUnlockedGarrisonTroops,
   getNorthGateAlertTier,
   northGateCooldownRemainMs,
   northGateDefenseOf,
   recallAllGarrisonTroops,
   returnGarrisonGeneralToLineup,
   rollNorthGateAlert,
+  setGarrisonTroopCount,
   withdrawGarrisonGeneral,
 } from "../../config/northGateDefense.ts"
 import {
@@ -4076,124 +4079,176 @@ export function CityScreen() {
             const expeditionReady = slotsToDeploy(roster.formation, STAGE_FILE.attacker.positions.length).length > 0
             const expeditionFormation = formationSummary(roster, GENERAL_CONFIG)
             const expeditionBlocker = formationBlocker(roster, GENERAL_CONFIG)
+            const handleAssignGarrison = (generalId: string) => {
+              const res = assignGarrisonGeneral(
+                rosterRef.current,
+                generalId,
+                prestige,
+                liveProgression(),
+                facilityLevel(internalRef.current.levels, "tavern"),
+              )
+              if (!res.ok) {
+                playSfx("ui_denied")
+                notify(
+                  res.reason === "world-march"
+                    ? "該將正奉命遠征山河卷，請先鳴金召回"
+                    : res.reason === "in-expedition"
+                      ? "該將已佔用左下出征格，嚴禁重疊兼駐"
+                      : res.reason === "in-training"
+                        ? "修煉中之武將不可派駐北門"
+                        : "指派駐防武將失敗",
+                )
+                return
+              }
+              setRoster(res.state)
+              saveRoster(res.state)
+              markSaved()
+              playSfx("ui_click")
+              const gName = res.state.generals.find((g) => g.id === generalId)?.name ?? "武將"
+              notify(
+                (res.returned ?? 0) > 0
+                  ? `已調離【${gName}】出戰位並指派駐守北門（殘兵 ${res.returned} 無損退回徵兵營）`
+                  : `已指派【${gName}】駐守北門`,
+              )
+            }
+            const handleWithdrawGarrison = () => {
+              const res = withdrawGarrisonGeneral(rosterRef.current, false)
+              if (!res.ok) return
+              setRoster(res.state)
+              saveRoster(res.state)
+              markSaved()
+              playSfx("ui_click")
+              notify("已撤回北門駐防武將（轉為閒置）")
+            }
+            const handleReturnGarrisonToLineup = () => {
+              const snapshot = rosterRef.current
+              const garrisonId = northGateDefenseOf(snapshot).garrisonGeneralId
+              const gName = snapshot.generals.find((g) => g.id === garrisonId)?.name ?? "武將"
+              const res = returnGarrisonGeneralToLineup(
+                snapshot,
+                prestige,
+                liveProgression(),
+                facilityLevel(internalRef.current.levels, "tavern"),
+              )
+              if (!res.ok) {
+                playSfx("ui_denied")
+                notify(
+                  res.reason === "lineup-full"
+                    ? "出戰格已滿：請先於麾下名冊撤下其他出戰武將"
+                    : res.reason === "world-march"
+                      ? "該將正奉命遠征山河卷，請先鳴金召回"
+                      : res.reason === "in-training"
+                        ? "修煉中之武將不可調回出戰"
+                        : "調回出戰失敗",
+                )
+                return
+              }
+              setRoster(res.state)
+              saveRoster(res.state)
+              markSaved()
+              playSfx("ui_click")
+              notify(`已將【${gName}】調回出戰位`)
+            }
+            const handleSetGarrisonTroop = (unit: string, targetCount: number) => {
+              const res = setGarrisonTroopCount(rosterRef.current, unit, targetCount)
+              if (!res.ok) {
+                playSfx("ui_denied")
+                notify(res.reason === "not-enough-troops" ? "徵兵營可用庫存不足" : "調整駐軍失敗")
+                return
+              }
+              if (res.delta === 0) return
+              setRoster(res.state)
+              saveRoster(res.state)
+              markSaved()
+            }
+            const handleFillAllGarrisonTroops = (unlockedIds: readonly string[]) => {
+              const res = fillAllUnlockedGarrisonTroops(rosterRef.current, unlockedIds)
+              if (res.added <= 0) return
+              setRoster(res.state)
+              saveRoster(res.state)
+              markSaved()
+              playSfx("city_recruit")
+              notify(`已一鍵滿配 ${res.added.toLocaleString()} 名已解鎖兵力至北門駐防`)
+            }
+            const handleRecallAllGarrisonTroops = () => {
+              const res = recallAllGarrisonTroops(rosterRef.current)
+              if (res.returned <= 0) return
+              setRoster(res.state)
+              saveRoster(res.state)
+              markSaved()
+              playSfx("city_recruit")
+              notify(`已全數撤回 ${res.returned.toLocaleString()} 名駐軍回徵兵營`)
+            }
+            const handleOpenRosterFromGate = () => {
+              closeModals()
+              setRosterOpen(true)
+            }
+            const handleOpenTavernFromGate = () => {
+              if (facilityDenied("tavern")) return
+              if (isFacilityUnbuilt(internalRef.current.levels, "tavern")) {
+                openUpgrade("tavern")
+                return
+              }
+              closeModals()
+              setTavernOpen(true)
+            }
             const subPanel =
               gateTab === "garrison" ? (
-                <NorthGateGarrisonPanel
-                  roster={roster}
-                  config={GENERAL_CONFIG}
-                  prestige={prestige}
-                  progression={progression}
-                  tavernLevel={facilityLevel(internal.levels, "tavern")}
-                  wallLevel={facilityLevel(internal.levels, "gate_n")}
-                  season={effectSeason}
-                  eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
-                  nowMs={now}
-                  onAssignGeneral={(generalId) => {
-                    const res = assignGarrisonGeneral(
-                      rosterRef.current,
-                      generalId,
-                      prestige,
-                      liveProgression(),
-                      facilityLevel(internalRef.current.levels, "tavern"),
-                    )
-                    if (!res.ok) {
-                      playSfx("ui_denied")
-                      notify(
-                        res.reason === "world-march"
-                          ? "該將正奉命遠征山河卷，請先鳴金召回"
-                          : res.reason === "in-expedition"
-                            ? "該將已佔用左下出征格，嚴禁重疊兼駐"
-                          : res.reason === "in-training"
-                            ? "修煉中之武將不可派駐北門"
-                            : "指派駐防武將失敗",
-                      )
-                      return
-                    }
-                    setRoster(res.state)
-                    saveRoster(res.state)
-                    markSaved()
-                    playSfx("ui_click")
-                    const gName = res.state.generals.find((g) => g.id === generalId)?.name ?? "武將"
-                    notify(
-                      (res.returned ?? 0) > 0
-                        ? `已調離【${gName}】出戰位並指派駐守北門（殘兵 ${res.returned} 無損退回徵兵營）`
-                        : `已指派【${gName}】駐守北門`,
-                    )
-                  }}
-                  onWithdrawGeneral={() => {
-                    const res = withdrawGarrisonGeneral(rosterRef.current, false)
-                    if (!res.ok) return
-                    setRoster(res.state)
-                    saveRoster(res.state)
-                    markSaved()
-                    playSfx("ui_click")
-                    notify("已撤回北門駐防武將（轉為閒置）")
-                  }}
-                  onReturnGeneralToLineup={() => {
-                    const snapshot = rosterRef.current
-                    const garrisonId = northGateDefenseOf(snapshot).garrisonGeneralId
-                    const gName = snapshot.generals.find((g) => g.id === garrisonId)?.name ?? "武將"
-                    const res = returnGarrisonGeneralToLineup(
-                      snapshot,
-                      prestige,
-                      liveProgression(),
-                      facilityLevel(internalRef.current.levels, "tavern"),
-                    )
-                    if (!res.ok) {
-                      playSfx("ui_denied")
-                      notify(
-                        res.reason === "lineup-full"
-                          ? "出戰格已滿：請先於麾下名冊撤下其他出戰武將"
-                          : res.reason === "world-march"
-                            ? "該將正奉命遠征山河卷，請先鳴金召回"
-                            : res.reason === "in-training"
-                              ? "修煉中之武將不可調回出戰"
-                              : "調回出戰失敗",
-                      )
-                      return
-                    }
-                    setRoster(res.state)
-                    saveRoster(res.state)
-                    markSaved()
-                    playSfx("ui_click")
-                    notify(`已將【${gName}】調回出戰位`)
-                  }}
-                  onAdjustTroop={(unit, delta) => {
-                    const res = adjustGarrisonTroop(rosterRef.current, unit, delta)
-                    if (!res.ok) {
-                      playSfx("ui_denied")
-                      notify(res.reason === "not-enough-troops" ? "徵兵營可用庫存不足" : "調整駐軍失敗")
-                      return
-                    }
-                    setRoster(res.state)
-                    saveRoster(res.state)
-                    markSaved()
-                    playSfx("city_recruit")
-                    notify(res.delta > 0 ? `已調撥 ${res.delta} 兵至北門駐防` : `已無損撤回 ${Math.abs(res.delta)} 兵回徵兵營`)
-                  }}
-                  onRecallAllTroops={() => {
-                    const res = recallAllGarrisonTroops(rosterRef.current)
-                    setRoster(res.state)
-                    saveRoster(res.state)
-                    markSaved()
-                    playSfx("city_recruit")
-                    notify(`已全數撤回 ${res.returned} 名駐軍回徵兵營`)
-                  }}
-                  onGoMoshouForge={openMoshouForge}
-                  onOpenRoster={() => {
-                    closeModals()
-                    setRosterOpen(true)
-                  }}
-                  onOpenTavern={() => {
-                    if (facilityDenied("tavern")) return
-                    if (isFacilityUnbuilt(internalRef.current.levels, "tavern")) {
-                      openUpgrade("tavern")
-                      return
-                    }
-                    closeModals()
-                    setTavernOpen(true)
-                  }}
-                />
+                uiSkin.parchmentUpgradeUi ? (
+                  <SanguoNorthGateGarrisonPanel
+                    roster={roster}
+                    config={GENERAL_CONFIG}
+                    prestige={prestige}
+                    progression={progression}
+                    tavernLevel={facilityLevel(internal.levels, "tavern")}
+                    levels={internal.levels}
+                    wallLevel={facilityLevel(internal.levels, "gate_n")}
+                    season={effectSeason}
+                    eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
+                    nowMs={now}
+                    onAssignGeneral={handleAssignGarrison}
+                    onWithdrawGeneral={handleWithdrawGarrison}
+                    onReturnGeneralToLineup={handleReturnGarrisonToLineup}
+                    onSetTroop={handleSetGarrisonTroop}
+                    onFillAllTroops={handleFillAllGarrisonTroops}
+                    onRecallAllTroops={handleRecallAllGarrisonTroops}
+                    onGoMoshouForge={openMoshouForge}
+                    onOpenRoster={handleOpenRosterFromGate}
+                    onOpenTavern={handleOpenTavernFromGate}
+                  />
+                ) : (
+                  <NorthGateGarrisonPanel
+                    roster={roster}
+                    config={GENERAL_CONFIG}
+                    prestige={prestige}
+                    progression={progression}
+                    tavernLevel={facilityLevel(internal.levels, "tavern")}
+                    wallLevel={facilityLevel(internal.levels, "gate_n")}
+                    season={effectSeason}
+                    eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
+                    nowMs={now}
+                    onAssignGeneral={handleAssignGarrison}
+                    onWithdrawGeneral={handleWithdrawGarrison}
+                    onReturnGeneralToLineup={handleReturnGarrisonToLineup}
+                    onAdjustTroop={(unit, delta) => {
+                      const res = adjustGarrisonTroop(rosterRef.current, unit, delta)
+                      if (!res.ok) {
+                        playSfx("ui_denied")
+                        notify(res.reason === "not-enough-troops" ? "徵兵營可用庫存不足" : "調整駐軍失敗")
+                        return
+                      }
+                      setRoster(res.state)
+                      saveRoster(res.state)
+                      markSaved()
+                      playSfx("city_recruit")
+                      notify(res.delta > 0 ? `已調撥 ${res.delta} 兵至北門駐防` : `已無損撤回 ${Math.abs(res.delta)} 兵回徵兵營`)
+                    }}
+                    onRecallAllTroops={handleRecallAllGarrisonTroops}
+                    onGoMoshouForge={openMoshouForge}
+                    onOpenRoster={handleOpenRosterFromGate}
+                    onOpenTavern={handleOpenTavernFromGate}
+                  />
+                )
               ) : gateTab === "world" ? (
                 <WorldMapPanel
                   world={world}
@@ -4498,6 +4553,8 @@ export function CityScreen() {
                           drillLevel={stageDrillLevel}
                           scale={scale}
                         />
+                      ) : gateTab === "garrison" ? (
+                        subPanel
                       ) : (
                         <div className="sg-gate-subpanel">{subPanel}</div>
                       )}
