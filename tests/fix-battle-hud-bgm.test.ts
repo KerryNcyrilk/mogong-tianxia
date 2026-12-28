@@ -298,7 +298,7 @@ describe("修復 4：主城 HUD 左下角未開啟武將欄位封鎖狀態", () 
     expect(left).toContain("left_slot_lock_")
     expect(left).toContain("未開啟")
     expect(city).toContain("locked: true")
-    expect(city).toContain("GENERAL_SLOT_PRESTIGE")
+    expect(city).toContain("generalSlotRequirementText")
     expect(city).toContain('message.startsWith("MOCK_槽位鎖:")')
     // 嚴守 ui-check 規範與零 console.*
     for (const rel of ["src/ui/city/LeftPanel.tsx", "src/ui/city/CityScreen.tsx"]) {

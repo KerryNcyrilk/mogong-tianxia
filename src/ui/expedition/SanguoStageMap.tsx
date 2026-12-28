@@ -10,6 +10,7 @@ import { isArmyUnderstrength, recommendedTroops, stageCompare, type CompareTone 
 import { firstClearPrestigeOf, isStageCleared } from "../../city/prestigeTrack.ts"
 import { modifierOf, victoryLine, TERRAIN } from "../../config/stageModifiers.ts"
 import { isTestUnlockAll } from "../../config/progression.ts"
+import { deficitsText, forceReadoutOf, lineupOrdersOf, type RefillDeficit } from "../../general/refill.ts"
 import { gearTitle, previewGears } from "./StageMap.tsx"
 import brushStrokeUrl from "../city/skins/parchment/assets/sanguo-brush-stroke.webp"
 import scrollLightUrl from "../city/skins/parchment/assets/sanguo-ink-scroll-light.webp"
@@ -98,6 +99,9 @@ export function SanguoStageMap({
   onClose,
   unlockedUnits,
   focusStage,
+  onFillAll,
+  onGoRecruit,
+  drillLevel,
   scale = 1,
 }: {
   file: StageFile
@@ -112,6 +116,12 @@ export function SanguoStageMap({
   onClose?: () => void
   unlockedUnits?: readonly string[]
   focusStage?: string
+  /** WP-63A：全軍一鍵補滿（由徵兵營庫存按出征陣容缺口撥兵）。 */
+  onFillAll?: () => { added: number; deficits: RefillDeficit[] }
+  /** WP-63A：缺口時的「前往徵兵」入口。 */
+  onGoRecruit?: () => void
+  /** 點兵校場實際等級（對齊點兵校場統率上限曲線）。 */
+  drillLevel?: number
   scale?: number
 }) {
   void onClose
@@ -122,6 +132,12 @@ export function SanguoStageMap({
       : (file.stages[0]?.id ?? "s_yecun")
   const [selectedId, setSelectedId] = useState<string>(defaultStageId)
   const [askStage, setAskStage] = useState<string | null>(null)
+  /** WP-63A：補滿結果就地回饋（實補幾兵、尚欠幾兵），不用全局提示蓋住戰力對比。 */
+  const [fillNote, setFillNote] = useState<{ added: number; deficits: RefillDeficit[] } | null>(null)
+  const fillOrders = roster && config ? lineupOrdersOf(roster) : []
+  const fillReadout = roster && config ? forceReadoutOf(roster, config, fillOrders, drillLevel) : null
+  const forceFull = fillReadout ? fillReadout.missing === 0 : true
+  const canFill = Boolean(onFillAll) && ready && !forceFull
 
   const army = (() => {
     if (!roster || !config) return null
@@ -518,6 +534,47 @@ export function SanguoStageMap({
             </div>
           </div>
 
+          {/* 3.5 WP-63A：全軍一鍵補滿——由徵兵營現有庫存按出征陣容缺口撥兵 */}
+          <div data-ui-id="stage_fill_row" className="sg-fill-row">
+            <span data-ui-id="stage_fill_readout" className="sg-fill-readout">
+              {fillReadout
+                ? `陣容兵力 ${fillReadout.pct}%（${fillReadout.current}／${fillReadout.full}）· 尚缺 ${fillReadout.missing}`
+                : "尚未編隊，先至點兵校場列陣"}
+            </span>
+            {fillNote && fillNote.added > 0 ? (
+              <span data-ui-id="stage_fill_added" className="sg-fill-added">
+                已由徵兵營撥補 {fillNote.added} 兵
+              </span>
+            ) : null}
+            {fillNote && fillNote.deficits.length > 0 ? (
+              <span data-ui-id="stage_fill_deficits" className="sg-fill-deficits">
+                庫存不足，已盡補：{deficitsText(fillNote.deficits)}
+              </span>
+            ) : null}
+            {fillNote && fillNote.deficits.length > 0 && onGoRecruit ? (
+              <button
+                type="button"
+                data-ui-id="stage_fill_go_recruit"
+                className="sg-btn-fill-ghost"
+                onClick={() => onGoRecruit()}
+              >
+                前往徵兵
+              </button>
+            ) : null}
+            <button
+              type="button"
+              data-ui-id="stage_fill_all"
+              className={canFill ? "sg-btn-fill" : "sg-btn-fill is-disabled"}
+              disabled={!canFill}
+              title={canFill ? "由徵兵營現有庫存一次補滿出征陣容，補完即可出戰" : forceFull ? "陣容已滿編" : "先到點兵校場編隊"}
+              onClick={() => {
+                if (!canFill || !onFillAll) return
+                setFillNote(onFillAll())
+              }}
+            >
+              {forceFull ? "兵員已滿" : "全 軍 補 滿"}
+            </button>
+          </div>
           {/* 4. 置底出師令操作列 */}
           <footer className="sg-bottom-command">
             <span className="sg-cmd-note">

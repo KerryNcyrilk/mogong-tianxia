@@ -22,6 +22,7 @@ export function SeasonBadge({
   overridden = false,
   altarBuilt = false,
   sanguoHud,
+  anchored = true,
 }: {
   season: Season
   nowMs: number
@@ -31,6 +32,8 @@ export function SeasonBadge({
   /** WP-55B：起神壇未建成時，任何季節加成數值一律不顯示。 */
   altarBuilt?: boolean
   sanguoHud?: boolean
+  /** false：不再自行 absolute 定位，交由外層 HUD 頂欄排版（WP-63A 佇列牌同列）。 */
+  anchored?: boolean
 }) {
   const skinActive = useSanguoHudActive()
   const isSanguo = sanguoHud ?? skinActive
@@ -40,16 +43,24 @@ export function SeasonBadge({
   const meta = SEASON_META[season]
   const countdown = getNextSeasonCountdown(nowMs, overridden ? season : null)
 
-  const wrapStyle: CSSProperties = {
-    position: "absolute",
-    left: compact ? Math.round(82 * scale) : Math.round(10 * scale),
-    top: Math.round(8 * scale),
-    zIndex: 42,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: Math.round(4 * scale),
-  }
+  const wrapStyle: CSSProperties = anchored
+    ? {
+        position: "absolute",
+        left: compact ? Math.round(82 * scale) : Math.round(10 * scale),
+        top: Math.round(8 * scale),
+        zIndex: 42,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        gap: Math.round(4 * scale),
+      }
+    : {
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        gap: Math.round(4 * scale),
+      }
 
   // WP-56A：未建神壇時純靜態季節牌——無後綴、無箭咀、無 hover／點擊展開。
   if (!altarBuilt) {

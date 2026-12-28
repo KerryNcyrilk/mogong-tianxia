@@ -87,7 +87,8 @@ describe("WP-13 平衡層", () => {
 
     const rich = { ...createState(INTERNAL_CONFIG, 1) }
     rich.resources = { ...rich.resources, coin: 1e6, wood: 1e6, stone: 1e6, iron: 1e6 }
-    const atLevel2 = { ...rich, levels: { ...rich.levels, gov: 2 } }
+    // WP-62C：官府 Lv.2→3 有「四田皆 Lv.2」軟前置，先滿足前置再驗造價曲線。
+    const atLevel2 = { ...rich, levels: { ...rich.levels, gov: 2, farm: 2, forest: 2, quarry: 2, mine: 2 } }
     const up3 = enqueue(atLevel2, INTERNAL_CONFIG, "gov")
     expect(up3.ok).toBe(true)
     expect(up3.state.resources.coin).toBe(1e6 - gov3.coin)

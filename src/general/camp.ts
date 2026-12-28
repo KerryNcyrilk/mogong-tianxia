@@ -7,7 +7,7 @@ import type { FormationSlot, GeneralConfig, GeneralRecord, RosterState } from ".
 import { commandCapByUnit, hireCapByRank, spiritMax2009, stats2009, skillsFor, tavernOdds, type GeneralTier } from "../config/generals2009.ts"
 import { EMPTY_SLOT, expToNext } from "./engine.ts"
 import { pavilionExpBonus } from "../config/scenic.ts"
-import { GENERAL_SLOT_CAP, generalSlotCap } from "../config/generalSlots.ts"
+import { GENERAL_SLOT_CAP, generalSlotCap, generalSlotCapByTavern } from "../config/generalSlots.ts"
 import { unitUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 import { orderedTroops } from "../config/troopOrder.ts"
 
@@ -65,6 +65,8 @@ export function dismiss(state: RosterState, id: string, config: GeneralConfig): 
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.generals.length <= 1) return { state, ok: false, reason: "last-general" }
+  if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "world-march" }
+  if (state.training?.[id]) return { state, ok: false, reason: "in-training" }
   const next = clone(state)
   for (const slot of next.formation) {
     if (slot.generalId !== id) continue
@@ -94,15 +96,25 @@ export function dismiss(state: RosterState, id: string, config: GeneralConfig): 
   return { state: next, ok: true }
 }
 
-/** 僱用上限：現有武將數 vs 爵位上限 ∩ 聲望門檻（WP-37B：200／800／2000）。 */
+/**
+ * 僱用上限：現有武將數 vs 爵位上限 ∩ 開將上限。
+ *
+ * WP-63B：傳入 `tavernLevel` 即純酒館等級（第 1 將開局即有、酒館 Lv.1 開第 2 將、Lv.5 第 3、Lv.9 第 4），
+ * 完全唔再卡聲望；未傳時退回舊聲望階梯（舊呼叫端與舊測試行為不變）。
+ */
 export function hireRoom(
   state: RosterState,
   rank: number,
   prestige = Number.POSITIVE_INFINITY,
+  tavernLevel?: number,
 ): { used: number; cap: number; room: number; byRank: number; byPrestige: number } {
   const used = state.generals.length
   const byRank = hireCapByRank(rank)
-  const byPrestige = Number.isFinite(prestige) ? generalSlotCap(prestige) : GENERAL_SLOT_CAP
+  const byPrestige = typeof tavernLevel === "number" && Number.isFinite(tavernLevel)
+    ? generalSlotCapByTavern(tavernLevel)
+    : Number.isFinite(prestige)
+      ? generalSlotCap(prestige)
+      : GENERAL_SLOT_CAP
   const cap = Math.min(byRank, byPrestige)
   return { used, cap, room: Math.max(0, cap - used), byRank, byPrestige }
 }
@@ -194,6 +206,7 @@ export function assignTroops(
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned", cap: 0 }
   if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "world-march", cap: 0 }
+  if (state.training?.[id]) return { state, ok: false, reason: "in-training", cap: 0 }
   // WP-20c：統帥 ×16 換算係唯一上限，唔再同舊 lead 上限取細。
   const cap = commandCapByUnit(stats2009(record, config).cmd, 1, drillLevel)[unit] ?? 0
   const wanted = Math.max(0, Math.floor(count))
@@ -256,7 +269,7 @@ export function autoFormation(
   }
   const garrisonId = state.northGateDefense?.garrisonGeneralId ?? null
   const order = [...state.generals]
-    .filter((item) => item.id !== garrisonId && state.busyReasons?.[item.id] !== "world_march")
+    .filter((item) => item.id !== garrisonId && state.busyReasons?.[item.id] !== "world_march" && !state.training?.[item.id])
     .sort((a, b) => {
       const aActive = a.id === state.activeId ? 1 : 0
       const bActive = b.id === state.activeId ? 1 : 0
@@ -358,6 +371,7 @@ export function fillGeneral(
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
   if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "world-march" }
+  if (state.training?.[id]) return { state, ok: false, reason: "in-training" }
   const caps = commandCapByUnit(stats2009(record, config).cmd, 1, drillLevel)
   const next = clone(state)
   let added = 0
@@ -408,11 +422,12 @@ export function fillUnitForGeneral(
   unit: string,
   progression?: ProgressionInput,
   drillLevel?: number,
-): { state: RosterState; ok: boolean; reason?: "unknown-general" | "garrisoned" | "locked" | "full" | "no-troops" | "bad-count"; added?: number; cap?: number } {
+): { state: RosterState; ok: boolean; reason?: "unknown-general" | "garrisoned" | "world-march" | "in-training" | "locked" | "full" | "no-troops" | "bad-count"; added?: number; cap?: number } {
   const record = recordOf(state, id)
   if (!record) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
-  if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "bad-count", cap: 0 }
+  if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "world-march", cap: 0 }
+  if (state.training?.[id]) return { state, ok: false, reason: "in-training", cap: 0 }
   if (progression && !unitUnlockInfo(unit, progression).unlocked) return { state, ok: false, reason: "locked" }
   const cap = commandCapByUnit(stats2009(record, config).cmd, 1, drillLevel)[unit] ?? 0
   const next = clone(state)

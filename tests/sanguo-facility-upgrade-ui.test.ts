@@ -8,6 +8,7 @@ import {
   isSanguoFacilityKind,
 } from "../src/ui/city/skins/parchment/SanguoFacilityUpgradePanel.tsx"
 import {
+  instantHarvestFor,
   popCapacity,
   productionDelta,
   productionPerHour,
@@ -126,5 +127,20 @@ describe("第一批五棟基礎建築：三國寫實水墨宣紙卷升級面板"
     }
     expect(upgradePrestige(2)).toBe(8)
     expect(upgradePrestige(3)).toBe(12)
+  })
+  it("WP-62C：四田升級面板預覽「完工即得」即時收成，且與引擎同一口徑", () => {
+    expect(panelSource).toContain('data-ui-id="upgrade_instant_harvest"')
+    expect(panelSource).toContain("完工即得：+")
+    expect(panelSource).toContain("新等級 15 分鐘產量")
+    expect(panelSource).toContain("instantHarvestFor")
+    expect(facilityCss).toContain(".sgf-harvest-note")
+    // 完工浮動提示由 CityScreen 統一發出。
+    expect(screenSource).toContain("即時收成 +")
+    // 森林 Lv.1→2：2,400／時 × 15 分鐘 ＝ +600 木材。
+    expect(instantHarvestFor("forest", 2)).toBe(600)
+    expect(instantHarvestFor("farm", 2)).toBe(600)
+    expect(instantHarvestFor("quarry", 2)).toBe(600)
+    expect(instantHarvestFor("mine", 2)).toBe(600)
+    expect(instantHarvestFor("house", 2)).toBe(0)
   })
 })

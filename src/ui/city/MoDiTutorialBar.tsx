@@ -70,6 +70,7 @@ export function MoDiTutorialBar({
     <div
       data-ui-id={dataUiId}
       data-tutorial-step={step}
+      data-tutorial-lock-exempt="true"
       style={{
         position: "absolute",
         left: Math.round(12 * scale),

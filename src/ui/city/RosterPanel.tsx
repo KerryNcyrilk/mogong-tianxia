@@ -6,7 +6,8 @@ import type { RosterState } from "../../general/types.ts"
 import { general75Of, GENERALS75, TIER75_META, type Tier75 } from "../../config/generals75.ts"
 import { troopsTotalOf } from "../../general/camp.ts"
 import { LINEUP_SLOTS, isProtectedGeneral, lineupLimit } from "../../general/lineup.ts"
-import { generalSlotUnlockInfo, type ProgressionInput } from "../../config/progression.ts"
+import { generalSlotRequirementText } from "../../config/generalSlots.ts"
+import type { ProgressionInput } from "../../config/progression.ts"
 
 const box = {
   background: STYLE.panel,
@@ -39,6 +40,7 @@ export function RosterPanel({
   roster,
   prestige,
   progression,
+  tavernLevel,
   onClose,
   onAssign,
   onBench,
@@ -47,6 +49,8 @@ export function RosterPanel({
   roster: RosterState
   prestige: number
   progression?: ProgressionInput
+  /** WP-63B：酒館等級（出戰位改由酒館等級解鎖，不再看聲望）。 */
+  tavernLevel?: number
   onClose: () => void
   onAssign: (id: string, slotIndex: number) => void
   onBench: (slotIndex: number) => void
@@ -55,10 +59,9 @@ export function RosterPanel({
   const [pickedSlot, setPickedSlot] = useState(0)
   const [filter, setFilter] = useState<FilterId>("all")
   const [view, setView] = useState<"mine" | "all75">("mine")
-  const limit = lineupLimit(prestige, progression)
-  const pickedInfo = progression ? generalSlotUnlockInfo(pickedSlot + 1, progression) : null
-  const pickedLocked = pickedSlot >= limit || (pickedInfo !== null && !pickedInfo.unlocked)
-  const pickedReason = pickedInfo?.reason || `需聲望 200／800／2000（現有出戰位 ${limit} 格）`
+  const limit = lineupLimit(prestige, progression, tavernLevel)
+  const pickedLocked = pickedSlot >= limit
+  const pickedReason = generalSlotRequirementText(pickedSlot + 1)
   const garrisonId = roster.northGateDefense?.garrisonGeneralId ?? null
   const expeditionGenerals = roster.generals.filter((row) => row.id !== garrisonId)
   const lineup = Array.from({ length: LINEUP_SLOTS }, (_, index) => expeditionGenerals[index] ?? null)
@@ -151,15 +154,14 @@ export function RosterPanel({
       <div data-ui-id="roster_lineup" style={{ display: "grid", gridTemplateColumns: `repeat(${LINEUP_SLOTS}, minmax(0, 1fr))`, gap: 6, marginBottom: 8 }}>
         {lineup.map((row, index) => {
           const locked = index >= limit
-          const slotInfo = progression ? generalSlotUnlockInfo(index + 1, progression) : null
-          const slotLocked = locked || (slotInfo !== null && !slotInfo.unlocked)
+          const slotLocked = locked
           const active = index === pickedSlot
           return (
             <div
               key={`slot_${index}`}
               data-ui-id={`roster_slot_${index}`}
               data-locked={slotLocked ? "true" : undefined}
-              title={slotLocked && slotInfo ? `🔒 出戰位 ${index + 1}：${slotInfo.reason}` : undefined}
+              title={slotLocked ? `🔒 出戰位 ${index + 1}：${generalSlotRequirementText(index + 1)}` : undefined}
               onClick={() => setPickedSlot(index)}
               style={{
                 display: "flex",
@@ -177,7 +179,7 @@ export function RosterPanel({
               <span style={{ fontSize: 10, color: slotLocked ? STYLE.textMuted : STYLE.gold }}>出戰位 {index + 1}{slotLocked ? "（未解鎖）" : ""}</span>
               {slotLocked ? (
                 <span style={{ display: "grid", placeItems: "center", height: 92, color: STYLE.textMuted, fontSize: 11, textAlign: "center", lineHeight: 1.4 }}>
-                  🔒 未解鎖（{slotInfo?.reason ?? "聲望不足"}）
+                  🔒 未解鎖（{generalSlotRequirementText(index + 1)}）
                 </span>
               ) : row ? (
                 <>

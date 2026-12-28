@@ -11,7 +11,7 @@ import { loadMonarch, loadMonarchBonus } from "../../config/monarch.ts"
 import type { Season } from "../../config/seasons.ts"
 import { orderedTroops } from "../../config/troopOrder.ts"
 import { troopCapsOf } from "../../config/troopCaps.ts"
-import { unitUnlockState } from "../../config/unitUnlock.ts"
+import { nextUnitUnlockHint, unitUnlockState } from "../../config/unitUnlock.ts"
 import { currentStageLabel, currentStageOf, isTestUnlockAll, type ProgressionInput } from "../../config/progression.ts"
 import type { RosterState } from "../../general/types.ts"
 import type { InternalState } from "../../internal/types.ts"
@@ -53,6 +53,7 @@ export function RecruitPanel({
   onUpgradeBarrack,
   onCancelJob,
   tutorialStep7 = false,
+  focusLock = false,
 }: {
   roster: RosterState
   internal: InternalState
@@ -77,6 +78,8 @@ export function RecruitPanel({
   onCancelJob?: (id: string) => void
   /** P0：引導第 7 步滑桿預設拉滿 100，無需新手自行拖動，按確認即可。 */
   tutorialStep7?: boolean
+  /** WP-63B：引導「開營徵兵」步焦點鎖——除刀兵列外，全面板控制項一律禁用。 */
+  focusLock?: boolean
 }) {
   // WP-77：引導第 7 步不再替玩家預填——由玩家自己把滑桿拉到最右，才准徵兵。
   const [picks, setPicks] = useState<Record<string, number>>({} as Record<string, number>)
@@ -138,7 +141,7 @@ export function RecruitPanel({
             <button
               type="button"
               data-ui-id="recruit_upgrade_barrack"
-              disabled={!onUpgradeBarrack}
+              disabled={!onUpgradeBarrack || focusLock}
               onClick={() => onUpgradeBarrack?.()}
               style={{
                 ...panelBtn,
@@ -150,7 +153,7 @@ export function RecruitPanel({
             >
               升級徵兵營
             </button>
-            <button type="button" data-ui-id="recruit_close" onClick={onClose} style={{ ...panelBtn, minWidth: 64 }}>
+            <button type="button" data-ui-id="recruit_close" onClick={onClose} disabled={focusLock} style={{ ...panelBtn, minWidth: 64, cursor: focusLock ? "not-allowed" : "pointer" }}>
               關閉
             </button>
           </>
@@ -166,7 +169,7 @@ export function RecruitPanel({
         <button
           type="button"
           data-ui-id="recruit_collect"
-          disabled={pendingReady <= 0 || !onCollect}
+          disabled={pendingReady <= 0 || !onCollect || focusLock}
           onClick={() => onCollect?.()}
           style={{
             marginLeft: "auto",
@@ -217,7 +220,10 @@ export function RecruitPanel({
         </p>
       ) : null}
 
-      {orderedTroops(GENERAL_CONFIG.troops).map((troupe) => {
+      {/* WP-63B：只列已解鎖兵種，未解鎖者一律隱藏（不再擺放灰鎖清單佔用版面）。 */}
+      {orderedTroops(GENERAL_CONFIG.troops)
+        .filter((troupe) => unitUnlockState(troupe.id, levels, progression).unlocked)
+        .map((troupe) => {
         const held = heldBeforeOrder(picks, pickOrder, troupe.id, season)
         const orderIdx = (picks[troupe.id] ?? 0) > 0 ? pickOrder.indexOf(troupe.id) : -1
         const limits = recruitLimits(roster, internal, GENERAL_CONFIG, INTERNAL_CONFIG, barrackLevel, troupe.id, held, internal.resources.pop, progression, season)
@@ -246,7 +252,10 @@ export function RecruitPanel({
         const dimCancel = tutorialStep7 && troupe.id === "blade"
         const mustMax = tutorialStep7 && troupe.id === "blade" && limits.max > 0
         const notMaxed = mustMax && picked < limits.max
-        const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortAny || limits.max <= 0 || notMaxed
+        // WP-63B：引導「開營徵兵」步——只有刀兵列屬聚光燈 Focus 框內，其餘列一律鎖死。
+        const isFocusRow = focusLock && troupe.id === "blade"
+        const rowFocusLocked = focusLock && !isFocusRow
+        const disabled = rowLocked || !unlock.unlocked || picked <= 0 || shortAny || limits.max <= 0 || notMaxed || rowFocusLocked
         const setPick = (value: number) => {
           if (rowLocked || !unlock.unlocked) return
           const next = applyOrderedPick(
@@ -280,12 +289,36 @@ export function RecruitPanel({
             data-troop-id={troupe.id}
             data-ui-id={`recruit-row-${troupe.id}`}
             data-locked={dim ? "true" : undefined}
+            data-tutorial-focus={isFocusRow ? "true" : undefined}
+            data-focus-locked={rowFocusLocked ? "true" : undefined}
             title={dim ? `🔒 ${unlock.text}` : undefined}
-            style={{ padding: "8px 0", borderBottom: `1px solid ${STYLE.border}`, background: dim ? STYLE.border : "transparent" }}
+            style={{
+              padding: "8px 0",
+              borderBottom: `1px solid ${STYLE.border}`,
+              background: dim ? STYLE.border : "transparent",
+              boxShadow: isFocusRow ? `inset 0 0 0 2px ${STYLE.gold}` : undefined,
+            }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <img src={HUD.unit[troupe.id]} alt={troupe.name} style={{ width: 22, height: 22, objectFit: "contain", filter: dim ? "grayscale(1) brightness(0.6)" : undefined }} />
               <span style={{ width: 44, color: dim ? STYLE.textMuted : STYLE.text }}>{troupe.name}</span>
+              {isFocusRow ? (
+                <span
+                  data-ui-id="recruit_focus_seal"
+                  style={{
+                    background: STYLE.cinnabar,
+                    color: STYLE.text,
+                    border: `1px solid ${STYLE.border}`,
+                    fontFamily: STYLE.fontTitle,
+                    fontSize: 10,
+                    lineHeight: 1.2,
+                    padding: "1px 5px",
+                    letterSpacing: 1,
+                  }}
+                >
+                  ★ 當前指引
+                </span>
+              ) : null}
               <span data-ui-id={`recruit-have-${troupe.id}`} style={{ width: 140, fontFamily: STYLE.fontValue, color: STYLE.textMuted }}>
                 現有 {current.toLocaleString()}／{Number.isFinite(unitCap) ? unitCap.toLocaleString() : "∞"}
               </span>
@@ -382,7 +415,7 @@ export function RecruitPanel({
                 max={Math.max(1, limits.max)}
                 step={1}
                 value={picked}
-                disabled={rowLocked || !unlock.unlocked || limits.max <= 0}
+                disabled={rowLocked || !unlock.unlocked || limits.max <= 0 || rowFocusLocked}
                 onChange={(event) => setPick(Number(event.target.value))}
                 style={{ flex: 1, minWidth: 120, accentColor: STYLE.gold }}
               />
@@ -393,7 +426,7 @@ export function RecruitPanel({
                 max={limits.max}
                 step={1}
                 value={picked}
-                disabled={rowLocked || !unlock.unlocked}
+                disabled={rowLocked || !unlock.unlocked || rowFocusLocked}
                 onChange={(event) => setPick(Number(event.target.value))}
                 style={{
                   width: 72,
@@ -417,7 +450,7 @@ export function RecruitPanel({
                   key={quick.key}
                   type="button"
                   data-ui-id={`recruit-quick-${troupe.id}-${quick.key}`}
-                  disabled={rowLocked || !unlock.unlocked || limits.max <= 0}
+                  disabled={rowLocked || !unlock.unlocked || limits.max <= 0 || rowFocusLocked}
                   onClick={() => setPick(quick.value)}
                   style={{
                     minWidth: 44,
@@ -527,6 +560,18 @@ export function RecruitPanel({
           </div>
         )
       })}
+
+      {(() => {
+        const hint = nextUnitUnlockHint(levels, progression, progression?.altarLevel ?? 0)
+        return hint ? (
+          <p
+            data-ui-id="recruit_next_unlock"
+            style={{ margin: "8px 0 0", fontFamily: STYLE.fontValue, color: STYLE.gold, fontSize: 11, lineHeight: 1.6 }}
+          >
+            {hint}
+          </p>
+        ) : null
+      })()}
 
       <p
         data-ui-id="recruit_basket"

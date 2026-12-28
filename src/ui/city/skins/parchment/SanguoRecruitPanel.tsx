@@ -9,11 +9,12 @@ import { recruitJobSeconds } from "../../../../config/recruitQueue.ts"
 import { loadMonarch, loadMonarchBonus } from "../../../../config/monarch.ts"
 import type { Season } from "../../../../config/seasons.ts"
 import { orderedTroops } from "../../../../config/troopOrder.ts"
-import { unitUnlockState } from "../../../../config/unitUnlock.ts"
+import { nextUnitUnlockHint, unitUnlockState } from "../../../../config/unitUnlock.ts"
 import { currentStageLabel, currentStageOf, isTestUnlockAll, type ProgressionInput } from "../../../../config/progression.ts"
 import type { RosterState } from "../../../../general/types.ts"
 import type { InternalState } from "../../../../internal/types.ts"
 import type { RecruitJobView } from "../../../expedition/RecruitPanel.tsx"
+import { STYLE } from "../../tokens.ts"
 import brushStrokeUrl from "./assets/sanguo-brush-stroke.webp"
 import scrollLightUrl from "./assets/sanguo-ink-scroll-light.webp"
 
@@ -42,6 +43,7 @@ export function SanguoRecruitPanel({
   internal,
   barrackLevel,
   drillLevel,
+  focusLock = false,
   levels = {},
   progression,
   season,
@@ -63,6 +65,8 @@ export function SanguoRecruitPanel({
   barrackLevel: number
   drillLevel: number
   levels?: Readonly<Record<string, number>>
+  /** WP-63B：引導「開營徵兵」步焦點鎖——除刀兵列外，全面板控制項一律禁用。 */
+  focusLock?: boolean
   progression?: ProgressionInput
   season?: Season | null
   eventRecruitTimeMult?: number
@@ -171,7 +175,7 @@ export function SanguoRecruitPanel({
               type="button"
               data-ui-id="recruit_upgrade_barrack"
               className="sgm-banner-action-chip"
-              disabled={!onUpgradeBarrack}
+              disabled={!onUpgradeBarrack || focusLock}
               onClick={() => onUpgradeBarrack?.()}
             >
               ⬆ 升級徵兵營
@@ -182,6 +186,8 @@ export function SanguoRecruitPanel({
               aria-label="關閉徵兵營"
               className="sgm-banner-close-btn"
               onClick={onClose}
+              disabled={focusLock}
+              style={focusLock ? { cursor: "not-allowed" } : undefined}
             >
               關閉
             </button>
@@ -231,7 +237,7 @@ export function SanguoRecruitPanel({
             <button
               type="button"
               data-ui-id="recruit_collect"
-              disabled={!canCollect}
+              disabled={!canCollect || focusLock}
               onClick={() => onCollect?.()}
               className={canCollect ? "sgm-btn-dragon-sm" : "sgm-btn-iron-sm"}
               style={
@@ -266,9 +272,11 @@ export function SanguoRecruitPanel({
           </div>
         ) : null}
 
-        {/* 七兵種軍籍表 */}
+        {/* 七兵種軍籍表（WP-63B：只列已解鎖兵種） */}
         <div className="sgm-recruit-list">
-          {orderedTroops(GENERAL_CONFIG.troops).map((troupe) => {
+          {orderedTroops(GENERAL_CONFIG.troops)
+            .filter((troupe) => unitUnlockState(troupe.id, levels, progression).unlocked)
+            .map((troupe) => {
             const held = heldBeforeOrder(picks, pickOrder, troupe.id, season)
             const orderIdx = (picks[troupe.id] ?? 0) > 0 ? pickOrder.indexOf(troupe.id) : -1
             const limits = recruitLimits(
@@ -360,6 +368,7 @@ export function SanguoRecruitPanel({
                 data-troop-id={troupe.id}
                 data-ui-id={`recruit-row-${troupe.id}`}
                 data-locked={dim ? "true" : undefined}
+                data-tutorial-focus={focusLock && troupe.id === "blade" ? "true" : undefined}
                 title={dim ? `🔒 ${unlock.text}` : undefined}
                 className={rowClass}
               >
@@ -372,6 +381,25 @@ export function SanguoRecruitPanel({
                     />
                   ) : null}
                   <span className="sgm-unit-name">{troupe.name}</span>
+                  {focusLock && troupe.id === "blade" ? (
+                    <span
+                      data-ui-id="recruit_focus_seal"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        padding: "1px 6px",
+                        borderRadius: 3,
+                        background: STYLE.cinnabar,
+                        color: STYLE.text,
+                        fontFamily: STYLE.fontTitle,
+                        fontSize: 10,
+                        letterSpacing: 1,
+                        boxShadow: `inset 0 0 0 1px ${STYLE.border}`,
+                      }}
+                    >
+                      ★ 當前指引
+                    </span>
+                  ) : null}
                   <span className={tierMeta.elite ? "sgm-unit-tag is-elite" : "sgm-unit-tag"}>
                     {tierMeta.label}
                   </span>
@@ -576,6 +604,34 @@ export function SanguoRecruitPanel({
             {notice || `確認後即扣資源並入徵兵隊列（點兵場 Lv.${drillLevel}、徵兵營 Lv.${barrackLevel} 共同決定徵兵耗時）。`}
           </span>
         </footer>
+
+        {/* 兵種解鎖預告：釘在兵種列表下緣，只留一行古風提示，隨解鎖進度自動換句。 */}
+        {(() => {
+          const hint = nextUnitUnlockHint(levels, progression, progression?.altarLevel ?? 0)
+          return hint ? (
+            <p
+              data-ui-id="recruit_next_unlock"
+              style={{
+                position: "sticky",
+                bottom: 0,
+                zIndex: 3,
+                boxSizing: "border-box",
+                width: "100%",
+                margin: "10px 0 0",
+                padding: "6px 8px",
+                background: STYLE.panelRaise,
+                border: `1px solid ${STYLE.border}`,
+                color: STYLE.gold,
+                fontFamily: STYLE.fontValue,
+                fontSize: 11,
+                letterSpacing: 0.5,
+                textAlign: "center",
+              }}
+            >
+              {hint}
+            </p>
+          ) : null
+        })()}
       </div>
     </section>
   )

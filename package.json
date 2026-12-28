@@ -16,7 +16,10 @@
     "preview": "vite preview",
     "v3-check": "node scripts/v3-check.mjs",
     "layout-audit": "node scripts/layout-audit.mjs",
+    "layout-audit:queue": "node scripts/layout-audit-queue.mjs",
     "e2e": "node scripts/e2e-golden-path.mjs",
+    "e2e:wp63a": "node scripts/e2e.mjs",
+    "visual-qa": "node scripts/visual-qa.mjs",
     "check-no-syslog": "node scripts/check-no-syslog.mjs dist"
   },
   "dependencies": {

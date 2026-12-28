@@ -546,6 +546,7 @@ const FACILITY_NAMES: Readonly<Record<string, string>> = {
   pavilion: "亭院",
   shrine: "寶塔",
   altar: "起神壇",
+  infirmary: "醫館",
   treasury_premium: "高階寶庫",
 }
 

@@ -13,7 +13,8 @@ import {
   troopsOf,
   troopsTotalOf,
 } from "../../../../general/camp.ts"
-import { FORMATION_PREFS, type FormationPref } from "../../../../general/formationPref.ts"
+import { FORMATION_PREFS, formationPrefLockText, type FormationPref } from "../../../../general/formationPref.ts"
+import { SKIN, STYLE } from "../../tokens.ts"
 import { unitUnlockInfo, type ProgressionInput } from "../../../../config/progression.ts"
 import scrollLightUrl from "./assets/sanguo-ink-scroll-light.webp"
 
@@ -49,6 +50,7 @@ export function SanguoDrillPanel({
   progression,
   mustFillAll = false,
   scale = 1,
+  infirmaryLevel = 0,
 }: {
   roster: RosterState
   config: GeneralConfig
@@ -68,6 +70,8 @@ export function SanguoDrillPanel({
   /** WP-77：引導第 8 步硬規定——刀兵滑桿要由玩家自己拉到最右，未拉滿不准補兵。 */
   mustFillAll?: boolean
   scale?: number
+  /** WP-63B：醫館等級（守禦陣需醫館 Lv.1 才可套用）。 */
+  infirmaryLevel?: number
 }) {
   const s = Math.min(scale, 1)
   const [pickId, setPickId] = useState<string | null>(null)
@@ -239,14 +243,31 @@ export function SanguoDrillPanel({
                 const isActive = row.id === pref
                 const isExpanded = expandedPref === row.id
                 const dots = FORMATION_DOTS[row.id] ?? FORMATION_DOTS.balance
+                const lockText = formationPrefLockText(row.id, infirmaryLevel)
+                const locked = lockText !== ""
                 return (
                   <div key={row.id} className={isExpanded ? "sgm-form-item is-open" : "sgm-form-item"}>
                     <button
                       type="button"
                       data-ui-id={`drill_pref_${row.id}`}
+                      data-selected={isActive ? "true" : "false"}
+                      data-locked={locked ? "true" : "false"}
                       aria-expanded={isExpanded}
+                      aria-pressed={isActive}
+                      disabled={locked}
                       className={isActive ? "sgm-form-card is-active" : "sgm-form-card"}
+                      style={
+                        locked
+                          ? { cursor: "not-allowed", background: SKIN.paperShade, color: SKIN.cardMuted }
+                          : isActive
+                            ? {
+                                position: "relative",
+                                boxShadow: `inset 0 0 0 2px ${STYLE.gold}, inset 0 0 0 3px ${SKIN.insetDark}`,
+                              }
+                            : undefined
+                      }
                       onClick={() => {
+                        if (locked) return
                         if (row.id === pref) {
                           setExpandedPref((prev) => (prev === row.id ? null : row.id))
                         } else {
@@ -270,11 +291,29 @@ export function SanguoDrillPanel({
                         ))}
                       </div>
                       <div className="sgm-form-copy">
-                        <div className="sgm-gen-pick-name">
-                          {row.name}
-                          {isActive ? "（現用）" : ""}
+                        <div className="sgm-gen-pick-name" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <span>{row.name}</span>
+                          {isActive ? (
+                            <span
+                              data-ui-id="drill_pref_sealed"
+                              style={{
+                                background: SKIN.warn,
+                                color: SKIN.paper,
+                                border: `1px solid ${SKIN.insetDark}`,
+                                fontFamily: STYLE.fontTitle,
+                                fontSize: 10,
+                                lineHeight: 1.2,
+                                padding: "1px 5px",
+                                letterSpacing: 1,
+                              }}
+                            >
+                              已啟用
+                            </span>
+                          ) : null}
                         </div>
-                        <div className="sgm-gen-pick-meta">{row.hint}</div>
+                        <div className="sgm-gen-pick-meta" style={locked ? { color: SKIN.warn } : undefined}>
+                          {locked ? lockText : row.hint}
+                        </div>
                       </div>
                       <span className="sgm-form-chevron" aria-hidden="true">
                         {isExpanded ? "▴" : "▾"}

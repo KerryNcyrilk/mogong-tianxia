@@ -15,14 +15,14 @@ export const LINEUP_SLOTS = 4
  * 當前可上陣格數（1–4）。傳入 `progression` 即以四階段武將位為準；
  * 未傳時先看測試全開，再退回聲望階梯（舊呼叫端行為不變）。
  */
-export function lineupLimit(prestige: number, progression?: ProgressionInput): number {
-  return Math.max(1, Math.min(LINEUP_SLOTS, lineupCapOf(prestige, progression)))
+export function lineupLimit(prestige: number, progression?: ProgressionInput, tavernLevel?: number): number {
+  return Math.max(1, Math.min(LINEUP_SLOTS, lineupCapOf(prestige, progression, tavernLevel)))
 }
 
 /** 四格出戰位（未解鎖或空位為 null；嚴格排除駐防北門武將）。 */
-export function lineupIds(state: RosterState, prestige: number, progression?: ProgressionInput): (string | null)[] {
+export function lineupIds(state: RosterState, prestige: number, progression?: ProgressionInput, tavernLevel?: number): (string | null)[] {
   const out: (string | null)[] = Array.from({ length: LINEUP_SLOTS }, () => null)
-  const limit = lineupLimit(prestige, progression)
+  const limit = lineupLimit(prestige, progression, tavernLevel)
   const garrisonId = state.northGateDefense?.garrisonGeneralId ?? null
   state.generals
     .filter((row) => row.id !== garrisonId && state.busyReasons?.[row.id] !== "world_march")
@@ -48,13 +48,14 @@ export function assignToSlot(
   slotIndex: number,
   prestige: number,
   progression?: ProgressionInput,
+  tavernLevel?: number,
 ): { state: RosterState; ok: boolean; reason?: "unknown-general" | "no-slot" | "locked-slot" | "same-slot" | "garrisoned" | "world-march" } {
   const from = slotOfGeneral(state, id)
   if (from < 0) return { state, ok: false, reason: "unknown-general" }
   if (state.northGateDefense?.garrisonGeneralId === id) return { state, ok: false, reason: "garrisoned" }
   if (state.busyReasons?.[id] === "world_march") return { state, ok: false, reason: "world-march" }
   if (slotIndex < 0 || slotIndex >= LINEUP_SLOTS) return { state, ok: false, reason: "no-slot" }
-  if (slotIndex >= lineupLimit(prestige, progression)) return { state, ok: false, reason: "locked-slot" }
+  if (slotIndex >= lineupLimit(prestige, progression, tavernLevel)) return { state, ok: false, reason: "locked-slot" }
   if (from === slotIndex) return { state, ok: false, reason: "same-slot" }
   const generals = [...state.generals]
   const [moved] = generals.splice(from, 1)
