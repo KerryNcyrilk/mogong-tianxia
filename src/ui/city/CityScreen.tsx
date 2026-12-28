@@ -84,6 +84,7 @@ import { QUESTS, SIEGE_WAVES, defendPower, nextWave, resolveAutoDefend, siegeCou
 import { buildNorthGateSiegeStage, normalizeSiegeState, playerSiegeTroops, siegeDifficultyTier, siegeWallReductionWithSeason, type NorthGateSiegeBattlePlan } from "../../config/northGateSiege.ts"
 import { NorthGateSiegeModal } from "./NorthGateSiegeModal.tsx"
 import { NorthGateGarrisonPanel } from "./NorthGateGarrisonPanel.tsx"
+import { gateNavBadges, gateNavCssVars, gateTabLockReason, nextGateTabIndex, type GateTabId } from "./gateNav.ts"
 import { NorthGateEmergencyModal, NorthGatePatrolModal } from "./NorthGateAlertModal.tsx"
 import { SanguoNorthGateEmergencyModal, SanguoNorthGatePatrolModal } from "./skins/parchment/SanguoNorthGateAlertModal.tsx"
 import {
@@ -329,7 +330,8 @@ export function CityScreen() {
   const [drafts, setDrafts] = useState<Record<ChatId, string>>({ chat_all: "", chat_world: "", chat_party: "", chat_alliance: "", chat_dm: "" })
   const [chats, setChats] = useState(emptyChats)
   const [mapOpen, setMapOpen] = useState(false)
-  const [gateTab, setGateTab] = useState<"expedition" | "garrison" | "wall" | "world">("expedition")
+  const [gateTab, setGateTab] = useState<GateTabId>("expedition")
+  const gateTabRefs = useRef<Partial<Record<GateTabId, HTMLButtonElement | null>>>({})
   const [barrackOpen, setBarrackOpen] = useState(false)
   const [stageId, setStageId] = useState<string | null>(null)
   // P0：結算「再戰此關」用 key 重開同一關（重算陣容，唔會沿用舊快照）。
@@ -4275,6 +4277,30 @@ export function CityScreen() {
                 />
               )
             }
+            const gateFacilityInfo = facilityUnlockInfo("gate_n", progression)
+            const gateLevel = facilityLevel(internal.levels, "gate_n")
+            const gateWallBuilding = INTERNAL_CONFIG.buildings.find((item) => item.kind === "gate_n")
+            const gateBadges = gateNavBadges({
+              internal,
+              roster,
+              progression,
+              gateFacilityUnlocked: gateFacilityInfo.unlocked,
+              gateLevel,
+              wallBuilding: gateWallBuilding,
+              testUnlockAll,
+            })
+            const visibleGateTabs = [
+              { id: "expedition" as const, label: "出征選關" },
+              { id: "garrison" as const, label: "城防駐守" },
+              { id: "wall" as const, label: "城牆升級" },
+              { id: "world" as const, label: "天下圖" },
+            ].filter((tab) => {
+              if (tab.id === "expedition" || testUnlockAll || devOn) return true
+              if (tab.id === "garrison" || tab.id === "wall") return facilityUnlockInfo("gate_n", progression).unlocked
+              if (tab.id === "world") return stageNow >= 2 || facilityLevel(internal.levels, "gov") >= 3 || (roster.clearedStages?.length ?? 0) >= 1
+              return true
+            })
+            const hasActiveVisibleTab = visibleGateTabs.some((tab) => tab.id === gateTab)
             return (
               <CityModal label="expedition" frame={{ left: leftW, bottom: barH }} hideModalClose={uiSkin.parchmentUpgradeUi} onClose={() => setMapOpen(false)}>
                 {uiSkin.parchmentUpgradeUi ? (
@@ -4283,6 +4309,7 @@ export function CityScreen() {
                     data-skin="sanguo-ink"
                     className="sg-gate-modal"
                     style={{
+                      ...gateNavCssVars(scale),
                       width: scale >= 1 ? "min(1160px, 94vw)" : Math.round(940 * Math.min(scale, 1)),
                       maxWidth: "100%",
                       boxSizing: "border-box",
@@ -4312,71 +4339,169 @@ export function CityScreen() {
                           </div>
                           <h3 className="sg-gate-banner-h1">北門出征</h3>
                         </div>
-                        <div className="sg-gate-banner-right">
-                          <nav className="sg-gate-banner-nav" aria-label="北門功能分頁">
-                            {[
-                              { id: "expedition" as const, label: "出征選關" },
-                              { id: "garrison" as const, label: "城防駐守" },
-                              { id: "wall" as const, label: "城牆升級" },
-                              { id: "world" as const, label: "天下圖" },
+                        <div
+                          className="sg-gate-banner-nav"
+                          role="tablist"
+                          aria-label="北門功能分頁"
+                          data-ui-id="gate_tablist"
+                          data-tab-count={visibleGateTabs.length}
+                          onKeyDown={(event) => {
+                            const focusedIdx = visibleGateTabs.findIndex(
+                              (item) => gateTabRefs.current[item.id] === document.activeElement,
+                            )
+                            const fallbackIdx = Math.max(
+                              0,
+                              visibleGateTabs.findIndex((item) => item.id === gateTab),
+                            )
+                            const nextIdx = nextGateTabIndex(
+                              focusedIdx >= 0 ? focusedIdx : fallbackIdx,
+                              event.key,
+                              visibleGateTabs.length,
+                            )
+                            if (nextIdx === null) return
+                            event.preventDefault()
+                            const nextTab = visibleGateTabs[nextIdx]
+                            if (nextTab) gateTabRefs.current[nextTab.id]?.focus()
+                          }}
+                        >
+                          {visibleGateTabs.map((tab, tabIndex) => {
+                            const isActive = gateTab === tab.id
+                            const lockReason = gateTabLockReason(tab.id, {
+                              gateFacilityUnlocked: gateFacilityInfo.unlocked,
+                              gateFacilityReason: gateFacilityInfo.reason,
+                              gateLevel,
+                              testUnlockAll,
+                            })
+                            const isLocked = lockReason !== null
+                            const hasDot =
+                              !isLocked &&
+                              ((tab.id === "garrison" && gateBadges.garrison) ||
+                                (tab.id === "wall" && gateBadges.wall))
+                            const tabClass = [
+                              "sg-gate-tab-pill",
+                              isActive ? "is-active" : "",
+                              isLocked ? "is-locked" : "",
                             ]
-                              .filter((tab) => {
-                                if (tab.id === "expedition" || testUnlockAll || devOn) return true
-                                if (tab.id === "garrison" || tab.id === "wall") return facilityUnlockInfo("gate_n", progression).unlocked
-                                if (tab.id === "world") return stageNow >= 2 || facilityLevel(internal.levels, "gov") >= 3 || (roster.clearedStages?.length ?? 0) >= 1
-                                return true
-                              })
-                              .map((tab) => (
+                              .filter(Boolean)
+                              .join(" ")
+                            return (
                               <button
                                 key={tab.id}
+                                ref={(node) => {
+                                  gateTabRefs.current[tab.id] = node
+                                }}
                                 type="button"
+                                role="tab"
+                                aria-selected={isActive}
+                                aria-disabled={isLocked || undefined}
+                                tabIndex={isActive || (!hasActiveVisibleTab && tabIndex === 0) ? 0 : -1}
                                 data-ui-id={`gate_tab_${tab.id}`}
-                                className={gateTab === tab.id ? "sg-gate-tab-pill is-active" : "sg-gate-tab-pill"}
+                                data-active={isActive ? "true" : "false"}
+                                data-locked={isLocked ? "true" : "false"}
+                                title={lockReason ?? undefined}
+                                className={tabClass}
                                 onClick={() => {
                                   // 北門塔城防駐守／強化頁籤嚴格受守衛：未解鎖只提示，不切入。
                                   if (tab.id === "wall" && facilityDenied("gate_n")) return
                                   if (tab.id === "garrison" && facilityDenied("gate_n")) return
+                                  if (isLocked && lockReason) {
+                                    playSfx("ui_denied")
+                                    notify(lockReason)
+                                    return
+                                  }
                                   setGateTab(tab.id)
                                 }}
                               >
-                                {tab.label}
+                                {isLocked ? (
+                                  <svg
+                                    className="sg-gate-tab-lock-icon"
+                                    viewBox="0 0 12 12"
+                                    width="11"
+                                    height="11"
+                                    aria-hidden="true"
+                                  >
+                                    <rect
+                                      x="2"
+                                      y="5.5"
+                                      width="8"
+                                      height="5.5"
+                                      rx="1"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="1.3"
+                                    />
+                                    <path
+                                      d="M4 5.5V3.8a2 2 0 0 1 4 0v1.7"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="1.3"
+                                    />
+                                  </svg>
+                                ) : null}
+                                <span className="sg-gate-tab-label">{tab.label}</span>
+                                {hasDot ? (
+                                  <span
+                                    className="sg-gate-tab-dot"
+                                    data-ui-id={`gate_tab_dot_${tab.id}`}
+                                    aria-hidden="true"
+                                  />
+                                ) : null}
                               </button>
-                            ))}
-                          </nav>
+                            )
+                          })}
+                        </div>
+                        <div className="sg-gate-banner-actions">
                           <button
                             type="button"
                             data-ui-id="expedition_modal_close"
-                            aria-label="關閉北門出征"
+                            aria-label="關閉"
+                            title="關閉"
                             className="sg-gate-close-btn"
                             onClick={() => setMapOpen(false)}
                           >
-                            關閉
+                            <svg
+                              className="sg-gate-close-icon"
+                              viewBox="0 0 14 14"
+                              width="14"
+                              height="14"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M2.5 2.5L11.5 11.5M11.5 2.5L2.5 11.5"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="square"
+                              />
+                            </svg>
                           </button>
                         </div>
                       </div>
                     </header>
-                    {gateTab === "expedition" ? (
-                      <SanguoStageMap
-                        focusStage={firstFightHint ? "s_yecun" : undefined}
-                        unlockedUnits={unlockedUnits}
-                        file={STAGE_FILE}
-                        formation={expeditionFormation}
-                        ready={expeditionReady}
-                        blocker={expeditionBlocker}
-                        roster={roster}
-                        config={GENERAL_CONFIG}
-                        onPick={handleStagePick}
-                        onSweep={handleStageSweep}
-                        onGoDrill={handleStageGoDrill}
-                        onClose={() => setMapOpen(false)}
-                        onFillAll={handleFillAll}
-                        onGoRecruit={handleGoRecruit}
-                        drillLevel={stageDrillLevel}
-                        scale={scale}
-                      />
-                    ) : (
-                      <div className="sg-gate-subpanel">{subPanel}</div>
-                    )}
+                    <div className="sg-gate-body">
+                      {gateTab === "expedition" ? (
+                        <SanguoStageMap
+                          focusStage={firstFightHint ? "s_yecun" : undefined}
+                          unlockedUnits={unlockedUnits}
+                          file={STAGE_FILE}
+                          formation={expeditionFormation}
+                          ready={expeditionReady}
+                          blocker={expeditionBlocker}
+                          roster={roster}
+                          config={GENERAL_CONFIG}
+                          onPick={handleStagePick}
+                          onSweep={handleStageSweep}
+                          onGoDrill={handleStageGoDrill}
+                          onClose={() => setMapOpen(false)}
+                          onFillAll={handleFillAll}
+                          onGoRecruit={handleGoRecruit}
+                          drillLevel={stageDrillLevel}
+                          scale={scale}
+                        />
+                      ) : (
+                        <div className="sg-gate-subpanel">{subPanel}</div>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <div data-ui-id="gate_modal" style={{ width: "100%", maxWidth: 760, maxHeight: "min(64vh, 560px)", overflow: "auto", background: STYLE.panel, padding: 10, boxSizing: "border-box" }}>
