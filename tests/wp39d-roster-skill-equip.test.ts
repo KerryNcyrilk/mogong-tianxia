@@ -77,11 +77,15 @@ describe("WP-39D-A 出戰位與名冊（酒館不鎖招募）", () => {
     expect(out.state.generals.length).toBe(withArmy.generals.length)
   })
 
-  it("最後一名武將不可換下；開局君主受保護不可解僱", () => {
+  it("最後一名武將亦可撤下出戰轉為閒置（WP-63C 解除死鎖）；開局君主受保護不可解僱", () => {
     // createRoster 本身帶開局墨翟，故取 0 名額外招募＝只有 1 人。
     const one = createRoster(GENERAL_CONFIG)
     expect(one.generals.length).toBe(1)
-    expect(benchFromSlot(one, 0).reason).toBe("last-general")
+    const benched = benchFromSlot(one, 0)
+    expect(benched.ok).toBe(true)
+    expect(benched.state.lineup?.every((id) => id === null)).toBe(true)
+    expect(benched.state.northGateDefense?.garrisonGeneralId ?? null).toBeNull()
+    expect(benchFromSlot(benched.state, 0).reason).toBe("empty-slot")
     expect(isProtectedGeneral("g_mozi")).toBe(true)
     expect(isProtectedGeneral("g75_01")).toBe(false)
   })

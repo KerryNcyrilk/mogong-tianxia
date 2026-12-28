@@ -10,6 +10,7 @@ import { pavilionExpBonus } from "../config/scenic.ts"
 import { GENERAL_SLOT_CAP, generalSlotCap, generalSlotCapByTavern } from "../config/generalSlots.ts"
 import { unitUnlockInfo, type ProgressionInput } from "../config/progression.ts"
 import { orderedTroops } from "../config/troopOrder.ts"
+import { rawLineupSlots } from "./lineupState.ts"
 
 export const FEAST_COIN = 300
 export const TRAIN_EXP_PER_HOUR = 12
@@ -268,14 +269,17 @@ export function autoFormation(
     if (cell?.unit) next.troops[cell.unit] = (next.troops[cell.unit] ?? 0) + (cell.count ?? 0)
   }
   const garrisonId = state.northGateDefense?.garrisonGeneralId ?? null
+  // WP-63C：只替目前出戰位（顯式 lineup 或舊版 fallback）上的武將自動編隊；閒置武將不再被自動抓上陣。
+  const lineupSet = rawLineupSlots(state).filter((id): id is string => Boolean(id))
   const order = [...state.generals]
-    .filter((item) => item.id !== garrisonId && state.busyReasons?.[item.id] !== "world_march" && !state.training?.[item.id])
-    .sort((a, b) => {
-      const aActive = a.id === state.activeId ? 1 : 0
-      const bActive = b.id === state.activeId ? 1 : 0
-      if (aActive !== bActive) return bActive - aActive
-      return b.level - a.level
-    })
+    .filter(
+      (item) =>
+        lineupSet.includes(item.id) &&
+        item.id !== garrisonId &&
+        state.busyReasons?.[item.id] !== "world_march" &&
+        !state.training?.[item.id],
+    )
+    .sort((a, b) => lineupSet.indexOf(a.id) - lineupSet.indexOf(b.id))
   const UNIT_ORDER = config.troops.map((row) => row.id)
   let placed = 0
   for (let index = 0; index < formation.length; index += 1) {
@@ -338,23 +342,7 @@ export function recallUnit(
 }
 
 /** 一鍵全部遣返：該將所有格回兵營池、清空位（其他武將不受影響）。 */
-export function recallGeneral(
-  state: RosterState,
-  id: string,
-): { state: RosterState; ok: boolean; reason?: string; returned?: number } {
-  if (!recordOf(state, id)) return { state, ok: false, reason: "unknown-general" }
-  const next = clone(state)
-  let returned = 0
-  for (const slot of next.formation) {
-    if (slot.generalId !== id) continue
-    if (slot.unit && slot.count > 0) {
-      next.troops[slot.unit] = (next.troops[slot.unit] ?? 0) + Math.floor(slot.count)
-      returned += Math.floor(slot.count)
-    }
-    Object.assign(slot, EMPTY_SLOT)
-  }
-  return { state: next, ok: true, returned }
-}
+export { recallGeneral } from "./recall.ts"
 
 /**
  * 一鍵補滿：按統帥上限逐兵種，先補既有格、再開新格，兵源只取兵營池（未編入）。

@@ -97,6 +97,7 @@ import {
   northGateCooldownRemainMs,
   northGateDefenseOf,
   recallAllGarrisonTroops,
+  returnGarrisonGeneralToLineup,
   rollNorthGateAlert,
   withdrawGarrisonGeneral,
 } from "../../config/northGateDefense.ts"
@@ -186,7 +187,7 @@ import { createPortal } from "react-dom"
 import { RosterPanel } from "./RosterPanel.tsx"
 import { SkillPanel } from "./SkillPanel.tsx"
 import { EquipPanel } from "./EquipPanel.tsx"
-import { assignToSlot, benchFromSlot, lineupLimit } from "../../general/lineup.ts"
+import { assignToSlot, benchFromSlot, lineupIds, lineupLimit } from "../../general/lineup.ts"
 import { generalSlotRequirementText } from "../../config/generalSlots.ts"
 import { BUILD_QUEUE_JADE_COST, BUILD_QUEUE_MAX, JADE_SCOUT_COST, jadeRushCost, treasureGoodOf } from "../../config/jadeSink.ts"
 import {
@@ -2204,11 +2205,11 @@ export function CityScreen() {
   // WP-39D：出戰位 1–4 由建築解鎖；WP-63B 起改由酒館等級決定（第 1 將開局即有、酒館 Lv.1 開第 2 將）。
   const tavernLv = facilityLevel(internal.levels, "tavern")
   const lineupCap = lineupLimit(prestige, progression, tavernLv)
-  const garrisonGeneralId = roster.northGateDefense?.garrisonGeneralId ?? null
-  const expeditionGenerals = roster.generals.filter((item) => item.id !== garrisonGeneralId)
+  const fieldLineup = lineupIds(roster, prestige, progression, tavernLv)
   const leftGenerals = Array.from({ length: 4 }, (_, index) => {
     const locked = index >= lineupCap
-    const row = expeditionGenerals[index]
+    const lineupId = fieldLineup[index]
+    const row = lineupId ? roster.generals.find((item) => item.id === lineupId) ?? null : null
     // WP-60B：鎖定與否只看 progression（官府門檻），不因名冊剛好有第 2 位武將就當已解鎖。
     // 此前 `!row && locked` 令開局（官府 Lv.1、名冊已有 2 將）時 2 號位直接顯示「在陣」。
     if (locked) {
@@ -3971,15 +3972,17 @@ export function CityScreen() {
                       facilityLevel(internal.levels, "gate_n"),
                       siegeWallReduce,
                     )}
-                    lineup={Array.from({ length: 4 }, (_, index) => {
-                      const row = roster.generals[index]
+                    lineup={lineupIds(roster, prestige, progression, tavernLv).map((id, index) => {
+                      const row = id ? roster.generals.find((item) => item.id === id) ?? null : null
                       if (!row) return null
                       const troops = roster.formation
                         .filter((cell) => cell?.generalId === row.id)
                         .reduce((sum, cell) => sum + Math.floor((cell?.count as number) ?? 0), 0)
                       return { slot: index, id: row.id, name: row.name, troops, archetype: row.archetype }
                     })}
-                    lineupTroops={roster.generals.slice(0, 4).reduce((sum, row) => {
+                    lineupTroops={lineupIds(roster, prestige, progression, tavernLv).reduce((sum, id) => {
+                      const row = id ? roster.generals.find((item) => item.id === id) ?? null : null
+                      if (!row) return sum
                       return (
                         sum +
                         roster.formation
@@ -4078,12 +4081,19 @@ export function CityScreen() {
                   config={GENERAL_CONFIG}
                   prestige={prestige}
                   progression={progression}
+                  tavernLevel={facilityLevel(internal.levels, "tavern")}
                   wallLevel={facilityLevel(internal.levels, "gate_n")}
                   season={effectSeason}
                   eventDefenseBonus={activeEventBuffs.siegeDefenseBonus}
                   nowMs={now}
                   onAssignGeneral={(generalId) => {
-                    const res = assignGarrisonGeneral(rosterRef.current, generalId, prestige, liveProgression())
+                    const res = assignGarrisonGeneral(
+                      rosterRef.current,
+                      generalId,
+                      prestige,
+                      liveProgression(),
+                      facilityLevel(internalRef.current.levels, "tavern"),
+                    )
                     if (!res.ok) {
                       playSfx("ui_denied")
                       notify(
@@ -4102,7 +4112,11 @@ export function CityScreen() {
                     markSaved()
                     playSfx("ui_click")
                     const gName = res.state.generals.find((g) => g.id === generalId)?.name ?? "武將"
-                    notify(`已指派【${gName}】駐守北門`)
+                    notify(
+                      (res.returned ?? 0) > 0
+                        ? `已調離【${gName}】出戰位並指派駐守北門（殘兵 ${res.returned} 無損退回徵兵營）`
+                        : `已指派【${gName}】駐守北門`,
+                    )
                   }}
                   onWithdrawGeneral={() => {
                     const res = withdrawGarrisonGeneral(rosterRef.current, false)
@@ -4111,7 +4125,36 @@ export function CityScreen() {
                     saveRoster(res.state)
                     markSaved()
                     playSfx("ui_click")
-                    notify("已撤回北門駐防武將")
+                    notify("已撤回北門駐防武將（轉為閒置）")
+                  }}
+                  onReturnGeneralToLineup={() => {
+                    const snapshot = rosterRef.current
+                    const garrisonId = northGateDefenseOf(snapshot).garrisonGeneralId
+                    const gName = snapshot.generals.find((g) => g.id === garrisonId)?.name ?? "武將"
+                    const res = returnGarrisonGeneralToLineup(
+                      snapshot,
+                      prestige,
+                      liveProgression(),
+                      facilityLevel(internalRef.current.levels, "tavern"),
+                    )
+                    if (!res.ok) {
+                      playSfx("ui_denied")
+                      notify(
+                        res.reason === "lineup-full"
+                          ? "出戰格已滿：請先於麾下名冊撤下其他出戰武將"
+                          : res.reason === "world-march"
+                            ? "該將正奉命遠征山河卷，請先鳴金召回"
+                            : res.reason === "in-training"
+                              ? "修煉中之武將不可調回出戰"
+                              : "調回出戰失敗",
+                      )
+                      return
+                    }
+                    setRoster(res.state)
+                    saveRoster(res.state)
+                    markSaved()
+                    playSfx("ui_click")
+                    notify(`已將【${gName}】調回出戰位`)
                   }}
                   onAdjustTroop={(unit, delta) => {
                     const res = adjustGarrisonTroop(rosterRef.current, unit, delta)
@@ -5056,19 +5099,21 @@ export function CityScreen() {
                   setRoster(result.state)
                   saveRoster(result.state)
                   markSaved()
-                  notify("已換將上陣")
+                  notify((result.returned ?? 0) > 0
+                    ? `已換將上陣（原將殘兵 ${result.returned} 無損退回徵兵營並轉為閒置）`
+                    : "已換將上陣")
                 }}
                 onBench={(slotIndex) => {
                   const result = benchFromSlot(rosterRef.current, slotIndex)
                   if (!result.ok) {
-                    notify(result.reason === "last-general" ? "至少保留一名武將" : "此位暫無武將")
+                    notify("此位暫無武將")
                     return
                   }
                   setRoster(result.state)
                   saveRoster(result.state)
                   markSaved()
                   playSfx("city_recruit")
-                  notify(`已換下：殘兵 ${result.returned} 全數退回兵營可用兵額`)
+                  notify(`已撤下出戰：將領轉為閒置，殘兵 ${result.returned} 全數退回兵營可用兵額`)
                 }}
                 onDismiss={(id) => {
                   const result = dismiss(rosterRef.current, id, GENERAL_CONFIG)

@@ -13,6 +13,8 @@ import { getSeasonModifiers, isSeason, type Season } from "./seasons.ts"
 import { wallReduction } from "./economy.ts"
 import { loadMonarchBonus, type MonarchBonus } from "./monarch.ts"
 import { SIEGE_WALL_REDUCE_CAP } from "./northGateSiege.ts"
+import { recallGeneral } from "../general/recall.ts"
+import { LINEUP_SLOT_COUNT, rawLineupSlots, visibleLineupSlots } from "../general/lineupState.ts"
 
 /** 北門動態警戒冷卻時間：120 分鐘（毫秒）。 */
 export const NORTH_GATE_ALERT_COOLDOWN_MS = 120 * 60 * 1000
@@ -218,13 +220,10 @@ function expeditionSlotGeneralIds(
   state: RosterState,
   prestige = 0,
   progression?: ProgressionInput,
+  tavernLevel?: number,
 ): string[] {
-  const limit = Math.max(1, Math.min(4, lineupCapOf(prestige, progression)))
-  const garrisonId = state.northGateDefense?.garrisonGeneralId ?? null
-  return state.generals
-    .filter((row) => row.id !== garrisonId && state.busyReasons?.[row.id] !== "world_march")
-    .slice(0, limit)
-    .map((row) => row.id)
+  const limit = Math.max(1, Math.min(LINEUP_SLOT_COUNT, lineupCapOf(prestige, progression, tavernLevel)))
+  return visibleLineupSlots(state, limit).filter((id): id is string => Boolean(id))
 }
 
 /** 判斷該武將是否已佔用左下 4 出征格或點兵校場編隊。 */
@@ -233,8 +232,9 @@ export function isGeneralInExpeditionSlots(
   generalId: string,
   prestige = 0,
   progression?: ProgressionInput,
+  tavernLevel?: number,
 ): boolean {
-  const slots = expeditionSlotGeneralIds(state, prestige, progression)
+  const slots = expeditionSlotGeneralIds(state, prestige, progression, tavernLevel)
   if (slots.includes(generalId)) return true
   return (state.formation ?? []).some((slot) => slot?.generalId === generalId && safeNonNegInt(slot.count, 0) > 0)
 }
@@ -243,14 +243,23 @@ export interface GarrisonGeneralResult {
   state: RosterState
   ok: boolean
   reason?: "unknown-general" | "in-expedition" | "in-training" | "world-march" | "not-garrisoned"
+  /** WP-63C：調離出戰格時，該將殘兵無損退回徵兵營的實際數量。 */
+  returned?: number
 }
 
-/** 指派閒置武將駐防北門（嚴禁與左下 4 出征格、編隊、修煉或山河卷遠征重疊）。 */
+/**
+ * 指派武將駐防北門（WP-63C 三態切換）：
+ * - 出戰中：准許一鍵「調離並駐守」——自動移出出戰格、殘兵無損退回徵兵營、即時指派。
+ * - 閒置：直接指派。
+ * - 原守將（如有）轉為閒置，不自動回出戰位。
+ * 世界遠征／修煉中仍拒絕，避免多系統重疊。
+ */
 export function assignGarrisonGeneral(
   state: RosterState,
   generalId: string,
   prestige = 0,
   progression?: ProgressionInput,
+  tavernLevel?: number,
 ): GarrisonGeneralResult {
   if (!state.generals.some((row) => row.id === generalId)) {
     return { state, ok: false, reason: "unknown-general" }
@@ -258,31 +267,35 @@ export function assignGarrisonGeneral(
   if (state.busyReasons?.[generalId] === "world_march") {
     return { state, ok: false, reason: "world-march" }
   }
-  if (isGeneralInExpeditionSlots(state, generalId, prestige, progression)) {
-    return { state, ok: false, reason: "in-expedition" }
-  }
   if (state.training?.[generalId]) {
     return { state, ok: false, reason: "in-training" }
   }
   const current = northGateDefenseOf(state)
+  if (current.garrisonGeneralId === generalId) return { state, ok: true, returned: 0 }
+  const recalled = recallGeneral(state, generalId)
+  const working = recalled.ok ? recalled.state : state
+  const raw = rawLineupSlots(state).map((id) => (id === generalId ? null : id))
   const nextDefense: NorthGateDefenseState = {
     ...current,
     garrisonGeneralId: generalId,
   }
+  const limit = Math.max(1, Math.min(LINEUP_SLOT_COUNT, lineupCapOf(prestige, progression, tavernLevel)))
+  const fallbackActive = visibleLineupSlots({ ...working, lineup: raw, northGateDefense: nextDefense }, limit)
+    .find((id): id is string => Boolean(id))
   const nextActiveId =
     state.activeId === generalId
-      ? (expeditionSlotGeneralIds(state, prestige, progression).find((id) => id !== generalId) ??
-          state.generals.find((g) => g.id !== generalId)?.id ??
-          null)
+      ? (fallbackActive ?? state.generals.find((g) => g.id !== generalId)?.id ?? null)
       : state.activeId
   return {
     state: {
-      ...state,
+      ...working,
       activeId: nextActiveId,
+      lineup: raw,
       northGateDefense: nextDefense,
       defenseMedal: nextDefense.defenseMedals,
     },
     ok: true,
+    returned: recalled.returned ?? 0,
   }
 }
 
@@ -295,9 +308,11 @@ export function withdrawGarrisonGeneral(
   if (!current.garrisonGeneralId && (!alsoRecallTroops || garrisonTroopsTotal(current.garrisonTroops) === 0)) {
     return { state, ok: false, reason: "not-garrisoned" }
   }
-  let working = state
+  // WP-63C：先物化目前出戰位，令舊守將撤回後保持閒置，唔會因舊版 fallback 自動頂回出戰位。
+  const materializedLineup = rawLineupSlots(state)
+  let working: RosterState = { ...state, lineup: materializedLineup }
   if (alsoRecallTroops) {
-    working = recallAllGarrisonTroops(state).state
+    working = recallAllGarrisonTroops(working).state
   }
   const nextDef = northGateDefenseOf(working)
   const updated: NorthGateDefenseState = {
@@ -307,6 +322,61 @@ export function withdrawGarrisonGeneral(
   return {
     state: {
       ...working,
+      lineup: rawLineupSlots(working),
+      northGateDefense: updated,
+      defenseMedal: updated.defenseMedals,
+    },
+    ok: true,
+  }
+}
+
+export interface ReturnGarrisonGeneralResult {
+  state: RosterState
+  ok: boolean
+  reason?: "not-garrisoned" | "lineup-full" | "world-march" | "in-training"
+}
+
+/** WP-63C：駐防中武將一鍵「調回出戰」——填入第一個空出戰位；位滿回 lineup-full。 */
+export function returnGarrisonGeneralToLineup(
+  state: RosterState,
+  prestige = 0,
+  progression?: ProgressionInput,
+  tavernLevel?: number,
+): ReturnGarrisonGeneralResult {
+  const current = northGateDefenseOf(state)
+  const generalId = current.garrisonGeneralId
+  if (!generalId || !state.generals.some((row) => row.id === generalId)) {
+    return { state, ok: false, reason: "not-garrisoned" }
+  }
+  if (state.busyReasons?.[generalId] === "world_march") {
+    return { state, ok: false, reason: "world-march" }
+  }
+  if (state.training?.[generalId]) {
+    return { state, ok: false, reason: "in-training" }
+  }
+  const limit = Math.max(1, Math.min(LINEUP_SLOT_COUNT, lineupCapOf(prestige, progression, tavernLevel)))
+  const visible = visibleLineupSlots(state, limit)
+  let freeSlot = -1
+  for (let i = 0; i < limit; i += 1) {
+    if (!visible[i]) {
+      freeSlot = i
+      break
+    }
+  }
+  if (freeSlot < 0) return { state, ok: false, reason: "lineup-full" }
+  const raw = rawLineupSlots(state)
+  for (let i = 0; i < LINEUP_SLOT_COUNT; i += 1) {
+    if (raw[i] === generalId) raw[i] = null
+  }
+  raw[freeSlot] = generalId
+  const updated: NorthGateDefenseState = {
+    ...current,
+    garrisonGeneralId: null,
+  }
+  return {
+    state: {
+      ...state,
+      lineup: raw,
       northGateDefense: updated,
       defenseMedal: updated.defenseMedals,
     },

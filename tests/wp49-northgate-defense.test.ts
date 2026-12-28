@@ -146,10 +146,12 @@ describe("WP-49A 北門駐防、嚴格互斥、兵力守恆與動態 4 檔警戒
     expect(isGeneralInExpeditionSlots(state, gen1, 200, STAGE2_PROG)).toBe(true)
     expect(isGeneralInExpeditionSlots(state, genIdleA, 200, STAGE2_PROG)).toBe(false)
 
-    // 出征格武將不可兼任北門駐防
-    const blockedExp = assignGarrisonGeneral(state, gen0, 200, STAGE2_PROG)
-    expect(blockedExp.ok).toBe(false)
-    expect(blockedExp.reason).toBe("in-expedition")
+    // WP-63C：出戰中武將可一鍵「調離並駐守」——自動移出出戰格、殘兵退回、即時指派。
+    const dispatched = assignGarrisonGeneral(state, gen0, 200, STAGE2_PROG)
+    expect(dispatched.ok).toBe(true)
+    expect(dispatched.state.northGateDefense?.garrisonGeneralId).toBe(gen0)
+    expect(lineupIds(dispatched.state, 200, STAGE2_PROG)).not.toContain(gen0)
+    expect(dispatched.state.lineup?.includes(gen0) ?? false).toBe(false)
 
     // 修煉中武將不可派駐
     const trained = trainStart(state, genIdleA, 4, T0)
