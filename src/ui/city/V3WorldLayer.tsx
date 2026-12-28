@@ -311,7 +311,6 @@ export function V3WorldLayer({
               justifyContent: "flex-end",
               cursor: "pointer",
               zIndex: 6,
-              boxShadow: `inset 0 0 0 ${Math.max(1, Math.round(1 * scale))}px ${infirmary.level > 0 ? SKIN.skinGold : SKIN.bronzeEdge}`,
             }}
           >
             <span
