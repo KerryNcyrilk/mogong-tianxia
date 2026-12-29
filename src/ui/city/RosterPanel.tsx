@@ -5,7 +5,7 @@ import { Portrait } from "./Portrait.tsx"
 import type { RosterState } from "../../general/types.ts"
 import { general75Of, GENERALS75, TIER75_META, type Tier75 } from "../../config/generals75.ts"
 import { troopsTotalOf } from "../../general/camp.ts"
-import { LINEUP_SLOTS, isProtectedGeneral, lineupLimit } from "../../general/lineup.ts"
+import { LINEUP_SLOTS, isProtectedGeneral, lineupIds, lineupLimit } from "../../general/lineup.ts"
 import { generalSlotRequirementText } from "../../config/generalSlots.ts"
 import type { ProgressionInput } from "../../config/progression.ts"
 
@@ -63,8 +63,9 @@ export function RosterPanel({
   const pickedLocked = pickedSlot >= limit
   const pickedReason = generalSlotRequirementText(pickedSlot + 1)
   const garrisonId = roster.northGateDefense?.garrisonGeneralId ?? null
-  const expeditionGenerals = roster.generals.filter((row) => row.id !== garrisonId)
-  const lineup = Array.from({ length: LINEUP_SLOTS }, (_, index) => expeditionGenerals[index] ?? null)
+  const lineup = lineupIds(roster, prestige, progression, tavernLevel).map(
+    (id) => (id ? roster.generals.find((row) => row.id === id) ?? null : null),
+  )
   const rows = roster.generals
     .map((row, index) => ({ row, index }))
     .filter(({ row }) => {
@@ -189,13 +190,14 @@ export function RosterPanel({
                   <button
                     type="button"
                     data-ui-id={`roster_bench_${index}`}
+                    title="撤下出戰轉為閒置，殘兵無損退回徵兵營"
                     onClick={(event) => {
                       event.stopPropagation()
                       onBench(index)
                     }}
                     style={{ ...panelBtn, padding: "4px 8px", fontSize: 11 }}
                   >
-                    換下（退兵）
+                    撤下出戰
                   </button>
                 </>
               ) : (
@@ -226,7 +228,7 @@ export function RosterPanel({
           </button>
         ))}
         <span style={{ marginLeft: "auto", alignSelf: "center", fontSize: 11, color: STYLE.textMuted }}>
-          點上排出戰位選位，再按「上陣／替換」；換下會把該將殘兵全數退回兵營
+          點上排出戰位選位，再按「上陣／替換」；「撤下出戰」會轉為閒置並把殘兵全數退回兵營
         </span>
       </div>
 
@@ -236,9 +238,9 @@ export function RosterPanel({
           const tier = (general75Of(row.id)?.tier ?? row.tier75 ?? "white") as Tier75
           const label = TIER75_META[tier].label
           const isGarrisoned = row.id === garrisonId
-          const fieldIndex = expeditionGenerals.findIndex((g) => g.id === row.id)
-          const onField = !isGarrisoned && fieldIndex >= 0 && fieldIndex < limit
-          const atPicked = !isGarrisoned && fieldIndex === pickedSlot
+          const fieldIndex = lineup.findIndex((g) => g?.id === row.id)
+          const onField = fieldIndex >= 0
+          const atPicked = fieldIndex === pickedSlot
           const protectedOne = isProtectedGeneral(row.id) || roster.generals.length <= 1
           return (
             <div
@@ -259,9 +261,27 @@ export function RosterPanel({
               <span style={{ fontSize: 11, color: TIER_COLOR[tier], minWidth: 66 }}>{label}</span>
               <span style={{ fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.textMuted, minWidth: 64 }}>帶兵 {troopsTotalOf(roster, row.id)}</span>
               <span style={{ fontSize: 11, color: isGarrisoned ? STYLE.gold : onField ? STYLE.complete : STYLE.textMuted, minWidth: 56 }}>
-                {isGarrisoned ? "北門駐防" : onField ? `在陣 ${fieldIndex + 1}` : roster.training?.[row.id] ? "修煉中" : "後備"}
+                {isGarrisoned
+                  ? "北門駐防"
+                  : onField
+                    ? "出戰中"
+                    : roster.training?.[row.id]
+                      ? "修煉中"
+                      : roster.busyReasons?.[row.id] === "world_march"
+                        ? "遠征中"
+                        : "閒置"}
               </span>
               <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+                {onField ? (
+                  <button
+                    type="button"
+                    data-ui-id={`roster_bench_row_${row.id}`}
+                    onClick={() => onBench(fieldIndex)}
+                    style={{ ...panelBtn, padding: "5px 9px", fontSize: 11, color: STYLE.gold }}
+                  >
+                    撤下出戰
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   data-ui-id={`roster_assign_${row.id}`}

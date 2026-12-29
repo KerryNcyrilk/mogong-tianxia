@@ -102,6 +102,8 @@ export interface RosterState {
   tavern: { day: string; offers: string[]; nextFreeAt?: number; paid?: number; pity?: number }
   troops: Record<string, number>
   formation: FormationSlot[]
+  /** WP-63C：4 格出戰位（武將 id 或 null 空位）；缺欄（舊存檔）沿用名冊前 N 位推算。 */
+  lineup?: (string | null)[]
   clock: number
   /** WP-20b：精神力（武將 id → 當前值）；缺項即視為滿值。 */
   spirit?: Record<string, number>

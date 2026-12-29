@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import type { ProgressionInput } from "../../config/progression.ts"
+import { unitUnlockInfo } from "../../config/progression.ts"
 import type { Season } from "../../config/seasons.ts"
 import { MOSHOU_FORGE_HINT } from "../../config/moshouForge.ts"
 import {
@@ -8,10 +9,10 @@ import {
   NORTH_GATE_UNIT_LABELS,
   calcGarrisonPower,
   getNorthGateAlertTier,
-  isGeneralInExpeditionSlots,
   northGateCooldownRemainMs,
   northGateDefenseOf,
 } from "../../config/northGateDefense.ts"
+import { lineupIds, lineupLimit } from "../../general/lineup.ts"
 import { Portrait } from "./Portrait.tsx"
 import { panelBtn, panelPrimary } from "./PanelHeader.tsx"
 import { STYLE } from "./tokens.ts"
@@ -27,12 +28,16 @@ export interface NorthGateGarrisonPanelProps {
   config: GeneralConfig
   prestige: number
   progression: ProgressionInput
+  /** WP-63C：與 WP-63B 酒館解鎖口徑一致；未傳時 lineupLimit 會退回既有規則。 */
+  tavernLevel?: number
   wallLevel: number
   season: Season | null
   eventDefenseBonus: number
   nowMs: number
   onAssignGeneral: (generalId: string) => void
   onWithdrawGeneral: () => void
+  /** WP-63C：駐防中武將一鍵調回出戰位（位滿由主城提示出戰格已滿）。 */
+  onReturnGeneralToLineup?: () => void
   onAdjustTroop: (unit: string, delta: number) => void
   onRecallAllTroops: () => void
   onGoMoshouForge: () => void
@@ -52,12 +57,14 @@ export function NorthGateGarrisonPanel({
   config,
   prestige,
   progression,
+  tavernLevel,
   wallLevel,
   season,
   eventDefenseBonus,
   nowMs,
   onAssignGeneral,
   onWithdrawGeneral,
+  onReturnGeneralToLineup,
   onAdjustTroop,
   onRecallAllTroops,
   onGoMoshouForge,
@@ -72,12 +79,15 @@ export function NorthGateGarrisonPanel({
   const garrisonGeneral = defense.garrisonGeneralId
     ? roster.generals.find((g) => g.id === defense.garrisonGeneralId) ?? null
     : null
+  const limit = lineupLimit(prestige, progression, tavernLevel)
+  const activeIds = new Set(lineupIds(roster, prestige, progression, tavernLevel).slice(0, limit).filter((id): id is string => Boolean(id)))
   const idleCandidates = roster.generals.filter(
     (g) =>
       g.id !== defense.garrisonGeneralId &&
-      !isGeneralInExpeditionSlots(roster, g.id, prestige, progression) &&
-      !roster.training?.[g.id],
+      !roster.training?.[g.id] &&
+      roster.busyReasons?.[g.id] !== "world_march",
   )
+  const visibleUnits = NORTH_GATE_TROOP_UNITS.filter((unit) => unitUnlockInfo(unit, progression).unlocked)
 
   return (
     <div
@@ -115,10 +125,10 @@ export function NorthGateGarrisonPanel({
         </div>
       </div>
 
-      {/* 2. 駐防武將指派（嚴格互斥左下 4 出征格） */}
+      {/* 2. 駐防武將三態切換：出戰中 ↔ 北門駐防 ↔ 閒置（WP-63C 解除不可兼駐死鎖） */}
       <div data-ui-id="garrison_general_section" style={cardStyle}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-          <span style={{ fontSize: 13, color: STYLE.gold }}>北門駐防武將（僅限閒置將領，與左下 4 出征格互斥）</span>
+          <span style={{ fontSize: 13, color: STYLE.gold }}>北門駐防武將（出戰中／閒置／駐防中可一鍵切換）</span>
           {garrisonGeneral ? (
             <button
               type="button"
@@ -126,7 +136,7 @@ export function NorthGateGarrisonPanel({
               onClick={onWithdrawGeneral}
               style={{ ...panelBtn, padding: "4px 10px", fontSize: 11, color: STYLE.cinnabar }}
             >
-              撤回駐將
+              撤回閒置
             </button>
           ) : null}
         </div>
@@ -147,8 +157,27 @@ export function NorthGateGarrisonPanel({
             <Portrait id={garrisonGeneral.id} system={garrisonGeneral.archetype} tier={garrisonGeneral.tier75 ?? null} size={36} />
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <span style={{ fontSize: 13, color: STYLE.gold }}>{garrisonGeneral.name}（Lv.{garrisonGeneral.level}）</span>
-              <span style={{ fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.complete }}>北門駐守中 · 可隨時撤回或替換</span>
+              <span style={{ fontFamily: STYLE.fontValue, fontSize: 11, color: STYLE.complete }}>北門駐防中 · 可撤回閒置或調回出戰</span>
             </div>
+            <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
+              <button
+                type="button"
+                data-ui-id={`garrison_withdraw_${garrisonGeneral.id}`}
+                onClick={onWithdrawGeneral}
+                style={{ ...panelBtn, padding: "4px 8px", fontSize: 11, color: STYLE.cinnabar }}
+              >
+                撤回閒置
+              </button>
+              <button
+                type="button"
+                data-ui-id={`garrison_return_${garrisonGeneral.id}`}
+                onClick={() => { if (onReturnGeneralToLineup) onReturnGeneralToLineup() }}
+                disabled={!onReturnGeneralToLineup}
+                style={{ ...panelBtn, padding: "4px 8px", fontSize: 11, color: onReturnGeneralToLineup ? STYLE.gold : STYLE.textMuted }}
+              >
+                調回出戰
+              </button>
+            </span>
           </div>
         ) : (
           <div data-ui-id="garrison_no_general" style={{ fontFamily: STYLE.fontValue, fontSize: 12, color: STYLE.cinnabar, marginBottom: 6 }}>
@@ -159,16 +188,19 @@ export function NorthGateGarrisonPanel({
         <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 168, overflow: "auto" }}>
           {roster.generals.map((gen) => {
             const isStationed = gen.id === defense.garrisonGeneralId
-            const inExpedition = isGeneralInExpeditionSlots(roster, gen.id, prestige, progression)
+            const inLineup = activeIds.has(gen.id)
             const inTraining = Boolean(roster.training?.[gen.id])
-            const canAssign = !isStationed && !inExpedition && !inTraining
+            const worldMarch = roster.busyReasons?.[gen.id] === "world_march"
+            const canAssign = !isStationed && !inTraining && !worldMarch
             const statusText = isStationed
-              ? "北門駐防中"
-              : inExpedition
-                ? "出戰格佔用（不可兼駐）"
+              ? "駐防中"
+              : worldMarch
+                ? "遠征中（不可駐防）"
                 : inTraining
                   ? "修煉中（不可駐防）"
-                  : "閒置可派駐"
+                  : inLineup
+                    ? "出戰中"
+                    : "閒置"
             return (
               <div
                 key={gen.id}
@@ -209,7 +241,7 @@ export function NorthGateGarrisonPanel({
                     cursor: canAssign ? "pointer" : "not-allowed",
                   }}
                 >
-                  {isStationed ? "駐防中" : garrisonGeneral ? "替換駐守" : "指派駐守"}
+                  {isStationed ? "駐防中" : !canAssign ? "不可派駐" : inLineup ? "調離並駐守" : "指派駐守"}
                 </button>
               </div>
             )
@@ -257,7 +289,7 @@ export function NorthGateGarrisonPanel({
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 6 }}>
-          {NORTH_GATE_TROOP_UNITS.map((unit) => {
+          {visibleUnits.map((unit) => {
             const garrisonCount = Math.max(0, Math.floor(defense.garrisonTroops[unit] ?? 0))
             const barrackCount = Math.max(0, Math.floor(roster.troops[unit] ?? 0))
             return (

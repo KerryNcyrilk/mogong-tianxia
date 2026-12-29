@@ -679,10 +679,26 @@ export function deserialize(raw: string | null, config: GeneralConfig): RosterSt
           }
         }
       }
+      // WP-63C：顯式出戰位（可含 null 空位）。舊存檔無此欄位時保持 undefined，沿用舊版名冊 fallback。
+      const rawLineup = Array.isArray(body.lineup) ? (body.lineup as unknown[]) : null
+      let lineup: (string | null)[] | undefined
+      if (rawLineup) {
+        const seen = new Set<string>()
+        lineup = Array.from({ length: 4 }, (_, index) => {
+          const id = asString(rawLineup[index])
+          if (!id || !validIds.has(id)) return null
+          if (id === normalized.garrisonGeneralId) return null
+          if (busyReasons[id] === "world_march") return null
+          if (seen.has(id)) return null
+          seen.add(id)
+          return id
+        })
+      }
       return {
         northGateDefense: normalized,
         defenseMedal: normalized.defenseMedals,
         ...(Object.keys(busyReasons).length > 0 ? { busyReasons } : {}),
+        ...(lineup ? { lineup } : {}),
       }
     })(),
   }
