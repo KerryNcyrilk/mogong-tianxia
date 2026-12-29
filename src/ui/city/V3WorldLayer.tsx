@@ -4,7 +4,7 @@ import { SKIN, STYLE } from "./tokens.ts"
 import { HUD } from "./hudAssets.ts"
 import { V3_LAYOUT, spriteFor, type V3Zone } from "../../demo/cityV3.ts"
 import { splitSpriteFor } from "../../demo/citySplit.ts"
-import { cityPlotFor } from "../../demo/cityPlots.ts"
+import { cityPlotFor, specialPlotFor } from "../../demo/cityPlots.ts"
 import { hoverMaskFor } from "../../demo/hoverMasks.ts"
 import { hoverLitFor } from "../../demo/hoverLit.ts"
 import { readCalibrator, subscribeCalibrator } from "../../dev/v2b/layoutCalibrator.ts"
@@ -137,6 +137,11 @@ export function V3WorldLayer({
 
   const shownZones = zones.filter((zone) => isShown(zone.id))
 
+  // WP-86 wave3：醫館／起神壇唔喺 17 熱區，Lv.0（未建成）時一樣用空地貼片蓋過底圖嘅建成畫像；
+  // 落成後貼片自動消失，露出底圖真建築。split 試玩模式維持原分層渲染、唔掛貼片。
+  const altarPlot = split === null && altar && !altar.built && (altar.level ?? 0) <= 0 ? specialPlotFor("altar") : null
+  const infirmaryPlot = split === null && infirmary && infirmary.level <= 0 ? specialPlotFor("infirmary") : null
+
   return (
     <div
       style={{
@@ -230,6 +235,42 @@ export function V3WorldLayer({
               top: pctT(hoverLit.y),
               width: `${(hoverLit.w / W) * 100}%`,
               height: `${(hoverLit.h / H) * 100}%`,
+              pointerEvents: "none",
+              userSelect: "none",
+            }}
+          />
+        ) : null}
+        {altarPlot ? (
+          <img
+            key="plot_altar"
+            data-plot-id="altar"
+            src={asset(altarPlot.src)}
+            alt=""
+            draggable={false}
+            style={{
+              position: "absolute",
+              left: pctL(altarPlot.x),
+              top: pctT(altarPlot.y),
+              width: `${(altarPlot.w / W) * 100}%`,
+              height: `${(altarPlot.h / H) * 100}%`,
+              pointerEvents: "none",
+              userSelect: "none",
+            }}
+          />
+        ) : null}
+        {infirmaryPlot ? (
+          <img
+            key="plot_infirmary"
+            data-plot-id="infirmary"
+            src={asset(infirmaryPlot.src)}
+            alt=""
+            draggable={false}
+            style={{
+              position: "absolute",
+              left: pctL(infirmaryPlot.x),
+              top: pctT(infirmaryPlot.y),
+              width: `${(infirmaryPlot.w / W) * 100}%`,
+              height: `${(infirmaryPlot.h / H) * 100}%`,
               pointerEvents: "none",
               userSelect: "none",
             }}

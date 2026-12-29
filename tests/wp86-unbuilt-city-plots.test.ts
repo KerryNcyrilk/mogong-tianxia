@@ -3,7 +3,7 @@ import { resolve } from "node:path"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { CITY_PLOTS, WAVE2_PLOT_IDS, cityPlotFor } from "../src/demo/cityPlots.ts"
+import { CITY_PLOTS, SPECIAL_CITY_PLOTS, SPECIAL_PLOT_IDS, WAVE2_PLOT_IDS, cityPlotFor, specialPlotFor } from "../src/demo/cityPlots.ts"
 import { V3_LAYOUT } from "../src/demo/cityV3.ts"
 import { BASIC_FACILITY_IDS } from "../src/config/facilities.ts"
 import { FORMAL_START, applyStartInternal } from "../src/general/startProfile.ts"
@@ -36,7 +36,7 @@ function renderLayer(internal: InternalState, extra: Partial<Parameters<typeof V
 }
 
 describe("WP-86 開局零建築：底圖同未建熱區一致（空地貼片）", () => {
-  it("已登記的貼片各有一張落盤、座標在核心 2496×1440 內（workshop 左緣容許 -40px 跨出）", () => {
+  it("已登記的貼片各有一張落盤、座標在核心 2496×1440 內（workshop 左緣容許 -40px 跨出；house 下緣容許延伸到 pano 底部 1530）", () => {
     for (const id of PLOT_IDS) {
       const plot = cityPlotFor(id)
       expect(plot, id).toBeTruthy()
@@ -48,9 +48,29 @@ describe("WP-86 開局零建築：底圖同未建熱區一致（空地貼片）"
       expect(plot!.x).toBeGreaterThanOrEqual(-40)
       expect(plot!.y).toBeGreaterThanOrEqual(0)
       expect(plot!.x + plot!.w).toBeLessThanOrEqual(ART_W)
-      expect(plot!.y + plot!.h).toBeLessThanOrEqual(ART_H)
+      // 民居村落跨出核心下緣（pano 280px 下 padding 同樣顯示），只有 house 容許延伸到 1530。
+      expect(plot!.y + plot!.h).toBeLessThanOrEqual(id === "house" ? 1530 : ART_H)
     }
     expect(Object.keys(CITY_PLOTS).sort()).toEqual([...PLOT_IDS].sort())
+  })
+
+  it("WP-86 wave3：醫館／起神壇空地貼片落盤、座標喺核心範圍（house 下緣可延伸至 pano 底部 1530）", () => {
+    for (const id of SPECIAL_PLOT_IDS) {
+      const plot = specialPlotFor(id)
+      expect(plot, id).toBeTruthy()
+      const file = resolve(ROOT, "public", plot!.src.replace(/^\//, ""))
+      expect(existsSync(file), file).toBe(true)
+      expect(statSync(file).size, file).toBeGreaterThan(3000)
+      expect(plot!.x).toBeGreaterThanOrEqual(-40)
+      expect(plot!.y).toBeGreaterThanOrEqual(0)
+      expect(plot!.x + plot!.w).toBeLessThanOrEqual(ART_W)
+      expect(plot!.y + plot!.h).toBeLessThanOrEqual(ART_H)
+    }
+    expect(Object.keys(SPECIAL_CITY_PLOTS).sort()).toEqual([...SPECIAL_PLOT_IDS].sort())
+    // 民居村落跨出核心下緣（pano 底部 280px 同樣會顯示），貼片要延伸到 1530。
+    const house = cityPlotFor("house")!
+    expect(house.y + house.h).toBe(1530)
+    expect(house.x + house.w).toBe(ART_W)
   })
 
   it("每張貼片都蓋住對應熱區多邊形（貼片框同熱區 bbox 有交集）", () => {
@@ -97,8 +117,34 @@ describe("WP-86 開局零建築：底圖同未建熱區一致（空地貼片）"
   it("全部貼片設施建成後零貼片（城市回到原圖全貌）", () => {
     const state = formalStart()
     for (const id of PLOT_IDS) state.levels[id] = 1
-    const html = renderLayer(state)
+    const html = renderLayer(state, {
+      altar: { visible: true, built: true, level: 1 },
+      infirmary: { visible: true, unlocked: true, level: 1 },
+    })
     expect(html).not.toContain("data-plot-id=")
+  })
+
+  it("WP-86 wave3：開局（Lv.0）醫館／起神壇掛空地貼片，落成後貼片消失", () => {
+    const state = formalStart()
+    const unbuilt = renderLayer(state, {
+      altar: { visible: false, built: false, level: 0 },
+      infirmary: { visible: false, unlocked: false, level: 0 },
+    })
+    expect(unbuilt).toContain('data-plot-id="altar"')
+    expect(unbuilt).toContain('data-plot-id="infirmary"')
+    const built = renderLayer(state, {
+      altar: { visible: true, built: true, level: 1 },
+      infirmary: { visible: true, unlocked: true, level: 1 },
+    })
+    expect(built).not.toContain('data-plot-id="altar"')
+    expect(built).not.toContain('data-plot-id="infirmary"')
+    // 只有醫館落成、神壇未起：醫館貼片消失，神壇貼片仍在。
+    const half = renderLayer(state, {
+      altar: { visible: true, built: false, level: 0 },
+      infirmary: { visible: true, unlocked: true, level: 1 },
+    })
+    expect(half).toContain('data-plot-id="altar"')
+    expect(half).not.toContain('data-plot-id="infirmary"')
   })
 
   it("舊存檔缺鍵（facilityLevel 回退 Lv.1）唔會誤掛貼片", () => {
@@ -109,7 +155,11 @@ describe("WP-86 開局零建築：底圖同未建熱區一致（空地貼片）"
   })
 
   it("?split=1 試玩通道維持原分層渲染，唔會被空地貼片干擾", () => {
-    const html = renderLayer(formalStart(), { split: "v1" })
+    const html = renderLayer(formalStart(), {
+      split: "v1",
+      altar: { visible: true, built: false, level: 0 },
+      infirmary: { visible: true, unlocked: true, level: 0 },
+    })
     expect(html).not.toContain("data-plot-id=")
     expect(html).toContain('data-sprite-id="gov"')
   })

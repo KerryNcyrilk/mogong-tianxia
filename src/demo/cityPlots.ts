@@ -22,7 +22,7 @@ export const CITY_PLOTS: Readonly<Record<string, CityPlot>> = {
   gov: { src: "/art/city_plots/plot_gov.webp", x: 1020, y: 600, w: 1150, h: 840 },
   drill: { src: "/art/city_plots/plot_drill.webp", x: 310, y: 680, w: 790, h: 460 },
   barrack: { src: "/art/city_plots/plot_barrack.webp", x: 1330, y: 250, w: 580, h: 320 },
-  house: { src: "/art/city_plots/plot_house.webp", x: 1720, y: 1230, w: 776, h: 210 },
+  house: { src: "/art/city_plots/plot_house.webp", x: 1560, y: 1100, w: 936, h: 430 },
   farm: { src: "/art/city_plots/plot_farm.webp", x: 1250, y: 40, w: 550, h: 300 },
   forest: { src: "/art/city_plots/plot_forest.webp", x: 195, y: 185, w: 310, h: 260 },
   mine: { src: "/art/city_plots/plot_mine.webp", x: 1090, y: 0, w: 320, h: 195 },
@@ -35,6 +35,23 @@ export const CITY_PLOTS: Readonly<Record<string, CityPlot>> = {
   tavern: { src: "/art/city_plots/plot_tavern.webp", x: 2080, y: 845, w: 416, h: 330 },
   workshop: { src: "/art/city_plots/plot_workshop.webp", x: -40, y: 480, w: 315, h: 295 },
   shrine: { src: "/art/city_plots/plot_shrine.webp", x: 0, y: 685, w: 160, h: 310 },
+}
+
+/**
+ * WP-86 wave3：唔屬 17 熱區登記表、以 UI 疊層熱區呈現嘅兩座特殊建築——
+ * 醫館（item:56）與起神壇（WP-55B）。佢哋同樣喺 v16 底圖畫成已建成，Lv.0 時
+ * 要用空地貼片蓋過（唔可以寫入 CITY_PLOTS，因 wp86 測試要求 CITY_PLOTS 同 17 棟一對一）。
+ */
+export const SPECIAL_PLOT_IDS = ["altar", "infirmary"] as const
+
+export const SPECIAL_CITY_PLOTS: Readonly<Record<string, CityPlot>> = {
+  altar: { src: "/art/city_plots/plot_altar.webp", x: 1900, y: 365, w: 445, h: 235 },
+  infirmary: { src: "/art/city_plots/plot_infirmary.webp", x: 1740, y: 280, w: 320, h: 200 },
+}
+
+/** 取特殊建築（醫館／起神壇）嘅空地貼片。 */
+export function specialPlotFor(id: string): CityPlot | null {
+  return SPECIAL_CITY_PLOTS[id] ?? null
 }
 
 /** WP-86 wave2 新增的七棟（basic 八棟之外）。 */
