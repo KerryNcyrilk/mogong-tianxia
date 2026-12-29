@@ -450,6 +450,40 @@ export function adjustGarrisonTroop(
   return setGarrisonTroopCount(state, unit, Math.max(0, cur + Math.trunc(delta)))
 }
 
+/** 一鍵滿配：將所有已解鎖兵種的徵兵營現有庫存全數撥入北門駐防（嚴格兵力守恆）。 */
+export function fillAllUnlockedGarrisonTroops(
+  state: RosterState,
+  unlockedUnits: readonly string[],
+): { state: RosterState; added: number } {
+  const allowed = new Set(unlockedUnits)
+  const defense = northGateDefenseOf(state)
+  const nextTroops = { ...state.troops }
+  const nextGarrisonTroops = { ...defense.garrisonTroops }
+  let added = 0
+  for (const unit of NORTH_GATE_TROOP_UNITS) {
+    if (!allowed.has(unit)) continue
+    const stock = safeNonNegInt(nextTroops[unit], 0)
+    if (stock <= 0) continue
+    nextGarrisonTroops[unit] = safeNonNegInt(nextGarrisonTroops[unit], 0) + stock
+    nextTroops[unit] = 0
+    added += stock
+  }
+  if (added === 0) return { state, added: 0 }
+  const nextDefense: NorthGateDefenseState = {
+    ...defense,
+    garrisonTroops: nextGarrisonTroops,
+  }
+  return {
+    state: {
+      ...state,
+      troops: nextTroops,
+      northGateDefense: nextDefense,
+      defenseMedal: nextDefense.defenseMedals,
+    },
+    added,
+  }
+}
+
 /** 一鍵無損撤回全部北門駐軍回徵兵營庫存（嚴格兵力守恆）。 */
 export function recallAllGarrisonTroops(state: RosterState): { state: RosterState; returned: number } {
   const defense = northGateDefenseOf(state)
