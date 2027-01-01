@@ -128,12 +128,17 @@
   gap: 9px;
 }
 
+/* 玄漆錯金標題列動作鈕（2026-12-30 統一主鈕皮膚：與 hud_btn_primary.png 同源） */
 .sgi-up-btn {
   min-height: 40px;
   padding: 6px 16px;
-  background: linear-gradient(180deg, #c78628 0%, #8a4b12 100%);
-  border: 1.5px solid #f3cf7a;
-  color: #fff4d2;
+  background-color: transparent;
+  background-image: var(--sgi-up-bg, none);
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  border: 0;
+  color: #f6ead0;
   font-family: inherit;
   font-size: 14.5px;
   font-weight: 700;
@@ -141,20 +146,20 @@
   border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
-  text-shadow: 0 1px 2px #1a0c02;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 198, 0.5), 0 2px 8px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 2px #090603;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.32));
 }
 
 .sgi-up-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #d89836 0%, #9b5819 100%);
-  border-color: #ffe299;
+  color: #fff8e4;
+  filter: brightness(1.14) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
 }
 
 .sgi-up-btn:disabled {
-  background: #3c342c;
-  border-color: #796b57;
-  color: #b7aa94;
+  background-image: var(--sgi-up-bg-off, var(--sgi-up-bg, none));
+  color: #9c8f78;
   cursor: not-allowed;
+  filter: none;
 }
 
 .sgi-close-btn {
@@ -384,17 +389,26 @@
   object-fit: contain;
 }
 
+/* 玄漆朱砂警示鈕：取消治療（玄漆底＋朱砂線） */
 .sgi-cancel-chip {
   padding: 5px 11px;
-  background: rgba(248, 236, 232, 0.92);
-  border: 1px solid var(--sgi-red-border);
-  color: var(--sgi-red);
+  background: linear-gradient(180deg, #3d211b 0%, #2a1611 55%, #170c09 100%);
+  border: 1px solid #a5342a;
+  color: #f0b1a1;
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
   border-radius: 3px;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(240, 160, 140, 0.12);
+  transition: filter 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.sgi-cancel-chip:hover:not(:disabled) {
+  border-color: #d06a55;
+  color: #ffd6ca;
+  filter: brightness(1.1);
 }
 
 .sgi-list {
@@ -497,20 +511,50 @@
   color: var(--sgi-ink-main);
 }
 
+/* 玄漆小令：療時快捷籌碼（2026-12-30 統一按鈕家族） */
 .sgi-qchip {
   padding: 4px 10px;
-  background: var(--sgi-chip-bg);
-  border: 1px solid rgba(86, 68, 46, 0.42);
-  color: #3f3122;
+  background: linear-gradient(180deg, #34261b 0%, #261b12 52%, #170f09 100%);
+  border: 1px solid #7d6642;
+  color: #e8dcc0;
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 700;
   border-radius: 3px;
   cursor: pointer;
+  text-shadow: 0 1px 1px #0a0705;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 156, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 80ms ease, filter 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.sgi-qchip:hover:not(:disabled) {
+  border-color: #c8a96b;
+  color: #fff6e0;
+  filter: brightness(1.14);
+}
+
+.sgi-qchip:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.9);
+}
+
+.sgi-qchip.is-active {
+  background: linear-gradient(180deg, #47331f 0%, #2f2116 55%, #1b120b 100%);
+  border-color: #c8a96b;
+  color: #f6e7c2;
+  box-shadow:
+    inset 0 0 0 1px #8a6f45,
+    inset 0 1px 0 rgba(255, 226, 156, 0.2);
 }
 
 .sgi-qchip:disabled {
-  opacity: 0.45;
+  background: linear-gradient(180deg, #2c251f 0%, #1d1813 100%);
+  border-color: #574d41;
+  color: #9c8f78;
+  box-shadow: none;
+  text-shadow: none;
   cursor: not-allowed;
 }
 
@@ -523,9 +567,7 @@
   padding: 0 16px;
   border: 0;
   background-color: transparent;
-  background-image:
-    linear-gradient(180deg, rgba(20, 13, 6, 0.34), rgba(14, 9, 4, 0.48)),
-    var(--sgi-btn-bg, none);
+  background-image: var(--sgi-btn-bg, none);
   background-position: center;
   background-size: 100% 100%;
   background-repeat: no-repeat;
@@ -541,9 +583,7 @@
 }
 
 .sgi-dragon-btn:disabled {
-  background-image:
-    linear-gradient(180deg, rgba(16, 16, 18, 0.56), rgba(12, 12, 14, 0.68)),
-    var(--sgi-btn-bg, none);
+  background-image: var(--sgi-btn-bg, none);
   color: #dcd3c4;
   cursor: not-allowed;
 }

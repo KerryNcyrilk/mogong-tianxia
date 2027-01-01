@@ -215,6 +215,12 @@ export function ScenicPanel({
                 type="button"
                 data-ui-id="pavilion_upgrade"
                 className="sgm-banner-action-chip"
+                style={
+                  {
+                    "--sgm-chip-bg": `url(${HUD.btnPrimary})`,
+                    "--sgm-chip-bg-off": `url(${HUD.btnDisabled})`,
+                  } as CSSProperties
+                }
                 disabled={locked || level >= cap}
                 onClick={onUpgrade}
               >
