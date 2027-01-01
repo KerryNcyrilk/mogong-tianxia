@@ -293,6 +293,8 @@ describe("主城 HUD 三國寫實水墨美術升級（Item 31）", () => {
       .filter((line) => !line.startsWith("??"))
       .filter((line) => !/public\/art\/units\/spritesheets\//.test(line))
       .filter((line) => !/public\/art\/city_plots\//.test(line))
+      // 2026-12-30 玄漆錯金主鈕改版：兩張共用按鈕底圖刻意更換（primary／disabled），放行
+      .filter((line) => !/public\/art\/ui\/hud_btn_(primary|disabled)\.png/.test(line))
     expect(diff).toEqual([])
   })
 })

@@ -142,6 +142,12 @@ export function SanguoTavernPanel({
                 type="button"
                 data-ui-id="tavern_upgrade_btn"
                 className="sgm-banner-action-chip"
+                style={
+                  {
+                    "--sgm-chip-bg": `url(${HUD.btnPrimary})`,
+                    "--sgm-chip-bg-off": `url(${HUD.btnDisabled})`,
+                  } as CSSProperties
+                }
                 onClick={onUpgrade}
               >
                 ⬆ 升級酒館
@@ -152,6 +158,12 @@ export function SanguoTavernPanel({
                 type="button"
                 data-ui-id="tavern_to_roster"
                 className="sgm-banner-action-chip"
+                style={
+                  {
+                    "--sgm-chip-bg": `url(${HUD.btnPrimary})`,
+                    "--sgm-chip-bg-off": `url(${HUD.btnDisabled})`,
+                  } as CSSProperties
+                }
                 onClick={onOpenRoster}
               >
                 麾下武將

@@ -297,6 +297,12 @@ export function InfirmaryPanel({
               type="button"
               data-ui-id="infirmary_upgrade_btn"
               className="sgi-up-btn"
+              style={
+                {
+                  "--sgi-up-bg": `url(${HUD.btnPrimary})`,
+                  "--sgi-up-bg-off": `url(${HUD.btnDisabled})`,
+                } as CSSProperties
+              }
               disabled={Boolean(upgradeReason)}
               title={upgradeReason ?? "升級醫館"}
               onClick={upgradeReason ? undefined : onUpgrade}

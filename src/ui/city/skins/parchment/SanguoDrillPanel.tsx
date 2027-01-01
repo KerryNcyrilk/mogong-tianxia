@@ -144,6 +144,12 @@ export function SanguoDrillPanel({
               type="button"
               data-ui-id="drill_upgrade"
               className="sgm-banner-action-chip"
+              style={
+                {
+                  "--sgm-chip-bg": `url(${HUD.btnPrimary})`,
+                  "--sgm-chip-bg-off": `url(${HUD.btnDisabled})`,
+                } as CSSProperties
+              }
               disabled={!onUpgrade}
               onClick={() => onUpgrade?.()}
             >

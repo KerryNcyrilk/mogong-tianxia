@@ -4294,7 +4294,7 @@ export function CityScreen() {
                             background: blocked ? STYLE.queued : STYLE.gold,
                             backgroundImage: `url(${blocked ? HUD.btnDisabled : HUD.btnPrimary})`,
                             backgroundSize: "100% 100%",
-                            color: blocked ? STYLE.textMuted : STYLE.border,
+                            color: blocked ? STYLE.textMuted : STYLE.text,
                             border: 0,
                             fontFamily: STYLE.fontTitle,
                             fontSize: Math.round(14 * scale),

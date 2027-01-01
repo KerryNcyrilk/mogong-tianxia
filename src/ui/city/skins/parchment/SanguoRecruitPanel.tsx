@@ -175,6 +175,12 @@ export function SanguoRecruitPanel({
               type="button"
               data-ui-id="recruit_upgrade_barrack"
               className="sgm-banner-action-chip"
+              style={
+                {
+                  "--sgm-chip-bg": `url(${HUD.btnPrimary})`,
+                  "--sgm-chip-bg-off": `url(${HUD.btnDisabled})`,
+                } as CSSProperties
+              }
               disabled={!onUpgradeBarrack || focusLock}
               onClick={() => onUpgradeBarrack?.()}
             >

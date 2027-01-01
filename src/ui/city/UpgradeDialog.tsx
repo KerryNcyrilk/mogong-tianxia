@@ -424,6 +424,7 @@ export function UpgradeDialog({
         type="button"
         data-ui-id="upgrade_confirm"
         className={reason ? "mg-upgrade-confirm is-disabled" : "mg-upgrade-confirm"}
+        style={{ backgroundImage: `url(${reason ? HUD.btnDisabled : HUD.btnPrimary})` }}
         disabled={Boolean(reason)}
         onClick={reason ? undefined : onConfirm}
       >

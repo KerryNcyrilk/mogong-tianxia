@@ -12,6 +12,7 @@
 @import "./starterGeneralIntro.css";
 @import "./qingheGuideCard.css";
 @import "./sanguoSiege25d.css";
+@import "./sanguoInkButton.css";
 
 @theme inline {
   --font-serif: "Songti TC", "Noto Serif TC", "WenQuanYi Micro Hei", serif;

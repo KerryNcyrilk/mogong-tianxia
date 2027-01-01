@@ -446,7 +446,7 @@ export function StageMap({
                   backgroundImage: `url(${unlocked && ready ? HUD.btnPrimary : HUD.btnDisabled})`,
                   backgroundSize: "100% 100%",
                   backgroundRepeat: "no-repeat",
-                  color: unlocked && ready ? STYLE.border : STYLE.textMuted,
+                  color: unlocked && ready ? STYLE.text : STYLE.textMuted,
                   border: 0,
                   fontFamily: STYLE.fontTitle,
                   fontSize: 13,

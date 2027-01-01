@@ -174,13 +174,18 @@
   color: #e7c472;
 }
 
+/* 玄漆錯金標題列動作鈕（2026-12-30 統一主鈕皮膚：與 hud_btn_primary.png 同源） */
 .sgm-banner-action-chip {
   min-height: 40px;
   padding: 6px 16px;
   margin-right: 6px;
-  background: linear-gradient(180deg, #c78628 0%, #8a4b12 100%);
-  border: 1.5px solid #f3cf7a;
-  color: #fff2cc;
+  background-color: transparent;
+  background-image: var(--sgm-chip-bg, none);
+  background-position: center center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  border: 0;
+  color: #f6ead0;
   font-family: inherit;
   font-size: 15px;
   font-weight: 700;
@@ -189,25 +194,20 @@
   cursor: pointer;
   white-space: nowrap;
   flex: 0 0 auto;
-  text-shadow:
-    0 1px 2px #1a0c02,
-    0 0 6px rgba(26, 12, 2, 0.72);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 240, 198, 0.52),
-    0 2px 8px rgba(0, 0, 0, 0.48);
+  text-shadow: 0 1px 2px #090603;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.32));
 }
 
 .sgm-banner-action-chip:hover:not(:disabled) {
-  background: linear-gradient(180deg, #d89836 0%, #9b5819 100%);
-  border-color: #ffe299;
   color: #fff8e4;
+  filter: brightness(1.14) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
 }
 
 .sgm-banner-action-chip:disabled {
-  background: #3c342c;
-  border-color: #796b57;
-  color: #b7aa94;
+  background-image: var(--sgm-chip-bg-off, var(--sgm-chip-bg, none));
+  color: #9c8f78;
   cursor: not-allowed;
+  filter: none;
 }
 
 .sgm-banner-close-btn {
@@ -299,9 +299,7 @@
 }
 
 .sgm-btn-dragon-sm {
-  background-image:
-    linear-gradient(180deg, rgba(20, 13, 6, 0.36) 0%, rgba(14, 9, 4, 0.48) 100%),
-    var(--sgm-btn-bg, none);
+  background-image: var(--sgm-btn-bg, none);
   color: #fff3d6;
   text-shadow:
     0 1px 2px #090603,
@@ -311,9 +309,7 @@
 }
 
 .sgm-btn-iron-sm {
-  background-image:
-    linear-gradient(180deg, rgba(16, 16, 18, 0.48) 0%, rgba(12, 12, 14, 0.58) 100%),
-    var(--sgm-btn-bg, none);
+  background-image: var(--sgm-btn-bg, none);
   color: #eee7d9;
   text-shadow:
     0 1px 2px #080706,
@@ -577,32 +573,52 @@
   box-sizing: border-box;
 }
 
+/* 玄漆小令：次要操作籌碼（2026-12-30 統一按鈕家族，與主鈕同為玄漆底＋錯金線，線色減一階） */
 .sgm-quick-chip {
   padding: 4px 8px;
   min-height: 28px;
-  background: var(--sgm-chip-bg);
-  border: 1px solid #987a4a;
-  color: var(--sgm-ink-main);
+  background: linear-gradient(180deg, #34261b 0%, #261b12 52%, #170f09 100%);
+  border: 1px solid #7d6642;
+  color: #e8dcc0;
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  text-shadow: 0 1px 1px #0a0705;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 156, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 80ms ease, filter 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .sgm-quick-chip:hover:not(:disabled) {
-  background: #e2d1ae;
+  border-color: #c8a96b;
+  color: #fff6e0;
+  filter: brightness(1.14);
+}
+
+.sgm-quick-chip:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.9);
 }
 
 .sgm-quick-chip.is-active {
-  background: #3d2a1c;
-  border-color: #b78d4a;
+  background: linear-gradient(180deg, #47331f 0%, #2f2116 55%, #1b120b 100%);
+  border-color: #c8a96b;
   color: #f6e7c2;
+  box-shadow:
+    inset 0 0 0 1px #8a6f45,
+    inset 0 1px 0 rgba(255, 226, 156, 0.2);
 }
 
 .sgm-quick-chip:disabled {
-  color: var(--sgm-ink-muted);
+  background: linear-gradient(180deg, #2c251f 0%, #1d1813 100%);
+  border-color: #574d41;
+  color: #9c8f78;
   cursor: not-allowed;
+  box-shadow: none;
+  text-shadow: none;
 }
 
 .sgm-recruit-preview-line {
@@ -665,6 +681,7 @@
   font-size: 13.5px;
 }
 
+/* 玄漆朱砂警示鈕（取消／遣返：玄漆底＋朱砂線，朱砂只作警示） */
 .sgm-cancel-btn {
   position: absolute;
   right: 6px;
@@ -673,27 +690,36 @@
   min-width: 54px;
   height: 22px;
   padding: 0 8px;
-  background: linear-gradient(180deg, #9e2a22 0%, #6e1a14 100%);
-  border: 1px solid #e0ba6c;
-  color: #fdf4e3;
+  background: linear-gradient(180deg, #3d211b 0%, #2a1611 55%, #170c09 100%);
+  border: 1px solid #a5342a;
+  color: #f0b1a1;
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
   cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(240, 160, 140, 0.12);
+  transition: filter 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.sgm-cancel-btn:hover:not(:disabled) {
+  border-color: #d06a55;
+  color: #ffd6ca;
+  filter: brightness(1.1);
 }
 
 .sgm-cancel-btn.is-dim {
-  background: linear-gradient(180deg, #4b453e 0%, #38332e 100%);
-  border-color: #7d7467;
-  color: #b7ae9e;
+  background: linear-gradient(180deg, #2c2620 0%, #1c1814 100%);
+  border-color: #5f5548;
+  color: #9c8f78;
 }
 
 .sgm-cancel-btn:disabled {
-  background: #5b5349;
-  border-color: #8f8474;
-  color: #d6ccba;
+  background: linear-gradient(180deg, #2c2620 0%, #1c1814 100%);
+  border-color: #5f5548;
+  color: #8f8371;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .sgm-footer-bar {
@@ -1142,38 +1168,73 @@
   color: var(--sgm-red);
 }
 
+/* 玄漆小令：面板內次要操作鈕（補滿／補兵／遣返／設宴／解僱／亭院修煉） */
 .sgm-ink-mini-btn {
   padding: 4px 9px;
-  background: var(--sgm-chip-bg);
-  border: 1px solid #8a6c3e;
-  color: var(--sgm-ink-main);
+  background: linear-gradient(180deg, #34261b 0%, #261b12 52%, #170f09 100%);
+  border: 1px solid #7d6642;
+  color: #e8dcc0;
   font-family: inherit;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  text-shadow: 0 1px 1px #0a0705;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 156, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 80ms ease, filter 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.sgm-ink-mini-btn:hover:not(:disabled) {
+  border-color: #c8a96b;
+  color: #fff6e0;
+  filter: brightness(1.14);
+}
+
+.sgm-ink-mini-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.9);
 }
 
 .sgm-ink-mini-btn:disabled {
-  color: var(--sgm-ink-muted);
-  border-color: rgba(86, 68, 46, 0.28);
+  background: linear-gradient(180deg, #2c251f 0%, #1d1813 100%);
+  border-color: #574d41;
+  color: #9c8f78;
   cursor: not-allowed;
+  box-shadow: none;
+  text-shadow: none;
 }
 
+/* 玄漆朱砂：遣返／解僱等破壞性操作 */
 .sgm-ink-mini-btn.is-crimson {
-  border-color: var(--sgm-red-border);
-  color: var(--sgm-red);
-  background: var(--sgm-red-bg);
+  background: linear-gradient(180deg, #3d211b 0%, #2a1611 55%, #170c09 100%);
+  border-color: #a5342a;
+  color: #f0b1a1;
+  box-shadow: inset 0 1px 0 rgba(240, 160, 140, 0.12);
+}
+
+.sgm-ink-mini-btn.is-crimson:hover:not(:disabled) {
+  border-color: #d06a55;
+  color: #ffd6ca;
+  filter: brightness(1.1);
 }
 
 .sgm-ink-mini-btn.is-active {
-  background: #3d2a1c;
-  border-color: #b78d4a;
+  background: linear-gradient(180deg, #47331f 0%, #2f2116 55%, #1b120b 100%);
+  border-color: #c8a96b;
   color: #f6e7c2;
+  box-shadow:
+    inset 0 0 0 1px #8a6f45,
+    inset 0 1px 0 rgba(255, 226, 156, 0.2);
 }
 
 .sgm-ink-mini-btn.is-muted {
-  color: var(--sgm-ink-muted);
+  background: linear-gradient(180deg, #2c251f 0%, #1d1813 100%);
+  border-color: #574d41;
+  color: #9c8f78;
+  box-shadow: none;
+  text-shadow: none;
 }
 
 .sgm-ink-mini-btn.is-tall {
@@ -1331,24 +1392,43 @@
   flex-wrap: wrap;
 }
 
+/* 玄漆小令：酒館「刷新」名單（2026-12-30 統一按鈕家族） */
 .sgm-refresh-bronze-btn {
   height: 32px;
   padding: 0 14px;
-  background: linear-gradient(180deg, #ebdcb9 0%, #d2ba88 100%);
-  border: 1px solid #8a6a38;
-  color: #2c1e12;
+  background: linear-gradient(180deg, #34261b 0%, #261b12 52%, #170f09 100%);
+  border: 1px solid #7d6642;
+  color: #e8dcc0;
   font-family: inherit;
   font-size: 14.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  text-shadow: 0 1px 1px #0a0705;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 156, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 80ms ease, filter 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.sgm-refresh-bronze-btn:hover:not(:disabled) {
+  border-color: #c8a96b;
+  color: #fff6e0;
+  filter: brightness(1.14);
+}
+
+.sgm-refresh-bronze-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.9);
 }
 
 .sgm-refresh-bronze-btn:disabled {
-  background: #cfc6b4;
-  border-color: #9b917f;
-  color: #776d5d;
+  background: linear-gradient(180deg, #2c251f 0%, #1d1813 100%);
+  border-color: #574d41;
+  color: #9c8f78;
   cursor: not-allowed;
+  box-shadow: none;
+  text-shadow: none;
 }
 
 .sgm-tavern-cols {
@@ -1795,22 +1875,51 @@
   gap: 6px;
 }
 
+/* 玄漆小令：亭院歷練分頁，選中態錯金線 */
 .sgm-pavilion-tab {
   min-height: 32px;
   padding: 4px 8px;
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
-  border: 1px solid var(--sgm-box-border);
-  background: var(--sgm-chip-bg);
-  color: var(--sgm-ink-main);
+  border: 1px solid #7d6642;
+  background: linear-gradient(180deg, #34261b 0%, #261b12 52%, #170f09 100%);
+  color: #e8dcc0;
   cursor: pointer;
+  text-shadow: 0 1px 1px #0a0705;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 156, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 80ms ease, filter 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.sgm-pavilion-tab:hover:not(:disabled) {
+  border-color: #c8a96b;
+  color: #fff6e0;
+  filter: brightness(1.14);
+}
+
+.sgm-pavilion-tab:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.9);
 }
 
 .sgm-pavilion-tab.is-active {
-  background: linear-gradient(180deg, #3d2c1d 0%, #281c12 100%);
-  border-color: #9e7b3e;
-  color: #f4e2b8;
+  background: linear-gradient(180deg, #47331f 0%, #2f2116 55%, #1b120b 100%);
+  border-color: #c8a96b;
+  color: #f6e7c2;
+  box-shadow:
+    inset 0 0 0 1px #8a6f45,
+    inset 0 1px 0 rgba(255, 226, 156, 0.2);
+}
+
+.sgm-pavilion-tab:disabled {
+  background: linear-gradient(180deg, #2c251f 0%, #1d1813 100%);
+  border-color: #574d41;
+  color: #9c8f78;
+  cursor: not-allowed;
+  box-shadow: none;
+  text-shadow: none;
 }
 
 .sgm-pavilion-toolbar {

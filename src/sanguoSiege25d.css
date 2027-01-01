@@ -78,14 +78,15 @@
 .ng25-btn:hover:not(:disabled) { filter: brightness(1.16); border-color: #f2d98a; }
 .ng25-btn:disabled { opacity: 0.42; cursor: not-allowed; }
 .ng25-btn-primary {
-  background: linear-gradient(180deg, #c78d2e 0%, #8e5616 100%);
-  border-color: #f5dca0;
-  color: #fff6dd;
+  background: linear-gradient(180deg, #3f2d1e 0%, #2b1f17 48%, #170f09 100%);
+  border-color: #ab8a51;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 156, 0.2);
+  color: #f6ead0;
 }
 .ng25-btn-danger {
-  background: linear-gradient(180deg, #a5342a 0%, #732018 100%);
-  border-color: #e89687;
-  color: #fff0ea;
+  background: linear-gradient(180deg, #3d211b 0%, #2a1611 55%, #170c09 100%);
+  border-color: #a5342a;
+  color: #ffd6ca;
 }
 
 .ng25-hud-strip {
@@ -238,7 +239,7 @@
   text-align: center;
 }
 .ng25-trap-ready { background: linear-gradient(180deg, #8a531c 0%, #522e10 100%); border-color: #f2d98a; }
-.ng25-trap-oil.ng25-trap-ready { background: linear-gradient(180deg, #9c3a23 0%, #5c1f13 100%); border-color: #f09873; }
+.ng25-trap-oil.ng25-trap-ready { background: linear-gradient(180deg, #3d211b 0%, #2a1611 55%, #170c09 100%); border-color: #d06a55; }
 .ng25-trap-rally.ng25-trap-ready { background: linear-gradient(180deg, #8f6e21 0%, #574110 100%); border-color: #ffe494; }
 .ng25-trap-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .ng25-trap-meta { display: block; margin-top: 2px; font-family: "Noto Sans SC", sans-serif; font-size: 10px; font-weight: 400; color: #e8d9b5; }

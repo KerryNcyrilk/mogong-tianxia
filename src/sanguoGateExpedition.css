@@ -459,12 +459,13 @@
   border-color: #e2be74;
 }
 
+/* 玄漆朱砂警示鈕：兵力不足時嘅前往校場（玄漆底＋朱砂線） */
 .sg-btn-go-drill.is-urgent {
-  background: linear-gradient(180deg, #9e2a22 0%, #741c15 100%);
-  border-color: #e6c373;
-  color: #fdf4e3;
+  background: linear-gradient(180deg, #3d211b 0%, #2a1611 55%, #170c09 100%);
+  border-color: #a5342a;
+  color: #ffd6ca;
   font-weight: 700;
-  box-shadow: 0 1px 6px rgba(116, 28, 21, 0.45);
+  box-shadow: inset 0 1px 0 rgba(240, 160, 140, 0.12);
 }
 
 /* ── 主控雙欄水墨戰卷（左關卡名錄 32.5% ／ 右單關戰前軍情 67.5%） ── */

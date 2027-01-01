@@ -256,6 +256,8 @@ describe("Item 32：隨機事件介面「三國寫實水墨宣紙長卷」UI 美
       .filter((line) => !line.startsWith("??"))
       .filter((line) => !/public\/art\/units\/spritesheets\//.test(line))
       .filter((line) => !/public\/art\/city_plots\//.test(line))
+      // 2026-12-30 玄漆錯金主鈕改版：兩張共用按鈕底圖刻意更換（primary／disabled），放行
+      .filter((line) => !/public\/art\/ui\/hud_btn_(primary|disabled)\.png/.test(line))
       .filter((line) => /\s(public\/art\/|data\/.*\.json)/.test(` ${line}`))
     expect(forbiddenDirty).toEqual([])
   })

@@ -169,43 +169,33 @@
   min-height: 40px;
   height: 40px;
   margin-right: 6px;
-  border-radius: 4px;
+  border-radius: 3px;
   background-color: transparent;
   background-position: center center;
   background-size: 100% 100%;
   background-repeat: no-repeat;
-  border: 1.5px solid #f3cf7a;
+  border: 0;
   font-family: inherit;
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.08em;
   white-space: nowrap;
   flex: 0 0 auto;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 240, 198, 0.52),
-    0 2px 8px rgba(0, 0, 0, 0.48);
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.34));
 }
 
 .sg-mkt-upg-btn.is-ready {
-  background-image: linear-gradient(180deg, #c78628 0%, #8a4b12 100%);
-  color: #fff2cc;
+  background-image: var(--sg-mkt-btn-bg, none);
+  color: #f1e5c5;
   text-shadow:
-    0 1px 2px #1a0c02,
-    0 0 6px rgba(26, 12, 2, 0.72);
+    0 1px 2px rgba(10, 6, 3, 0.96),
+    0 0 6px rgba(16, 10, 4, 0.72);
   cursor: pointer;
 }
 
-.sg-mkt-upg-btn.is-ready:hover {
-  background-image: linear-gradient(180deg, #d89836 0%, #9b5819 100%);
-  border-color: #ffe299;
-}
-
 .sg-mkt-upg-btn.is-disabled {
-  background-image:
-    linear-gradient(180deg, rgba(24, 20, 16, 0.72) 0%, rgba(16, 13, 10, 0.82) 100%),
-    var(--sg-mkt-btn-bg, none);
-  border-color: #7c6b53;
-  color: #d8cebc;
+  background-image: var(--sg-mkt-btn-bg, none);
+  color: #9c8f78;
   text-shadow: 0 1px 2px #080706;
   cursor: not-allowed;
 }
@@ -485,21 +475,34 @@
   line-height: 1.4;
 }
 
+/* 玄漆小令：刷新行情（2026-12-30 統一按鈕家族） */
 .sg-mkt-refresh-btn {
   margin-top: 7px;
   align-self: flex-start;
   padding: 5px 10px;
-  border: 1px solid #8a6e42;
-  background: var(--sg-mkt-chip-bg);
-  color: var(--sg-mkt-ink-main);
+  border: 1px solid #7d6642;
+  background: linear-gradient(180deg, #34261b 0%, #261b12 52%, #170f09 100%);
+  color: #e8dcc0;
   font-family: inherit;
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  text-shadow: 0 1px 1px #0a0705;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 156, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 80ms ease, filter 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.sg-mkt-refresh-btn:hover {
-  background: #e3d2b0;
+.sg-mkt-refresh-btn:hover:not(:disabled) {
+  border-color: #c8a96b;
+  color: #fff6e0;
+  filter: brightness(1.14);
+}
+
+.sg-mkt-refresh-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.9);
 }
 
 /* ── 右欄：平準兌換帳房 ── */
@@ -623,25 +626,36 @@
   text-overflow: ellipsis;
 }
 
+/* 玄漆小令：兌換方向（交換）鈕 */
 .sg-mkt-swap-btn {
   width: 32px;
   height: 32px;
-  border: 1px solid #8a6e42;
-  background: linear-gradient(180deg, #efe2c4 0%, #d8c394 100%);
-  color: #362514;
+  border: 1px solid #7d6642;
+  background: linear-gradient(180deg, #34261b 0%, #261b12 52%, #170f09 100%);
+  color: #f0e2c4;
   font-family: inherit;
   font-size: 15.5px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 156, 0.14),
+    0 1px 3px rgba(0, 0, 0, 0.3);
   flex: 0 0 auto;
+  transition: transform 80ms ease, filter 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .sg-mkt-swap-btn:hover {
-  background: linear-gradient(180deg, #f6ebd1 0%, #e0cca0 100%);
+  border-color: #c8a96b;
+  color: #fff6e0;
+  filter: brightness(1.14);
 }
 
-/* 快捷數額籌碼 */
+.sg-mkt-swap-btn:active {
+  transform: translateY(1px);
+  filter: brightness(0.9);
+}
+
+/* 快捷數額籌碼（玄漆小令，選中態錯金線，不佔朱砂） */
 .sg-mkt-quick-row {
   margin-top: 7px;
   display: grid;
@@ -651,26 +665,50 @@
 
 .sg-mkt-quick-chip {
   padding: 5px 4px;
-  background: var(--sg-mkt-box-bg);
-  border: 1px solid var(--sg-mkt-box-border);
-  color: var(--sg-mkt-ink-main);
+  background: linear-gradient(180deg, #34261b 0%, #261b12 52%, #170f09 100%);
+  border: 1px solid #7d6642;
+  color: #e8dcc0;
   font-family: inherit;
   font-size: 14.5px;
   font-weight: 600;
   text-align: center;
   cursor: pointer;
   white-space: nowrap;
+  text-shadow: 0 1px 1px #0a0705;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 156, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 80ms ease, filter 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.sg-mkt-quick-chip:hover {
-  background: rgba(235, 224, 202, 0.92);
+.sg-mkt-quick-chip:hover:not(:disabled) {
+  border-color: #c8a96b;
+  color: #fff6e0;
+  filter: brightness(1.14);
+}
+
+.sg-mkt-quick-chip:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.9);
 }
 
 .sg-mkt-quick-chip.is-active {
-  background: #8e271e;
-  border-color: #c86452;
-  color: #fbf0da;
+  background: linear-gradient(180deg, #47331f 0%, #2f2116 55%, #1b120b 100%);
+  border-color: #c8a96b;
+  color: #f6e7c2;
   font-weight: 700;
+  box-shadow:
+    inset 0 0 0 1px #8a6f45,
+    inset 0 1px 0 rgba(255, 226, 156, 0.2);
+}
+
+.sg-mkt-quick-chip:disabled {
+  background: linear-gradient(180deg, #2c251f 0%, #1d1813 100%);
+  border-color: #574d41;
+  color: #9c8f78;
+  cursor: not-allowed;
+  box-shadow: none;
+  text-shadow: none;
 }
 
 /* 自訂兌換量 */
