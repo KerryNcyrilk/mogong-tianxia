@@ -152,7 +152,7 @@ export const SIEGE_25D_ASSET_SPECS: readonly Siege25dAssetSpec[] = [
 
 export const SIEGE_25D_UNIT_META: Readonly<Record<Siege25dUnitKind, Siege25dUnitSpec>> = {
   hero: { name: "玄甲親衛長", short: "親衛", role: "駐將", troopUnit: "blade", hpPer: 64, atk: 24, def: 13, speed: 1.55, range: 0.98, rateSec: 0.86, antiRam: 1.3, siegeDmg: 0, spriteKey: "ally_guard", shape: "hero" },
-  shield: { name: "玄甲盾衛", short: "盾衛", role: "前排", troopUnit: "shield", hpPer: 68, atk: 12, def: 15, speed: 1.2, range: 0.84, rateSec: 1.04, antiRam: 1.0, siegeDmg: 0, spriteKey: "ally_guard", shape: "shield" },
+  shield: { name: "玄甲盾衛", short: "盾衛", role: "前排", troopUnit: "shield", hpPer: 68, atk: 12, def: 15, speed: 1.2, range: 0.84, rateSec: 1.04, antiRam: 1.0, siegeDmg: 0, shape: "shield" },
   blade: { name: "百戰刀兵", short: "刀兵", role: "突襲", troopUnit: "blade", hpPer: 48, atk: 17, def: 8, speed: 1.58, range: 0.84, rateSec: 0.86, antiRam: 1.0, siegeDmg: 0, shape: "blade" },
   halberd: { name: "長戟銳士", short: "長戟", role: "破車", troopUnit: "halberd", hpPer: 50, atk: 16, def: 9, speed: 1.38, range: 1.15, rateSec: 0.98, antiRam: 2.15, siegeDmg: 0, shape: "halberd" },
   bow: { name: "勁弩弓手", short: "弓弩", role: "遠程", troopUnit: "bow", hpPer: 34, atk: 14, def: 5, speed: 1.32, range: 3.9, rateSec: 1.22, antiRam: 0.85, siegeDmg: 0, shape: "bow" },
@@ -169,6 +169,8 @@ export const SIEGE_25D_UNIT_META: Readonly<Record<Siege25dUnitKind, Siege25dUnit
   eBoss: { name: "秦軍校尉", short: "校尉", role: "主將", hpPer: 135, atk: 26, def: 13, speed: 1.06, range: 1.0, rateSec: 0.92, antiRam: 1, siegeDmg: 44, isBoss: true, spriteKey: "boss_qin", shape: "hero" },
 }
 
+export type Siege25dAnimState = "idle" | "move" | "attack" | "hit" | "die"
+
 export interface Siege25dUnit {
   id: number
   side: "ally" | "enemy"
@@ -178,6 +180,9 @@ export interface Siege25dUnit {
   label: string
   gx: number
   gy: number
+  /** 上一固定步座標，供 60fps 渲染插值平滑過渡。 */
+  prevGx: number
+  prevGy: number
   tx: number
   ty: number
   order: Siege25dOrderKind
@@ -192,7 +197,53 @@ export interface Siege25dUnit {
   hitFlash: number
   phase: number
   faceLeft: boolean
+  anim: Siege25dAnimState
+  animTime: number
+  attackAnimSec: number
+  recoilX: number
+  /** 微型方陣逐員倒下動畫倒數（最多 4 名小兵，>0 播放 die 並漸隱）。 */
+  memberDieTtl: [number, number, number, number]
+  visibleSoldiers: number
 }
+
+export interface Siege25dCorpse {
+  id: number
+  side: "ally" | "enemy"
+  kind: Siege25dUnitKind
+  gx: number
+  gy: number
+  faceLeft: boolean
+  ttl: number
+  maxTtl: number
+  phase: number
+}
+
+export interface Siege25dSlash {
+  gx: number
+  gy: number
+  targetGx: number
+  targetGy: number
+  side: "ally" | "enemy"
+  heavy: boolean
+  ttl: number
+  maxTtl: number
+}
+
+export type Siege25dSfxEvent =
+  | { kind: "battle_start" }
+  | { kind: "wave_warn"; waveNo: number }
+  | { kind: "select" }
+  | { kind: "move" }
+  | { kind: "focus" }
+  | { kind: "macro"; mode: "attackAll" | "recallAll" }
+  | { kind: "trap"; trapId: Siege25dTrapId }
+  | { kind: "oil_impact" }
+  | { kind: "log_hit" }
+  | { kind: "reinforce" }
+  | { kind: "attack"; unitKind: Siege25dUnitKind; side: "ally" | "enemy" }
+  | { kind: "hit"; unitKind: Siege25dUnitKind; heavy?: boolean }
+  | { kind: "wall_hit"; isRam: boolean }
+  | { kind: "unit_down"; side: "ally" | "enemy" }
 
 export interface Siege25dProjectile {
   kind: "arrow" | "oilJar"
@@ -318,12 +369,15 @@ export interface Siege25dState {
   garrisonDeployedTotal: number
   dispatchedTotal: number
   units: Siege25dUnit[]
+  corpses: Siege25dCorpse[]
+  slashes: Siege25dSlash[]
   projectiles: Siege25dProjectile[]
   fireZones: Siege25dFireZone[]
   rollers: Siege25dRoller[]
   particles: Siege25dParticle[]
   floats: Siege25dFloat[]
   pings: Siege25dPing[]
+  sfxEvents: Siege25dSfxEvent[]
   logs: string[]
 }
 

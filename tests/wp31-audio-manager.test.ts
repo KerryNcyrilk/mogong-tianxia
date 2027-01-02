@@ -23,6 +23,7 @@ import {
   encodeAudioSettings,
   normalizeAudioSettings,
 } from "../src/audio/audioManager.ts"
+import { playStrike, roleOfType } from "../src/audio/richBattleSfx.ts"
 
 describe("WP-31 音訊系統：BGM 7 場景與 23 SFX", () => {
   it("7 大 BGM 場景齊備，檔名一律 .mp3 且落在 bgm/", () => {
@@ -191,5 +192,22 @@ describe("WP-31D 逐場景響度補償", () => {
     expect(audioSource).toContain("bgmPlayVolume(settings.bgm, currentScene)")
     expect(audioSource).toContain("bgmPlayVolume(next.bgm, currentScene)")
     expect(audioSource).toContain("fade(0, bgmPlayVolume(settings.bgm, scene), el)")
+  })
+})
+
+describe("Item 64 修復：playBattleStrike 支援 bow 與 halberd", () => {
+  it("playBattleStrike 改用 roleOfType，bow 與 halberd 皆能解析並播放擬音", () => {
+    expect(audioSource).toContain("const resolved = roleOfType(role)")
+    expect(roleOfType("bow")).toBe("archer")
+    expect(roleOfType("halberd")).toBe("spear")
+    expect(roleOfType("blade")).toBe("blade")
+    expect(roleOfType("shield")).toBe("shield")
+    expect(roleOfType("cavalry")).toBe("cavalry")
+    expect(roleOfType("scholar")).toBe("scholar")
+    expect(roleOfType("beast")).toBe("beast")
+    expect(playStrike(roleOfType("bow")!, "atk")).toBe(true)
+    expect(playStrike(roleOfType("bow")!, "hit")).toBe(true)
+    expect(playStrike(roleOfType("halberd")!, "atk")).toBe(true)
+    expect(playStrike(roleOfType("halberd")!, "hit")).toBe(true)
   })
 })

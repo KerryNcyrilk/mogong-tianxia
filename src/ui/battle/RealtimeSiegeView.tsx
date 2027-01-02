@@ -1,11 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { playBgm, playSfx } from "../../audio/audioManager.ts"
+import {
+  getAudioSettings,
+  playBattleStrike,
+  playBgm,
+  playSfx,
+  playSiegeSfx,
+  setAudioMuted,
+  subscribeAudio,
+} from "../../audio/audioManager.ts"
 import { STYLE } from "../city/tokens.ts"
 import { MOSHOU_FORGE_HINT } from "../../config/moshouForge.ts"
 import { NORTH_GATE_TROOP_UNITS, NORTH_GATE_UNIT_LABELS, type NorthGateTroopUnit } from "../../config/northGateDefense.ts"
 import { SEASON_META, type Season } from "../../config/seasons.ts"
 import { isClassicSkinSearch } from "../../config/uiSkinFlags.ts"
-import type { Siege25dSettlementView, Siege25dState, Siege25dTrapId } from "../../config/siege25dTypes.ts"
+import type {
+  Siege25dSettlementView,
+  Siege25dSfxEvent,
+  Siege25dState,
+  Siege25dTrapId,
+  Siege25dUnitKind,
+} from "../../config/siege25dTypes.ts"
 import type { GeneralConfig, RosterState } from "../../general/types.ts"
 import type { InternalConfig, InternalState } from "../../internal/types.ts"
 import {
@@ -23,6 +37,7 @@ import {
   type SiegeMechanismId,
 } from "../../combat/realtimeSiege.ts"
 import {
+  SIEGE_25D_WAVES,
   computeSiege25dCasualties,
   createSiege25dState,
   deploySiege25dReinforcement,
@@ -34,13 +49,21 @@ import {
   selectSiege25dSquad,
   settleSiege25d,
   startSiege25d,
-  stepSiege25d,
+  stepSiege25dInPlace,
   toggleSiege25dSpeed,
   triggerSiege25dTrap,
 } from "../../combat/siege25dEngine.ts"
 import { NorthGateSiege25dModal } from "../city/NorthGateSiege25dModal.tsx"
 import { loadSiege25dImages, type LoadedSiege25dImages } from "../city/skins/siege25d/siege25dAssets.ts"
-import { computeSiege25dViewport, hitTestSiege25dUnit, renderSiege25dFrame, screenToIsoGrid } from "./siege25dRenderer.ts"
+import {
+  computeSiege25dViewport,
+  createSiege25dRenderCache,
+  hitTestSiege25dUnit,
+  renderSiege25dFrame,
+  screenToIsoGrid,
+  type Siege25dRenderCache,
+} from "./siege25dRenderer.ts"
+import { preloadSiege25dKinds } from "./siege25dUnitSheets.ts"
 
 export interface RealtimeSiegeViewProps {
   waveNumber: number
@@ -75,6 +98,140 @@ export function RealtimeSiegeView(props: RealtimeSiegeViewProps) {
   return <Siege25dHost {...props} />
 }
 
+function siegeUnitKindToAudioRole(kind: Siege25dUnitKind): string {
+  switch (kind) {
+    case "hero":
+    case "blade":
+    case "eBlade":
+      return "blade"
+    case "shield":
+    case "eShield":
+    case "eLadder":
+      return "shield"
+    case "halberd":
+    case "eHalberd":
+    case "eBoss":
+      return "halberd"
+    case "bow":
+    case "eBow":
+      return "bow"
+    case "cavalry":
+    case "eCav":
+      return "cavalry"
+    case "scholar":
+      return "scholar"
+    case "beast":
+      return "beast"
+    case "eRam":
+      return "shield"
+  }
+}
+
+interface SfxThrottleState {
+  lastByKey: Record<string, number>
+  recentCombatTs: number[]
+}
+
+const SFX_COOLDOWN_MS: Readonly<Record<string, number>> = {
+  select: 60,
+  move: 90,
+  focus: 90,
+  macro: 140,
+  attack: 115,
+  hit: 95,
+  wall_hit: 240,
+  unit_down: 180,
+  log_hit: 130,
+  oil_impact: 180,
+  wave_warn: 600,
+}
+
+const MAX_COMBAT_SFX_WINDOW = 4
+const COMBAT_SFX_WINDOW_MS = 220
+
+function consumeSiegeSfxQueue(queue: Siege25dSfxEvent[], nowMs: number, throttle: SfxThrottleState): void {
+  if (queue.length === 0) return
+  // 清理過期同音視窗
+  while (throttle.recentCombatTs.length > 0 && nowMs - throttle.recentCombatTs[0]! > COMBAT_SFX_WINDOW_MS) {
+    throttle.recentCombatTs.shift()
+  }
+
+  for (let i = 0; i < queue.length; i += 1) {
+    const ev = queue[i]!
+    const cooldown = SFX_COOLDOWN_MS[ev.kind] ?? 0
+    const prev = throttle.lastByKey[ev.kind] ?? -1e9
+    if (cooldown > 0 && nowMs - prev < cooldown) continue
+
+    const isCombatNoise = ev.kind === "attack" || ev.kind === "hit" || ev.kind === "unit_down"
+    if (isCombatNoise && throttle.recentCombatTs.length >= MAX_COMBAT_SFX_WINDOW) continue
+
+    throttle.lastByKey[ev.kind] = nowMs
+    if (isCombatNoise) throttle.recentCombatTs.push(nowMs)
+
+    switch (ev.kind) {
+      case "battle_start":
+        playSfx("battle_start")
+        break
+      case "wave_warn":
+        playSiegeSfx("wave_warn")
+        break
+      case "select":
+        playSfx("battle_select")
+        break
+      case "move":
+        playSfx("unit_move_foot")
+        break
+      case "focus":
+        playSfx("battle_select")
+        playSfx("unit_move_foot")
+        break
+      case "macro":
+        playSfx(ev.mode === "attackAll" ? "battle_start" : "unit_move_foot")
+        break
+      case "trap":
+        if (ev.trapId === "oil") playSiegeSfx("oil_cast")
+        else if (ev.trapId === "log") playSiegeSfx("log_roll")
+        else playSiegeSfx("rally_horn")
+        break
+      case "oil_impact":
+        playSiegeSfx("oil_impact")
+        break
+      case "log_hit":
+        playSiegeSfx("log_hit")
+        break
+      case "reinforce":
+        playSfx("city_recruit")
+        playSfx("battle_start")
+        break
+      case "attack":
+        playBattleStrike(siegeUnitKindToAudioRole(ev.unitKind), "atk")
+        break
+      case "hit":
+        if (ev.heavy) playSfx("hit_crit")
+        else playBattleStrike(siegeUnitKindToAudioRole(ev.unitKind), "hit")
+        break
+      case "wall_hit":
+        if (ev.isRam) playSiegeSfx("ram_wall_hit")
+        else playBattleStrike("shield", "hit")
+        break
+      case "unit_down":
+        playSfx("unit_down")
+        break
+    }
+  }
+  queue.length = 0
+}
+
+function buildHudView(s: Siege25dState): Siege25dState {
+  return {
+    ...s,
+    cooldowns: { ...s.cooldowns },
+    barrackTroops: { ...s.barrackTroops },
+    units: s.units.map((u) => ({ ...u })),
+    logs: s.logs.slice(),
+  }
+}
+
 function Siege25dHost({
   waveNumber,
   gateLevel,
@@ -91,85 +248,181 @@ function Siege25dHost({
   onGoMoshouForge,
   onLog,
 }: RealtimeSiegeViewProps) {
-  const [sim, setSim] = useState<Siege25dState>(() =>
+  const [hudState, setHudState] = useState<Siege25dState>(() =>
     createSiege25dState({ waveNumber, gateLevel, season, eventDefenseBonus, roster, generalConfig }),
   )
   const [settled, setSettled] = useState<Siege25dSettlementView | null>(null)
+  const [audioMuted, setAudioMutedState] = useState<boolean>(() => getAudioSettings().muted)
   const entrySnapshotRef = useRef({ roster, internal })
-  const simRef = useRef(sim)
+  const simRef = useRef<Siege25dState>(hudState)
   const settledDoneRef = useRef(false)
   const imagesRef = useRef<LoadedSiege25dImages | null>(null)
+  const renderCacheRef = useRef<Siege25dRenderCache>(createSiege25dRenderCache())
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const canvasSizeRef = useRef<{ w: number; h: number }>({ w: 1280, h: 720 })
+  const hoverRef = useRef<{ gx: number; gy: number; enemyId: number | null }>({ gx: -1, gy: -1, enemyId: null })
+  const sfxThrottleRef = useRef<SfxThrottleState>({ lastByKey: {}, recentCombatTs: [] })
 
+  // 訂閱全域音訊靜音狀態，頂欄靜音鈕即時同步
+  useEffect(() => {
+    setAudioMutedState(getAudioSettings().muted)
+    return subscribeAudio((settings) => {
+      setAudioMutedState(settings.muted)
+    })
+  }, [])
+
+  // 載入豆包 5 圖＋按需預載在場與前兩波單位 22 幀動態 Spritesheet
   useEffect(() => {
     imagesRef.current = loadSiege25dImages()
+    const initialKinds = new Set<Siege25dUnitKind>()
+    for (const u of simRef.current.units) initialKinds.add(u.kind)
+    for (const wave of SIEGE_25D_WAVES) {
+      for (const entry of wave.entries) initialKinds.add(entry.kind)
+    }
+    preloadSiege25dKinds([...initialKinds])
     playBgm("boss_siege")
     return () => {
       playBgm("city")
     }
   }, [])
 
-  useEffect(() => {
-    const isEnded = sim.status === "victory" || sim.status === "defeat" || sim.status === "retreat"
-    if (isEnded) {
-      if (!settledDoneRef.current) {
-        settledDoneRef.current = true
-        const result = settleSiege25d(
-          simRef.current,
-          getLatestRoster ? getLatestRoster() : entrySnapshotRef.current.roster,
-          getLatestInternal ? getLatestInternal() : entrySnapshotRef.current.internal,
-          internalConfig,
-          Date.now(),
-        )
-        onApply({ roster: result.roster, internal: result.internal })
-        onLog?.(result.summaryText)
-        playSfx(result.victory ? "quest_complete" : "ui_denied")
-        setSettled(result)
-      }
-      return
+  // ResizeObserver 取代每幀 getBoundingClientRect()，消除排版抖動
+  const resizeObserverRef = useRef<ResizeObserver | null>(null)
+  const onBindCanvas = useCallback((canvas: HTMLCanvasElement | null) => {
+    if (resizeObserverRef.current) {
+      resizeObserverRef.current.disconnect()
+      resizeObserverRef.current = null
     }
-    if (sim.status === "paused") return
+    canvasRef.current = canvas
+    if (!canvas) return
+    const syncSize = (w: number, h: number) => {
+      if (w > 0 && h > 0) {
+        canvasSizeRef.current.w = Math.round(w)
+        canvasSizeRef.current.h = Math.round(h)
+      }
+    }
+    const rect = canvas.getBoundingClientRect()
+    syncSize(rect.width || 1280, rect.height || 720)
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver((entries) => {
+        const entry = entries[0]
+        if (!entry) return
+        syncSize(entry.contentRect.width, entry.contentRect.height)
+      })
+      ro.observe(canvas)
+      resizeObserverRef.current = ro
+    }
+  }, [])
 
+  const syncHudImmediate = useCallback((next: Siege25dState) => {
+    simRef.current = next
+    consumeSiegeSfxQueue(next.sfxEvents, performance.now(), sfxThrottleRef.current)
+    preloadSiege25dKinds(next.units.map((u) => u.kind))
+    setHudState(buildHudView(next))
+  }, [])
+
+  // 結算與勝負史詩配樂切換
+  const settleIfEnded = useCallback(
+    (state: Siege25dState) => {
+      const isEnded = state.status === "victory" || state.status === "defeat" || state.status === "retreat"
+      if (!isEnded || settledDoneRef.current) return
+      settledDoneRef.current = true
+      const result = settleSiege25d(
+        state,
+        getLatestRoster ? getLatestRoster() : entrySnapshotRef.current.roster,
+        getLatestInternal ? getLatestInternal() : entrySnapshotRef.current.internal,
+        internalConfig,
+        Date.now(),
+      )
+      onApply({ roster: result.roster, internal: result.internal })
+      onLog?.(result.summaryText)
+      playBgm(result.victory ? "victory" : "defeat")
+      playSfx(result.victory ? "quest_complete" : "ui_denied")
+      setSettled(result)
+      setHudState(buildHudView(state))
+    },
+    [getLatestRoster, getLatestInternal, internalConfig, onApply, onLog],
+  )
+
+  // 單一 60fps 主迴圈：固定步長物理＋插值渲染＋分層 SFX 消費＋4–5Hz 節流 HUD 同步
+  useEffect(() => {
     const FIXED_DT = 1 / 60
     const MAX_SUBSTEPS = 5
-    const COMMIT_MS = 50
+    const HUD_COMMIT_MS = 220
     let rafId = 0
     let lastTs = performance.now()
     let acc = 0
-    let lastCommitTs = lastTs
+    let lastHudTs = lastTs
+
     const loop = (nowTs: number) => {
-      const dt = Math.min(0.05, Math.max(0, (nowTs - lastTs) / 1000))
+      const rawDt = Math.min(0.05, Math.max(0, (nowTs - lastTs) / 1000))
       lastTs = nowTs
-      acc += dt
-      let state = simRef.current
-      let stepped = false
-      let substeps = 0
-      while (acc >= FIXED_DT && substeps < MAX_SUBSTEPS && (state.status === "fighting" || state.status === "prep")) {
-        state = stepSiege25d(state, FIXED_DT)
-        acc -= FIXED_DT
-        substeps += 1
-        stepped = true
-      }
-      if (acc > FIXED_DT * MAX_SUBSTEPS) acc = 0
-      if (stepped) {
-        simRef.current = state
+
+      const state = simRef.current
+      const active = state.status === "fighting" || state.status === "prep"
+      let prevWaves = state.wavesSpawned
+
+      if (active) {
+        acc += rawDt
+        let substeps = 0
+        while (acc >= FIXED_DT && substeps < MAX_SUBSTEPS && (state.status === "fighting" || state.status === "prep")) {
+          stepSiege25dInPlace(state, FIXED_DT)
+          acc -= FIXED_DT
+          substeps += 1
+        }
+        if (acc > FIXED_DT * MAX_SUBSTEPS) acc = 0
+
+        consumeSiegeSfxQueue(state.sfxEvents, nowTs, sfxThrottleRef.current)
+
         const done = state.status === "victory" || state.status === "defeat" || state.status === "retreat"
-        if (done || nowTs - lastCommitTs >= COMMIT_MS) {
-          lastCommitTs = nowTs
-          setSim(state)
+        if (done) {
+          settleIfEnded(state)
+        } else if (state.wavesSpawned !== prevWaves || nowTs - lastHudTs >= HUD_COMMIT_MS) {
+          prevWaves = state.wavesSpawned
+          lastHudTs = nowTs
+          setHudState(buildHudView(state))
+        }
+      } else {
+        acc = 0
+        settleIfEnded(state)
+      }
+
+      // 60fps 插值繪製（單一迴圈內直繪，零雙 RAF）
+      const canvas = canvasRef.current
+      const images = imagesRef.current
+      if (canvas && images) {
+        const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1
+        const vp = computeSiege25dViewport(canvasSizeRef.current.w, canvasSizeRef.current.h, dpr, images.bg)
+        const targetW = Math.round(vp.w * vp.dpr)
+        const targetH = Math.round(vp.h * vp.dpr)
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW
+          canvas.height = targetH
+        }
+        const ctx = canvas.getContext("2d")
+        if (ctx) {
+          const alpha = active ? Math.min(1, acc / FIXED_DT) : 1
+          renderSiege25dFrame(
+            ctx,
+            vp,
+            state,
+            nowTs,
+            hoverRef.current.gx,
+            hoverRef.current.gy,
+            hoverRef.current.enemyId,
+            images,
+            alpha,
+            renderCacheRef.current,
+          )
         }
       }
-      if (state.status === "fighting" || state.status === "prep") {
-        rafId = window.requestAnimationFrame(loop)
-      }
+
+      rafId = window.requestAnimationFrame(loop)
     }
+
     rafId = window.requestAnimationFrame(loop)
     return () => window.cancelAnimationFrame(rafId)
-  }, [sim.status, getLatestRoster, getLatestInternal, internalConfig, onApply, onLog])
-
-  const commit = useCallback((next: Siege25dState) => {
-    simRef.current = next
-    setSim(next)
-  }, [])
+  }, [settleIfEnded])
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -177,69 +430,49 @@ function Siege25dHost({
       const cur = simRef.current
       if (k === " ") {
         ev.preventDefault()
-        commit(cur.status === "fighting" ? pauseSiege25d(cur) : startSiege25d(cur))
+        syncHudImmediate(cur.status === "fighting" ? pauseSiege25d(cur) : startSiege25d(cur))
       } else if (k === "q") {
         const res = triggerSiege25dTrap(cur, "oil")
-        if (res.ok) { playSfx("forge_hit"); commit(res.state) }
+        if (res.ok) syncHudImmediate(res.state)
       } else if (k === "w") {
         const res = triggerSiege25dTrap(cur, "log")
-        if (res.ok) { playSfx("forge_hit"); commit(res.state) }
+        if (res.ok) syncHudImmediate(res.state)
       } else if (k === "e") {
         const res = triggerSiege25dTrap(cur, "rally")
-        if (res.ok) { playSfx("forge_hit"); commit(res.state) }
+        if (res.ok) syncHudImmediate(res.state)
       } else if (k === "a") {
-        commit(orderSiege25dMacro(cur, "attackAll"))
+        syncHudImmediate(orderSiege25dMacro(cur, "attackAll"))
       } else if (k === "r") {
-        commit(orderSiege25dMacro(cur, "recallAll"))
+        syncHudImmediate(orderSiege25dMacro(cur, "recallAll"))
       } else if (k >= "1" && k <= "6") {
         const ally = cur.units.filter((u) => u.side === "ally" && u.hp > 0)[Number(k) - 1]
-        if (ally) commit(selectSiege25dSquad(cur, ally.id))
+        if (ally) syncHudImmediate(selectSiege25dSquad(cur, ally.id))
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [commit])
-
-  const onRenderCanvas = useCallback(
-    (canvas: HTMLCanvasElement, nowMs: number, hoverGx: number, hoverGy: number, hoverEnemyId: number | null) => {
-      const rect = canvas.getBoundingClientRect()
-      const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1
-      const bg = imagesRef.current?.bg ?? null
-      const vp = computeSiege25dViewport(rect.width || 960, rect.height || 440, dpr, bg)
-      const targetW = Math.round(vp.w * vp.dpr)
-      const targetH = Math.round(vp.h * vp.dpr)
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW
-        canvas.height = targetH
-      }
-      const ctx = canvas.getContext("2d")
-      if (!ctx || !imagesRef.current) return
-      renderSiege25dFrame(ctx, vp, simRef.current, nowMs, hoverGx, hoverGy, hoverEnemyId, imagesRef.current)
-    },
-    [],
-  )
+  }, [syncHudImmediate])
 
   const onPointerCanvas = useCallback(
-    (canvas: HTMLCanvasElement, sx: number, sy: number, isClick: boolean) => {
-      const rect = canvas.getBoundingClientRect()
+    (sx: number, sy: number, isClick: boolean) => {
       const bg = imagesRef.current?.bg ?? null
-      const vp = computeSiege25dViewport(rect.width || 960, rect.height || 440, 1, bg)
+      const vp = computeSiege25dViewport(canvasSizeRef.current.w, canvasSizeRef.current.h, 1, bg)
       const cur = simRef.current
       const enemyHit = hitTestSiege25dUnit(vp, cur, sx, sy, "enemy")
       const g = screenToIsoGrid(vp, sx, sy)
       if (isClick) {
         const allyHit = hitTestSiege25dUnit(vp, cur, sx, sy, "ally")
         if (allyHit) {
-          commit(selectSiege25dSquad(cur, allyHit.id))
+          syncHudImmediate(selectSiege25dSquad(cur, allyHit.id))
         } else if (enemyHit) {
-          commit(orderSiege25dFocus(cur, enemyHit.id))
-        } else if (g.gx >= 0.5 && g.gx <= 9.6 && g.gy >= 0.1 && g.gy <= 5.7) {
-          commit(orderSiege25dMove(cur, g.gx, g.gy))
+          syncHudImmediate(orderSiege25dFocus(cur, enemyHit.id))
+        } else if (g.gx >= 0.45 && g.gx <= 9.65 && g.gy >= 0.1 && g.gy <= 5.9) {
+          syncHudImmediate(orderSiege25dMove(cur, g.gx, g.gy))
         }
       }
-      return { gx: g.gx, gy: g.gy, enemyId: enemyHit?.id ?? null }
+      hoverRef.current = { gx: g.gx, gy: g.gy, enemyId: enemyHit?.id ?? null }
     },
-    [commit],
+    [syncHudImmediate],
   )
 
   const handleClose = () => {
@@ -255,32 +488,48 @@ function Siege25dHost({
 
   const handleTrap = (id: Siege25dTrapId) => {
     const res = triggerSiege25dTrap(simRef.current, id)
-    if (!res.ok) { playSfx("ui_denied"); return }
-    playSfx("forge_hit")
-    commit(res.state)
+    if (!res.ok) {
+      playSfx("ui_denied")
+      return
+    }
+    syncHudImmediate(res.state)
   }
 
   const handleReinforce = (unit: NorthGateTroopUnit) => {
     const res = deploySiege25dReinforcement(simRef.current, unit)
-    if (!res.ok) { playSfx("ui_denied"); commit(res.state); return }
-    playSfx("city_recruit")
-    commit(res.state)
+    if (!res.ok) {
+      playSfx("ui_denied")
+      syncHudImmediate(res.state)
+      return
+    }
+    syncHudImmediate(res.state)
+  }
+
+  const handleToggleAudioMute = () => {
+    const next = setAudioMuted(!getAudioSettings().muted)
+    setAudioMutedState(next.muted)
   }
 
   return (
     <NorthGateSiege25dModal
-      sim={sim}
-      casualties={computeSiege25dCasualties(sim)}
+      sim={hudState}
+      casualties={computeSiege25dCasualties(hudState)}
       season={season}
       settled={settled}
-      onRenderCanvas={onRenderCanvas}
+      audioMuted={audioMuted}
+      onBindCanvas={onBindCanvas}
       onPointerCanvas={onPointerCanvas}
-      onStart={() => commit(startSiege25d(simRef.current))}
-      onPause={() => commit(pauseSiege25d(simRef.current))}
-      onToggleSpeed={() => commit(toggleSiege25dSpeed(simRef.current))}
-      onRetreat={() => commit(retreatSiege25d(simRef.current))}
-      onSelectSquad={(id) => commit(selectSiege25dSquad(simRef.current, id))}
-      onMacro={(mode) => commit(orderSiege25dMacro(simRef.current, mode))}
+      onStart={() => syncHudImmediate(startSiege25d(simRef.current))}
+      onPause={() => syncHudImmediate(pauseSiege25d(simRef.current))}
+      onToggleSpeed={() => syncHudImmediate(toggleSiege25dSpeed(simRef.current))}
+      onToggleAudioMute={handleToggleAudioMute}
+      onRetreat={() => {
+        const next = retreatSiege25d(simRef.current)
+        syncHudImmediate(next)
+        settleIfEnded(next)
+      }}
+      onSelectSquad={(id) => syncHudImmediate(selectSiege25dSquad(simRef.current, id))}
+      onMacro={(mode) => syncHudImmediate(orderSiege25dMacro(simRef.current, mode))}
       onTrap={handleTrap}
       onReinforce={handleReinforce}
       onGoMoshouForge={handleGoForge}
