@@ -12,7 +12,7 @@
  */
 
 import { setSynthBgmVolume, startSynthBgm, stopSynthBgm, synthBgmPlaying } from "./synthBgm.ts"
-import { RICH_BATTLE_SFX, playStrike, roleOf, type StrikePhase } from "./richBattleSfx.ts"
+import { RICH_BATTLE_SFX, playSiegeSynth, playStrike, roleOfType, type SiegeSfxKind, type StrikePhase } from "./richBattleSfx.ts"
 import {
   sfxBell,
   sfxClick,
@@ -531,7 +531,7 @@ export function playBattleStrike(role: string | undefined | null, phase: StrikeP
   if (!browser()) return
   if (settings.muted) return
   if (!unlocked) return
-  const resolved = roleOf(role)
+  const resolved = roleOfType(role)
   const file = strikeFile(resolved ?? "blade", phase)
   const fallback = () => {
     if (resolved) playStrike(resolved, phase)
@@ -556,6 +556,15 @@ export function playBattleStrike(role: string | undefined | null, phase: StrikeP
     if (el.error) failedFiles.add(file)
     fallbackOnce()
   })
+}
+
+/** 北門 2.5D 守城專屬分層音效（火油／滾木／鼓舞／衝車撞門／波次警示），同步連動靜音與解鎖閘門。 */
+export function playSiegeSfx(kind: SiegeSfxKind): void {
+  ensureUnlockHook()
+  if (!browser()) return
+  if (settings.muted) return
+  if (!unlocked) return
+  playSiegeSynth(kind)
 }
 
 /** 測試／DevConsole 用：清掉缺檔快取與內部狀態。 */

@@ -6,6 +6,7 @@
  * - 3 大城防機關冷卻鈕：`猛火油罐`（18s）／`滾木礌石`（15s）／`全軍鼓舞`（22s）＋雙角樓箭塔自動齊射。
  * - 開閘急調援軍實扣 `roster.troops` 徵兵營庫存（未滿 6 隊開新隊、滿 6 隊原地補編）。
  * - 單場最高 30% 永久真損保護上限：超出部分自動轉為傷兵退回徵兵營，全鏈路兵力嚴格守恆。
+ * - 支援 `stepSiege25dInPlace` 零拷貝 60fps 熱路徑，並保留純函式 `stepSiege25d` 相容既有呼叫端。
  */
 
 import type { GeneralConfig, RosterState } from "../general/types.ts"
@@ -29,9 +30,11 @@ import {
   SIEGE_25D_TRAPS,
   SIEGE_25D_UNIT_META,
   type LabelAnchor,
+  type Siege25dAnimState,
   type Siege25dCasualtySummary,
   type Siege25dParticle,
   type Siege25dSettlementView,
+  type Siege25dSfxEvent,
   type Siege25dState,
   type Siege25dTrapId,
   type Siege25dUnit,
@@ -56,15 +59,77 @@ export interface Siege25dSettlement extends Siege25dSettlementView {
   woundedToBarrack: Record<string, number>
 }
 
+/** 三橋中心線（左木橋、中石橋、右木橋）與護城河帶範圍。 */
+const BRIDGE_LANES: readonly { center: number; min: number; max: number }[] = [
+  { center: 0.95, min: 0.55, max: 1.35 },
+  { center: 3.15, min: 2.6, max: 3.7 },
+  { center: 5.3, min: 4.8, max: 5.75 },
+]
+
+const MOAT_GX_MIN = 1.2
+const MOAT_GX_MAX = 4.6
+
+/**
+ * 檢查等距座標是否落在可行走區域（北門石坪、三座橋面、南岸夯土大腹地），嚴格避開護城河水面與底欄。
+ */
+export function isWalkableSiege25d(gx: number, gy: number): boolean {
+  if (gx < 0.55 || gx > SIEGE_25D_COLS - 0.55 || gy < 0.22 || gy > SIEGE_25D_ROWS - 0.22) return false
+  // 北門城牆石坪（北岸）
+  if (gx <= MOAT_GX_MIN) return gy >= 1.35 && gy <= 4.65
+  // 南岸夯土戰場大腹地
+  if (gx >= MOAT_GX_MAX) return true
+  // 護城河帶：僅允許通過左木橋、中石橋、右木橋三座橋面
+  return BRIDGE_LANES.some((b) => gy >= b.min && gy <= b.max)
+}
+
+/**
+ * 將任意等距目標座標校正至最近可行走點（若點到護城河水面則自動導向最近橋面）。
+ */
+export function clampToWalkableSiege25d(gx: number, gy: number): { gx: number; gy: number } {
+  const cx = clamp(gx, 0.65, SIEGE_25D_COLS - 0.6)
+  let cy = clamp(gy, 0.28, SIEGE_25D_ROWS - 0.28)
+  if (cx <= MOAT_GX_MIN) {
+    cy = clamp(cy, 1.45, 4.55)
+    return { gx: cx, gy: cy }
+  }
+  if (cx < MOAT_GX_MAX) {
+    let bestLane = BRIDGE_LANES[1]!
+    let bestDist = Infinity
+    for (const lane of BRIDGE_LANES) {
+      const d = Math.abs(cy - lane.center)
+      if (d < bestDist) {
+        bestDist = d
+        bestLane = lane
+      }
+    }
+    cy = clamp(cy, bestLane.min, bestLane.max)
+  }
+  return { gx: cx, gy: cy }
+}
+
+function nearestBridgeCenter(gy: number): number {
+  let best = BRIDGE_LANES[1]!.center
+  let bestD = Infinity
+  for (const lane of BRIDGE_LANES) {
+    const d = Math.abs(gy - lane.center)
+    if (d < bestD) {
+      bestD = d
+      best = lane.center
+    }
+  }
+  return best
+}
+
+/** 四波秦軍進攻表：全數波次座標嚴格落在南岸可見畫面內（0 單位於畫面外出生）。 */
 export const SIEGE_25D_WAVES: readonly Siege25dWaveDef[] = [
   {
     no: 1,
     title: "先鋒試探",
     atSec: 0.2,
     entries: [
-      { kind: "eBlade", gx: 8.8, gy: 1.5, count: 18 },
-      { kind: "eBlade", gx: 9.0, gy: 3.7, count: 18 },
-      { kind: "eLadder", gx: 9.2, gy: 0.7, count: 12 },
+      { kind: "eBlade", gx: 8.3, gy: 1.15, count: 18 },
+      { kind: "eBlade", gx: 8.5, gy: 3.25, count: 18 },
+      { kind: "eLadder", gx: 8.2, gy: 5.05, count: 12 },
     ],
   },
   {
@@ -72,9 +137,9 @@ export const SIEGE_25D_WAVES: readonly Siege25dWaveDef[] = [
     title: "衝車壓境",
     atSec: 17,
     entries: [
-      { kind: "eShield", gx: 8.8, gy: 2.2, count: 18 },
-      { kind: "eRam", gx: 9.4, gy: 2.6, count: 1 },
-      { kind: "eBow", gx: 9.3, gy: 4.3, count: 14 },
+      { kind: "eShield", gx: 8.35, gy: 2.35, count: 18 },
+      { kind: "eRam", gx: 8.75, gy: 3.0, count: 1 },
+      { kind: "eBow", gx: 8.55, gy: 4.55, count: 14 },
     ],
   },
   {
@@ -82,10 +147,10 @@ export const SIEGE_25D_WAVES: readonly Siege25dWaveDef[] = [
     title: "鐵騎抄翼",
     atSec: 35,
     entries: [
-      { kind: "eCav", gx: 9.0, gy: 0.6, count: 12 },
-      { kind: "eHalberd", gx: 9.0, gy: 3.0, count: 16 },
-      { kind: "eLadder", gx: 9.1, gy: 4.9, count: 14 },
-      { kind: "eBow", gx: 9.4, gy: 1.6, count: 12 },
+      { kind: "eCav", gx: 8.45, gy: 0.85, count: 12 },
+      { kind: "eHalberd", gx: 8.55, gy: 3.05, count: 16 },
+      { kind: "eLadder", gx: 8.35, gy: 5.05, count: 14 },
+      { kind: "eBow", gx: 8.7, gy: 1.85, count: 12 },
     ],
   },
   {
@@ -93,21 +158,22 @@ export const SIEGE_25D_WAVES: readonly Siege25dWaveDef[] = [
     title: "秦軍總攻",
     atSec: 53,
     entries: [
-      { kind: "eRam", gx: 9.4, gy: 2.5, count: 1 },
-      { kind: "eBoss", gx: 8.9, gy: 2.8, count: 10 },
-      { kind: "eShield", gx: 8.7, gy: 1.4, count: 18 },
-      { kind: "eHalberd", gx: 8.9, gy: 4.3, count: 16 },
+      { kind: "eRam", gx: 8.75, gy: 2.95, count: 1 },
+      { kind: "eBoss", gx: 8.35, gy: 3.3, count: 10 },
+      { kind: "eShield", gx: 8.25, gy: 1.4, count: 18 },
+      { kind: "eHalberd", gx: 8.45, gy: 4.6, count: 16 },
     ],
   },
 ] as const
 
+/** 駐軍部署槽位：覆蓋北門石坪與三座橋頭南口夯土地面（嚴格避開護城河水面與名牌疊壓）。 */
 const GARRISON_SLOTS: readonly (readonly [number, number])[] = [
-  [1.85, 2.55],
-  [2.95, 2.15],
-  [3.15, 3.35],
-  [2.75, 4.35],
-  [1.55, 1.35],
-  [2.45, 0.9],
+  [0.85, 2.95],
+  [5.2, 1.05],
+  [5.4, 3.25],
+  [3.9, 5.25],
+  [6.3, 2.15],
+  [5.8, 4.35],
 ]
 
 function safeInt(value: unknown, fallback = 0): number {
@@ -137,6 +203,26 @@ function mapTroopToKind(unit: NorthGateTroopUnit, isHeroLead: boolean): Siege25d
   }
 }
 
+export function siege25dSquadFigureCap(kind: Siege25dUnitKind): number {
+  switch (kind) {
+    case "blade":
+    case "shield":
+    case "eBlade":
+    case "eShield":
+      return 4
+    case "halberd":
+    case "bow":
+    case "cavalry":
+    case "scholar":
+    case "eBow":
+    case "eHalberd":
+    case "eCav":
+      return 3
+    default:
+      return 1
+  }
+}
+
 export function siege25dAliveCount(u: Pick<Siege25dUnit, "hp" | "maxHp" | "initCount" | "kind">): number {
   if (u.hp <= 0) return 0
   if (SIEGE_25D_UNIT_META[u.kind].isRam) return 1
@@ -156,6 +242,8 @@ function makeUnit(
 ): Siege25dUnit {
   const meta = SIEGE_25D_UNIT_META[kind]
   const maxHp = meta.isRam ? meta.hpPer : count * meta.hpPer
+  const figCap = siege25dSquadFigureCap(kind)
+  const visibleSoldiers = Math.min(figCap, Math.max(1, count))
   return {
     id: seq,
     side,
@@ -165,6 +253,8 @@ function makeUnit(
     label: labelOverride ?? meta.name,
     gx,
     gy,
+    prevGx: gx,
+    prevGy: gy,
     tx: gx,
     ty: gy,
     order: "hold",
@@ -179,11 +269,37 @@ function makeUnit(
     hitFlash: 0,
     phase: (seq * 1.13) % (Math.PI * 2),
     faceLeft: side === "enemy",
+    anim: "idle",
+    animTime: (seq * 0.17) % 1.2,
+    attackAnimSec: 0,
+    recoilX: 0,
+    memberDieTtl: [0, 0, 0, 0],
+    visibleSoldiers,
+  }
+}
+
+function setUnitAnim(u: Siege25dUnit, nextAnim: Siege25dAnimState, dt: number): void {
+  if (u.anim !== nextAnim) {
+    u.anim = nextAnim
+    u.animTime = 0
+  } else {
+    u.animTime += dt
   }
 }
 
 function pushLog(logs: readonly string[], text: string): string[] {
   return [...logs.slice(-3), text]
+}
+
+function pushSfxInPlace(state: Siege25dState, ev: Siege25dSfxEvent): void {
+  state.sfxEvents.push(ev)
+  if (state.sfxEvents.length > 32) {
+    state.sfxEvents.splice(0, state.sfxEvents.length - 32)
+  }
+}
+
+function withSfx(events: readonly Siege25dSfxEvent[], ev: Siege25dSfxEvent): Siege25dSfxEvent[] {
+  return [...events.slice(-31), ev]
 }
 
 export function createSiege25dState(init: Siege25dInit): Siege25dState {
@@ -252,18 +368,18 @@ export function createSiege25dState(init: Siege25dInit): Siege25dState {
   } else {
     // 若北門空門，派出少量不計入存檔駐軍的「守城義勇」維持即時微操體驗。
     seq += 1
-    units.push(makeUnit(seq, "ally", "shield", "militia", 2.4, 2.3, 18, null, "守城義勇"))
+    units.push(makeUnit(seq, "ally", "shield", "militia", 5.35, 3.2, 18, null, "守城義勇"))
     seq += 1
-    units.push(makeUnit(seq, "ally", "bow", "militia", 1.55, 1.45, 12, null, "城頭箭卒"))
+    units.push(makeUnit(seq, "ally", "bow", "militia", 0.9, 2.95, 12, null, "城頭箭卒"))
   }
 
   // 預演遠端斥候與破門衝車，開頁即有對峙張力（不扣血、不計入結算）。
   seq += 1
-  units.push(makeUnit(seq, "enemy", "eBlade", "preview", 7.8, 1.7, 16, null))
+  units.push(makeUnit(seq, "enemy", "eBlade", "preview", 7.6, 1.45, 16, null))
   seq += 1
-  units.push(makeUnit(seq, "enemy", "eRam", "preview", 8.6, 2.6, 1, null))
+  units.push(makeUnit(seq, "enemy", "eRam", "preview", 8.2, 3.0, 1, null))
   seq += 1
-  units.push(makeUnit(seq, "enemy", "eBow", "preview", 8.4, 4.2, 12, null))
+  units.push(makeUnit(seq, "enemy", "eBow", "preview", 8.0, 4.6, 12, null))
 
   return {
     status: "prep",
@@ -295,12 +411,15 @@ export function createSiege25dState(init: Siege25dInit): Siege25dState {
     garrisonDeployedTotal,
     dispatchedTotal: 0,
     units,
+    corpses: [],
+    slashes: [],
     projectiles: [],
     fireZones: [],
     rollers: [],
     particles: [],
     floats: [],
     pings: [],
+    sfxEvents: [],
     logs: [
       garrisonDeployedTotal > 0
         ? `北門駐軍已自動列陣（${garrisonDeployedTotal} 人），按「擂鼓開戰」迎敵。`
@@ -312,19 +431,19 @@ export function createSiege25dState(init: Siege25dInit): Siege25dState {
 export function selectSiege25dSquad(state: Siege25dState, id: number): Siege25dState {
   const found = state.units.find((u) => u.id === id && u.side === "ally" && u.hp > 0)
   if (!found) return state
-  return { ...state, selectedId: found.id }
+  return { ...state, selectedId: found.id, sfxEvents: withSfx(state.sfxEvents, { kind: "select" }) }
 }
 
 export function orderSiege25dMove(state: Siege25dState, gx: number, gy: number): Siege25dState {
   if (state.status === "victory" || state.status === "defeat" || state.status === "retreat") return state
   const sel = state.units.find((u) => u.id === state.selectedId && u.side === "ally" && u.hp > 0)
   if (!sel) return state
-  const tx = clamp(gx, 0.75, SIEGE_25D_COLS - 0.8)
-  const ty = clamp(gy, 0.3, SIEGE_25D_ROWS - 0.75)
+  const dest = clampToWalkableSiege25d(gx, gy)
   return {
     ...state,
-    units: state.units.map((u) => (u.id === sel.id ? { ...u, order: "move", targetId: null, tx, ty } : u)),
-    pings: [...state.pings.slice(-10), { gx: tx, gy: ty, r: 0.1, maxR: 0.95, tint: "gold", ttl: 0.55, maxTtl: 0.55 }],
+    units: state.units.map((u) => (u.id === sel.id ? { ...u, order: "move", targetId: null, tx: dest.gx, ty: dest.gy } : u)),
+    pings: [...state.pings.slice(-10), { gx: dest.gx, gy: dest.gy, r: 0.1, maxR: 0.95, tint: "gold", ttl: 0.55, maxTtl: 0.55 }],
+    sfxEvents: withSfx(state.sfxEvents, { kind: "move" }),
   }
 }
 
@@ -337,20 +456,28 @@ export function orderSiege25dFocus(state: Siege25dState, enemyId: number): Siege
     ...state,
     units: state.units.map((u) => (u.id === sel.id ? { ...u, order: "focus", targetId: enemy.id } : u)),
     pings: [...state.pings.slice(-10), { gx: enemy.gx, gy: enemy.gy, r: 0.1, maxR: 1.25, tint: "danger", ttl: 0.65, maxTtl: 0.65 }],
+    sfxEvents: withSfx(state.sfxEvents, { kind: "focus" }),
     logs: pushLog(state.logs, `${sel.label}集火「${enemy.label}」！`),
   }
 }
 
 export function orderSiege25dMacro(state: Siege25dState, mode: "attackAll" | "recallAll"): Siege25dState {
   if (state.status === "victory" || state.status === "defeat" || state.status === "retreat") return state
-  const slots = [[1.55, 2.55], [2.35, 1.95], [2.35, 3.15], [1.95, 3.95], [1.45, 1.35], [2.8, 2.55]]
+  const slots = [
+    [0.85, 2.95],
+    [5.1, 1.0],
+    [5.3, 3.2],
+    [3.9, 5.25],
+    [1.05, 2.15],
+    [1.05, 3.75],
+  ]
   let allyIdx = 0
   const units = state.units.map((u) => {
     if (u.side !== "ally" || u.hp <= 0) return u
     if (mode === "attackAll") return { ...u, order: "attackAll" as const, targetId: null }
     const s = slots[allyIdx % slots.length]!
     allyIdx += 1
-    return { ...u, order: "recall" as const, targetId: null, tx: s[0], ty: s[1] }
+    return { ...u, order: "recall" as const, targetId: null, tx: s[0]!, ty: s[1]! }
   })
   return {
     ...state,
@@ -358,33 +485,29 @@ export function orderSiege25dMacro(state: Siege25dState, mode: "attackAll" | "re
     pings: [
       ...state.pings.slice(-10),
       mode === "attackAll"
-        ? { gx: 6.2, gy: 2.6, r: 0.2, maxR: 2.2, tint: "danger", ttl: 0.75, maxTtl: 0.75 }
-        : { gx: 1.9, gy: 2.5, r: 0.2, maxR: 2.0, tint: "gold", ttl: 0.75, maxTtl: 0.75 },
+        ? { gx: 6.2, gy: 3.0, r: 0.2, maxR: 2.2, tint: "danger", ttl: 0.75, maxTtl: 0.75 }
+        : { gx: 2.4, gy: 2.95, r: 0.2, maxR: 2.0, tint: "gold", ttl: 0.75, maxTtl: 0.75 },
     ],
+    sfxEvents: withSfx(state.sfxEvents, { kind: "macro", mode }),
     logs: pushLog(
       state.logs,
-      mode === "attackAll" ? "號令：全軍出擊！攔截敵陣與攻城衝車。" : "號令：全軍回城！收縮護橋陣線。",
+      mode === "attackAll" ? "號令：全軍出擊！攔截敵陣與攻城衝車。" : "號令：全軍回城！收縮三橋防線。",
     ),
   }
 }
 
-function spawnWave(state: Siege25dState, idx: number): Siege25dState {
+function spawnWaveInPlace(state: Siege25dState, idx: number, emitWarn: boolean): void {
   const wave = SIEGE_25D_WAVES[idx]
-  if (!wave) return state
-  let seq = state.seq
-  const added: Siege25dUnit[] = []
+  if (!wave) return
   for (const e of wave.entries) {
-    seq += 1
-    added.push(makeUnit(seq, "enemy", e.kind, "wave", e.gx, e.gy, e.count, null))
+    state.seq += 1
+    state.units.push(makeUnit(state.seq, "enemy", e.kind, "wave", e.gx, e.gy, e.count, null))
   }
-  return {
-    ...state,
-    seq,
-    wavesSpawned: idx + 1,
-    units: [...state.units, ...added],
-    pings: [...state.pings.slice(-10), { gx: 8.8, gy: 2.6, r: 0.1, maxR: 2.0, tint: "danger", ttl: 1.0, maxTtl: 1.0 }],
-    logs: pushLog(state.logs, `第 ${wave.no} 波「${wave.title}」抵近外郭！`),
-  }
+  state.wavesSpawned = idx + 1
+  state.pings.push({ gx: 8.4, gy: 3.0, r: 0.1, maxR: 2.0, tint: "danger", ttl: 1.0, maxTtl: 1.0 })
+  if (state.pings.length > 14) state.pings.splice(0, state.pings.length - 14)
+  state.logs = pushLog(state.logs, `第 ${wave.no} 波「${wave.title}」抵近南岸外郭！`)
+  if (emitWarn) pushSfxInPlace(state, { kind: "wave_warn", waveNo: wave.no })
 }
 
 export function startSiege25d(state: Siege25dState): Siege25dState {
@@ -397,10 +520,12 @@ export function startSiege25d(state: Siege25dState): Siege25dState {
     elapsedSec: 0,
     wavesSpawned: 0,
     shakeSec: 0.22,
-    units: state.units.filter((u) => u.source !== "preview"),
-    pings: [...state.pings.slice(-10), { gx: 0.65, gy: 2.55, r: 0.2, maxR: 4.5, tint: "gold", ttl: 0.9, maxTtl: 0.9 }],
+    units: state.units.filter((u) => u.source !== "preview").map((u) => ({ ...u, memberDieTtl: [...u.memberDieTtl] as [number, number, number, number] })),
+    pings: [...state.pings.slice(-10), { gx: 1.1, gy: 2.95, r: 0.2, maxR: 4.5, tint: "gold", ttl: 0.9, maxTtl: 0.9 }],
+    sfxEvents: withSfx(state.sfxEvents, { kind: "battle_start" }),
   }
-  return spawnWave(cleaned, 0)
+  spawnWaveInPlace(cleaned, 0, false)
+  return cleaned
 }
 
 export function pauseSiege25d(state: Siege25dState): Siege25dState {
@@ -438,21 +563,23 @@ export function deploySiege25dReinforcement(
   const livingAllies = state.units.filter((u) => u.side === "ally" && u.hp > 0)
   let seq = state.seq
   let selectedId = state.selectedId
-  let nextUnits = state.units.map((u) => ({ ...u }))
+  const nextUnits = state.units.map((u) => ({ ...u, memberDieTtl: [...u.memberDieTtl] as [number, number, number, number] }))
   let logText = ""
-  let fxGx = 1.0
-  let fxGy = 2.5
+  let fxGx = 1.15
+  let fxGy = 2.95
 
   if (livingAllies.length < SIEGE_25D_MAX_ALLIES) {
     seq += 1
-    const gy = 1.85 + ((seq % 4) * 0.48)
-    const sq = makeUnit(seq, "ally", kind, "reinforce", 0.9, gy, dispatched, unit)
-    sq.tx = 2.3 + ((seq % 3) * 0.25)
-    sq.ty = gy
+    const lane = BRIDGE_LANES[seq % BRIDGE_LANES.length]!
+    const gy = clamp(lane.center + ((seq % 3) - 1) * 0.14, 1.55, 4.45)
+    const sq = makeUnit(seq, "ally", kind, "reinforce", 1.05, 2.95, dispatched, unit)
+    const dest = clampToWalkableSiege25d(4.1 + (seq % 3) * 0.3, gy)
+    sq.tx = dest.gx
+    sq.ty = dest.gy
     sq.order = "move"
     nextUnits.push(sq)
     selectedId = sq.id
-    fxGy = gy
+    fxGy = sq.gy
     logText = `開閘急調：${NORTH_GATE_UNIT_LABELS[unit]} +${dispatched}（營存 ${stock - dispatched}）。`
   } else {
     const militiaIdx = nextUnits.findIndex((u) => u.side === "ally" && u.source === "militia")
@@ -463,6 +590,9 @@ export function deploySiege25dReinforcement(
       target.initCount += dispatched
       target.maxHp += addHp
       target.hp += addHp
+      const capFig = siege25dSquadFigureCap(target.kind)
+      target.visibleSoldiers = Math.min(capFig, Math.max(1, Math.ceil((target.hp / Math.max(1, target.maxHp)) * capFig)))
+      target.memberDieTtl = [0, 0, 0, 0]
       fxGx = target.gx
       fxGy = target.gy
       logText = `已滿 6 隊，${target.label}原地補編 +${dispatched} 人。`
@@ -470,8 +600,9 @@ export function deploySiege25dReinforcement(
       const prev = nextUnits[militiaIdx]!
       seq += 1
       const sq = makeUnit(seq, "ally", kind, "reinforce", prev.gx, prev.gy, dispatched, unit)
-      sq.tx = prev.gx + 0.5
-      sq.ty = prev.gy
+      const dest = clampToWalkableSiege25d(prev.gx + 0.45, prev.gy)
+      sq.tx = dest.gx
+      sq.ty = dest.gy
       sq.order = "move"
       nextUnits[militiaIdx] = sq
       selectedId = sq.id
@@ -482,7 +613,7 @@ export function deploySiege25dReinforcement(
       return {
         state: {
           ...state,
-          logs: pushLog(state.logs, `場上已滿 6 隊且無同兵種援軍方陣，請優先補編既有兵種。`),
+          logs: pushLog(state.logs, "場上已滿 6 隊且無同兵種援軍方陣，請優先補編既有兵種。"),
         },
         ok: false,
         dispatched: 0,
@@ -505,7 +636,8 @@ export function deploySiege25dReinforcement(
       dispatchedTotal: state.dispatchedTotal + dispatched,
       units: nextUnits,
       floats: [...state.floats.slice(-24), { gx: fxGx, gy: fxGy, elev: 32, text: `援軍 +${dispatched}`, tint: "safe", ttl: 0.9, maxTtl: 0.9 }],
-      pings: [...state.pings.slice(-10), { gx: 0.95, gy: 2.5, r: 0.1, maxR: 1.4, tint: "safe", ttl: 0.75, maxTtl: 0.75 }],
+      pings: [...state.pings.slice(-10), { gx: 1.05, gy: 2.95, r: 0.1, maxR: 1.4, tint: "safe", ttl: 0.75, maxTtl: 0.75 }],
+      sfxEvents: withSfx(state.sfxEvents, { kind: "reinforce" }),
       logs: pushLog(state.logs, logText),
     },
   }
@@ -524,7 +656,7 @@ export function triggerSiege25dTrap(state: Siege25dState, trapId: Siege25dTrapId
   if (trapId === "oil") {
     const ram = enemies.find((e) => SIEGE_25D_UNIT_META[e.kind].isRam)
     const front = enemies.slice().sort((a, b) => a.gx - b.gx)[0]
-    const target = ram ?? front ?? { gx: 4.5, gy: 2.6 }
+    const target = ram ?? front ?? { gx: 5.2, gy: 2.95 }
     return {
       ok: true,
       state: {
@@ -532,8 +664,9 @@ export function triggerSiege25dTrap(state: Siege25dState, trapId: Siege25dTrapId
         cooldowns,
         projectiles: [
           ...active.projectiles,
-          { kind: "oilJar", fx: 0.1, fy: 2.4, tx: target.gx, ty: target.gy, t: 0, dur: 0.62, dmg: 165 + active.gateLevel * 22, arc: 115, side: "ally" },
+          { kind: "oilJar", fx: 0.55, fy: 2.95, tx: target.gx, ty: target.gy, t: 0, dur: 0.58, dmg: 165 + active.gateLevel * 22, arc: 115, side: "ally" },
         ],
+        sfxEvents: withSfx(active.sfxEvents, { kind: "trap", trapId: "oil" }),
         logs: pushLog(active.logs, "城垛傾瀉猛火油罐，焚燒敵陣！"),
       },
     }
@@ -547,11 +680,12 @@ export function triggerSiege25dTrap(state: Siege25dState, trapId: Siege25dTrapId
         shakeSec: Math.max(active.shakeSec, 0.36),
         rollers: [
           ...active.rollers,
-          { gx: 0.45, gy: 1.1, vx: 4.2, ttl: 1.5, hitIds: {} },
-          { gx: 0.45, gy: 2.6, vx: 4.2, ttl: 1.5, hitIds: {} },
-          { gx: 0.45, gy: 4.3, vx: 4.2, ttl: 1.5, hitIds: {} },
+          { gx: 0.85, gy: 0.85, vx: 4.4, ttl: 1.75, hitIds: {} },
+          { gx: 0.85, gy: 2.95, vx: 4.4, ttl: 1.75, hitIds: {} },
+          { gx: 0.85, gy: 5.05, vx: 4.4, ttl: 1.75, hitIds: {} },
         ],
-        logs: pushLog(active.logs, "滾木礌石齊墜，重創並震退來敵！"),
+        sfxEvents: withSfx(active.sfxEvents, { kind: "trap", trapId: "log" }),
+        logs: pushLog(active.logs, "滾木礌石沿三橋齊墜，重創並震退來敵！"),
       },
     }
   }
@@ -561,8 +695,9 @@ export function triggerSiege25dTrap(state: Siege25dState, trapId: Siege25dTrapId
       ...active,
       cooldowns,
       rallySec: 8.0,
-      pings: [...active.pings.slice(-10), { gx: 0.6, gy: 2.5, r: 0.2, maxR: 5.8, tint: "gold", ttl: 1.15, maxTtl: 1.15 }],
-      floats: [...active.floats.slice(-24), { gx: 1.8, gy: 2.5, elev: 42, text: "全軍鼓舞 +35% 攻", tint: "gold", ttl: 1.0, maxTtl: 1.0 }],
+      pings: [...active.pings.slice(-10), { gx: 1.1, gy: 2.95, r: 0.2, maxR: 5.8, tint: "gold", ttl: 1.15, maxTtl: 1.15 }],
+      floats: [...active.floats.slice(-24), { gx: 2.4, gy: 2.95, elev: 42, text: "全軍鼓舞 +35% 攻", tint: "gold", ttl: 1.0, maxTtl: 1.0 }],
+      sfxEvents: withSfx(active.sfxEvents, { kind: "trap", trapId: "rally" }),
       logs: pushLog(active.logs, "戰鼓雷動！全體守軍攻擊 +35%、移速 +20%。"),
     },
   }
@@ -649,7 +784,24 @@ export function computeSiege25dCasualties(state: Siege25dState): Siege25dCasualt
   }
 }
 
-export function stepSiege25d(state: Siege25dState, rawDt: number): Siege25dState {
+/** 池化飄字寫入（控制上限避免 60fps 戰鬥畫面雜訊）。 */
+function pushFloatInPlace(
+  state: Siege25dState,
+  gx: number,
+  gy: number,
+  elev: number,
+  text: string,
+  tint: "gold" | "danger" | "safe" | "fire",
+  ttl = 0.78,
+): void {
+  state.floats.push({ gx, gy, elev, text, tint, ttl, maxTtl: ttl })
+  if (state.floats.length > 26) state.floats.splice(0, state.floats.length - 26)
+}
+
+/**
+ * 60fps 熱路徑就地步進（零深拷貝 GC，供單一 RAF 迴圈直接呼叫）。
+ */
+export function stepSiege25dInPlace(state: Siege25dState, rawDt: number): Siege25dState {
   if (state.status === "paused" || state.status === "victory" || state.status === "defeat" || state.status === "retreat") {
     return state
   }
@@ -657,93 +809,181 @@ export function stepSiege25d(state: Siege25dState, rawDt: number): Siege25dState
   if (baseDt <= 0) return state
   const dt = baseDt * (state.status === "fighting" ? state.speed : 1)
 
-  let next: Siege25dState = {
-    ...state,
-    shakeSec: Math.max(0, state.shakeSec - baseDt),
-    units: state.units.map((u) => ({ ...u })),
-    projectiles: state.projectiles.map((p) => ({ ...p })),
-    fireZones: state.fireZones.map((f) => ({ ...f })),
-    rollers: state.rollers.map((r) => ({ ...r, hitIds: { ...r.hitIds } })),
-    particles: state.particles.map((p) => ({ ...p })),
-    floats: state.floats.map((f) => ({ ...f })),
-    pings: state.pings.map((p) => ({ ...p })),
-    rawDeadGarrison: { ...state.rawDeadGarrison },
-    rawDeadReinforce: { ...state.rawDeadReinforce },
-    logs: state.logs,
+  state.shakeSec = Math.max(0, state.shakeSec - baseDt)
+
+  // 記錄上一固定步座標供渲染層做 60fps 插值
+  for (let i = 0; i < state.units.length; i += 1) {
+    const u = state.units[i]!
+    u.prevGx = u.gx
+    u.prevGy = u.gy
+    u.recoilX *= Math.max(0, 1 - dt * 10)
+    if (Math.abs(u.recoilX) < 0.05) u.recoilX = 0
+    for (let s = 0; s < 4; s += 1) {
+      if (u.memberDieTtl[s]! > 0) {
+        u.memberDieTtl[s] = Math.max(0, u.memberDieTtl[s]! - dt)
+      }
+    }
   }
 
   const burst = (gx: number, gy: number, tint: Siege25dParticle["tint"], n: number, elev = 12, spd = 1.5) => {
-    for (let i = 0; i < n; i++) {
-      const ang = ((i * 2.39996 + next.elapsedSec * 7.1) % (Math.PI * 2))
+    for (let i = 0; i < n; i += 1) {
+      const ang = (i * 2.39996 + state.elapsedSec * 7.1) % (Math.PI * 2)
       const v = (0.35 + ((i * 37) % 10) * 0.07) * spd
-      next.particles.push({ gx, gy, elev, vx: Math.cos(ang) * v * 0.65, vy: Math.sin(ang) * v * 0.65, vz: 22 + (i % 5) * 6, size: 2.5 + (i % 3), tint, ttl: 0.45, maxTtl: 0.6 })
+      state.particles.push({
+        gx,
+        gy,
+        elev,
+        vx: Math.cos(ang) * v * 0.65,
+        vy: Math.sin(ang) * v * 0.65,
+        vz: 22 + (i % 5) * 6,
+        size: 2.5 + (i % 3),
+        tint,
+        ttl: 0.45,
+        maxTtl: 0.6,
+      })
     }
-    if (next.particles.length > 140) next.particles.splice(0, next.particles.length - 140)
+    if (state.particles.length > 140) state.particles.splice(0, state.particles.length - 140)
   }
 
-  const dmgUnit = (u: Siege25dUnit, raw: number, srcLabel?: string) => {
+  const dmgUnit = (
+    u: Siege25dUnit,
+    raw: number,
+    opts?: { srcLabel?: string; showFloat?: boolean; floatTint?: "gold" | "danger" | "fire"; knockDir?: number; sfx?: boolean },
+  ) => {
     if (u.hp <= 0) return
+    const amount = Math.max(1, raw)
     const prev = siege25dAliveCount(u)
-    u.hp = Math.max(0, u.hp - Math.max(1, raw))
+    u.hp = Math.max(0, u.hp - amount)
     u.hitFlash = 0.16
+    if (opts?.knockDir) {
+      u.recoilX = clamp(u.recoilX + opts.knockDir * 5.5, -8, 8)
+    }
+
+    // 計算微型方陣剩餘小兵數，逐員觸發倒下動畫
+    const figCap = siege25dSquadFigureCap(u.kind)
+    if (figCap > 1) {
+      const nextVis = u.hp <= 0 ? 0 : Math.max(1, Math.min(figCap, Math.ceil((u.hp / Math.max(1, u.maxHp)) * figCap)))
+      if (nextVis < u.visibleSoldiers) {
+        for (let slot = nextVis; slot < u.visibleSoldiers; slot += 1) {
+          if (slot >= 0 && slot < 4) u.memberDieTtl[slot] = 1.15
+        }
+        u.visibleSoldiers = nextVis
+      }
+    }
+
+    if (opts?.showFloat && amount >= 10) {
+      const tint = opts.floatTint ?? (u.side === "enemy" ? "gold" : "danger")
+      pushFloatInPlace(state, u.gx + ((u.id % 3) - 1) * 0.12, u.gy, 28, `-${Math.round(amount)}`, tint, 0.72)
+    }
+    if (opts?.sfx) {
+      pushSfxInPlace(state, { kind: "hit", unitKind: u.kind, heavy: amount >= 85 })
+    }
+
     const after = siege25dAliveCount(u)
     if (u.side === "ally" && after < prev) {
-      recordAllyLoss(u, prev - after, next.rawDeadGarrison, next.rawDeadReinforce)
+      recordAllyLoss(u, prev - after, state.rawDeadGarrison, state.rawDeadReinforce)
     }
     if (u.hp <= 0) {
       burst(u.gx, u.gy, u.side === "enemy" ? "crimson" : "gold", 10, 14, 1.7)
-      if (srcLabel && u.side === "enemy") next.logs = pushLog(next.logs, `${u.label}已被殲滅！`)
+      state.corpses.push({
+        id: u.id,
+        side: u.side,
+        kind: u.kind,
+        gx: u.gx,
+        gy: u.gy,
+        faceLeft: u.faceLeft,
+        ttl: 1.8,
+        maxTtl: 1.8,
+        phase: u.phase,
+      })
+      if (state.corpses.length > 24) state.corpses.splice(0, state.corpses.length - 24)
+      pushSfxInPlace(state, { kind: "unit_down", side: u.side })
+      if (opts?.srcLabel && u.side === "enemy") state.logs = pushLog(state.logs, `${u.label}已被殲滅！`)
     }
   }
 
-  if (next.status === "fighting") {
-    next.elapsedSec += dt
-    next.rallySec = Math.max(0, next.rallySec - dt)
-    next.cooldowns = {
-      oil: Math.max(0, next.cooldowns.oil - dt),
-      log: Math.max(0, next.cooldowns.log - dt),
-      rally: Math.max(0, next.cooldowns.rally - dt),
+  if (state.status === "fighting") {
+    state.elapsedSec += dt
+    state.rallySec = Math.max(0, state.rallySec - dt)
+    state.cooldowns.oil = Math.max(0, state.cooldowns.oil - dt)
+    state.cooldowns.log = Math.max(0, state.cooldowns.log - dt)
+    state.cooldowns.rally = Math.max(0, state.cooldowns.rally - dt)
+
+    while (state.wavesSpawned < SIEGE_25D_WAVES.length && state.elapsedSec >= SIEGE_25D_WAVES[state.wavesSpawned]!.atSec) {
+      spawnWaveInPlace(state, state.wavesSpawned, state.wavesSpawned > 0)
     }
 
-    while (next.wavesSpawned < SIEGE_25D_WAVES.length && next.elapsedSec >= SIEGE_25D_WAVES[next.wavesSpawned]!.atSec) {
-      next = spawnWave(next, next.wavesSpawned)
-    }
-
-    next.towerTimer -= dt
-    if (next.towerTimer <= 0) {
-      const targets = next.units.filter((u) => u.side === "enemy" && u.hp > 0 && u.gx <= 5.8).sort((a, b) => a.gx - b.gx)
+    state.towerTimer -= dt
+    if (state.towerTimer <= 0) {
+      const targets = state.units.filter((u) => u.side === "enemy" && u.hp > 0 && u.gx <= 6.2).sort((a, b) => a.gx - b.gx)
       if (targets.length > 0) {
-        for (let i = 0; i < Math.min(2, targets.length); i++) {
+        for (let i = 0; i < Math.min(2, targets.length); i += 1) {
           const tgt = targets[i]!
-          next.projectiles.push({ kind: "arrow", fx: 0, fy: i === 0 ? 0.25 : 4.85, tx: tgt.gx, ty: tgt.gy, t: 0, dur: 0.48, dmg: Math.max(38, Math.round(next.towerDamage * 0.45)), arc: 62, side: "ally", tid: tgt.id, tower: true })
+          state.projectiles.push({
+            kind: "arrow",
+            fx: 0.35,
+            fy: i === 0 ? 0.65 : 5.2,
+            tx: tgt.gx,
+            ty: tgt.gy,
+            t: 0,
+            dur: 0.48,
+            dmg: Math.max(38, Math.round(state.towerDamage * 0.45)),
+            arc: 68,
+            side: "ally",
+            tid: tgt.id,
+            tower: true,
+          })
         }
-        next.towerTimer = 3.1
-      } else next.towerTimer = 0.6
+        pushSfxInPlace(state, { kind: "attack", unitKind: "bow", side: "ally" })
+        state.towerTimer = 3.1
+      } else {
+        state.towerTimer = 0.6
+      }
     }
 
-    const living = next.units.filter((u) => u.hp > 0)
-    for (const u of living) {
+    const living = state.units.filter((u) => u.hp > 0)
+    for (let i = 0; i < living.length; i += 1) {
+      const u = living[i]!
       const m = SIEGE_25D_UNIT_META[u.kind]
       u.hitFlash = Math.max(0, u.hitFlash - dt)
       u.atkTimer = Math.max(0, u.atkTimer - dt)
+      u.attackAnimSec = Math.max(0, u.attackAnimSec - dt)
       if (u.burnSec > 0) {
-        u.burnSec -= dt
+        u.burnSec = Math.max(0, u.burnSec - dt)
         dmgUnit(u, 36 * dt)
       }
-      if (u.stunSec > 0) { u.stunSec -= dt; continue }
+      if (u.stunSec > 0) {
+        u.stunSec = Math.max(0, u.stunSec - dt)
+        setUnitAnim(u, "hit", dt)
+        continue
+      }
       if (u.hp <= 0) continue
 
       const isAlly = u.side === "ally"
-      const rally = isAlly && next.rallySec > 0
+      const rally = isAlly && state.rallySec > 0
       const moveSpd = m.speed * (rally ? 1.2 : 1)
-      const enemies = living.filter((o) => o.side !== u.side && o.hp > 0)
-      let target = u.targetId ? enemies.find((e) => e.id === u.targetId) ?? null : null
+
+      let target: Siege25dUnit | null = null
+      if (u.targetId !== null) {
+        for (let j = 0; j < living.length; j += 1) {
+          const cand = living[j]!
+          if (cand.id === u.targetId && cand.side !== u.side && cand.hp > 0) {
+            target = cand
+            break
+          }
+        }
+      }
       if (!target && u.order !== "recall") {
         let bestD = Infinity
-        for (const e of enemies) {
+        const aggro = isAlly ? (u.order === "attackAll" ? 12 : m.range > 1.5 ? 4.4 : 2.4) : 2.4
+        for (let j = 0; j < living.length; j += 1) {
+          const e = living[j]!
+          if (e.side === u.side || e.hp <= 0) continue
           const d = Math.hypot(e.gx - u.gx, e.gy - u.gy)
-          const aggro = isAlly ? (u.order === "attackAll" ? 12 : m.range > 1.5 ? 4.3 : 2.3) : 2.3
-          if (d < bestD && (d <= aggro || (!isAlly && !m.isRam && d <= 1.9))) { bestD = d; target = e }
+          if (d < bestD && (d <= aggro || (!isAlly && !m.isRam && d <= 2.0))) {
+            bestD = d
+            target = e
+          }
         }
       }
 
@@ -752,31 +992,63 @@ export function stepSiege25d(state: Siege25dState, rawDt: number): Siege25dState
       let attackingWall = false
       if (isAlly) {
         if (u.order === "move" || u.order === "recall") {
-          if (Math.hypot(u.tx - u.gx, u.ty - u.gy) < 0.16) { u.order = "hold"; goalX = u.gx; goalY = u.gy }
-          else if (u.order === "recall") target = null
+          if (Math.hypot(u.tx - u.gx, u.ty - u.gy) < 0.16) {
+            u.order = "hold"
+            goalX = u.gx
+            goalY = u.gy
+          } else if (u.order === "recall") {
+            target = null
+          }
         } else if (target) {
-          goalX = target.gx; goalY = target.gy
+          goalX = target.gx
+          goalY = target.gy
         }
       } else if (m.isRam) {
-        target = u.gx <= 1.15 ? null : enemies.find((e) => Math.hypot(e.gx - u.gx, e.gy - u.gy) < 0.85) ?? null
-        goalX = 0.65; goalY = 2.55
-        if (u.gx <= 1.12) attackingWall = true
-      } else if (target && Math.hypot(target.gx - u.gx, target.gy - u.gy) <= m.range + 1.3) {
-        goalX = target.gx; goalY = target.gy
+        if (u.gx <= 1.25) {
+          target = null
+          attackingWall = true
+        } else {
+          let blocker: Siege25dUnit | null = null
+          for (let j = 0; j < living.length; j += 1) {
+            const e = living[j]!
+            if (e.side === "ally" && e.hp > 0 && Math.hypot(e.gx - u.gx, e.gy - u.gy) < 0.85) {
+              blocker = e
+              break
+            }
+          }
+          target = blocker
+        }
+        goalX = 0.85
+        goalY = 2.95
+      } else if (target && Math.hypot(target.gx - u.gx, target.gy - u.gy) <= m.range + 1.35) {
+        goalX = target.gx
+        goalY = target.gy
       } else {
-        goalX = 0.72; goalY = clamp(u.gy * 0.72 + 2.55 * 0.28, 0.7, 4.8)
-        if (u.gx <= 1.05) attackingWall = true
+        goalX = 0.88
+        // 敵軍跨河時沿最近橋頭推進，過橋後向北門匯聚
+        goalY = u.gx > MOAT_GX_MIN ? nearestBridgeCenter(u.gy) : 2.95
+        if (u.gx <= 1.15) attackingWall = true
       }
 
       if (attackingWall) {
+        u.faceLeft = true
         if (u.atkTimer <= 0) {
-          const reduced = Math.max(4, Math.round(m.siegeDmg * (1 - Math.min(0.65, next.wallReduce)) * (m.isRam ? 1 : Math.max(0.35, u.hp / Math.max(1, u.maxHp)))))
-          next.wallHp = Math.max(0, next.wallHp - reduced)
+          const reduced = Math.max(
+            4,
+            Math.round(
+              m.siegeDmg * (1 - Math.min(0.65, state.wallReduce)) * (m.isRam ? 1 : Math.max(0.35, u.hp / Math.max(1, u.maxHp))),
+            ),
+          )
+          state.wallHp = Math.max(0, state.wallHp - reduced)
           u.atkTimer = m.rateSec
-          next.shakeSec = Math.max(next.shakeSec, m.isRam ? 0.3 : 0.1)
-          next.floats.push({ gx: 0.3, gy: u.gy, elev: 42, text: `-${reduced} 城牆`, tint: "danger", ttl: 0.9, maxTtl: 0.9 })
-          burst(0.35, u.gy, "gold", m.isRam ? 8 : 3, 18, 1.3)
+          u.attackAnimSec = Math.min(0.55, m.rateSec * 0.72)
+          state.shakeSec = Math.max(state.shakeSec, m.isRam ? 0.34 : 0.1)
+          pushFloatInPlace(state, 0.7, u.gy, 42, `-${reduced} 城牆`, "danger", 0.9)
+          burst(0.75, u.gy, m.isRam ? "dust" : "gold", m.isRam ? 11 : 4, 18, 1.5)
+          if (m.isRam) burst(0.75, u.gy, "gold", 5, 20, 1.4)
+          pushSfxInPlace(state, { kind: "wall_hit", isRam: Boolean(m.isRam) })
         }
+        setUnitAnim(u, u.attackAnimSec > 0 ? "attack" : u.hitFlash > 0.06 ? "hit" : "idle", dt)
       } else if (target && Math.hypot(target.gx - u.gx, target.gy - u.gy) <= m.range && u.order !== "recall") {
         u.faceLeft = target.gx < u.gx
         if (u.atkTimer <= 0) {
@@ -785,21 +1057,67 @@ export function stepSiege25d(state: Siege25dState, rawDt: number): Siege25dState
           const bonus = isAlly && tm.isRam ? m.antiRam : 1
           const dmg = m.atk * cntFactor * bonus * (rally ? 1.35 : 1) * (1 - Math.min(0.45, tm.def * 0.022))
           u.atkTimer = m.rateSec / (rally ? 1.2 : 1)
+          u.attackAnimSec = Math.min(0.48, u.atkTimer * 0.75)
+          pushSfxInPlace(state, { kind: "attack", unitKind: u.kind, side: u.side })
           if (m.range > 1.5) {
-            next.projectiles.push({ kind: "arrow", fx: u.gx, fy: u.gy, tx: target.gx, ty: target.gy, t: 0, dur: 0.38, dmg: Math.max(6, dmg * 2.1), arc: 44, side: u.side, tid: target.id })
+            state.projectiles.push({
+              kind: "arrow",
+              fx: u.gx,
+              fy: u.gy,
+              tx: target.gx,
+              ty: target.gy,
+              t: 0,
+              dur: 0.36,
+              dmg: Math.max(6, dmg * 2.1),
+              arc: 46,
+              side: u.side,
+              tid: target.id,
+            })
           } else {
-            dmgUnit(target, Math.max(6, dmg * 2.3), u.label)
-            burst((u.gx + target.gx) * 0.5, (u.gy + target.gy) * 0.5, "gold", 3, 14, 0.9)
+            const dealt = Math.max(6, dmg * 2.3)
+            const knockDir = target.gx >= u.gx ? 1 : -1
+            dmgUnit(target, dealt, { srcLabel: u.label, showFloat: true, knockDir, sfx: true })
+            burst((u.gx + target.gx) * 0.5, (u.gy + target.gy) * 0.5, "gold", 3, 14, 0.95)
+            state.slashes.push({
+              gx: u.gx,
+              gy: u.gy,
+              targetGx: target.gx,
+              targetGy: target.gy,
+              side: u.side,
+              heavy: Boolean(m.isBoss || u.kind === "hero" || u.kind === "halberd" || u.kind === "beast"),
+              ttl: 0.24,
+              maxTtl: 0.24,
+            })
+            if (state.slashes.length > 24) state.slashes.splice(0, state.slashes.length - 24)
           }
         }
+        setUnitAnim(u, u.attackAnimSec > 0 ? "attack" : u.hitFlash > 0.06 ? "hit" : "idle", dt)
       } else {
-        const dx = goalX - u.gx
-        const dy = goalY - u.gy
+        // 過橋引導：跨越護城河帶時自動靠攏最近橋心，避免走入水面
+        let stepGoalX = goalX
+        let stepGoalY = goalY
+        const crossingMoat =
+          (u.gx >= MOAT_GX_MAX && goalX < MOAT_GX_MAX) ||
+          (u.gx <= MOAT_GX_MIN && goalX > MOAT_GX_MIN) ||
+          (u.gx > MOAT_GX_MIN && u.gx < MOAT_GX_MAX)
+        if (crossingMoat) {
+          const bridgeY = nearestBridgeCenter(u.gx > MOAT_GX_MIN && u.gx < MOAT_GX_MAX ? u.gy : goalY)
+          if (Math.abs(u.gy - bridgeY) > 0.38 && (u.gx <= MOAT_GX_MIN || u.gx >= MOAT_GX_MAX)) {
+            stepGoalX = u.gx
+            stepGoalY = bridgeY
+          } else if (u.gx > MOAT_GX_MIN && u.gx < MOAT_GX_MAX) {
+            stepGoalY = clamp(goalY, bridgeY - 0.35, bridgeY + 0.35)
+          }
+        }
+
+        const dx = stepGoalX - u.gx
+        const dy = stepGoalY - u.gy
         const dist = Math.hypot(dx, dy)
         let mx = dist > 0.08 ? dx / dist : 0
         let my = dist > 0.08 ? dy / dist : 0
-        for (const o of living) {
-          if (o.id === u.id) continue
+        for (let j = 0; j < living.length; j += 1) {
+          const o = living[j]!
+          if (o.id === u.id || o.hp <= 0) continue
           const sx = u.gx - o.gx
           const sy = u.gy - o.gy
           const sd = Math.hypot(sx, sy)
@@ -811,121 +1129,203 @@ export function stepSiege25d(state: Siege25dState, rawDt: number): Siege25dState
         }
         const ml = Math.hypot(mx, my)
         if (ml > 0.01) {
-          u.gx = clamp(u.gx + (mx / ml) * moveSpd * dt * (dist > 0.08 ? 1 : 0.45), 0.65, 9.5)
-          u.gy = clamp(u.gy + (my / ml) * moveSpd * dt * (dist > 0.08 ? 1 : 0.45), 0.25, 5.25)
+          const step = moveSpd * dt * (dist > 0.08 ? 1 : 0.45)
+          const rawX = u.gx + (mx / ml) * step
+          const rawY = u.gy + (my / ml) * step
+          const nextPos = clampToWalkableSiege25d(rawX, rawY)
+          const moved = Math.hypot(nextPos.gx - u.gx, nextPos.gy - u.gy)
+          u.gx = nextPos.gx
+          u.gy = nextPos.gy
           u.faceLeft = mx < -0.05
+          setUnitAnim(u, u.attackAnimSec > 0 ? "attack" : u.hitFlash > 0.06 ? "hit" : moved > 0.0005 ? "move" : "idle", dt)
+        } else {
+          setUnitAnim(u, u.attackAnimSec > 0 ? "attack" : u.hitFlash > 0.06 ? "hit" : "idle", dt)
         }
       }
     }
-    next.units = next.units.filter((u) => u.hp > 0)
-  } else if (next.status === "prep") {
-    for (const u of next.units) {
-      if (u.side !== "ally" || u.order !== "move") continue
-      const dx = u.tx - u.gx
-      const dy = u.ty - u.gy
-      const d = Math.hypot(dx, dy)
-      if (d > 0.08) {
-        u.gx += (dx / d) * SIEGE_25D_UNIT_META[u.kind].speed * 1.3 * dt
-        u.gy += (dy / d) * SIEGE_25D_UNIT_META[u.kind].speed * 1.3 * dt
-        u.faceLeft = dx < 0
-      } else u.order = "hold"
+    state.units = state.units.filter((u) => u.hp > 0)
+  } else if (state.status === "prep") {
+    for (let i = 0; i < state.units.length; i += 1) {
+      const u = state.units[i]!
+      if (u.side === "ally" && u.order === "move") {
+        const dx = u.tx - u.gx
+        const dy = u.ty - u.gy
+        const d = Math.hypot(dx, dy)
+        if (d > 0.08) {
+          const step = SIEGE_25D_UNIT_META[u.kind].speed * 1.3 * dt
+          const nextPos = clampToWalkableSiege25d(u.gx + (dx / d) * step, u.gy + (dy / d) * step)
+          u.gx = nextPos.gx
+          u.gy = nextPos.gy
+          u.faceLeft = dx < 0
+          setUnitAnim(u, "move", dt)
+        } else {
+          u.order = "hold"
+          setUnitAnim(u, "idle", dt)
+        }
+      } else {
+        setUnitAnim(u, "idle", dt)
+      }
     }
   }
 
   // 投射物
-  for (let i = next.projectiles.length - 1; i >= 0; i--) {
-    const p = next.projectiles[i]!
+  for (let i = state.projectiles.length - 1; i >= 0; i -= 1) {
+    const p = state.projectiles[i]!
     p.t += dt
     if (p.t >= p.dur) {
       if (p.kind === "oilJar") {
-        next.fireZones.push({ gx: p.tx, gy: p.ty, r: 1.55, ttl: 4.0, maxTtl: 4.0 })
-        next.shakeSec = Math.max(next.shakeSec, 0.28)
-        burst(p.tx, p.ty, "fire", 18, 12, 2.2)
-        next.floats.push({ gx: p.tx, gy: p.ty, elev: 36, text: "烈火焚陣！", tint: "fire", ttl: 0.9, maxTtl: 0.9 })
-        for (const e of next.units) {
-          if (e.side === "enemy" && Math.hypot(e.gx - p.tx, e.gy - p.ty) <= 1.75) {
-            dmgUnit(e, p.dmg, "猛火油罐")
-            e.burnSec = 3.2
+        state.fireZones.push({ gx: p.tx, gy: p.ty, r: 1.55, ttl: 4.2, maxTtl: 4.2 })
+        state.shakeSec = Math.max(state.shakeSec, 0.28)
+        burst(p.tx, p.ty, "fire", 20, 12, 2.3)
+        pushFloatInPlace(state, p.tx, p.ty, 36, "烈火焚陣！", "fire", 0.95)
+        pushSfxInPlace(state, { kind: "oil_impact" })
+        for (const e of state.units) {
+          if (e.side === "enemy" && Math.hypot(e.gx - p.tx, e.gy - p.ty) <= 1.8) {
+            dmgUnit(e, p.dmg, { srcLabel: "猛火油罐", showFloat: true, floatTint: "fire" })
+            e.burnSec = 3.6
           }
         }
       } else {
-        const tgt = next.units.find((u) => u.id === p.tid && u.hp > 0)
+        const tgt = state.units.find((u) => u.id === p.tid && u.hp > 0)
         if (tgt) {
-          dmgUnit(tgt, p.dmg, p.tower ? "箭塔" : undefined)
-          burst(tgt.gx, tgt.gy, "gold", 2, 14, 0.8)
+          dmgUnit(tgt, p.dmg, { srcLabel: p.tower ? "箭塔" : undefined, showFloat: true, sfx: true })
+          burst(tgt.gx, tgt.gy, "gold", 3, 14, 0.85)
         }
       }
-      next.projectiles.splice(i, 1)
+      state.projectiles.splice(i, 1)
     }
   }
-  next.units = next.units.filter((u) => u.hp > 0)
+  state.units = state.units.filter((u) => u.hp > 0)
 
   // 火區持續灼燒
-  for (let i = next.fireZones.length - 1; i >= 0; i--) {
-    const f = next.fireZones[i]!
+  for (let i = state.fireZones.length - 1; i >= 0; i -= 1) {
+    const f = state.fireZones[i]!
     f.ttl -= dt
-    if (next.status === "fighting") {
-      for (const e of next.units) {
-        if (e.side === "enemy" && Math.hypot(e.gx - f.gx, e.gy - f.gy) <= f.r) dmgUnit(e, 48 * dt)
+    if (state.status === "fighting") {
+      for (const e of state.units) {
+        if (e.side === "enemy" && Math.hypot(e.gx - f.gx, e.gy - f.gy) <= f.r) {
+          dmgUnit(e, 48 * dt)
+          e.burnSec = Math.max(e.burnSec, 0.6)
+        }
       }
     }
-    if (f.ttl <= 0) next.fireZones.splice(i, 1)
+    if (f.ttl <= 0) state.fireZones.splice(i, 1)
   }
 
   // 滾木礌石擊退暈眩
-  for (let i = next.rollers.length - 1; i >= 0; i--) {
-    const r = next.rollers[i]!
+  for (let i = state.rollers.length - 1; i >= 0; i -= 1) {
+    const r = state.rollers[i]!
     r.gx += r.vx * dt
     r.ttl -= dt
-    for (const e of next.units) {
-      if (e.side === "enemy" && !r.hitIds[e.id] && Math.abs(e.gx - r.gx) < 0.72 && Math.abs(e.gy - r.gy) < 0.95) {
+    if (Math.floor(state.elapsedSec * 15) % 2 === 0 && state.particles.length < 120) {
+      state.particles.push({
+        gx: r.gx - 0.15,
+        gy: r.gy + ((i - 1) * 0.08),
+        elev: 4,
+        vx: -0.4,
+        vy: 0,
+        vz: 14,
+        size: 3,
+        tint: "dust",
+        ttl: 0.32,
+        maxTtl: 0.32,
+      })
+    }
+    for (const e of state.units) {
+      if (e.side === "enemy" && !r.hitIds[e.id] && Math.abs(e.gx - r.gx) < 0.78 && Math.abs(e.gy - r.gy) < 1.05) {
         r.hitIds[e.id] = 1
-        dmgUnit(e, SIEGE_25D_UNIT_META[e.kind].isRam ? 95 : 130, "滾木礌石")
-        e.gx = Math.min(9.4, e.gx + (SIEGE_25D_UNIT_META[e.kind].isRam ? 0.35 : 0.95))
-        e.stunSec = 0.85
-        next.floats.push({ gx: e.gx, gy: e.gy, elev: 30, text: "擊退！", tint: "gold", ttl: 0.75, maxTtl: 0.75 })
+        const hitDmg = SIEGE_25D_UNIT_META[e.kind].isRam ? 95 : 130
+        dmgUnit(e, hitDmg, { srcLabel: "滾木礌石", showFloat: true, knockDir: 1 })
+        e.gx = Math.min(9.2, e.gx + (SIEGE_25D_UNIT_META[e.kind].isRam ? 0.35 : 0.95))
+        e.stunSec = 0.95
+        pushFloatInPlace(state, e.gx, e.gy, 34, "暈眩擊退！", "gold", 0.78)
+        pushSfxInPlace(state, { kind: "log_hit" })
+        burst(e.gx, e.gy, "dust", 6, 10, 1.4)
       }
     }
-    if (r.ttl <= 0 || r.gx > 9.4) next.rollers.splice(i, 1)
+    if (r.ttl <= 0 || r.gx > 9.3) state.rollers.splice(i, 1)
   }
-  next.units = next.units.filter((u) => u.hp > 0)
+  state.units = state.units.filter((u) => u.hp > 0)
 
-  for (let i = next.particles.length - 1; i >= 0; i--) {
-    const pt = next.particles[i]!
-    pt.ttl -= dt; pt.gx += pt.vx * dt; pt.gy += pt.vy * dt; pt.elev = Math.max(0, pt.elev + pt.vz * dt); pt.vz -= 78 * dt
-    if (pt.ttl <= 0) next.particles.splice(i, 1)
+  // 死亡漸隱屍體與刀光弧線更新
+  for (let i = state.corpses.length - 1; i >= 0; i -= 1) {
+    state.corpses[i]!.ttl -= dt
+    if (state.corpses[i]!.ttl <= 0) state.corpses.splice(i, 1)
   }
-  for (let i = next.floats.length - 1; i >= 0; i--) {
-    const fl = next.floats[i]!
-    fl.ttl -= dt; fl.elev += 26 * dt
-    if (fl.ttl <= 0) next.floats.splice(i, 1)
-  }
-  for (let i = next.pings.length - 1; i >= 0; i--) {
-    const pg = next.pings[i]!
-    pg.ttl -= dt; pg.r = (1 - pg.ttl / pg.maxTtl) * pg.maxR
-    if (pg.ttl <= 0) next.pings.splice(i, 1)
+  for (let i = state.slashes.length - 1; i >= 0; i -= 1) {
+    state.slashes[i]!.ttl -= dt
+    if (state.slashes[i]!.ttl <= 0) state.slashes.splice(i, 1)
   }
 
-  if (next.status === "fighting") {
-    if (next.wallHp <= 0) {
-      next.status = "defeat"
-      next.logs = pushLog(next.logs, "北門城防告破！30% 永久真損上限已生效。")
-    } else if (next.wavesSpawned >= SIEGE_25D_WAVES.length && !next.units.some((u) => u.side === "enemy" && u.hp > 0)) {
-      next.status = "victory"
-      next.logs = pushLog(next.logs, "四波秦軍全數擊退，北門守城大捷！")
+  for (let i = state.particles.length - 1; i >= 0; i -= 1) {
+    const pt = state.particles[i]!
+    pt.ttl -= dt
+    pt.gx += pt.vx * dt
+    pt.gy += pt.vy * dt
+    pt.elev = Math.max(0, pt.elev + pt.vz * dt)
+    pt.vz -= 78 * dt
+    if (pt.ttl <= 0) state.particles.splice(i, 1)
+  }
+  for (let i = state.floats.length - 1; i >= 0; i -= 1) {
+    const fl = state.floats[i]!
+    fl.ttl -= dt
+    fl.elev += 26 * dt
+    if (fl.ttl <= 0) state.floats.splice(i, 1)
+  }
+  for (let i = state.pings.length - 1; i >= 0; i -= 1) {
+    const pg = state.pings[i]!
+    pg.ttl -= dt
+    pg.r = (1 - pg.ttl / pg.maxTtl) * pg.maxR
+    if (pg.ttl <= 0) state.pings.splice(i, 1)
+  }
+
+  if (state.status === "fighting") {
+    if (state.wallHp <= 0) {
+      state.status = "defeat"
+      state.logs = pushLog(state.logs, "北門城防告破！30% 永久真損上限已生效。")
+    } else if (state.wavesSpawned >= SIEGE_25D_WAVES.length && !state.units.some((u) => u.side === "enemy" && u.hp > 0)) {
+      state.status = "victory"
+      state.logs = pushLog(state.logs, "四波秦軍全數擊退，北門守城大捷！")
     }
   }
-  return next
+  return state
+}
+
+/** 純函式步進（相容既有單元測試與不可變狀態呼叫端）。 */
+export function stepSiege25d(state: Siege25dState, rawDt: number): Siege25dState {
+  if (state.status === "paused" || state.status === "victory" || state.status === "defeat" || state.status === "retreat") {
+    return state
+  }
+  const baseDt = Number.isFinite(rawDt) ? clamp(rawDt, 0, 0.05) : 0
+  if (baseDt <= 0) return state
+  const cloned: Siege25dState = {
+    ...state,
+    cooldowns: { ...state.cooldowns },
+    units: state.units.map((u) => ({ ...u, memberDieTtl: [...u.memberDieTtl] as [number, number, number, number] })),
+    corpses: state.corpses.map((c) => ({ ...c })),
+    slashes: state.slashes.map((s) => ({ ...s })),
+    projectiles: state.projectiles.map((p) => ({ ...p })),
+    fireZones: state.fireZones.map((f) => ({ ...f })),
+    rollers: state.rollers.map((r) => ({ ...r, hitIds: { ...r.hitIds } })),
+    particles: state.particles.map((p) => ({ ...p })),
+    floats: state.floats.map((f) => ({ ...f })),
+    pings: state.pings.map((p) => ({ ...p })),
+    sfxEvents: state.sfxEvents.slice(),
+    rawDeadGarrison: { ...state.rawDeadGarrison },
+    rawDeadReinforce: { ...state.rawDeadReinforce },
+    logs: state.logs.slice(),
+  }
+  return stepSiege25dInPlace(cloned, rawDt)
 }
 
 /** 修正 QA 反饋：近戰密集交鋒時動態避讓單位短名牌，消除文字重疊。 */
 export function siege25dDeconflictLabels(anchors: readonly LabelAnchor[]): LabelAnchor[] {
   const placed = anchors.map((a) => ({ ...a })).sort((a, b) => a.y - b.y || a.x - b.x)
-  for (let i = 0; i < placed.length; i++) {
+  for (let i = 0; i < placed.length; i += 1) {
     const cur = placed[i]!
-    for (let pass = 0; pass < 4; pass++) {
+    for (let pass = 0; pass < 4; pass += 1) {
       let moved = false
-      for (let j = 0; j < i; j++) {
+      for (let j = 0; j < i; j += 1) {
         const prev = placed[j]!
         const dx = Math.abs(cur.x - prev.x)
         const dy = Math.abs(cur.y - prev.y)

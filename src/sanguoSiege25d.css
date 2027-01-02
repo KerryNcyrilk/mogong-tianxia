@@ -1,264 +1,611 @@
-/* 北門告急 2.5D 等距輕量 RTS 守城戰 — 三國青銅宣紙樣式（所有半透明色值收斂於此）。 */
+/* 北門告急 2.5D 等距輕量 RTS 守城戰 — 全屏沉浸戰場與極簡半透明浮層樣式（所有色碼、半透明與漸層嚴格收斂於此）。 */
 
 .ng25-shell {
   position: relative;
   width: 100%;
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: #1a120c;
-  color: #e8dcc0;
+  background: #140e0a;
+  color: #f3e8cf;
   font-family: "Noto Serif SC", "Source Han Serif", "Microsoft JhengHei", serif;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ng25-shell *,
+.ng25-shell *::before,
+.ng25-shell *::after {
+  box-sizing: border-box;
+}
+
+/* 全屏 100% × 100% 戰場畫布（零上下實色擠壓） */
+.ng25-canvas-box {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #140e0a;
+  overflow: hidden;
+  user-select: none;
+}
+
+.ng25-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+/* 頂部單行半透明浮層（嚴格 <=52px） */
+.ng25-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  max-height: 52px;
+  z-index: 20;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(18, 12, 8, 0.78);
+  border-bottom: 1px solid rgba(200, 164, 92, 0.68);
+  backdrop-filter: blur(4px);
   overflow: hidden;
 }
 
-.ng25-header {
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  padding: 7px 14px;
-  background: linear-gradient(180deg, #35251a 0%, #241911 100%);
-  border-bottom: 2px solid #c8a96b;
-}
-
-.ng25-title {
+.ng25-top-left,
+.ng25-top-right {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  color: #f2d98a;
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .ng25-seal {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
+  padding: 2px 8px;
   height: 24px;
-  background: #a5342a;
+  background: #9f2d22;
   border: 1px solid #f2d98a;
-  color: #f8ecd2;
+  border-radius: 3px;
+  color: #fff2d4;
   font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  flex-shrink: 0;
+}
+
+.ng25-wall-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0;
+  color: #f3e4c2;
+  min-width: 0;
+}
+
+.ng25-wall-label {
+  color: #f2d98a;
+}
+
+.ng25-bar-track {
+  position: relative;
+  width: 118px;
+  height: 10px;
+  background: rgba(10, 6, 3, 0.88);
+  border: 1px solid #9f8148;
+  border-radius: 2px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ng25-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #5d8a3f 0%, #98c460 100%);
+  transition: width 0.16s linear;
+}
+
+.ng25-bar-fill-warn {
+  background: linear-gradient(90deg, #b86f24 0%, #e09c38 100%);
+}
+
+.ng25-bar-fill-crit {
+  background: linear-gradient(90deg, #8f251c 0%, #d44637 100%);
+}
+
+.ng25-bar-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 80%;
+  width: 1.5px;
+  background: rgba(255, 242, 200, 0.88);
+}
+
+.ng25-wall-val {
+  font-variant-numeric: tabular-nums;
+  color: #f3e8cf;
 }
 
 .ng25-pill {
-  padding: 3px 9px;
-  background: #2c2017;
-  border: 1px solid #8a7146;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  height: 24px;
+  border-radius: 3px;
+  background: rgba(46, 33, 21, 0.86);
+  border: 1px solid rgba(200, 164, 92, 0.58);
   font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
-  font-size: 12px;
-  color: #e8dcc0;
-  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f3e4c2;
+  font-variant-numeric: tabular-nums;
 }
 
-.ng25-pill strong { color: #f2d98a; }
-.ng25-pill-safe { border-color: #6e8b4f; color: #cbe2a7; background: #222b1b; }
-.ng25-pill-gold { border-color: #c8a96b; color: #f2d98a; background: #382b19; }
-.ng25-spacer { flex: 1 1 auto; }
-.ng25-ctrls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ng25-pill strong {
+  color: #f6dc8d;
+}
+
+.ng25-pill-gold {
+  background: rgba(56, 38, 19, 0.88);
+  border-color: rgba(218, 178, 98, 0.72);
+  color: #f6dc8d;
+}
+
+.ng25-pill-safe {
+  background: rgba(34, 48, 28, 0.88);
+  border-color: #7ea35a;
+  color: #d4f0a2;
+}
 
 .ng25-btn {
   cursor: pointer;
-  padding: 5px 11px;
-  background: linear-gradient(180deg, #473222 0%, #2e2016 100%);
-  border: 1px solid #c8a96b;
-  color: #f2e4c4;
-  font-family: inherit;
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(67, 48, 32, 0.92) 0%, rgba(42, 29, 19, 0.94) 100%);
+  border: 1px solid rgba(200, 164, 92, 0.72);
+  color: #f5e6c5;
+  font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
+  font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
+  flex-shrink: 0;
+  transition: filter 0.14s, border-color 0.14s;
 }
 
-.ng25-btn:hover:not(:disabled) { filter: brightness(1.16); border-color: #f2d98a; }
-.ng25-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.ng25-btn:hover:not(:disabled) {
+  filter: brightness(1.16);
+  border-color: #f5d882;
+}
+
+.ng25-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
 .ng25-btn-primary {
-  background: linear-gradient(180deg, #3f2d1e 0%, #2b1f17 48%, #170f09 100%);
-  border-color: #ab8a51;
-  box-shadow: inset 0 1px 0 rgba(255, 226, 156, 0.2);
-  color: #f6ead0;
+  background: linear-gradient(180deg, rgba(132, 78, 28, 0.96) 0%, rgba(78, 43, 14, 0.96) 100%);
+  border-color: #f2d98a;
+  color: #fff3cb;
 }
+
 .ng25-btn-danger {
-  background: linear-gradient(180deg, #3d211b 0%, #2a1611 55%, #170c09 100%);
-  border-color: #a5342a;
-  color: #ffd6ca;
+  background: linear-gradient(180deg, rgba(110, 38, 28, 0.94) 0%, rgba(62, 20, 15, 0.96) 100%);
+  border-color: #d66852;
+  color: #ffd8ce;
 }
 
-.ng25-hud-strip {
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  align-items: center;
-  padding: 6px 14px;
-  background: #231912;
-  border-bottom: 1px solid #59442a;
-  font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
-  font-size: 12px;
+.ng25-btn-audio-on {
+  border-color: #8eb360;
+  background: rgba(44, 54, 28, 0.88);
+  color: #dff0b8;
 }
 
-.ng25-bar-block { display: flex; align-items: center; gap: 8px; flex: 1 1 240px; min-width: 210px; }
-.ng25-bar-label { color: #f2d98a; font-weight: 700; white-space: nowrap; }
-.ng25-bar-label-loss { color: #e8a58e; font-weight: 700; white-space: nowrap; }
-.ng25-bar-track {
-  position: relative;
-  flex: 1 1 auto;
-  height: 13px;
-  background: #120c08;
-  border: 1px solid #8a7146;
-  overflow: hidden;
-}
-.ng25-bar-fill { height: 100%; background: linear-gradient(90deg, #879b4c 0%, #c9a227 100%); }
-.ng25-bar-fill-warn { background: linear-gradient(90deg, #b86f24 0%, #d99b38 100%); }
-.ng25-bar-fill-crit { background: linear-gradient(90deg, #8f251c 0%, #c94235 100%); }
-.ng25-bar-mark { position: absolute; top: 0; bottom: 0; left: 80%; width: 2px; background: #fff2c8; }
-.ng25-bar-val { font-variant-numeric: tabular-nums; white-space: nowrap; color: #e8dcc0; }
-.ng25-loss-track { width: 108px; flex: 0 0 108px; height: 10px; background: #120c08; border: 1px solid #6e583b; overflow: hidden; }
-.ng25-loss-fill { height: 100%; background: linear-gradient(90deg, #a5342a 0%, #e06b53 100%); }
-
-.ng25-canvas-box {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 220px;
-  width: 100%;
-  background: #140e0a;
-  overflow: hidden;
-  user-select: none;
+.ng25-btn-audio-muted {
+  border-color: rgba(168, 138, 96, 0.52);
+  background: rgba(34, 25, 19, 0.84);
+  color: #bca88a;
 }
 
-.ng25-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+.ng25-btn-drawer-open {
+  background: linear-gradient(180deg, #7c4d1f 0%, #4b2c10 100%);
+  border-color: #f5d882;
+  color: #fff0be;
+}
 
-.ng25-canvas-log {
+/* 右上精簡 2 行自動淡出戰報（pointer-events: none，不阻擋點擊） */
+.ng25-toast {
   position: absolute;
+  top: 52px;
   right: 12px;
-  top: 10px;
-  width: 295px;
-  max-width: 48%;
-  padding: 6px 10px;
-  background: rgba(24, 17, 12, 0.84);
-  border: 1px solid #7c633b;
-  font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
-  font-size: 11px;
-  line-height: 1.5;
-  color: #e2d2ae;
+  z-index: 15;
   pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: min(320px, 44vw);
 }
 
-.ng25-canvas-tip {
-  position: absolute;
-  left: 12px;
-  bottom: 8px;
-  padding: 4px 10px;
-  background: rgba(24, 17, 12, 0.82);
-  border: 1px solid #8a7146;
+.ng25-toast-line {
+  background: rgba(18, 12, 8, 0.74);
+  border-left: 3px solid #f08a38;
+  border-radius: 3px;
+  padding: 3px 9px;
   font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
   font-size: 11px;
-  color: #e8dcc0;
-  pointer-events: none;
+  line-height: 1.35;
+  color: #f7ead0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: ng25ToastFade 5.5s ease-out forwards;
+}
+
+.ng25-toast-line-prev {
+  border-left-color: #c8a45c;
+  animation-duration: 4.2s;
+}
+
+@keyframes ng25ToastFade {
+  0% { opacity: 0; transform: translateY(-4px); }
+  8% { opacity: 0.96; transform: translateY(0); }
+  72% { opacity: 0.88; }
+  100% { opacity: 0.16; }
 }
 
 .ng25-rally-chip {
   position: absolute;
   left: 12px;
-  top: 10px;
-  padding: 5px 12px;
+  top: 52px;
+  z-index: 15;
+  padding: 4px 11px;
+  border-radius: 4px;
   background: rgba(242, 217, 138, 0.94);
-  border: 1px solid #3a2210;
-  color: #2a180d;
-  font-size: 12px;
-  font-weight: 700;
+  border: 1px solid #4c2d12;
+  color: #24140a;
+  font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
+  font-size: 11.5px;
+  font-weight: 800;
   pointer-events: none;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
 }
 
-.ng25-deck {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 8px;
-  padding: 8px 14px;
-  background: #231811;
-  border-top: 2px solid #8a6d3b;
-}
-
-.ng25-panel {
-  background: #2b1f16;
-  border: 1px solid #7c633b;
-  padding: 7px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ng25-panel-hd {
+/* 底部單行半透明浮層指令列（嚴格 <=52px） */
+.ng25-botbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 48px;
+  max-height: 52px;
+  z-index: 20;
+  padding: 0 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #f2d98a;
-  border-bottom: 1px solid #4a3725;
-  padding-bottom: 4px;
+  background: rgba(18, 12, 8, 0.84);
+  border-top: 1px solid rgba(200, 164, 92, 0.72);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
 }
 
-.ng25-panel-sub { font-family: "Noto Sans SC", sans-serif; font-size: 11px; font-weight: 400; color: #b9a985; }
-.ng25-macros { display: flex; gap: 6px; }
-.ng25-squads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.ng25-bot-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ng25-bot-squads {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
 
 .ng25-sq-btn {
   cursor: pointer;
-  text-align: left;
-  padding: 5px 8px;
-  background: #211710;
-  border: 1px solid #6b5636;
-  color: #e8dcc0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 64px;
+  max-width: 96px;
+  height: 36px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: rgba(42, 30, 20, 0.88);
+  border: 1px solid rgba(164, 134, 82, 0.58);
+  color: #f0e1c2;
   font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
-  font-size: 11px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 1;
+  transition: border-color 0.14s, background 0.14s;
 }
-.ng25-sq-btn-sel { background: #3d2d1b; border: 1.5px solid #f2d98a; box-shadow: inset 0 0 0 1px rgba(242, 217, 138, 0.28); }
-.ng25-sq-top { display: flex; justify-content: space-between; font-weight: 700; color: #f2d98a; margin-bottom: 2px; }
-.ng25-sq-role { color: #b9a985; }
-.ng25-sq-hp { height: 5px; background: #120c08; margin-top: 3px; overflow: hidden; }
-.ng25-sq-hp > i { display: block; height: 100%; background: #8ba85a; }
 
-.ng25-traps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.ng25-sq-btn:hover {
+  border-color: #e8c772;
+}
+
+.ng25-sq-btn-sel {
+  background: rgba(78, 54, 24, 0.95);
+  border-color: #ffe285;
+  box-shadow: 0 0 8px rgba(242, 206, 108, 0.45);
+  color: #fff2c4;
+}
+
+.ng25-sq-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  line-height: 1.1;
+}
+
+.ng25-sq-cnt {
+  font-size: 10px;
+  color: #cbe2a7;
+  font-variant-numeric: tabular-nums;
+}
+
+.ng25-sq-hp {
+  width: 100%;
+  height: 3px;
+  background: rgba(0, 0, 0, 0.68);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.ng25-sq-hp > i {
+  display: block;
+  height: 100%;
+  background: #8ac258;
+}
+
+/* 三大城防機關按鈕（含視覺冷卻環與倒數） */
 .ng25-trap-btn {
   cursor: pointer;
-  padding: 6px 5px;
-  background: linear-gradient(180deg, #4d331f 0%, #2d1d12 100%);
-  border: 1px solid #c8a96b;
-  color: #fff0c8;
-  font-family: inherit;
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 4px;
+  border: 1px solid #b58d4e;
+  background: rgba(46, 33, 21, 0.92);
+  color: #f6e4b8;
+  font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: filter 0.14s, border-color 0.14s;
+}
+
+.ng25-trap-btn:hover:not(:disabled) {
+  filter: brightness(1.16);
+  border-color: #ffe494;
+}
+
+.ng25-trap-ready {
+  background: linear-gradient(180deg, rgba(122, 74, 24, 0.94) 0%, rgba(68, 38, 12, 0.95) 100%);
+  border-color: #f2d98a;
+}
+
+.ng25-trap-oil.ng25-trap-ready {
+  background: linear-gradient(180deg, rgba(142, 54, 20, 0.94) 0%, rgba(76, 26, 10, 0.95) 100%);
+  border-color: #f0953e;
+  color: #ffe5b8;
+}
+
+.ng25-trap-rally.ng25-trap-ready {
+  background: linear-gradient(180deg, rgba(128, 92, 28, 0.94) 0%, rgba(72, 48, 14, 0.95) 100%);
+  border-color: #f0cf70;
+  color: #fff2c2;
+}
+
+.ng25-trap-btn:disabled {
+  opacity: 0.68;
+  cursor: not-allowed;
+  border-color: #7c6848;
+}
+
+.ng25-trap-ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: conic-gradient(#f2d98a var(--cd-deg, 360deg), rgba(20, 14, 9, 0.72) 0deg);
+  flex-shrink: 0;
+}
+
+.ng25-trap-ring-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #221710;
+  color: #ffe8a8;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.ng25-trap-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+
+.ng25-trap-meta {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #e8d9b5;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 可收合「開閘援軍」高不透明度彈出抽屜（收起時零 DOM 佔位、不遮擋戰場） */
+.ng25-drawer {
+  position: absolute;
+  right: 12px;
+  bottom: 56px;
+  width: 376px;
+  max-width: calc(100% - 24px);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(20, 14, 9, 0.97);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid #d4b068;
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.76);
+  color: #f3e6ca;
+  font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
+}
+
+.ng25-drawer-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(200, 164, 92, 0.36);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f4d888;
+}
+
+.ng25-drawer-stock {
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbe2a7;
+  font-variant-numeric: tabular-nums;
+}
+
+.ng25-reinforce {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ng25-re-btn {
+  cursor: pointer;
+  padding: 6px 4px;
+  border-radius: 4px;
+  background: rgba(46, 33, 21, 0.94);
+  border: 1px solid rgba(190, 154, 86, 0.64);
+  color: #f5e6c5;
+  font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.ng25-re-btn:hover:not(:disabled) {
+  border-color: #f5d882;
+  background: rgba(74, 52, 28, 0.96);
+}
+
+.ng25-re-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ng25-re-btn small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #b7d894;
+  font-variant-numeric: tabular-nums;
+}
+
+.ng25-drawer-slot {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 4px;
+  border-radius: 4px;
+  background: rgba(34, 24, 16, 0.72);
+  border: 1px dashed rgba(164, 134, 82, 0.45);
+  color: #cbb996;
+  font-size: 10.5px;
   font-weight: 700;
   text-align: center;
 }
-.ng25-trap-ready { background: linear-gradient(180deg, #8a531c 0%, #522e10 100%); border-color: #f2d98a; }
-.ng25-trap-oil.ng25-trap-ready { background: linear-gradient(180deg, #3d211b 0%, #2a1611 55%, #170c09 100%); border-color: #d06a55; }
-.ng25-trap-rally.ng25-trap-ready { background: linear-gradient(180deg, #8f6e21 0%, #574110 100%); border-color: #ffe494; }
-.ng25-trap-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.ng25-trap-meta { display: block; margin-top: 2px; font-family: "Noto Sans SC", sans-serif; font-size: 10px; font-weight: 400; color: #e8d9b5; }
 
-.ng25-reinforce { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.ng25-re-btn {
-  cursor: pointer;
-  padding: 4px 2px;
-  background: #231810;
-  border: 1px solid #7c633b;
-  color: #e8dcc0;
-  font-family: "Noto Sans SC", sans-serif;
-  font-size: 11px;
-  text-align: center;
+.ng25-drawer-slot small {
+  display: block;
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #a99878;
 }
-.ng25-re-btn:hover:not(:disabled) { border-color: #f2d98a; background: #36271a; }
-.ng25-re-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.ng25-re-btn small { display: block; font-size: 10px; color: #cbe2a7; }
 
+.ng25-loss-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(200, 164, 92, 0.25);
+}
+
+.ng25-loss-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #e8a58e;
+  font-weight: 700;
+}
+
+.ng25-loss-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(12, 8, 5, 0.9);
+  border: 1px solid #6e583b;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.ng25-loss-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #a5342a 0%, #e06b53 100%);
+}
+
+.ng25-drawer-note {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #d6c5a3;
+}
+
+/* 戰果結算彈窗 */
 .ng25-settle-mask {
   position: absolute;
   inset: 0;
@@ -274,34 +621,225 @@
   max-width: 100%;
   background: linear-gradient(180deg, #322419 0%, #20160f 100%);
   border: 2px solid #c8a96b;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.68);
   padding: 16px 20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.ng25-settle-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.ng25-settle-hd h2 { margin: 0; font-size: 20px; color: #f2d98a; letter-spacing: 2px; }
-.ng25-settle-lose { color: #e88e7c; }
-.ng25-bastion-badge { background: #c8a96b; color: #1a120c; padding: 3px 10px; font-size: 12px; font-weight: 700; }
-.ng25-settle-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 12px; font-family: "Noto Sans SC", sans-serif; font-size: 13px; }
-.ng25-settle-item { background: #261b12; border: 1px solid #59442a; padding: 6px 10px; }
-.ng25-settle-item span { display: block; font-size: 11px; color: #b8a782; }
-.ng25-settle-item strong { color: #f2d98a; font-size: 15px; }
-.ng25-settle-hint { background: #3a2a1c; border: 1px solid #c8a96b; padding: 8px 10px; font-family: "Noto Sans SC", sans-serif; font-size: 12px; color: #f2d98a; }
-.ng25-settle-actions { display: flex; gap: 8px; }
-
-@media (max-width: 960px) {
-  .ng25-deck { grid-template-columns: 1fr; }
-  .ng25-squads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ng25-reinforce { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .ng25-canvas-tip { display: none; }
+.ng25-settle-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 
+.ng25-settle-hd h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #f2d98a;
+  letter-spacing: 2px;
+}
+
+.ng25-settle-lose {
+  color: #e88e7c;
+}
+
+.ng25-bastion-badge {
+  background: #c8a96b;
+  color: #1a120c;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ng25-settle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
+  font-size: 13px;
+}
+
+.ng25-settle-item {
+  background: #261b12;
+  border: 1px solid #59442a;
+  padding: 6px 10px;
+}
+
+.ng25-settle-item span {
+  display: block;
+  font-size: 11px;
+  color: #b8a782;
+}
+
+.ng25-settle-item strong {
+  color: #f2d98a;
+  font-size: 15px;
+}
+
+.ng25-settle-hint {
+  background: #3a2a1c;
+  border: 1px solid #c8a96b;
+  padding: 8px 10px;
+  font-family: "Noto Sans SC", "Microsoft JhengHei", sans-serif;
+  font-size: 12px;
+  color: #f2d98a;
+}
+
+.ng25-settle-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ng25-settle-action-btn {
+  flex: 1 1 0;
+  height: 34px;
+}
+
+.ng25-lbl-sm {
+  display: none;
+}
+
+/* 響應式：<=960px 維持全屏寬敞畫布與零橫向溢出 */
+@media (max-width: 960px) {
+  .ng25-topbar {
+    padding: 0 8px;
+    gap: 5px;
+  }
+  .ng25-bar-track {
+    width: 72px;
+  }
+  .ng25-wall-label {
+    display: none;
+  }
+  .ng25-botbar {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .ng25-sq-btn {
+    min-width: 48px;
+    padding: 3px 5px;
+    font-size: 10px;
+  }
+  .ng25-trap-btn {
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 10px;
+  }
+  .ng25-btn {
+    padding: 0 7px;
+    font-size: 10.5px;
+  }
+}
+
+/* 響應式：<=640px 保持 100% 畫布（絕不寫死 260px）並雙列緊湊浮層零溢出零裁切 */
 @media (max-width: 640px) {
-  .ng25-shell { overflow-y: auto; }
-  .ng25-canvas-box { flex: 0 0 260px; height: 260px; }
-  .ng25-canvas-log { display: none; }
-  .ng25-rally-chip { font-size: 11px; padding: 3px 8px; }
+  .ng25-lbl-full {
+    display: none;
+  }
+  .ng25-lbl-sm {
+    display: inline;
+  }
+  .ng25-topbar {
+    height: 40px;
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .ng25-top-left,
+  .ng25-top-right {
+    gap: 4px;
+  }
+  .ng25-seal {
+    padding: 2px 5px;
+    height: 22px;
+    font-size: 10.5px;
+    letter-spacing: 0.5px;
+  }
+  .ng25-bar-track,
+  .ng25-hide-sm {
+    display: none;
+  }
+  .ng25-wall-val,
+  .ng25-pill {
+    font-size: 10.5px;
+    padding: 1px 5px;
+    height: 22px;
+  }
+  .ng25-btn {
+    height: 24px;
+    padding: 0 6px;
+    font-size: 10.5px;
+  }
+  .ng25-toast {
+    top: 44px;
+    right: 6px;
+    max-width: calc(100vw - 12px);
+  }
+  .ng25-botbar {
+    height: auto;
+    max-height: none;
+    padding: 4px 6px 5px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    column-gap: 4px;
+  }
+  .ng25-bot-group {
+    gap: 3px;
+  }
+  .ng25-bot-squads {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+  }
+  .ng25-sq-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    height: 28px;
+    padding: 2px 4px;
+    font-size: 9.5px;
+  }
+  .ng25-sq-cnt {
+    display: none;
+  }
+  .ng25-bot-traps {
+    flex: 0 1 auto;
+  }
+  .ng25-bot-cmds {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+  .ng25-trap-btn {
+    height: 28px;
+    padding: 0 4px;
+    font-size: 9.5px;
+    gap: 3px;
+  }
+  .ng25-trap-ring {
+    width: 17px;
+    height: 17px;
+  }
+  .ng25-trap-ring-inner {
+    width: 12px;
+    height: 12px;
+    font-size: 8.5px;
+  }
+  .ng25-trap-meta {
+    font-size: 8.5px;
+  }
+  .ng25-drawer {
+    left: 6px;
+    right: 6px;
+    bottom: 74px;
+    width: auto;
+    max-width: none;
+  }
+  .ng25-reinforce {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ng25-settle-grid {
+    grid-template-columns: 1fr;
+  }
 }

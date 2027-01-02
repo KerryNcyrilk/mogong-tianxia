@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   SIEGE_25D_ASSET_SPECS,
   SIEGE_25D_LOSS_CAP_RATIO,
   SIEGE_25D_MAX_ALLIES,
   SIEGE_25D_TRAPS,
+  SIEGE_25D_UNIT_META,
+  type Siege25dUnitKind,
 } from "../src/config/siege25dTypes.ts"
 import {
+  SIEGE_25D_WAVES,
+  clampToWalkableSiege25d,
   computeSiege25dCasualties,
   createSiege25dState,
   deploySiege25dReinforcement,
+  isWalkableSiege25d,
   orderSiege25dFocus,
   orderSiege25dMacro,
   orderSiege25dMove,
@@ -20,8 +25,21 @@ import {
   siege25dDeconflictLabels,
   startSiege25d,
   stepSiege25d,
+  stepSiege25dInPlace,
   triggerSiege25dTrap,
 } from "../src/combat/siege25dEngine.ts"
+import {
+  bilerpBgUv,
+  computeSiege25dViewport,
+  isoToScreen,
+  screenToIsoGrid,
+} from "../src/ui/battle/siege25dRenderer.ts"
+import {
+  ALL_SIEGE_25D_SHEET_CODES,
+  SIEGE_25D_DOUBAO_SPRITE_KEYS,
+  SIEGE_25D_UNIT_VISUAL_MAP,
+} from "../src/ui/battle/siege25dUnitSheets.ts"
+import { SIEGE_SFX_KINDS, playSiegeSynth } from "../src/audio/richBattleSfx.ts"
 import { GENERAL_CONFIG } from "../src/general/config.ts"
 import { createRoster, recruit } from "../src/general/engine.ts"
 import { INTERNAL_CONFIG } from "../src/internal/config.ts"
@@ -247,5 +265,127 @@ describe("北門告急 2.5D 輕量 RTS 守城引擎與紅線規範", () => {
     expect(assetSrc).not.toContain("opacity")
     expect(assetSrc).not.toContain("/combat/")
     expect(assetSrc).not.toMatch(/#[0-9A-Fa-f]{3,8}/)
+
+    // 單一 60fps 迴圈守衛：Modal 不可再自起 requestAnimationFrame，且含全屏浮層與援軍抽屜開關
+    expect(modalSrc).not.toContain("requestAnimationFrame")
+    expect(modalSrc).toContain('data-ui-id="ng25_reinforce_toggle"')
+    expect(modalSrc).toContain('data-ui-id="ng25_audio_btn"')
+    expect(modalSrc).toContain("不遮擋戰場")
+    expect(modalSrc).not.toMatch(/[唔嘅嘢喺咗啲佢咁睇晒]/)
+
+    const cssSrc = readFileSync(join(ROOT, "src/sanguoSiege25d.css"), "utf8")
+    expect(cssSrc).not.toContain("height: 260px")
+    expect(cssSrc).toContain("rgba(20, 14, 9, 0.97)")
+  })
+
+  it("7) 擴展三橋頭可行區、零畫面外出生與 isoToScreen ↔ screenToIsoGrid 1:1 精確對應", () => {
+    // 全部 4 波出生點皆嚴格落在畫面內（u ∈ [0.05, 0.95], v ∈ [0.45, 0.89]）且可行走
+    for (const wave of SIEGE_25D_WAVES) {
+      for (const entry of wave.entries) {
+        expect(isWalkableSiege25d(entry.gx, entry.gy), `W${wave.no} ${entry.kind}`).toBe(true)
+        const { u, v } = bilerpBgUv(entry.gx, entry.gy)
+        expect(u).toBeGreaterThanOrEqual(0.05)
+        expect(u).toBeLessThanOrEqual(0.95)
+        expect(v).toBeGreaterThanOrEqual(0.45)
+        expect(v).toBeLessThanOrEqual(0.89)
+      }
+    }
+
+    // 護城河水面不可走，點擊水面自動導向最近橋面
+    expect(isWalkableSiege25d(2.5, 1.85)).toBe(false)
+    const snapped = clampToWalkableSiege25d(2.5, 1.85)
+    expect(isWalkableSiege25d(snapped.gx, snapped.gy)).toBe(true)
+
+    // 1:1 雙向座標投影精度驗證
+    const mockBg = { complete: true, naturalWidth: 2048, naturalHeight: 1152 } as HTMLImageElement
+    const vp = computeSiege25dViewport(1280, 720, 1, mockBg)
+    for (const [gx, gy] of [
+      [1.2, 2.9],
+      [3.5, 0.85],
+      [3.5, 2.95],
+      [3.5, 5.05],
+      [8.5, 3.0],
+      [8.4, 1.15],
+    ] as const) {
+      const scr = isoToScreen(vp, gx, gy)
+      const back = screenToIsoGrid(vp, scr.x, scr.y)
+      expect(back.gx).toBeCloseTo(gx, 4)
+      expect(back.gy).toBeCloseTo(gy, 4)
+    }
+  })
+
+  it("8) 16/16 兵種全寫實圖集對照（14 套 22 幀＋4 豆包專圖＝18 款素材）與 shield 獨立圖集", () => {
+    const allKinds = Object.keys(SIEGE_25D_UNIT_META) as Siege25dUnitKind[]
+    expect(allKinds.length).toBe(16)
+    expect(ALL_SIEGE_25D_SHEET_CODES.length).toBe(14)
+    expect(SIEGE_25D_DOUBAO_SPRITE_KEYS.length).toBe(4)
+    expect(ALL_SIEGE_25D_SHEET_CODES.length + SIEGE_25D_DOUBAO_SPRITE_KEYS.length).toBe(18)
+
+    // shield 不再共用 ally_guard，改走專屬 ally_shield；bow / eBow 對應 archer
+    expect(SIEGE_25D_UNIT_META.shield.spriteKey).toBeUndefined()
+    expect(SIEGE_25D_UNIT_VISUAL_MAP.shield).toMatchObject({ mode: "sheet", sheetCode: "ally_shield" })
+    expect(SIEGE_25D_UNIT_VISUAL_MAP.bow).toMatchObject({ mode: "sheet", sheetCode: "ally_archer" })
+    expect(SIEGE_25D_UNIT_VISUAL_MAP.eBow).toMatchObject({ mode: "sheet", sheetCode: "enemy_archer" })
+    expect(SIEGE_25D_UNIT_VISUAL_MAP.hero).toMatchObject({ mode: "doubao", spriteKey: "ally_guard" })
+    expect(SIEGE_25D_UNIT_VISUAL_MAP.eRam).toMatchObject({ mode: "doubao", spriteKey: "ram" })
+    expect(SIEGE_25D_UNIT_VISUAL_MAP.eLadder).toMatchObject({ mode: "doubao", spriteKey: "ladder" })
+    expect(SIEGE_25D_UNIT_VISUAL_MAP.eBoss).toMatchObject({ mode: "doubao", spriteKey: "boss_qin" })
+
+    for (const kind of allKinds) {
+      const spec = SIEGE_25D_UNIT_VISUAL_MAP[kind]
+      expect(spec).toBeDefined()
+      if (spec.mode === "sheet") expect(ALL_SIEGE_25D_SHEET_CODES).toContain(spec.sheetCode)
+      else expect(SIEGE_25D_DOUBAO_SPRITE_KEYS).toContain(spec.spriteKey)
+    }
+
+    // 確認 14 套 PNG + JSON 全數存在於 public/art/units/spritesheets/
+    for (const code of ALL_SIEGE_25D_SHEET_CODES) {
+      expect(existsSync(join(ROOT, "public/art/units/spritesheets", `${code}.png`)), code).toBe(true)
+      expect(existsSync(join(ROOT, "public/art/units/spritesheets", `${code}.json`)), code).toBe(true)
+    }
+  })
+
+  it("9) 動畫狀態、死亡漸隱屍體（corpses）、就地步進與三大機關獨立音效事件", () => {
+    const roster = mockRoster({ shield: 24, blade: 24, bow: 20 }, { cavalry: 12 })
+    let state = createSiege25dState({
+      waveNumber: 1,
+      gateLevel: 4,
+      season: null,
+      eventDefenseBonus: 0,
+      roster,
+      generalConfig: GENERAL_CONFIG,
+    })
+
+    state = startSiege25d(state)
+    expect(state.sfxEvents.some((e) => e.kind === "battle_start")).toBe(true)
+
+    // 三大機關各自發射獨立 trap 事件，不再共用 forge_hit
+    const oil = triggerSiege25dTrap(state, "oil")
+    const log = triggerSiege25dTrap(oil.state, "log")
+    const rally = triggerSiege25dTrap(log.state, "rally")
+    const trapIds = rally.state.sfxEvents.filter((e) => e.kind === "trap").map((e) => e.trapId)
+    expect(trapIds).toEqual(["oil", "log", "rally"])
+    for (const k of SIEGE_SFX_KINDS) {
+      expect(playSiegeSynth(k)).toBe(true)
+    }
+
+    // 就地步進觸發敵軍殲滅 → 產生 corpses 陣列與 unit_down 音效事件
+    const live = rally.state
+    const firstEnemy = live.units.find((u) => u.side === "enemy")!
+    firstEnemy.hp = 5
+    firstEnemy.gx = live.projectiles[0]!.tx
+    firstEnemy.gy = live.projectiles[0]!.ty
+    for (let i = 0; i < 50; i += 1) {
+      stepSiege25dInPlace(live, 1 / 60)
+    }
+    expect(live.corpses.length).toBeGreaterThanOrEqual(1)
+    expect(live.sfxEvents.some((e) => e.kind === "oil_impact")).toBe(true)
+    expect(live.sfxEvents.some((e) => e.kind === "unit_down")).toBe(true)
+
+    const rtViewSrc = readFileSync(join(ROOT, "src/ui/battle/RealtimeSiegeView.tsx"), "utf8")
+    expect(rtViewSrc).toContain('playSiegeSfx("oil_cast")')
+    expect(rtViewSrc).toContain('playSiegeSfx("log_roll")')
+    expect(rtViewSrc).toContain('playSiegeSfx("rally_horn")')
+    expect(rtViewSrc).toContain('playBgm(result.victory ? "victory" : "defeat")')
   })
 })

@@ -239,6 +239,88 @@ function healChime(): void {
   toneLayer({ from: 990, dur: 0.5, gain: 0.05, type: "sine", delay: 0.12 })
 }
 
+/** 北門機關：猛火油罐投擲呼嘯＋點火。 */
+function siegeOilCast(): void {
+  noiseLayer({ dur: 0.28, gain: 0.14, type: "bandpass", freq: 340, sweepTo: 1550, q: 1.5 })
+  toneLayer({ from: 260, to: 140, dur: 0.22, gain: 0.07, type: "triangle", delay: 0.04 })
+}
+
+/** 北門機關：猛火油罐爆裂轟燃（碎裂＋低頻火浪）。 */
+function siegeOilImpact(): void {
+  noiseLayer({ dur: 0.14, gain: 0.15, type: "highpass", freq: 3200 })
+  thump(72, 0.38, 0.22)
+  noiseLayer({ dur: 0.52, gain: 0.17, type: "bandpass", freq: 480, sweepTo: 1280, q: 1.1, delay: 0.04 })
+}
+
+/** 北門機關：滾木礌石齊墜雷鳴滾動。 */
+function siegeLogRoll(): void {
+  thump(58, 0.34, 0.21)
+  noiseLayer({ dur: 0.55, gain: 0.16, type: "lowpass", freq: 360, sweepTo: 190 })
+  thump(66, 0.3, 0.17, 0.16)
+  thump(52, 0.34, 0.16, 0.32)
+}
+
+/** 北門機關：滾木撞擊敵陣沉重木石衝擊。 */
+function siegeLogHit(): void {
+  thump(62, 0.26, 0.19)
+  noiseLayer({ dur: 0.2, gain: 0.14, type: "lowpass", freq: 520 })
+}
+
+/** 北門機關：全軍鼓舞（三連戰鼓＋高亢銅號）。 */
+function siegeRallyHorn(): void {
+  thump(64, 0.28, 0.2)
+  thump(64, 0.28, 0.19, 0.16)
+  thump(58, 0.38, 0.22, 0.32)
+  toneLayer({ from: 220, to: 330, dur: 0.42, gain: 0.09, type: "sawtooth", delay: 0.08 })
+  toneLayer({ from: 330, to: 440, dur: 0.55, gain: 0.08, type: "triangle", delay: 0.26 })
+}
+
+/** 北門重器：破門衝車撞擊城門巨響。 */
+function siegeRamWallHit(): void {
+  thump(46, 0.54, 0.24)
+  noiseLayer({ dur: 0.42, gain: 0.18, type: "lowpass", freq: 310 })
+  toneLayer({ from: 190, to: 85, dur: 0.28, gain: 0.09, type: "square", delay: 0.02 })
+}
+
+/** 北門波次：新一波敵軍抵近低沉號角警示。 */
+function siegeWaveWarn(): void {
+  toneLayer({ from: 165, to: 196, dur: 0.55, gain: 0.1, type: "sawtooth" })
+  toneLayer({ from: 247, to: 220, dur: 0.45, gain: 0.06, type: "triangle", delay: 0.2 })
+}
+
+export const SIEGE_SFX_KINDS = [
+  "oil_cast",
+  "oil_impact",
+  "log_roll",
+  "log_hit",
+  "rally_horn",
+  "ram_wall_hit",
+  "wave_warn",
+] as const
+export type SiegeSfxKind = (typeof SIEGE_SFX_KINDS)[number]
+
+const SIEGE_SFX_TABLE: Record<SiegeSfxKind, () => void> = {
+  oil_cast: siegeOilCast,
+  oil_impact: siegeOilImpact,
+  log_roll: siegeLogRoll,
+  log_hit: siegeLogHit,
+  rally_horn: siegeRallyHorn,
+  ram_wall_hit: siegeRamWallHit,
+  wave_warn: siegeWaveWarn,
+}
+
+/** 守城專屬分層擬音（三大機關／衝車撞門／波次號角），零拋錯。 */
+export function playSiegeSynth(kind: SiegeSfxKind): boolean {
+  const fn = SIEGE_SFX_TABLE[kind]
+  if (!fn) return false
+  try {
+    fn()
+    return true
+  } catch {
+    return false
+  }
+}
+
 const STRIKE_TABLE: Record<UnitRole, { atk: () => void; hit: () => void }> = {
   blade: { atk: bladeAtk, hit: bladeHit },
   spear: { atk: spearAtk, hit: spearHit },
